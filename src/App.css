@@ -775,8 +775,8 @@
 /* 日付のリンクは文字の高さしかないため、行の高さを変えずにタップできる範囲だけ上下へ広げる */
 .receipt-row-date-link {
   display: inline-block;
-  padding-block: 12px;
-  margin-block: -12px;
+  padding-block: var(--space-sm);
+  margin-block: calc(-1 * var(--space-sm));
 }
 
 .receipt-row-amount {
