@@ -31,7 +31,8 @@ export function IncomeListCard({
 }) {
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
-  const hasRowActions = Boolean(onEditIncome || onDeleteIncome || weekSummaryPath);
+  // 週次サマリーへの導線は日付のリンクで出すので、操作列の要否には数えない
+  const hasRowActions = Boolean(onEditIncome || onDeleteIncome);
   const orderedIncomes = preserveOrder
     ? incomes
     : incomes

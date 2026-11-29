@@ -1,9 +1,7 @@
-import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
-import { Link } from "react-router-dom";
-import { Box, Button, Chip, Stack, Typography } from "@mui/material";
+import { Box, Chip, Stack, Typography } from "@mui/material";
 import { formatDateForDisplay } from "../../week";
 import { formatDateWithYearForDisplay } from "../../../utils/date";
-import { ReceiptRow, type CategoryPreview } from "./ReceiptRow";
+import { ReceiptRow, ReceiptRowDate, type CategoryPreview } from "./ReceiptRow";
 import type { ReceiptDateFormat, ReceiptGroup, ReceiptItem } from "../types/types";
 import { formatYen } from "../../../../lib/domain/common/currency";
 
@@ -67,7 +65,12 @@ export function ReceiptGroupRow({
       <Box className="receipt-row receipt-group-header" role="row">
         {selectionEnabled && <Box aria-hidden className="receipt-row-select" role="cell" />}
         <Typography className="receipt-row-date" color="text.secondary" role="cell" variant="body2">
-          {formatDate(group.date)}
+          <ReceiptRowDate
+            actionLabelSubject={`${group.shopName}（${formatDate(group.date)}）`}
+            date={group.date}
+            formatDate={formatDate}
+            weekSummaryPath={weekSummaryPath}
+          />
         </Typography>
         <Box className="receipt-row-name" role="cell">
           <Stack
@@ -89,22 +92,7 @@ export function ReceiptGroupRow({
         <Typography className="receipt-row-amount" role="cell" sx={{ fontWeight: 700 }}>
           {formatYen(group.amountYen)}
         </Typography>
-        <Box className="receipt-row-actions" role="cell">
-          {weekSummaryPath && (
-            <Button
-              aria-label={`${group.shopName}（${formatDate(group.date)}）が属する週のサマリーを見る`}
-              component={Link}
-              size="small"
-              startIcon={<CalendarMonthIcon fontSize="small" />}
-              sx={{ minHeight: 44 }}
-              to={weekSummaryPath(group.date)}
-              type="button"
-              variant="text"
-            >
-              <span className="receipt-row-action-label">この週を見る</span>
-            </Button>
-          )}
-        </Box>
+        <Box className="receipt-row-actions" role="cell" />
       </Box>
 
       <Box className="receipt-group-details">

@@ -351,10 +351,11 @@ test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", (
     await expect(receiptRow).toBeVisible();
     await expect(receiptRow.getByText("5,280円")).toBeVisible();
     const editButton = receiptRow.getByRole("button", { name: new RegExp(`${shopName}.*を編集`) });
-    const deleteButton = receiptRow.getByRole("button", {
-      name: new RegExp(`${shopName}.*を削除`),
+    // 削除と複写は「その他の操作」メニューに入れた（Issue #1602）
+    const moreButton = receiptRow.getByRole("button", {
+      name: new RegExp(`${shopName}.*のその他の操作`),
     });
-    for (const button of [editButton, deleteButton]) {
+    for (const button of [editButton, moreButton]) {
       const bounds = await button.boundingBox();
       expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(44);
     }

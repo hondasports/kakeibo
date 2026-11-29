@@ -72,3 +72,33 @@ export async function expectNoHorizontalOverflow(page: import("@playwright/test"
     )
     .toBe(false);
 }
+
+/**
+ * 行の中の2つの要素（金額セルと操作ボタン群など）の描画範囲が重ならないことを確かめる。
+ * 操作ボタンが列幅を超えると、右寄せのまま左へはみ出して金額の上に描かれる（Issue #1602）。
+ */
+export async function expectNoOverlapWithin(
+  row: Locator,
+  firstSelector: string,
+  secondSelector: string,
+) {
+  await expect
+    .poll(
+      async () =>
+        row.evaluate(
+          (target, selectors) => {
+            const first = target.querySelector(selectors.first);
+            const second = target.querySelector(selectors.second);
+            if (!first || !second) return `missing: ${first ? selectors.second : selectors.first}`;
+            const a = first.getBoundingClientRect();
+            const b = second.getBoundingClientRect();
+            const overlapX = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+            const overlapY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+            return overlapX > 0.5 && overlapY > 0.5 ? `overlap ${Math.round(overlapX)}px` : "clear";
+          },
+          { first: firstSelector, second: secondSelector },
+        ),
+      { timeout: 5000 },
+    )
+    .toBe("clear");
+}

@@ -2,7 +2,11 @@ import { expect, test } from "@playwright/test";
 import { gotoAuthenticated } from "./helpers/auth";
 import { cleanupE2eExpenseEntries, cleanupTestReceipts } from "./helpers/cleanup";
 import { saveExpense } from "./helpers/expenseEntry";
-import { expectLocatorInsideContainer, expectNoContentOverflow } from "./helpers/viewport";
+import {
+  expectLocatorInsideContainer,
+  expectNoContentOverflow,
+  expectNoOverlapWithin,
+} from "./helpers/viewport";
 
 function uniqueName(prefix: string): string {
   return `${prefix}_${Date.now()}`;
@@ -39,12 +43,14 @@ test.describe("週次サマリーの一括操作（Issue #550）", () => {
     await expect(secondRow).toBeVisible();
 
     // Issue #1295: 狭いPC幅（900〜1199px）で選択・操作列つきの一覧が枠からはみ出さないこと
+    // Issue #1602: 操作ボタン（編集・その他の操作）が操作列からはみ出して金額に重ならないこと
     const expenseList = page.getByRole("table", { name: "週次サマリーの支出一覧" });
-    for (const width of [900, 1199]) {
+    for (const width of [900, 1199, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await expect(expenseList).toBeVisible();
       await expectNoContentOverflow(expenseList);
       await expectLocatorInsideContainer(expenseList.locator(".receipt-row").first(), expenseList);
+      await expectNoOverlapWithin(firstRow, ".receipt-row-amount", ".receipt-row-actions > *");
     }
     await page.setViewportSize({ width: 1280, height: 800 });
 

@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 import { renderWithProviders } from "../../../test/render";
 import type { ReceiptItem } from "../types/types";
 import { ReceiptListCard } from "./ReceiptListCard";
@@ -52,6 +53,31 @@ describe("ReceiptListCard", () => {
     renderWithProviders(<ReceiptListCard count={7} isLoading receipts={receipts} />);
 
     expect(screen.queryByRole("button", { name: "さらに2件を見る" })).not.toBeInTheDocument();
+  });
+
+  it("週次サマリーへの導線だけを渡した一覧は、日付をリンクにして操作列を出さない", () => {
+    renderWithProviders(
+      <MemoryRouter>
+        <ReceiptListCard
+          count={1}
+          dateFormat="yearMonthDay"
+          isLoading={false}
+          receipts={[receipts[0]]}
+          weekSummaryPath={(date) => `/weeks/for/${date}`}
+        />
+      </MemoryRouter>,
+    );
+
+    const table = screen.getByRole("table");
+    expect(table).toHaveClass("receipt-list--no-actions");
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((header) => header.textContent),
+    ).toEqual(["日付", "店名・内訳", "金額（円）"]);
+    expect(
+      within(table).getByRole("link", { name: "店舗1（2026/6/21）が属する週のサマリーを見る" }),
+    ).toHaveAttribute("href", "/weeks/for/2026-06-21");
   });
 
   it("PC一覧用の列見出しを提供する", () => {
@@ -201,7 +227,8 @@ describe("ReceiptListCard", () => {
     expect(screen.getByTitle(item.itemName)).toHaveTextContent(item.itemName);
     expect(screen.getAllByText("1,000円")).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: "スーパー北浜（6/21）を編集" }));
-    await user.click(screen.getByRole("button", { name: "スーパー北浜（6/21）を削除" }));
+    await user.click(screen.getByRole("button", { name: "スーパー北浜（6/21）のその他の操作" }));
+    await user.click(screen.getByRole("menuitem", { name: "スーパー北浜（6/21）を削除" }));
     await user.click(screen.getByRole("checkbox", { name: "スーパー北浜（6/21）を選択" }));
     expect(onEdit).toHaveBeenCalledWith(item);
     expect(onDelete).toHaveBeenCalledWith(item);
@@ -253,7 +280,9 @@ describe("ReceiptListCard", () => {
     expect(screen.getByText("食費")).toBeInTheDocument();
     expect(screen.getByTestId("memo-expandable-content")).toHaveTextContent("メモ本文");
     expect(screen.getByRole("button", { name: "スーパー北浜（6/21）を編集" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "スーパー北浜（6/21）を削除" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "スーパー北浜（6/21）のその他の操作" }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("checkbox", { name: "スーパー北浜（6/21）を選択" }),
     ).toBeInTheDocument();

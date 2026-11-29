@@ -772,6 +772,13 @@
   white-space: nowrap;
 }
 
+/* 日付のリンクは文字の高さしかないため、行の高さを変えずにタップできる範囲だけ上下へ広げる */
+.receipt-row-date-link {
+  display: inline-block;
+  padding-block: 12px;
+  margin-block: -12px;
+}
+
 .receipt-row-amount {
   font-variant-numeric: tabular-nums;
   text-align: right;
