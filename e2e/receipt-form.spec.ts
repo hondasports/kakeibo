@@ -351,10 +351,11 @@ test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", (
     await expect(receiptRow).toBeVisible();
     await expect(receiptRow.getByText("5,280円")).toBeVisible();
     const editButton = receiptRow.getByRole("button", { name: new RegExp(`${shopName}.*を編集`) });
-    const deleteButton = receiptRow.getByRole("button", {
-      name: new RegExp(`${shopName}.*を削除`),
+    // 削除と複写は「その他の操作」メニューに入れた（Issue #1602）
+    const moreButton = receiptRow.getByRole("button", {
+      name: new RegExp(`${shopName}.*のその他の操作`),
     });
-    for (const button of [editButton, deleteButton]) {
+    for (const button of [editButton, moreButton]) {
       const bounds = await button.boundingBox();
       expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
@@ -476,7 +477,10 @@ test.describe("週別支出推移グラフ（Issue #47, #232）", () => {
     // グラフ描画に必要な支出を今週分として保存する
     await gotoAuthenticated(page, "/weeks/current/input");
     await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
-    await saveExpense(page, "週別推移用ストア", "3000");
+    await cleanupTestReceipts({ page });
+    await cleanupE2eExpenseEntries({ page });
+    await saveExpense(page, "週別推移用スーパー", "3000", { categoryName: "食費" });
+    await saveExpense(page, "週別推移用薬局", "1200", { categoryName: "日用品" });
 
     const weekStartDate = getCurrentWeekStartDate();
     await page.goto(`/weeks/${weekStartDate}`);
@@ -486,10 +490,19 @@ test.describe("週別支出推移グラフ（Issue #47, #232）", () => {
     await expect(graph).toBeVisible({ timeout: 20_000 });
     // クリックで項目にフォーカスが当たると読み上げ用の非表示要素にも同じ文言が入るため、
     // Tooltipのポップアップ内に限定して検証する
-    const tooltipSummary = page
-      .locator(`.${chartsTooltipClasses.paper}`)
-      .getByText(/支出合計 .*円/)
-      .first();
+    const tooltip = page.locator(`.${chartsTooltipClasses.paper}`);
+    const expectWeeklyTooltip = async () => {
+      await expect(tooltip.locator("caption")).toHaveText(/^\d+\/\d+〜\d+\/\d+｜支出合計 4,200円$/);
+      for (const [category, amount] of [
+        ["食費", "3,000円"],
+        ["日用品", "1,200円"],
+      ]) {
+        const row = tooltip
+          .getByRole("row")
+          .filter({ has: page.getByText(category, { exact: true }) });
+        await expect(row.getByRole("cell")).toHaveText(amount);
+      }
+    };
 
     // データがある場合はグラフだけでなく上部3指標も読める
     await expect(page.getByText("合計支出")).toBeVisible();
@@ -498,14 +511,14 @@ test.describe("週別支出推移グラフ（Issue #47, #232）", () => {
     const bar = graph.locator(`.${barClasses.element}`).last();
     await expect(bar).toBeVisible();
     await bar.hover();
-    await expect(tooltipSummary).toBeVisible();
+    await expectWeeklyTooltip();
 
     await page.setViewportSize({ width: 390, height: 844 });
     const mobileBar = graph.locator(`.${barClasses.element}`).last();
     await expect(mobileBar).toBeVisible();
     await expectChartLabelsWithinBounds(graph);
     await mobileBar.click();
-    await expect(tooltipSummary).toBeVisible();
+    await expectWeeklyTooltip();
   });
 });
 

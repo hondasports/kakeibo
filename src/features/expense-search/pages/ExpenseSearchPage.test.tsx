@@ -272,8 +272,9 @@ describe("ExpenseSearchPage", () => {
 
     const expenseTable = screen.getByRole("table", { name: "支出の検索結果" });
     await user.click(
-      within(expenseTable).getByRole("button", { name: "対象の店（2026/8/2）を削除" }),
+      within(expenseTable).getByRole("button", { name: "対象の店（2026/8/2）のその他の操作" }),
     );
+    await user.click(screen.getByRole("menuitem", { name: "対象の店（2026/8/2）を削除" }));
     await user.click(screen.getByRole("button", { name: "削除する" }));
 
     // 新しい検索要約キー（searchRequestIdが進む）で先頭ページ（cursor: null）を取り直す。
@@ -388,8 +389,10 @@ describe("ExpenseSearchPage", () => {
       within(expenseTable).getByRole("button", { name: "対象の店（2026/8/2）を編集" }),
     ).toBeInTheDocument();
     expect(
-      within(expenseTable).getByRole("button", { name: "対象の店（2026/8/2）を削除" }),
+      within(expenseTable).getByRole("button", { name: "対象の店（2026/8/2）のその他の操作" }),
     ).toBeInTheDocument();
+    // 「この週を見る」ボタンは日付のリンクに移した（Issue #1602）
+    expect(within(expenseTable).queryByText("この週を見る")).not.toBeInTheDocument();
     expect(
       within(expenseTable).getByRole("link", {
         name: "対象の店（2026/8/2）が属する週のサマリーを見る",

@@ -1,5 +1,6 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../test/render";
 import { ReceiptRow } from "./ReceiptRow";
@@ -51,28 +52,122 @@ describe("ReceiptRow", () => {
     expect(screen.getByRole("button", { name: "スーパーA（6/21）を編集" })).toBeInTheDocument();
   });
 
-  it("編集と削除ボタンからコールバックを呼び出す", async () => {
+  it("行に常に出す操作は編集とその他の操作の2つで、複写と削除はメニューから呼び出す", async () => {
     const user = userEvent.setup();
     const onEdit = vi.fn();
+    const onCopy = vi.fn();
     const onDelete = vi.fn();
 
-    renderWithProviders(<ReceiptRow receipt={sampleReceipt} onEdit={onEdit} onDelete={onDelete} />);
+    renderWithProviders(
+      <ReceiptRow receipt={sampleReceipt} onCopy={onCopy} onEdit={onEdit} onDelete={onDelete} />,
+    );
 
-    expect(screen.getByTestId("receipt-row")).toHaveClass("receipt-row");
-    expect(screen.getByRole("button", { name: "スーパーA（6/21）を編集" })).toHaveStyle({
-      minHeight: "44px",
-    });
+    const row = screen.getByTestId("receipt-row");
+    expect(row).toHaveClass("receipt-row");
+    // 操作列の幅を超えて金額に重ならないよう、行に並べるボタンは2つに限る（Issue #1602）
+    expect(
+      within(row)
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["スーパーA（6/21）を編集", "スーパーA（6/21）のその他の操作"]);
+
     // 900〜1199pxではCSSがこのspanだけを隠してアイコンのみにする。文言とaria-labelは残す
     const editButton = screen.getByRole("button", { name: "スーパーA（6/21）を編集" });
+    expect(editButton).toHaveStyle({ minHeight: "44px" });
     expect(editButton.querySelector(".receipt-row-action-label")).toHaveTextContent("編集");
-    const deleteButton = screen.getByRole("button", { name: "スーパーA（6/21）を削除" });
-    expect(deleteButton.querySelector(".receipt-row-action-label")).toHaveTextContent("削除");
 
-    await user.click(screen.getByRole("button", { name: "スーパーA（6/21）を編集" }));
-    await user.click(screen.getByRole("button", { name: "スーパーA（6/21）を削除" }));
+    const moreButton = screen.getByRole("button", { name: "スーパーA（6/21）のその他の操作" });
+    expect(moreButton).toHaveStyle({ minHeight: "44px", minWidth: "44px" });
+    expect(moreButton).toHaveAttribute("aria-haspopup", "menu");
+    expect(moreButton).not.toHaveAttribute("aria-expanded", "true");
 
+    await user.click(editButton);
     expect(onEdit).toHaveBeenCalledWith(sampleReceipt);
+
+    await user.click(moreButton);
+    expect(moreButton).toHaveAttribute("aria-expanded", "true");
+    const menu = screen.getByRole("menu");
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toEqual(["複写", "削除"]);
+    await user.click(
+      within(menu).getByRole("menuitem", { name: "スーパーA（6/21）の内容で新規入力" }),
+    );
+    expect(onCopy).toHaveBeenCalledWith(sampleReceipt);
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+
+    await user.click(moreButton);
+    await user.click(screen.getByRole("menuitem", { name: "スーパーA（6/21）を削除" }));
     expect(onDelete).toHaveBeenCalledWith(sampleReceipt);
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onCopy).toHaveBeenCalledTimes(1);
+  });
+
+  it("キーボードだけでその他の操作を開き、削除を選べる", async () => {
+    const user = userEvent.setup();
+    const onDelete = vi.fn();
+    renderWithProviders(
+      <ReceiptRow receipt={sampleReceipt} onCopy={vi.fn()} onDelete={onDelete} />,
+    );
+
+    screen.getByRole("button", { name: "スーパーA（6/21）のその他の操作" }).focus();
+    await user.keyboard("{Enter}");
+    const menu = await screen.findByRole("menu");
+    await waitFor(() =>
+      expect(
+        within(menu).getByRole("menuitem", { name: "スーパーA（6/21）の内容で新規入力" }),
+      ).toHaveFocus(),
+    );
+    await user.keyboard("{ArrowDown}{Enter}");
+
+    expect(onDelete).toHaveBeenCalledWith(sampleReceipt);
+  });
+
+  it("weekSummaryPathを渡すと親行の日付が週次サマリーへのリンクになり、この週を見るボタンは出さない", () => {
+    const weekSummaryPath = (date: string) => `/weeks/for/${date}`;
+    const { unmount } = renderWithProviders(
+      <MemoryRouter>
+        <ReceiptRow
+          dateFormat="yearMonthDay"
+          receipt={sampleReceipt}
+          onEdit={vi.fn()}
+          weekSummaryPath={weekSummaryPath}
+        />
+      </MemoryRouter>,
+    );
+
+    const row = screen.getByTestId("receipt-row");
+    const dateLink = within(row).getByRole("link", {
+      name: "スーパーA（2026/6/21）が属する週のサマリーを見る",
+    });
+    expect(dateLink).toHaveAttribute("href", "/weeks/for/2026-06-21");
+    expect(dateLink).toHaveTextContent("2026/6/21");
+    expect(row.querySelector(".receipt-row-date")).toContainElement(dateLink);
+    expect(within(row).queryByText("この週を見る")).not.toBeInTheDocument();
+    expect(within(row).getAllByRole("button")).toHaveLength(1);
+    unmount();
+
+    // 明細行は日付を出さないので、リンクも置かない
+    renderWithProviders(
+      <MemoryRouter>
+        <ReceiptRow
+          isDetail
+          receipt={sampleReceipt}
+          onEdit={vi.fn()}
+          weekSummaryPath={weekSummaryPath}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("複写と削除のハンドラーが無ければ、その他の操作ボタンを出さない", () => {
+    renderWithProviders(<ReceiptRow receipt={sampleReceipt} onEdit={vi.fn()} />);
+    expect(
+      screen.queryByRole("button", { name: "スーパーA（6/21）のその他の操作" }),
+    ).not.toBeInTheDocument();
   });
 
   it("明細の長い品名は全文を参照できる", () => {

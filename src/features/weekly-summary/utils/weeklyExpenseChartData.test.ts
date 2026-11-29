@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildWeeklyExpenseChartData,
-  formatWeeklyExpenseTooltip,
+  formatWeeklyExpenseTooltipHeading,
   OTHER_CATEGORY_ID,
   toSeriesDataKey,
 } from "./weeklyExpenseChartData";
@@ -150,12 +150,23 @@ describe("buildWeeklyExpenseChartData", () => {
     });
   });
 
+  it("内訳がない週は支出合計を棒の値にする", () => {
+    const { dataset, series } = buildWeeklyExpenseChartData({
+      currentWeekStartDate: "2026-06-15",
+      targetWeekStartDate: "2026-06-15",
+      weeks: [{ weekStartDate: "2026-06-15", totalAmountYen: 4_200 }],
+    });
+
+    expect(series).toHaveLength(0);
+    expect(dataset).toEqual([{ label: "今週", amount: 4_200 }]);
+  });
+
   it("上位5カテゴリを超える分はその他にまとめる", () => {
-    const categories = Array.from({ length: 6 }, (_, index) => ({
+    const categories = Array.from({ length: 7 }, (_, index) => ({
       categoryId: `cat-${index}`,
       categoryName: `カテゴリ${index}`,
       categoryColor: "#111111",
-      totalAmountYen: 1_000 * (6 - index),
+      totalAmountYen: 1_000 * (7 - index),
     }));
 
     const result = buildWeeklyExpenseChartData({
@@ -164,7 +175,7 @@ describe("buildWeeklyExpenseChartData", () => {
       weeks: [
         {
           weekStartDate: "2026-06-15",
-          totalAmountYen: 21_000,
+          totalAmountYen: 28_000,
           byCategory: categories,
         },
       ],
@@ -175,12 +186,12 @@ describe("buildWeeklyExpenseChartData", () => {
       dataKey: toSeriesDataKey(OTHER_CATEGORY_ID),
       label: "その他",
     });
-    expect(result.dataset[0][toSeriesDataKey(OTHER_CATEGORY_ID)]).toBe(1_000);
+    expect(result.dataset[0][toSeriesDataKey(OTHER_CATEGORY_ID)]).toBe(3_000);
   });
 });
 
-describe("formatWeeklyExpenseTooltip", () => {
-  it("週範囲と支出合計、カテゴリ内訳をまとめる", () => {
+describe("formatWeeklyExpenseTooltipHeading", () => {
+  it("見出しに週範囲と支出合計を表示する", () => {
     const { items } = buildWeeklyExpenseChartData({
       currentWeekStartDate: "2026-06-15",
       targetWeekStartDate: "2026-06-15",
@@ -188,8 +199,6 @@ describe("formatWeeklyExpenseTooltip", () => {
     });
     const item = items.at(-1)!;
 
-    expect(formatWeeklyExpenseTooltip(item)).toBe(
-      "6/15〜6/21｜支出合計 15,000円｜食費 10,000円 / 日用品 5,000円",
-    );
+    expect(formatWeeklyExpenseTooltipHeading(item)).toBe("6/15〜6/21｜支出合計 15,000円");
   });
 });

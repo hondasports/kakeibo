@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { gotoAuthenticated } from "./helpers/auth";
 import { cleanupE2eExpenseEntries, cleanupSavedExpenseSearches } from "./helpers/cleanup";
 import { saveExpense } from "./helpers/expenseEntry";
-import { expectNoContentOverflow } from "./helpers/viewport";
+import { expectNoContentOverflow, expectNoOverlapWithin } from "./helpers/viewport";
 
 test.describe("履歴検索（Issue #537 / #637〜#643）", () => {
   test.beforeEach(async ({ page }) => {
@@ -26,13 +26,26 @@ test.describe("履歴検索（Issue #537 / #637〜#643）", () => {
     await expect(page.getByText("3,210円").first()).toBeVisible();
 
     // Issue #1295: 狭いPC幅（900〜1199px）で年つき日付の一覧が枠からはみ出さないこと
+    // Issue #1602: 操作ボタンが操作列からはみ出して金額に重ならないこと
     const expenseList = page.getByRole("table", { name: "支出の検索結果" });
-    for (const width of [900, 1199]) {
+    const resultRow = expenseList
+      .getByTestId("receipt-row")
+      .filter({ hasText: "検索用スーパー北浜" })
+      .first();
+    for (const width of [900, 1199, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await expect(expenseList).toBeVisible();
       await expectNoContentOverflow(expenseList);
+      await expectNoOverlapWithin(resultRow, ".receipt-row-amount", ".receipt-row-actions > *");
     }
-    await page.setViewportSize({ width: 1280, height: 800 });
+
+    // 「この週を見る」は日付のリンクに移した（Issue #1602）
+    await expect(resultRow.getByText("この週を見る")).toHaveCount(0); // e2e-copy-drift: allow
+    await resultRow
+      .getByRole("link", { name: /検索用スーパー北浜.*が属する週のサマリーを見る/ })
+      .click();
+    await expect(page).toHaveURL(/\/weeks\/\d{4}-\d{2}-\d{2}$/, { timeout: 10_000 });
+    await expect(page.getByRole("heading", { name: "週次サマリー", level: 1 })).toBeVisible();
   });
 
   test("@smoke 収入も履歴検索の結果と種別フィルタに含まれる", async ({ page }) => {
