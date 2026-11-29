@@ -476,6 +476,8 @@ test.describe("週別支出推移グラフ（Issue #47, #232）", () => {
     // グラフ描画に必要な支出を今週分として保存する
     await gotoAuthenticated(page, "/weeks/current/input");
     await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
+    await cleanupTestReceipts({ page });
+    await cleanupE2eExpenseEntries({ page });
     await saveExpense(page, "週別推移用スーパー", "3000", { categoryName: "食費" });
     await saveExpense(page, "週別推移用薬局", "1200", { categoryName: "日用品" });
 
