@@ -200,7 +200,8 @@ describe("SummaryPage", () => {
   it("削除対象がない状態で確定しても何もしない", async () => {
     renderSummaryPage();
 
-    fireEvent.click(screen.getByRole("button", { name: /コンビニ南.*削除/ }));
+    fireEvent.click(screen.getByRole("button", { name: /コンビニ南.*のその他の操作/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /コンビニ南.*削除/ }));
     const deleteDialog = screen.getByRole("dialog");
     fireEvent.click(within(deleteDialog).getByRole("button", { name: "キャンセル" }));
     fireEvent.click(within(deleteDialog).getByRole("button", { name: "削除する" }));
@@ -233,7 +234,8 @@ describe("SummaryPage", () => {
     await waitFor(() => expect(mutationMock).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole("button", { name: /三井銀行.*削除/ }));
+    fireEvent.click(screen.getByRole("button", { name: /三井銀行.*のその他の操作/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /三井銀行.*削除/ }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -252,17 +254,20 @@ describe("SummaryPage", () => {
     expect(await screen.findByText("変更を保存しました。")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole("button", { name: /スーパー北浜.*削除/ }));
+    fireEvent.click(screen.getByRole("button", { name: /スーパー北浜.*のその他の操作/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /スーパー北浜.*削除/ }));
     fireEvent.click(screen.getByRole("button", { name: "削除する" }));
     await waitFor(() => expect(mutationMock).toHaveBeenCalledTimes(2));
     expect(await screen.findByText("記録を削除しました。")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole("button", { name: /コンビニ南.*削除/ }));
+    fireEvent.click(screen.getByRole("button", { name: /コンビニ南.*のその他の操作/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /コンビニ南.*削除/ }));
     fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
     expect(mutationMock).toHaveBeenCalledTimes(2);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    fireEvent.click(screen.getByRole("button", { name: /コンビニ南.*削除/ }));
+    fireEvent.click(screen.getByRole("button", { name: /コンビニ南.*のその他の操作/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /コンビニ南.*削除/ }));
     fireEvent.click(screen.getByRole("button", { name: "削除する" }));
     await waitFor(() => expect(mutationMock).toHaveBeenCalledTimes(3));
   });
@@ -301,7 +306,8 @@ describe("SummaryPage", () => {
 
     renderSummaryPage();
 
-    fireEvent.click(screen.getByRole("button", { name: /コンビニ南.*削除/ }));
+    fireEvent.click(screen.getByRole("button", { name: /コンビニ南.*のその他の操作/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /コンビニ南.*削除/ }));
     fireEvent.click(screen.getByRole("button", { name: "削除する" }));
 
     await waitFor(() =>

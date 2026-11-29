@@ -62,9 +62,8 @@ export function ReceiptListCard({
 }) {
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
-  const hasRowActions = Boolean(
-    onEditReceipt || onDeleteReceipt || onCopyReceipt || weekSummaryPath,
-  );
+  // 週次サマリーへの導線は日付のリンクで出すので、操作列の要否には数えない
+  const hasRowActions = Boolean(onEditReceipt || onDeleteReceipt || onCopyReceipt);
   const receiptGroups = groupReceiptItems(receipts);
   const orderedReceiptGroups = preserveOrder
     ? receiptGroups

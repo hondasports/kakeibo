@@ -31,7 +31,8 @@ describe("MonthlySummaryPage（編集・削除）", () => {
     await user.click(screen.getByRole("button", { name: "キャンセル" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
-    await user.click(screen.getByRole("button", { name: /給与口座.*を削除$/ }));
+    await user.click(screen.getByRole("button", { name: /給与口座.*のその他の操作$/ }));
+    await user.click(screen.getByRole("menuitem", { name: /給与口座.*を削除$/ }));
     expect(screen.getByText("この記録を削除しますか？")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "キャンセル" }));
     await waitFor(() => {
@@ -258,7 +259,8 @@ describe("MonthlySummaryPage（編集・削除）", () => {
       </MemoryRouter>,
     );
 
-    await user.click(screen.getAllByRole("button", { name: /を削除$/ })[0]);
+    await user.click(screen.getAllByRole("button", { name: /のその他の操作$/ })[0]);
+    await user.click(screen.getByRole("menuitem", { name: /を削除$/ }));
     await user.click(screen.getByRole("button", { name: "削除する" }));
 
     await waitFor(() => {
@@ -307,7 +309,8 @@ describe("MonthlySummaryPage（編集・削除）", () => {
       </MemoryRouter>,
     );
 
-    await user.click(screen.getByRole("button", { name: /旧レシート.*を削除$/ }));
+    await user.click(screen.getByRole("button", { name: /旧レシート.*のその他の操作$/ }));
+    await user.click(screen.getByRole("menuitem", { name: /旧レシート.*を削除$/ }));
     await user.click(screen.getByRole("button", { name: "削除する" }));
 
     await waitFor(() => {

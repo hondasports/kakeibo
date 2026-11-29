@@ -1,9 +1,22 @@
+import { useId, useState } from "react";
 import EditIcon from "@mui/icons-material/Edit";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import DeleteIcon from "@mui/icons-material/Delete";
-import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
-import { Link } from "react-router-dom";
-import { Box, Button, Checkbox, Chip, Stack, Typography } from "@mui/material";
+import MoreVertIcon from "@mui/icons-material/MoreVert";
+import { Link as RouterLink } from "react-router-dom";
+import {
+  Box,
+  Button,
+  Checkbox,
+  Chip,
+  IconButton,
+  Link,
+  ListItemIcon,
+  Menu,
+  MenuItem,
+  Stack,
+  Typography,
+} from "@mui/material";
 import { formatDateForDisplay } from "../../week";
 import { formatDateWithYearForDisplay } from "../../../utils/date";
 import { MemoExpandableText } from "./MemoExpandableText";
@@ -16,6 +29,102 @@ export type CategoryPreview = {
   name: string;
   color?: string;
 };
+
+/**
+ * 行の日付セルの中身。週次サマリーへの導線を渡されたときは、日付そのものをその週へのリンクにする。
+ * 操作列にボタンを増やすと列幅を超えて金額に重なるため、週への導線は操作列に置かない（Issue #1602）。
+ */
+export function ReceiptRowDate({
+  actionLabelSubject,
+  date,
+  formatDate,
+  weekSummaryPath,
+}: {
+  actionLabelSubject: string;
+  date: string;
+  formatDate: (date: string) => string;
+  weekSummaryPath?: (date: string) => string;
+}) {
+  if (!weekSummaryPath) return <>{formatDate(date)}</>;
+  return (
+    <Link
+      aria-label={`${actionLabelSubject}が属する週のサマリーを見る`}
+      className="receipt-row-date-link"
+      component={RouterLink}
+      to={weekSummaryPath(date)}
+      underline="always"
+    >
+      {formatDate(date)}
+    </Link>
+  );
+}
+
+function ReceiptRowMoreActions({
+  actionLabelSubject,
+  onCopy,
+  onDelete,
+}: {
+  actionLabelSubject: string;
+  onCopy?: () => void;
+  onDelete?: () => void;
+}) {
+  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
+  const menuId = useId();
+  const open = anchorEl !== null;
+  const select = (action: () => void) => {
+    setAnchorEl(null);
+    action();
+  };
+
+  return (
+    <>
+      <IconButton
+        aria-controls={open ? menuId : undefined}
+        aria-expanded={open ? "true" : undefined}
+        aria-haspopup="menu"
+        aria-label={`${actionLabelSubject}のその他の操作`}
+        onClick={(event) => setAnchorEl(event.currentTarget)}
+        size="small"
+        sx={{ minHeight: 44, minWidth: 44 }}
+      >
+        <MoreVertIcon fontSize="small" />
+      </IconButton>
+      <Menu
+        anchorEl={anchorEl}
+        anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
+        id={menuId}
+        onClose={() => setAnchorEl(null)}
+        open={open}
+        transformOrigin={{ horizontal: "right", vertical: "top" }}
+      >
+        {onCopy && (
+          <MenuItem
+            aria-label={`${actionLabelSubject}の内容で新規入力`}
+            onClick={() => select(onCopy)}
+            sx={{ minHeight: 44 }}
+          >
+            <ListItemIcon>
+              <ContentCopyIcon fontSize="small" />
+            </ListItemIcon>
+            複写
+          </MenuItem>
+        )}
+        {onDelete && (
+          <MenuItem
+            aria-label={`${actionLabelSubject}を削除`}
+            onClick={() => select(onDelete)}
+            sx={{ color: "error.main", minHeight: 44 }}
+          >
+            <ListItemIcon sx={{ color: "inherit" }}>
+              <DeleteIcon fontSize="small" />
+            </ListItemIcon>
+            削除
+          </MenuItem>
+        )}
+      </Menu>
+    </>
+  );
+}
 
 export function ReceiptRow({
   receipt,
@@ -44,7 +153,7 @@ export function ReceiptRow({
   selected?: boolean;
   previewCategory?: CategoryPreview | null;
   onToggleSelection?: (receipt: ReceiptItem, checked: boolean) => void;
-  /** 指定すると、その記録が属する週次サマリーへの導線を行に表示する */
+  /** 指定すると、親行の日付をその記録が属する週次サマリーへのリンクにする */
   weekSummaryPath?: (date: string) => string;
 }) {
   const displayName =
@@ -81,7 +190,16 @@ export function ReceiptRow({
         </Box>
       )}
       <Typography className="receipt-row-date" color="text.secondary" role="cell" variant="body2">
-        {isDetail ? "" : formatDate(receipt.date)}
+        {isDetail ? (
+          ""
+        ) : (
+          <ReceiptRowDate
+            actionLabelSubject={actionLabelSuffix}
+            date={receipt.date}
+            formatDate={formatDate}
+            weekSummaryPath={weekSummaryPath}
+          />
+        )}
       </Typography>
       <Box className="receipt-row-name" role="cell">
         <Stack
@@ -155,22 +273,8 @@ export function ReceiptRow({
         </Box>
       )}
       <Box className="receipt-row-actions" role="cell">
-        {(onEdit || onDelete || onCopy || (!isDetail && weekSummaryPath)) && (
+        {(onEdit || onDelete || onCopy) && (
           <Stack direction="row" spacing={0.5}>
-            {!isDetail && weekSummaryPath && (
-              <Button
-                aria-label={`${actionLabelSuffix}が属する週のサマリーを見る`}
-                component={Link}
-                size="small"
-                startIcon={<CalendarMonthIcon fontSize="small" />}
-                sx={{ minHeight: 44 }}
-                to={weekSummaryPath(receipt.date)}
-                type="button"
-                variant="text"
-              >
-                <span className="receipt-row-action-label">この週を見る</span>
-              </Button>
-            )}
             {onEdit && (
               <Button
                 aria-label={`${actionLabelSuffix}を編集`}
@@ -184,32 +288,12 @@ export function ReceiptRow({
                 <span className="receipt-row-action-label">編集</span>
               </Button>
             )}
-            {onCopy && (
-              <Button
-                aria-label={`${actionLabelSuffix}の内容で新規入力`}
-                onClick={() => onCopy(receipt)}
-                size="small"
-                startIcon={<ContentCopyIcon fontSize="small" />}
-                sx={{ minHeight: 44 }}
-                type="button"
-                variant="text"
-              >
-                <span className="receipt-row-action-label">複写</span>
-              </Button>
-            )}
-            {onDelete && (
-              <Button
-                aria-label={`${actionLabelSuffix}を削除`}
-                color="error"
-                onClick={() => onDelete(receipt)}
-                size="small"
-                startIcon={<DeleteIcon fontSize="small" />}
-                sx={{ minHeight: 44 }}
-                type="button"
-                variant="text"
-              >
-                <span className="receipt-row-action-label">削除</span>
-              </Button>
+            {(onCopy || onDelete) && (
+              <ReceiptRowMoreActions
+                actionLabelSubject={actionLabelSuffix}
+                onCopy={onCopy && (() => onCopy(receipt))}
+                onDelete={onDelete && (() => onDelete(receipt))}
+              />
             )}
           </Stack>
         )}
