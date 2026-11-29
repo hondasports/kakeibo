@@ -3,7 +3,7 @@ import { addMonths, formatMonthLabel } from "../lib/domain/common/month";
 import { gotoAuthenticated } from "./helpers/auth";
 import { cleanupE2eExpenseEntries, cleanupTestReceipts } from "./helpers/cleanup";
 import { saveExpense } from "./helpers/expenseEntry";
-import { expectNoContentOverflow } from "./helpers/viewport";
+import { expectNoContentOverflow, expectNoOverlapWithin } from "./helpers/viewport";
 
 test.describe("月次サマリー（Issue #87）", () => {
   test.beforeEach(async ({ page }) => {
@@ -75,12 +75,18 @@ test.describe("月次サマリー（Issue #87）", () => {
     await expect(page.getByLabel("2026年8月12日の収入一覧")).toContainText(incomeTitle);
 
     // Issue #1295: 狭いPC幅（900〜1199px）で支出・収入の一覧が枠からはみ出さないこと
-    for (const width of [900, 1199]) {
+    // Issue #1602: 操作ボタンが操作列からはみ出して金額に重ならないこと
+    for (const width of [900, 1199, 1280]) {
       await page.setViewportSize({ width, height: 900 });
-      for (const listName of ["2026年8月12日の支出一覧", "2026年8月12日の収入一覧"]) {
+      for (const [listName, title] of [
+        ["2026年8月12日の支出一覧", expenseTitle],
+        ["2026年8月12日の収入一覧", incomeTitle],
+      ]) {
         const list = page.getByLabel(listName);
         await expect(list).toBeVisible();
         await expectNoContentOverflow(list);
+        const row = list.getByTestId("receipt-row").filter({ hasText: title }).first();
+        await expectNoOverlapWithin(row, ".receipt-row-amount", ".receipt-row-actions > *");
       }
     }
     await page.setViewportSize({ width: 1280, height: 800 });
