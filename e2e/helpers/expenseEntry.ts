@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 type SaveExpenseOptions = {
+  categoryName?: string;
   /** メモ欄に入力する値。指定した場合は金額入力後・カテゴリ選択前に入力する */
   memo?: string;
   /** 店舗名クリア（=保存完了）の待機タイムアウト。デフォルト 10,000ms */
@@ -9,7 +10,7 @@ type SaveExpenseOptions = {
 
 /**
  * 手入力フォームで支出を1件保存する。
- * 店舗名・合計金額（・任意でメモ）を入力し、先頭のカテゴリ候補を選んで
+ * 店舗名・合計金額（・任意でメモ）を入力し、指定カテゴリ（省略時は先頭）を選んで
  * 「保存して次へ」を押し、店舗名がクリアされる（=保存完了）まで待つ。
  */
 export async function saveExpense(
@@ -23,7 +24,11 @@ export async function saveExpense(
   if (options.memo !== undefined) {
     await page.getByLabel("メモ").fill(options.memo);
   }
-  await page.locator('[role="listbox"][aria-label="カテゴリ候補"] [role="option"]').first().click();
+  const categories = page.getByRole("listbox", { name: "カテゴリ候補" });
+  const category = options.categoryName
+    ? categories.getByText(options.categoryName, { exact: true })
+    : categories.getByRole("option").first();
+  await category.click();
   await page.getByRole("button", { name: "保存して次へ" }).click();
   await expect(page.getByLabel("店舗名 / 支払先")).toHaveValue("", {
     timeout: options.clearTimeout ?? 10_000,
