@@ -40,7 +40,7 @@ test.describe("履歴検索（Issue #537 / #637〜#643）", () => {
     }
 
     // 「この週を見る」は日付のリンクに移した（Issue #1602）
-    await expect(resultRow.getByText("この週を見る")).toHaveCount(0);
+    await expect(resultRow.getByText("この週を見る")).toHaveCount(0); // e2e-copy-drift: allow
     await resultRow
       .getByRole("link", { name: /検索用スーパー北浜.*が属する週のサマリーを見る/ })
       .click();
