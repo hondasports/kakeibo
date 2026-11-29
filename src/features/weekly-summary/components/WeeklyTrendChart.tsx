@@ -2,7 +2,7 @@ import { BarChart } from "@mui/x-charts/BarChart";
 import { Box, Paper, Skeleton, Stack, Typography, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import {
-  formatWeeklyExpenseTooltip,
+  formatWeeklyExpenseTooltipHeading,
   type WeeklyExpenseChartData,
 } from "../utils/weeklyExpenseChartData";
 import { formatYen, formatYenAxisTick } from "../../../../lib/domain/common/currency";
@@ -68,27 +68,11 @@ export function WeeklyTrendChart({ chartData, isLoading = false }: WeeklyTrendCh
     );
   }
 
+  const valueFormatter = (value: number | null) => (value === null ? null : formatYen(value));
   const chartSeries =
     series.length > 0
-      ? series.map((entry) => ({
-          dataKey: entry.dataKey,
-          label: entry.label,
-          stack: "total",
-          valueFormatter: (_value: number | null, context: { dataIndex: number }) => {
-            const item = items[context.dataIndex];
-            return item ? formatWeeklyExpenseTooltip(item) : "";
-          },
-        }))
-      : [
-          {
-            dataKey: "amount",
-            label: "支出合計",
-            valueFormatter: (_value: number | null, context: { dataIndex: number }) => {
-              const item = items[context.dataIndex];
-              return item ? formatWeeklyExpenseTooltip(item) : "";
-            },
-          },
-        ];
+      ? series.map(({ dataKey, label }) => ({ dataKey, label, stack: "total", valueFormatter }))
+      : [{ dataKey: "amount", label: "支出合計", valueFormatter }];
 
   return (
     <Paper className="paper-panel" data-testid="weekly-expense-trend-chart" elevation={0}>
@@ -126,7 +110,17 @@ export function WeeklyTrendChart({ chartData, isLoading = false }: WeeklyTrendCh
             margin={chartMargin}
             series={chartSeries}
             skipAnimation
-            xAxis={[{ dataKey: "label", scaleType: "band" }]}
+            xAxis={[
+              {
+                dataKey: "label",
+                scaleType: "band",
+                valueFormatter: (label: string, { location }) => {
+                  if (location !== "tooltip") return label;
+                  const week = items.find((item) => item.label === label);
+                  return week ? formatWeeklyExpenseTooltipHeading(week) : label;
+                },
+              },
+            ]}
             yAxis={[
               {
                 valueFormatter: (value: number | null) => formatYenAxisTick(value ?? 0, axisMaxYen),

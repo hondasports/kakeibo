@@ -189,18 +189,7 @@ export function buildWeeklyExpenseChartData({
   return { items, series, dataset };
 }
 
-export function formatWeeklyExpenseTooltip(item: WeeklyExpenseChartItem): string {
-  const lines = [
-    `${formatDateForDisplay(item.weekStartDate)}〜${formatDateForDisplay(item.weekEndDate)}`,
-    `支出合計 ${formatYen(item.amount)}`,
-  ];
-
-  if (item.byCategory.length > 0) {
-    const breakdown = item.byCategory
-      .map((category) => `${category.categoryName} ${formatYen(category.totalAmountYen)}`)
-      .join(" / ");
-    lines.push(breakdown);
-  }
-
-  return lines.join("｜");
+export function formatWeeklyExpenseTooltipHeading(item: WeeklyExpenseChartItem): string {
+  const range = `${formatDateForDisplay(item.weekStartDate)}〜${formatDateForDisplay(item.weekEndDate)}`;
+  return `${range}｜支出合計 ${formatYen(item.amount)}`;
 }
