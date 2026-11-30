@@ -123,7 +123,8 @@ describe("ProductUpdateList", () => {
       .getAllByRole("listitem")
       .filter((item) => item.parentElement === updateList);
     expect(updateItems).toHaveLength(2);
-    // flexにすると行頭の記号（::marker）が出なくなるため、list-itemのままであることを確かめる
+    // 行頭の記号（::marker）は、liがlist-itemのままで、ulの記号の種類がnoneでないときだけ出る
+    expect(getComputedStyle(updateList).listStyleType).toBe("disc");
     for (const item of updateItems) {
       expect(getComputedStyle(item).display).toBe("list-item");
     }
