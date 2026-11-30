@@ -132,8 +132,10 @@ describe("ProductUpdateList", () => {
   test("keeps the original order for releases and updates on the same publishedAt", () => {
     render(
       <ProductUpdateList
+        // バージョンの昇順で渡し、バージョン順の並べ替えではなく記載順を保つことを確かめる
         productUpdates={[
-          ...sampleUpdates,
+          sampleUpdates[1],
+          sampleUpdates[0],
           {
             id: "new-def",
             title: "Z 修正",
@@ -147,12 +149,12 @@ describe("ProductUpdateList", () => {
 
     const releases = screen.getAllByRole("article");
     expect(releases.map((release) => within(release).getByText(/^Version /).textContent)).toEqual([
-      "Version 2026.07.11-462",
       "Version 2026.07.11-458",
+      "Version 2026.07.11-462",
     ]);
     expect(releases.map((release) => updateHeadings(release))).toEqual([
-      ["X 機能を追加", "Z 修正"],
       ["Y 改善"],
+      ["X 機能を追加", "Z 修正"],
     ]);
   });
 });
