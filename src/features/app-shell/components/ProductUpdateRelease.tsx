@@ -1,4 +1,4 @@
-import { Stack, Typography } from "@mui/material";
+import { Box, Stack, Typography } from "@mui/material";
 import type { ProductUpdate } from "../../../../lib/domain/productUpdates";
 import { formatJapaneseDate } from "../../../utils/date";
 import { ProductUpdateItem } from "./ProductUpdateItem";
@@ -20,9 +20,20 @@ export function ProductUpdateRelease({ version, publishedAt, updates }: ProductU
           Version {version}
         </Typography>
       </Stack>
-      {updates.map((update) => (
-        <ProductUpdateItem key={update.id} update={update} />
-      ))}
+      <Box
+        component="ul"
+        sx={{
+          listStyleType: "disc",
+          m: 0,
+          pl: 2.5,
+          "& > li + li": { mt: 2 },
+          "& > li::marker": { color: "primary.main" },
+        }}
+      >
+        {updates.map((update) => (
+          <ProductUpdateItem key={update.id} update={update} />
+        ))}
+      </Box>
     </Stack>
   );
 }
