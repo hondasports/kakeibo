@@ -91,6 +91,57 @@ describe("ProductUpdateList", () => {
     expect(within(releases[0]).getByText("週別支出推移が対象")).toBeInTheDocument();
   });
 
+  test("lists each update of a release as a list item with its title, summary and items", () => {
+    render(
+      <ProductUpdateList
+        productUpdates={[
+          {
+            id: "pr-1",
+            title: "行の操作をまとめる",
+            summary: "編集とメニューにまとめました。",
+            version: "2026.11.29-98",
+            publishedAt: "2026-11-29",
+          },
+          {
+            id: "pr-2",
+            title: "ツールチップにカテゴリ別の支出額を表示",
+            summary: "カテゴリ別の支出額を表示します。",
+            version: "2026.11.29-98",
+            publishedAt: "2026-11-29",
+            items: ["週別支出推移が対象"],
+          },
+        ]}
+      />,
+    );
+
+    const [release] = screen.getAllByRole("article");
+    const [updateList] = within(release).getAllByRole("list");
+    const updateItems = within(updateList)
+      .getAllByRole("listitem")
+      .filter((item) => item.parentElement === updateList);
+    expect(updateItems).toHaveLength(2);
+    // flexにすると行頭の記号（::marker）が出なくなるため、list-itemのままであることを確かめる
+    for (const item of updateItems) {
+      expect(getComputedStyle(item).display).toBe("list-item");
+    }
+
+    expect(within(updateItems[0]).getByRole("heading", { level: 3 })).toHaveTextContent(
+      "行の操作をまとめる",
+    );
+    expect(within(updateItems[0]).getByText("編集とメニューにまとめました。")).toBeInTheDocument();
+    expect(within(updateItems[0]).queryByRole("list")).not.toBeInTheDocument();
+
+    expect(within(updateItems[1]).getByRole("heading", { level: 3 })).toHaveTextContent(
+      "ツールチップにカテゴリ別の支出額を表示",
+    );
+    expect(
+      within(updateItems[1]).getByText("カテゴリ別の支出額を表示します。"),
+    ).toBeInTheDocument();
+    expect(
+      within(within(updateItems[1]).getByRole("list")).getByText("週別支出推移が対象"),
+    ).toBeInTheDocument();
+  });
+
   test("renders releases in publishedAt descending order", () => {
     render(
       <ProductUpdateList
