@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import { ProductUpdateList } from "./ProductUpdateList";
 
@@ -19,6 +19,16 @@ const sampleUpdates = [
     publishedAt: "2026-07-11",
   },
 ];
+
+function releaseHeadings() {
+  return screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+}
+
+function updateHeadings(release: HTMLElement) {
+  return within(release)
+    .getAllByRole("heading", { level: 3 })
+    .map((h) => h.textContent);
+}
 
 describe("ProductUpdateList", () => {
   test("renders the empty state when there are no updates", () => {
@@ -46,7 +56,42 @@ describe("ProductUpdateList", () => {
     expect(screen.getByText("履歴を表示")).toBeInTheDocument();
   });
 
-  test("renders updates in publishedAt descending order", () => {
+  test("groups updates of the same version into one release", () => {
+    render(
+      <ProductUpdateList
+        productUpdates={[
+          {
+            id: "pr-1",
+            title: "行の操作をまとめる",
+            summary: "編集とメニューにまとめました。",
+            version: "2026.11.29-98",
+            publishedAt: "2026-11-29",
+          },
+          {
+            id: "pr-2",
+            title: "ツールチップにカテゴリ別の支出額を表示",
+            summary: "カテゴリ別の支出額を表示します。",
+            version: "2026.11.29-98",
+            publishedAt: "2026-11-29",
+            items: ["週別支出推移が対象"],
+          },
+        ]}
+      />,
+    );
+
+    const releases = screen.getAllByRole("article");
+    expect(releases).toHaveLength(1);
+    expect(screen.getAllByText("2026年11月29日")).toHaveLength(1);
+    expect(screen.getAllByText("Version 2026.11.29-98")).toHaveLength(1);
+    expect(updateHeadings(releases[0])).toEqual([
+      "行の操作をまとめる",
+      "ツールチップにカテゴリ別の支出額を表示",
+    ]);
+    expect(within(releases[0]).getByText("編集とメニューにまとめました。")).toBeInTheDocument();
+    expect(within(releases[0]).getByText("週別支出推移が対象")).toBeInTheDocument();
+  });
+
+  test("renders releases in publishedAt descending order", () => {
     render(
       <ProductUpdateList
         productUpdates={[
@@ -69,14 +114,45 @@ describe("ProductUpdateList", () => {
       />,
     );
 
-    const headings = screen.getAllByRole("heading").map((h) => h.textContent);
-    expect(headings).toEqual(["新しい更新", "X 機能を追加", "Y 改善", "古い更新"]);
+    expect(releaseHeadings()).toEqual([
+      "2026年8月1日",
+      "2026年7月11日",
+      "2026年7月11日",
+      "2026年6月1日",
+    ]);
+    const releases = screen.getAllByRole("article");
+    expect(releases.map((release) => updateHeadings(release))).toEqual([
+      ["新しい更新"],
+      ["X 機能を追加"],
+      ["Y 改善"],
+      ["古い更新"],
+    ]);
   });
 
-  test("keeps the original order for updates on the same publishedAt", () => {
-    render(<ProductUpdateList productUpdates={sampleUpdates} />);
+  test("keeps the original order for releases and updates on the same publishedAt", () => {
+    render(
+      <ProductUpdateList
+        productUpdates={[
+          ...sampleUpdates,
+          {
+            id: "new-def",
+            title: "Z 修正",
+            summary: "Z を直しました。",
+            version: "2026.07.11-462",
+            publishedAt: "2026-07-11",
+          },
+        ]}
+      />,
+    );
 
-    const headings = screen.getAllByRole("heading").map((h) => h.textContent);
-    expect(headings).toEqual(["X 機能を追加", "Y 改善"]);
+    const releases = screen.getAllByRole("article");
+    expect(releases.map((release) => within(release).getByText(/^Version /).textContent)).toEqual([
+      "Version 2026.07.11-462",
+      "Version 2026.07.11-458",
+    ]);
+    expect(releases.map((release) => updateHeadings(release))).toEqual([
+      ["X 機能を追加", "Z 修正"],
+      ["Y 改善"],
+    ]);
   });
 });

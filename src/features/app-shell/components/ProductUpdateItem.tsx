@@ -1,6 +1,5 @@
 import { Box, Stack, Typography } from "@mui/material";
 import type { ProductUpdate } from "../../../../lib/domain/productUpdates";
-import { formatJapaneseDate } from "../../../utils/date";
 
 type ProductUpdateItemProps = {
   update: ProductUpdate;
@@ -9,14 +8,8 @@ type ProductUpdateItemProps = {
 export function ProductUpdateItem({ update }: ProductUpdateItemProps) {
   return (
     <Stack spacing={1}>
-      <Typography color="text.secondary" variant="body2">
-        {formatJapaneseDate(update.publishedAt)}
-      </Typography>
-      <Typography component="h2" variant="h6">
+      <Typography component="h3" variant="h6">
         {update.title}
-      </Typography>
-      <Typography color="text.secondary" variant="caption">
-        Version {update.version}
       </Typography>
       <Typography variant="body1">{update.summary}</Typography>
       {update.items && update.items.length > 0 ? (
