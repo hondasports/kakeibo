@@ -1,10 +1,33 @@
 import { Box, Divider, Stack, Typography } from "@mui/material";
 import type { ProductUpdate } from "../../../../lib/domain/productUpdates";
-import { ProductUpdateItem } from "./ProductUpdateItem";
+import { ProductUpdateRelease } from "./ProductUpdateRelease";
 
 type ProductUpdateListProps = {
   productUpdates: ProductUpdate[];
 };
+
+type Release = {
+  version: string;
+  publishedAt: string;
+  updates: ProductUpdate[];
+};
+
+function groupByVersion(productUpdates: ProductUpdate[]): Release[] {
+  const releases = new Map<string, Release>();
+  for (const update of productUpdates) {
+    const release = releases.get(update.version);
+    if (release) {
+      release.updates.push(update);
+    } else {
+      releases.set(update.version, {
+        version: update.version,
+        publishedAt: update.publishedAt,
+        updates: [update],
+      });
+    }
+  }
+  return [...releases.values()];
+}
 
 export function ProductUpdateList({ productUpdates }: ProductUpdateListProps) {
   if (productUpdates.length === 0) {
@@ -19,14 +42,19 @@ export function ProductUpdateList({ productUpdates }: ProductUpdateListProps) {
   }
 
   // 掲載日(publishedAt)の降順はここで保証する（生成済みJSONの配列順には依存しない）
-  const sortedUpdates = [...productUpdates].sort((a, b) =>
+  const sortedReleases = groupByVersion(productUpdates).sort((a, b) =>
     b.publishedAt.localeCompare(a.publishedAt),
   );
 
   return (
     <Stack divider={<Divider />} spacing={3}>
-      {sortedUpdates.map((update) => (
-        <ProductUpdateItem key={update.id} update={update} />
+      {sortedReleases.map((release) => (
+        <ProductUpdateRelease
+          key={release.version}
+          publishedAt={release.publishedAt}
+          updates={release.updates}
+          version={release.version}
+        />
       ))}
     </Stack>
   );
