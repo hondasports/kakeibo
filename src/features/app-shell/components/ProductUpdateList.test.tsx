@@ -2,6 +2,9 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import { ProductUpdateList } from "./ProductUpdateList";
 
+// 入力は生成済みJSON（src/generated/product-updates.json）と同じ形の配列を手で書き、
+// 生成処理（scripts/generate-product-updates.ts）は通さない。ここで確かめるのは表示側の
+// まとめ方と並び順だけで、同じバージョンの掲載日が揃うことは生成側の検証が保証する。
 const sampleUpdates = [
   {
     id: "new-xyz",
