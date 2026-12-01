@@ -4,6 +4,7 @@ import type { Id } from "../../../convex/_generated/dataModel";
 import { requireGroupMembership } from "../../../convex/groups/membership";
 import { loadHistoryEntriesForSearch } from "../expenseSearch/loadSpendingEntries";
 import { buildCategoryInfoMap } from "../receipts/summaryLib/categoryAggregation";
+import { isValidIsoDateString } from "../../domain/common/date";
 import type { ExportEntryKind } from "../../domain/export/exportCsv";
 
 export type ExportEntryRow = {
@@ -24,8 +25,6 @@ export type ExportEntriesResult = {
   groupId: Id<"groups">;
 };
 
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
 export async function exportEntriesHandler(
   ctx: QueryCtx,
   args: {
@@ -35,8 +34,8 @@ export async function exportEntriesHandler(
     expectedGroupId?: Id<"groups">;
   },
 ): Promise<ExportEntriesResult> {
-  if (!DATE_PATTERN.test(args.startDate) || !DATE_PATTERN.test(args.endDate)) {
-    throw new ConvexError("期間はYYYY-MM-DD形式で指定してください");
+  if (!isValidIsoDateString(args.startDate) || !isValidIsoDateString(args.endDate)) {
+    throw new ConvexError("期間はYYYY-MM-DD形式で指定してください。実在する日付を入力してください");
   }
   if (args.startDate > args.endDate) {
     throw new ConvexError("開始日は終了日以前の日付を指定してください");

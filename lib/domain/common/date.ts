@@ -43,3 +43,12 @@ export function isValidCalendarDate(year: number, month: number, day: number): b
     date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
   );
 }
+
+/** YYYY-MM-DD 形式かつ実在する日付かを検証する */
+export function isValidIsoDateString(dateStr: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    return false;
+  }
+  const [year, month, day] = dateStr.split("-").map(Number);
+  return isValidCalendarDate(year, month, day);
+}

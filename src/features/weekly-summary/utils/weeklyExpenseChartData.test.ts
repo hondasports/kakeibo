@@ -1,9 +1,8 @@
+import { OTHER_SERIES_DATA_KEY, toSeriesDataKey } from "../../../utils/chartSeries";
 import { describe, expect, it } from "vitest";
 import {
   buildWeeklyExpenseChartData,
   formatWeeklyExpenseTooltipHeading,
-  OTHER_CATEGORY_ID,
-  toSeriesDataKey,
 } from "./weeklyExpenseChartData";
 
 const fourWeeks = [
@@ -161,9 +160,39 @@ describe("buildWeeklyExpenseChartData", () => {
     expect(dataset).toEqual([{ label: "今週", amount: 4_200 }]);
   });
 
+  it("表記が似たカテゴリIDでも金額を上書きしない", () => {
+    const result = buildWeeklyExpenseChartData({
+      currentWeekStartDate: "2026-06-15",
+      targetWeekStartDate: "2026-06-15",
+      weeks: [
+        {
+          weekStartDate: "2026-06-15",
+          totalAmountYen: 3_000,
+          byCategory: [
+            {
+              categoryId: "a-b",
+              categoryName: "食費",
+              categoryColor: "#111111",
+              totalAmountYen: 1_000,
+            },
+            {
+              categoryId: "a_b",
+              categoryName: "日用品",
+              categoryColor: "#222222",
+              totalAmountYen: 2_000,
+            },
+          ],
+        },
+      ],
+    });
+    expect(result.series[0].dataKey).not.toBe(result.series[1].dataKey);
+    expect(result.dataset[0][toSeriesDataKey("a-b")]).toBe(1_000);
+    expect(result.dataset[0][toSeriesDataKey("a_b")]).toBe(2_000);
+  });
+
   it("上位5カテゴリを超える分はその他にまとめる", () => {
     const categories = Array.from({ length: 7 }, (_, index) => ({
-      categoryId: `cat-${index}`,
+      categoryId: index === 0 ? "__other__" : `cat-${index}`,
       categoryName: `カテゴリ${index}`,
       categoryColor: "#111111",
       totalAmountYen: 1_000 * (7 - index),
@@ -183,10 +212,11 @@ describe("buildWeeklyExpenseChartData", () => {
 
     expect(result.series).toHaveLength(6);
     expect(result.series.at(-1)).toMatchObject({
-      dataKey: toSeriesDataKey(OTHER_CATEGORY_ID),
+      dataKey: OTHER_SERIES_DATA_KEY,
       label: "その他",
     });
-    expect(result.dataset[0][toSeriesDataKey(OTHER_CATEGORY_ID)]).toBe(3_000);
+    expect(result.dataset[0][toSeriesDataKey("__other__")]).toBe(7_000);
+    expect(result.dataset[0][OTHER_SERIES_DATA_KEY]).toBe(3_000);
   });
 });
 

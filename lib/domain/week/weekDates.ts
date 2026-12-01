@@ -3,7 +3,8 @@
  * UI / Convex の両方から利用できる純粋関数のみを含む。
  */
 
-import { addDays, isValidCalendarDate } from "../common/date";
+import { addDays } from "../common/date";
+export { isValidIsoDateString } from "../common/date";
 
 /** 既定の週開始曜日（月曜日）。曜日は JavaScript の Date と同じく 0=日〜6=土。 */
 export const DEFAULT_WEEK_START_DAY = 1;
@@ -63,13 +64,4 @@ export function calculateWeekEndDate(weekStartDate: string): string {
  */
 export function calculateRelativeWeekStartDate(weekStartDate: string, weeks: number): string {
   return addDays(weekStartDate, weeks * 7);
-}
-
-/** YYYY-MM-DD 形式かつ実在する日付かを検証する */
-export function isValidIsoDateString(dateStr: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-    return false;
-  }
-  const [year, month, day] = dateStr.split("-").map(Number);
-  return isValidCalendarDate(year, month, day);
 }

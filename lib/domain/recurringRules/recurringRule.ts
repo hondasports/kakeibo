@@ -2,6 +2,9 @@ import { addDays, getMonthEndDate } from "../common/date";
 import type { EntryKind } from "../common/entryKind";
 import { calculateWeekStartDate, isValidIsoDateString } from "../week/weekDates";
 import {
+  EXPENSE_ENTRY_AMOUNT_MAX,
+  EXPENSE_ENTRY_MEMO_MAX_LENGTH,
+  EXPENSE_ENTRY_TITLE_MAX_LENGTH,
   validateExpenseAmount,
   validateExpenseMemo,
   validateExpenseTitle,
@@ -48,19 +51,22 @@ export function validateRecurringRuleInput(input: RecurringRuleInput): Recurring
       message:
         titleResult.error === "empty"
           ? "項目名を入力してください"
-          : "項目名は100文字以内で入力してください",
+          : `項目名は${EXPENSE_ENTRY_TITLE_MAX_LENGTH}文字以内で入力してください`,
     };
   }
   const amountResult = validateExpenseAmount(input.amountYen);
   if (!amountResult.success) {
     return {
       success: false,
-      message: "金額は1円以上9,999,999円以下の整数で入力してください",
+      message: `金額は1円以上${EXPENSE_ENTRY_AMOUNT_MAX.toLocaleString("ja-JP")}円以下の整数で入力してください`,
     };
   }
   const memoResult = validateExpenseMemo(input.memo);
   if (!memoResult.success) {
-    return { success: false, message: "メモは500文字以内で入力してください" };
+    return {
+      success: false,
+      message: `メモは${EXPENSE_ENTRY_MEMO_MAX_LENGTH}文字以内で入力してください`,
+    };
   }
   if (input.kind === "expense" && !input.categoryId) {
     return { success: false, message: "支出の定期定義にはカテゴリが必要です" };
@@ -105,9 +111,7 @@ export function latestOccurrenceDate(
   today: string,
 ): string {
   if (input.frequency === "weekly") {
-    const todayDay = new Date(today + "T00:00:00Z").getUTCDay();
-    const diff = (todayDay - (input.dayOfWeek ?? 0) + 7) % 7;
-    return addDays(today, -diff);
+    return calculateWeekStartDate(today, input.dayOfWeek ?? 0);
   }
   const monthStart = today.slice(0, 8) + "01";
   const day = effectiveDayOfMonth(input.dayOfMonth ?? 1, monthStart);

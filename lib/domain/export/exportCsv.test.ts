@@ -90,3 +90,24 @@ describe("splitDateRangeIntoMonths", () => {
     ]);
   });
 });
+
+describe("暦日の範囲", () => {
+  it("対応年の下限から月をまたいでも4桁の年を保持する", () => {
+    expect(splitDateRangeIntoMonths("0100-01-31", "0100-02-02")).toEqual([
+      { startDate: "0100-01-31", endDate: "0100-01-31" },
+      { startDate: "0100-02-01", endDate: "0100-02-02" },
+    ]);
+    expect(splitDateRangeIntoMonths("9999-12-31", "9999-12-31")).toEqual([
+      { startDate: "9999-12-31", endDate: "9999-12-31" },
+    ]);
+  });
+
+  it.each([
+    ["0099-12-01", "0100-01-10"],
+    ["2026-02-30", "2026-03-02"],
+    ["2026-01-10", "2026-02-30"],
+    ["2026-03-02", "2026-03-01"],
+  ])("不正な期間 %s ～ %s は分割しない", (start, end) => {
+    expect(splitDateRangeIntoMonths(start, end)).toEqual([]);
+  });
+});
