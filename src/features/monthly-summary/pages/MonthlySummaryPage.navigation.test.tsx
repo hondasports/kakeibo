@@ -164,6 +164,7 @@ describe("MonthlySummaryPage（表示・遷移）", () => {
     expect(
       screen.getByRole("button", { name: "表示する月を選ぶ（現在: 2025年8月）" }),
     ).toBeVisible();
+    expect(screen.getByLabelText("2025年8月を選択")).toBeVisible();
   });
 
   it("カレンダーの日付選択で日別一覧へ遷移する", async () => {

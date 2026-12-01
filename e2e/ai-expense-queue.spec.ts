@@ -344,19 +344,22 @@ test.describe("Issue #337 レシート入力のモバイルレイアウト（/__
 
     const queue = page.getByRole("region", { name: "レシート入力" });
     const statusSummary = page.locator(".ai-expense-queue-status-summary");
-    await expectLocatorInsideViewport(queue);
-    await expectLocatorInsideViewport(statusSummary);
     const cameraButton = queue.getByRole("button", { name: "カメラで撮影" });
     const imageButton = queue.getByRole("button", { name: "画像を読み取る" });
     const failedChip = queue.getByText("読み取り失敗 1件");
     const registered = queue.getByRole("region", { name: "登録済み" });
-    await expect(cameraButton).toBeVisible();
-    await expect(registered).toBeVisible();
+    for (const element of [
+      queue,
+      statusSummary,
+      cameraButton,
+      imageButton,
+      failedChip,
+      registered,
+    ]) {
+      await expect(element).toBeVisible();
+      await expectLocatorInsideViewport(element);
+    }
     await expectNoHorizontalOverflow(page);
-    await expectLocatorInsideViewport(cameraButton);
-    await expectLocatorInsideViewport(imageButton);
-    await expectLocatorInsideViewport(failedChip);
-    await expectLocatorInsideViewport(registered);
   });
 });
 

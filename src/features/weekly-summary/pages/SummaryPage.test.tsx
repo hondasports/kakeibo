@@ -19,7 +19,11 @@ vi.mock("convex/react", () => ({
 }));
 
 vi.mock("../../../../convex/_generated/api", () => ({
-  api: apiMockWith({ "users.queries.getUserProfile": "get-user-profile" }),
+  api: apiMockWith({
+    "users.queries.getUserProfile": "get-user-profile",
+    "receipts.summaries.getWeekSummaryWithCategories": "get-week-summary",
+    "receipts.summaries.getFourWeeksSummary": "get-four-weeks-summary",
+  }),
 }));
 
 vi.mock("react-router-dom", async (importOriginal) => {
@@ -134,6 +138,13 @@ describe("SummaryPage", () => {
 
     renderSummaryPage();
 
+    expect(useQueryMock).toHaveBeenCalledWith("get-week-summary", { weekStartDate: "2026-06-15" });
+    expect(useQueryExperimentalMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        query: "get-four-weeks-summary",
+        args: { weekStartDate: "2026-06-15" },
+      }),
+    );
     expect(screen.getByLabelText("前週差")).toHaveTextContent("−720円");
     const categories = screen.getByTestId("weekly-category-breakdown");
     const receipts = screen.getByLabelText("週次サマリーの支出一覧");
