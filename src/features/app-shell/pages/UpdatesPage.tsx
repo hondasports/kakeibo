@@ -1,17 +1,11 @@
+import type { ProductUpdate } from "../../../../lib/domain/productUpdates";
 import { Box, Stack, Typography } from "@mui/material";
 import { designTokens } from "../../../designTokens";
 import generatedUpdates from "../../../generated/product-updates.json?raw";
 import { ProductUpdateList } from "../components/ProductUpdateList";
 import { SiteCreditsFooter } from "../components/SiteCreditsFooter";
 
-const productUpdates = JSON.parse(generatedUpdates) as {
-  id: string;
-  title: string;
-  summary: string;
-  version: string;
-  publishedAt: string;
-  items?: string[];
-}[];
+const productUpdates = JSON.parse(generatedUpdates) as ProductUpdate[];
 
 export function UpdatesPage() {
   const appVersion = import.meta.env.VITE_APP_VERSION ?? "local";

@@ -2,7 +2,8 @@ import type { YearlySummary } from "../../../../lib/domain/receipt/yearlySummary
 import { formatYen } from "../../../../lib/domain/common/currency";
 import { designTokens } from "../../../designTokens";
 
-export const OTHER_SERIES_DATA_KEY = "__yearly_other__";
+import { OTHER_SERIES_DATA_KEY, toSeriesDataKey } from "../../../utils/chartSeries";
+
 export const MAX_STACKED_CATEGORIES = 5;
 const OTHER_CATEGORY_COLOR = designTokens.color.brand.mist;
 
@@ -34,10 +35,6 @@ type YearlyCategoryLineSeries = {
   label: string;
   stack: "category";
 };
-
-export function toSeriesDataKey(categoryId: string): string {
-  return `c:${encodeURIComponent(categoryId)}`;
-}
 
 function buildStackedSeries(summary: YearlySummary): YearlyChartSeries[] {
   const ranked = [...summary.byCategory].sort((a, b) => b.totalAmountYen - a.totalAmountYen);

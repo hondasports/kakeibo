@@ -1,5 +1,7 @@
 // /export のCSV生成。円整数・日付はYYYY-MM-DDのまま出力し、
 // 金額・件数がサマリー・履歴検索と照合できるようにする。
+import { getMonthEndDate, isValidIsoDateString } from "../common/date";
+import { addMonths, getMonthStartDate } from "../common/month";
 import { ENTRY_KIND_LABELS, type EntryKind } from "../common/entryKind";
 
 export type ExportEntryKind = EntryKind;
@@ -42,19 +44,17 @@ export function splitDateRangeIntoMonths(
   startDate: string,
   endDate: string,
 ): Array<{ startDate: string; endDate: string }> {
+  if (!isValidIsoDateString(startDate) || !isValidIsoDateString(endDate) || startDate > endDate) {
+    return [];
+  }
   const ranges: Array<{ startDate: string; endDate: string }> = [];
-  let cursor = new Date(`${startDate}T00:00:00Z`);
-  const last = new Date(`${endDate}T00:00:00Z`);
-  while (cursor <= last) {
-    const year = cursor.getUTCFullYear();
-    const month = cursor.getUTCMonth();
-    const monthStart = `${year}-${String(month + 1).padStart(2, "0")}-01`;
-    const monthEnd = new Date(Date.UTC(year, month + 1, 0)).toISOString().slice(0, 10);
+  const lastMonth = endDate.slice(0, 7);
+  for (let month = startDate.slice(0, 7); ; month = addMonths(month, 1)) {
+    const monthStart = getMonthStartDate(month);
     ranges.push({
       startDate: monthStart < startDate ? startDate : monthStart,
-      endDate: monthEnd > endDate ? endDate : monthEnd,
+      endDate: month === lastMonth ? endDate : getMonthEndDate(monthStart),
     });
-    cursor = new Date(Date.UTC(year, month + 1, 1));
+    if (month === lastMonth) return ranges;
   }
-  return ranges;
 }

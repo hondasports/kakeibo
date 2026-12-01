@@ -21,17 +21,14 @@ import {
   type ExportEntryKind,
 } from "../../../../lib/domain/export/exportCsv";
 
+import { getMonthEndDate } from "../../../../lib/domain/common/date";
+import { getCurrentMonth, getMonthStartDate } from "../../../../lib/domain/common/month";
+
 type EntryTypeFilter = "all" | ExportEntryKind;
 
 function currentMonthRange(): { start: string; end: string } {
-  const now = new Date();
-  const start = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
-  const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-  // toISOString はUTC変換で日付が1日ずれるため、ローカル日付のまま組み立てる。
-  const endText = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, "0")}-${String(
-    end.getDate(),
-  ).padStart(2, "0")}`;
-  return { start, end: endText };
+  const start = getMonthStartDate(getCurrentMonth());
+  return { start, end: getMonthEndDate(start) };
 }
 
 function downloadCsv(fileName: string, csv: string) {
@@ -65,6 +62,7 @@ export function ExportPage() {
     try {
       const rows: ExportCsvRow[] = [];
       const chunks = splitDateRangeIntoMonths(startDate, endDate);
+      if (chunks.length === 0) throw new Error("開始日と終了日は実在する日付を指定してください");
       // 1回目の結果の groupId を2回目以降に渡し、書き出し中の
       // グループ切替で別グループの行が混ざらないようにする。
       let expectedGroupId: Id<"groups"> | undefined;

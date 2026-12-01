@@ -1,3 +1,4 @@
+import { getMonthEndDate, isValidIsoDateString } from "../../../../lib/domain/common/date";
 import { designTokens } from "../../../designTokens";
 import { normalizeMonth } from "../lib/monthNavigation";
 import { WEEKDAY_LABELS as CALENDAR_WEEKDAY_LABELS } from "../../../utils/date";
@@ -38,8 +39,7 @@ type DailyAmount = {
 };
 
 function getDaysInMonth(month: string): number {
-  const [year, monthNumber] = month.split("-").map(Number);
-  return new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+  return Number(getMonthEndDate(`${month}-01`).slice(8));
 }
 
 function getFirstWeekday(month: string): number {
@@ -67,17 +67,9 @@ function aggregateByDate(entries: CalendarEntry[], month: string): Map<string, D
 
 export function isDateInMonth(date: string, month: string): boolean {
   const normalizedMonth = normalizeMonth(month);
-  if (normalizedMonth === null || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    return false;
-  }
-
-  const parsedDate = new Date(`${date}T00:00:00Z`);
-  if (Number.isNaN(parsedDate.getTime())) {
-    return false;
-  }
-
-  const normalizedDate = parsedDate.toISOString().slice(0, 10);
-  return normalizedDate === date && date.startsWith(`${normalizedMonth}-`);
+  return (
+    normalizedMonth !== null && date.startsWith(`${normalizedMonth}-`) && isValidIsoDateString(date)
+  );
 }
 
 // today は JST の「YYYY-MM-DD」（getTodayDateStringInJapan の結果）。今日当日は今日以前として扱う。
