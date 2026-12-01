@@ -1,15 +1,15 @@
 import { calculateWeekEndDate } from "../../../../lib/domain/week/weekDates";
 import { formatYen } from "../../../../lib/domain/common/currency";
-import { OTHER_SERIES_DATA_KEY, toSeriesDataKey } from "../../../utils/chartSeries";
+import {
+  buildCategorySeries,
+  buildCategoryValues,
+  type CategorySeries,
+  type ChartCategory,
+} from "../../../utils/chartSeries";
 import { formatDateForDisplay } from "../../../utils/date";
-import { designTokens } from "../../../designTokens";
 
-export type WeeklyCategoryBreakdown = {
-  categoryId: string;
-  categoryName: string;
-  categoryColor: string;
-  totalAmountYen: number;
-};
+export { MAX_STACKED_CATEGORIES } from "../../../utils/chartSeries";
+export type WeeklyCategoryBreakdown = ChartCategory;
 
 type WeeklyExpenseChartItem = {
   weekStartDate: string;
@@ -22,15 +22,9 @@ type WeeklyExpenseChartItem = {
   byCategory: WeeklyCategoryBreakdown[];
 };
 
-type WeeklyExpenseChartSeries = {
-  dataKey: string;
-  label: string;
-  color: string;
-};
-
 export type WeeklyExpenseChartData = {
   items: WeeklyExpenseChartItem[];
-  series: WeeklyExpenseChartSeries[];
+  series: CategorySeries[];
   dataset: Array<Record<string, string | number>>;
 };
 
@@ -40,84 +34,51 @@ type WeeklyExpenseSource = {
   byCategory?: WeeklyCategoryBreakdown[];
 };
 
-export const MAX_STACKED_CATEGORIES = 5;
-const OTHER_CATEGORY_COLOR = designTokens.color.brand.mist;
-
-function buildStackedSeries(displayWeeks: WeeklyExpenseSource[]): WeeklyExpenseChartSeries[] {
-  const categoryTotals = new Map<
-    string,
-    { categoryName: string; categoryColor: string; totalAmountYen: number }
-  >();
-
-  for (const week of displayWeeks) {
+function totalCategoriesAcrossWeeks(weeks: WeeklyExpenseSource[]): ChartCategory[] {
+  const totals = new Map<string, ChartCategory>();
+  for (const week of weeks) {
     for (const category of week.byCategory ?? []) {
-      const current = categoryTotals.get(category.categoryId);
-      if (current === undefined) {
-        categoryTotals.set(category.categoryId, {
-          categoryName: category.categoryName,
-          categoryColor: category.categoryColor,
-          totalAmountYen: category.totalAmountYen,
-        });
-      } else {
+      const current = totals.get(category.categoryId);
+      if (current) {
         current.totalAmountYen += category.totalAmountYen;
+      } else {
+        totals.set(category.categoryId, { ...category });
       }
     }
   }
-
-  const rankedCategories = Array.from(categoryTotals.entries()).sort(
-    (a, b) => b[1].totalAmountYen - a[1].totalAmountYen,
-  );
-
-  const topCategories = rankedCategories.slice(0, MAX_STACKED_CATEGORIES);
-  const series = topCategories.map(([categoryId, category]) => ({
-    dataKey: toSeriesDataKey(categoryId),
-    label: category.categoryName,
-    color: category.categoryColor,
-  }));
-
-  if (rankedCategories.length > MAX_STACKED_CATEGORIES) {
-    series.push({
-      dataKey: OTHER_SERIES_DATA_KEY,
-      label: "その他",
-      color: OTHER_CATEGORY_COLOR,
-    });
-  }
-
-  return series;
+  return Array.from(totals.values());
 }
 
-function buildStackedDataset({
-  items,
-  displayWeeks,
-  series,
-}: {
-  items: WeeklyExpenseChartItem[];
-  displayWeeks: WeeklyExpenseSource[];
-  series: WeeklyExpenseChartSeries[];
-}): Array<Record<string, string | number>> {
-  const topCategoryIds = new Set(
-    series.map((entry) => entry.dataKey).filter((dataKey) => dataKey !== OTHER_SERIES_DATA_KEY),
-  );
-  const includesOther = series.some((entry) => entry.dataKey === OTHER_SERIES_DATA_KEY);
+function getWeekLabel(weekStartDate: string, distance: number, isCurrentWeek: boolean) {
+  if (!isCurrentWeek) return `${formatDateForDisplay(weekStartDate)}週`;
+  if (distance === 0) return "今週";
+  return distance === 1 ? "先週" : `${distance}週前`;
+}
 
-  return items.map((item) => {
-    const weekSource = displayWeeks.find((week) => week.weekStartDate === item.weekStartDate);
-    const row: Record<string, string | number> = { label: item.label };
+function compareWeekSpending(weeks: WeeklyExpenseSource[], index: number) {
+  const amount = weeks[index].totalAmountYen;
+  const previousWeek = weeks[index - 1];
+  const previousTwo = weeks.slice(Math.max(0, index - 2), index);
+  const average =
+    previousTwo.length > 0
+      ? previousTwo.reduce((sum, week) => sum + week.totalAmountYen, 0) / previousTwo.length
+      : 0;
+  return {
+    previousDiff: previousWeek ? amount - previousWeek.totalAmountYen : null,
+    averageDiff: average !== 0 ? Math.round(amount - average) : null,
+    averageRate: average !== 0 ? Math.round(((amount - average) / average) * 100) : null,
+  };
+}
 
-    for (const seriesEntry of series) {
-      row[seriesEntry.dataKey] = 0;
-    }
-
-    for (const category of weekSource?.byCategory ?? []) {
-      const dataKey = toSeriesDataKey(category.categoryId);
-      if (topCategoryIds.has(dataKey)) {
-        row[dataKey] = category.totalAmountYen;
-      } else if (includesOther) {
-        row[OTHER_SERIES_DATA_KEY] = Number(row[OTHER_SERIES_DATA_KEY]) + category.totalAmountYen;
-      }
-    }
-
-    return row;
+function buildWeeklyDataset(
+  items: WeeklyExpenseChartItem[],
+  weeks: WeeklyExpenseSource[],
+  series: CategorySeries[],
+) {
+  if (series.length === 0) return items.map(({ label, amount }) => ({ label, amount }));
+  return items.map(({ label, weekStartDate }) => {
+    const source = weeks.find((week) => week.weekStartDate === weekStartDate);
+    return { label, ...buildCategoryValues(series, source?.byCategory ?? []) };
   });
 }
 
@@ -135,48 +96,17 @@ export function buildWeeklyExpenseChartData({
   const displayWeeks = sortedWeeks.slice(displayStartIndex);
   const isCurrentWeek = targetWeekStartDate === currentWeekStartDate;
 
-  const items = displayWeeks.map((week, displayIndex, displayedWeeks) => {
-    const sourceIndex = displayStartIndex + displayIndex;
-    const previousWeek = sortedWeeks[sourceIndex - 1];
-    const averageSources = sortedWeeks.slice(Math.max(0, sourceIndex - 2), sourceIndex);
-    const average =
-      averageSources.length > 0
-        ? averageSources.reduce((sum, item) => sum + item.totalAmountYen, 0) / averageSources.length
-        : null;
-    const distanceFromTarget = displayedWeeks.length - 1 - displayIndex;
+  const items = displayWeeks.map((week, index) => ({
+    weekStartDate: week.weekStartDate,
+    weekEndDate: calculateWeekEndDate(week.weekStartDate),
+    label: getWeekLabel(week.weekStartDate, displayWeeks.length - 1 - index, isCurrentWeek),
+    amount: week.totalAmountYen,
+    ...compareWeekSpending(sortedWeeks, displayStartIndex + index),
+    byCategory: week.byCategory ?? [],
+  }));
 
-    let label = `${formatDateForDisplay(week.weekStartDate)}週`;
-    if (isCurrentWeek) {
-      label =
-        distanceFromTarget === 0
-          ? "今週"
-          : distanceFromTarget === 1
-            ? "先週"
-            : `${distanceFromTarget}週前`;
-    }
-
-    return {
-      weekStartDate: week.weekStartDate,
-      weekEndDate: calculateWeekEndDate(week.weekStartDate),
-      label,
-      amount: week.totalAmountYen,
-      previousDiff: previousWeek ? week.totalAmountYen - previousWeek.totalAmountYen : null,
-      averageDiff:
-        average !== null && average !== 0 ? Math.round(week.totalAmountYen - average) : null,
-      averageRate:
-        average !== null && average !== 0
-          ? Math.round(((week.totalAmountYen - average) / average) * 100)
-          : null,
-      byCategory: week.byCategory ?? [],
-    };
-  });
-
-  const series = buildStackedSeries(displayWeeks);
-  const dataset =
-    series.length > 0
-      ? buildStackedDataset({ items, displayWeeks, series })
-      : items.map((item) => ({ label: item.label, amount: item.amount }));
-
+  const series = buildCategorySeries(totalCategoriesAcrossWeeks(displayWeeks));
+  const dataset = buildWeeklyDataset(items, displayWeeks, series);
   return { items, series, dataset };
 }
 

@@ -93,6 +93,41 @@ export function getExpenseIntensity(
     | 4;
 }
 
+function buildCalendarDays(
+  month: string,
+  expenses: CalendarEntry[],
+  incomes: CalendarEntry[],
+): MonthlyCalendarDay[] {
+  const expenseTotals = aggregateByDate(expenses, month);
+  const incomeTotals = aggregateByDate(incomes, month);
+  return Array.from({ length: getDaysInMonth(month) }, (_, index) => {
+    const dayOfMonth = index + 1;
+    const date = `${month}-${String(dayOfMonth).padStart(2, "0")}`;
+    const expense = expenseTotals.get(date) ?? { amountYen: 0, count: 0 };
+    const income = incomeTotals.get(date) ?? { amountYen: 0, count: 0 };
+
+    return {
+      date,
+      dayOfMonth,
+      expenseAmountYen: expense.amountYen,
+      expenseCount: expense.count,
+      incomeAmountYen: income.amountYen,
+      incomeCount: income.count,
+    };
+  });
+}
+
+function alignDaysToWeeks(month: string, days: MonthlyCalendarDay[]) {
+  const leadingEmptyCells = Array.from({ length: getFirstWeekday(month) }, () => null);
+  const cells: Array<MonthlyCalendarDay | null> = [...leadingEmptyCells, ...days];
+
+  while (cells.length % CALENDAR_WEEKDAY_LABELS.length !== 0) {
+    cells.push(null);
+  }
+
+  return cells;
+}
+
 export function buildMonthlySpendingCalendarData({
   month,
   expenses,
@@ -107,30 +142,8 @@ export function buildMonthlySpendingCalendarData({
     return { cells: [], days: [], maxExpenseAmountYen: 0 };
   }
 
-  const expenseTotals = aggregateByDate(expenses, normalizedMonth);
-  const incomeTotals = aggregateByDate(incomes, normalizedMonth);
-  const days = Array.from({ length: getDaysInMonth(normalizedMonth) }, (_, index) => {
-    const dayOfMonth = index + 1;
-    const date = `${normalizedMonth}-${String(dayOfMonth).padStart(2, "0")}`;
-    const expense = expenseTotals.get(date) ?? { amountYen: 0, count: 0 };
-    const income = incomeTotals.get(date) ?? { amountYen: 0, count: 0 };
-
-    return {
-      date,
-      dayOfMonth,
-      expenseAmountYen: expense.amountYen,
-      expenseCount: expense.count,
-      incomeAmountYen: income.amountYen,
-      incomeCount: income.count,
-    };
-  });
+  const days = buildCalendarDays(normalizedMonth, expenses, incomes);
+  const cells = alignDaysToWeeks(normalizedMonth, days);
   const maxExpenseAmountYen = Math.max(...days.map((day) => day.expenseAmountYen), 0);
-  const leadingEmptyCells = Array.from({ length: getFirstWeekday(normalizedMonth) }, () => null);
-  const cells: Array<MonthlyCalendarDay | null> = [...leadingEmptyCells, ...days];
-
-  while (cells.length % CALENDAR_WEEKDAY_LABELS.length !== 0) {
-    cells.push(null);
-  }
-
   return { cells, days, maxExpenseAmountYen };
 }
