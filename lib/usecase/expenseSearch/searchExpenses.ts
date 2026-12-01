@@ -11,6 +11,7 @@ import {
   paginateHistoryGroups,
   parseExpenseSearchFilters,
   UNCATEGORIZED_CATEGORY_ID,
+  type ExpenseSearchFilters,
   type HistoryEntryType,
   type HistorySortOrder,
   type SearchableHistoryGroup,
@@ -22,6 +23,7 @@ import {
   mapHistoryGroupToItems,
   type ExpenseSearchResult,
 } from "../../domain/expenseSearch/searchResult";
+import type { CategoryInfoMap } from "../../domain/receipt/summaryEntries";
 import type { IncomeListEntry, SpendingEntry } from "../../domain/receipt/spendingEntry";
 
 export type SearchHistorySource = {
@@ -39,10 +41,7 @@ export type ExpenseSearchStore = {
     order?: "asc" | "desc",
     maxRecords?: number,
   ) => Promise<SearchHistorySource>;
-  buildCategoryInfoMap: (
-    groupId: string,
-    categoryIds: string[],
-  ) => Promise<Map<string, { name: string; color: string }>>;
+  buildCategoryInfoMap: (groupId: string, categoryIds: string[]) => Promise<CategoryInfoMap>;
 };
 
 type SearchExpensesInput = {
@@ -57,127 +56,113 @@ type SearchExpensesInput = {
   paginationOpts: { numItems: number; cursor: string | null };
 };
 
+async function loadMatchingHistory(
+  store: ExpenseSearchStore,
+  groupId: string,
+  filters: ExpenseSearchFilters,
+  order: "asc" | "desc",
+) {
+  const { entries, incomes, truncated } = await store.loadHistoryEntries(
+    groupId,
+    filters.startDate,
+    filters.endDate,
+    order,
+  );
+  return { groups: filterHistoryGroups(groupHistoryEntries(entries, incomes), filters), truncated };
+}
+
+async function loadCurrentHistory(
+  store: ExpenseSearchStore,
+  groupId: string,
+  filters: ExpenseSearchFilters,
+) {
+  const order = filters.sortOrder === "dateAsc" ? "asc" : "desc";
+  const listing = await loadMatchingHistory(store, groupId, filters, order);
+  // 古い順の一覧が打ち切られた場合も、集計は他の並び順と同じく新しい側を対象にする。
+  const aggregateGroups =
+    order === "asc" && listing.truncated
+      ? (await loadMatchingHistory(store, groupId, filters, "desc")).groups
+      : listing.groups;
+  return { ...listing, aggregateGroups };
+}
+
+async function loadPreviousHistory(
+  store: ExpenseSearchStore,
+  groupId: string,
+  filters: ExpenseSearchFilters,
+  cursor: string | null,
+) {
+  // 追加ページでは初回の比較結果を画面が保持するため、前期間を読み直さない。
+  if (cursor !== null || filters.startDate === undefined || filters.endDate === undefined) {
+    return null;
+  }
+  const period = calculatePreviousHistoryPeriod(filters.startDate, filters.endDate);
+  if (period === null) return null;
+  const previous = await loadMatchingHistory(store, groupId, { ...filters, ...period }, "desc");
+  return {
+    ...previous,
+    period,
+    currentStartDate: filters.startDate,
+    currentEndDate: filters.endDate,
+  };
+}
+
+function buildSearchPage(
+  groups: SearchableHistoryGroup[],
+  paginationOpts: SearchExpensesInput["paginationOpts"],
+  categoryInfoMap: CategoryInfoMap,
+  sortOrder: HistorySortOrder = DEFAULT_HISTORY_SORT_ORDER,
+) {
+  const paged = paginateHistoryGroups(groups, paginationOpts, sortOrder);
+  const page = paged.page.flatMap((group) => mapHistoryGroupToItems(group, categoryInfoMap));
+  return { page, continueCursor: paged.continueCursor, isDone: paged.isDone };
+}
+
 export async function searchExpenses(
   store: ExpenseSearchStore,
   groupId: string,
   args: SearchExpensesInput,
 ): Promise<ExpenseSearchResult> {
-  const parsed = parseExpenseSearchFilters({
-    entryType: args.entryType,
-    sortOrder: args.sortOrder,
-    shopQuery: args.shopQuery,
-    categoryId: args.categoryId,
-    minAmountYen: args.minAmountYen,
-    maxAmountYen: args.maxAmountYen,
-    startDate: args.startDate,
-    endDate: args.endDate,
-  });
+  const parsed = parseExpenseSearchFilters(args);
   if (!parsed.ok) {
     throw new ExpenseSearchDomainError(parsed.error);
   }
 
-  if (
-    parsed.filters.categoryId !== undefined &&
-    parsed.filters.categoryId !== UNCATEGORIZED_CATEGORY_ID
-  ) {
-    const categoryGroupId = await store.getCategoryGroupId(parsed.filters.categoryId);
+  const { filters } = parsed;
+  if (filters.categoryId !== undefined && filters.categoryId !== UNCATEGORIZED_CATEGORY_ID) {
+    const categoryGroupId = await store.getCategoryGroupId(filters.categoryId);
     if (categoryGroupId !== groupId) {
       return emptySearchResult();
     }
   }
 
-  // dateAsc は古い側から取る（打ち切られても表示順の先頭側が残る）。
-  // dateDesc/amountDesc は新しい側から取る（amountDesc は範囲内での金額順になる旨UIで案内する）。
-  const source = await store.loadHistoryEntries(
-    groupId,
-    parsed.filters.startDate,
-    parsed.filters.endDate,
-    parsed.filters.sortOrder === "dateAsc" ? "asc" : "desc",
-  );
-  const groups = filterHistoryGroups(
-    groupHistoryEntries(source.entries, source.incomes),
-    parsed.filters,
-  );
-
-  // 集計は並び順に依存しない。dateDesc・amountDesc では一覧用に読んだ
-  // groups をそのまま集計に使う（打ち切り時も一覧と同じ範囲＝preview と同じ）。
-  // dateAsc で一覧が打ち切られたときだけ、集計は dateDesc と同じ範囲になるよう
-  // 新しい側から一覧と同じ上限（store既定の SEARCH_MAX_RECORDS）で読み直す。
-  let aggregateGroups = groups;
-  if (source.truncated && parsed.filters.sortOrder === "dateAsc") {
-    const aggregateSource = await store.loadHistoryEntries(
-      groupId,
-      parsed.filters.startDate,
-      parsed.filters.endDate,
-      "desc",
-    );
-    aggregateGroups = filterHistoryGroups(
-      groupHistoryEntries(aggregateSource.entries, aggregateSource.incomes),
-      parsed.filters,
-    );
-  }
-
-  // 前期間比較は初回ページでだけ計算する。ページ追加時は現在期間の集計を
-  // 更新しつつ、初回レスポンスの比較をUI側で保持することで、同じ比較を
-  // 毎ページ読み直すコストと上限超過リスクを避ける。
-  const previousPeriod =
-    args.paginationOpts.cursor === null
-      ? calculatePreviousHistoryPeriod(parsed.filters.startDate, parsed.filters.endDate)
-      : null;
-  let previousGroups: SearchableHistoryGroup[] = [];
-  let previousTruncated = false;
-  if (previousPeriod !== null) {
-    // 前期間比較は preview と同じ上限（store既定の SEARCH_MAX_RECORDS）で
-    // 新しい側を読む。
-    const previousSource = await store.loadHistoryEntries(
-      groupId,
-      previousPeriod.startDate,
-      previousPeriod.endDate,
-      "desc",
-    );
-    previousTruncated = previousSource.truncated;
-    previousGroups = filterHistoryGroups(
-      groupHistoryEntries(previousSource.entries, previousSource.incomes),
-      {
-        ...parsed.filters,
-        startDate: previousPeriod.startDate,
-        endDate: previousPeriod.endDate,
-      },
-    );
-  }
-
+  const { groups, aggregateGroups, truncated } = await loadCurrentHistory(store, groupId, filters);
+  const previous = await loadPreviousHistory(store, groupId, filters, args.paginationOpts.cursor);
   const categoryIds = Array.from(
     new Set([
       ...collectCategoryIds(groups),
       ...collectCategoryIds(aggregateGroups),
-      ...collectCategoryIds(previousGroups),
+      ...collectCategoryIds(previous?.groups ?? []),
     ]),
   );
   const categoryInfoMap = await store.buildCategoryInfoMap(groupId, categoryIds);
   const aggregate = summarizeHistoryGroups(aggregateGroups, categoryInfoMap);
-  const paged = paginateHistoryGroups(
-    groups,
-    args.paginationOpts,
-    parsed.filters.sortOrder ?? DEFAULT_HISTORY_SORT_ORDER,
-  );
-  const page = paged.page.flatMap((group) => mapHistoryGroupToItems(group, categoryInfoMap));
+  const page = buildSearchPage(groups, args.paginationOpts, categoryInfoMap, filters.sortOrder);
   const comparison =
-    previousPeriod === null
+    previous === null
       ? null
       : buildHistoryComparison({
           current: aggregate,
-          currentStartDate: parsed.filters.startDate!,
-          currentEndDate: parsed.filters.endDate!,
-          previous: summarizeHistoryGroups(previousGroups, categoryInfoMap),
-          previousPeriod,
+          currentStartDate: previous.currentStartDate,
+          currentEndDate: previous.currentEndDate,
+          previous: summarizeHistoryGroups(previous.groups, categoryInfoMap),
+          previousPeriod: previous.period,
         });
 
   return {
-    page,
-    continueCursor: paged.continueCursor,
-    isDone: paged.isDone,
-    truncated: source.truncated,
-    comparisonTruncated: previousTruncated,
+    ...page,
+    truncated,
+    comparisonTruncated: previous?.truncated ?? false,
     matchedGroupCount: aggregateGroups.length,
     totalCount: aggregate.count,
     expenseCount: aggregate.expenseCount,
@@ -186,7 +171,7 @@ export async function searchExpenses(
     totalIncomeYen: aggregate.totalIncomeYen,
     netAmountYen: aggregate.netAmountYen,
     byCategory: aggregate.byCategory,
-    trend: buildHistoryTrend(aggregateGroups, parsed.filters),
+    trend: buildHistoryTrend(aggregateGroups, filters),
     comparison,
   };
 }

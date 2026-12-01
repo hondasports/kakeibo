@@ -1,9 +1,13 @@
-import { addDays, getMonthEndDate } from "../common/date";
-import { calculateWeekStartDate } from "../week/weekDates";
+import { addDays } from "../common/date";
 import type { CategorySummary } from "../receipt/summary";
-import type { ExpenseSearchFilters, SearchableHistoryGroup } from "./filter";
-import { ExpenseSearchDomainError } from "./searchResult";
-import { getHistoryTrendRangeError } from "./trendRange";
+import type { SearchableHistoryGroup } from "./filter";
+import { inclusiveDayCount, type HistoryDateRange } from "./trendRange";
+
+export {
+  buildHistoryTrend,
+  HISTORY_TREND_GRANULARITIES,
+  type HistoryTrendPoint,
+} from "./historyTrend";
 
 type HistoryCategoryInfo = {
   name: string;
@@ -20,25 +24,6 @@ export type HistoryAggregate = {
   totalIncomeYen: number;
   netAmountYen: number;
   byCategory: CategorySummary[];
-};
-
-export const HISTORY_TREND_GRANULARITIES = ["day", "week", "month"] as const;
-
-type HistoryTrendGranularity = (typeof HISTORY_TREND_GRANULARITIES)[number];
-
-export type HistoryTrendPoint = {
-  key: string;
-  startDate: string;
-  endDate: string;
-  granularity: HistoryTrendGranularity;
-  totalExpenseYen: number;
-  totalIncomeYen: number;
-  netAmountYen: number;
-};
-
-type PreviousHistoryPeriod = {
-  startDate: string;
-  endDate: string;
 };
 
 type HistoryCategoryChange = {
@@ -100,14 +85,32 @@ function categoryInfo(
   return categoryInfoMap.get(categoryId) ?? { name: "不明", color: "#AAB7C4" };
 }
 
+function addCategoryExpense(
+  totals: Map<string, CategorySummary>,
+  item: { categoryId: string; amountYen: number },
+  categoryInfoMap: Map<string, HistoryCategoryInfo>,
+) {
+  const current = totals.get(item.categoryId);
+  if (current) {
+    current.totalAmountYen += item.amountYen;
+    current.count += 1;
+    return;
+  }
+  const info = categoryInfo(item.categoryId, categoryInfoMap);
+  totals.set(item.categoryId, {
+    categoryId: item.categoryId,
+    categoryName: info.name,
+    categoryColor: info.color,
+    totalAmountYen: item.amountYen,
+    count: 1,
+  });
+}
+
 export function summarizeHistoryGroups(
   groups: SearchableHistoryGroup[],
   categoryInfoMap: Map<string, HistoryCategoryInfo>,
 ): HistoryAggregate {
-  const categoryMap = new Map<
-    string,
-    { categoryName: string; categoryColor: string; totalAmountYen: number; count: number }
-  >();
+  const categoryMap = new Map<string, CategorySummary>();
   let totalExpenseYen = 0;
   let totalIncomeYen = 0;
   let expenseCount = 0;
@@ -123,35 +126,15 @@ export function summarizeHistoryGroups(
     totalExpenseYen += group.amountYen;
     expenseCount += 1;
     for (const item of group.items) {
-      const info = categoryInfo(item.categoryId, categoryInfoMap);
-      const current = categoryMap.get(item.categoryId);
-      if (current === undefined) {
-        categoryMap.set(item.categoryId, {
-          categoryName: info.name,
-          categoryColor: info.color,
-          totalAmountYen: item.amountYen,
-          count: 1,
-        });
-      } else {
-        current.totalAmountYen += item.amountYen;
-        current.count += 1;
-      }
+      addCategoryExpense(categoryMap, item, categoryInfoMap);
     }
   }
 
-  const byCategory = Array.from(categoryMap.entries())
-    .map(([categoryId, data]) => ({
-      categoryId,
-      categoryName: data.categoryName,
-      categoryColor: data.categoryColor,
-      totalAmountYen: data.totalAmountYen,
-      count: data.count,
-    }))
-    .sort(
-      (left, right) =>
-        right.totalAmountYen - left.totalAmountYen ||
-        left.categoryName.localeCompare(right.categoryName),
-    );
+  const byCategory = Array.from(categoryMap.values()).sort(
+    (left, right) =>
+      right.totalAmountYen - left.totalAmountYen ||
+      left.categoryName.localeCompare(right.categoryName),
+  );
 
   return {
     count: expenseCount + incomeCount,
@@ -164,159 +147,10 @@ export function summarizeHistoryGroups(
   };
 }
 
-function getDateRange(
-  groups: SearchableHistoryGroup[],
-  filters: ExpenseSearchFilters,
-): PreviousHistoryPeriod | null {
-  let firstDate: string | undefined;
-  let lastDate: string | undefined;
-  if (filters.startDate === undefined || filters.endDate === undefined) {
-    for (const group of groups) {
-      const date = group.date;
-      if (firstDate === undefined || date < firstDate) firstDate = date;
-      if (lastDate === undefined || date > lastDate) lastDate = date;
-    }
-  }
-  const startDate = filters.startDate ?? firstDate;
-  const endDate = filters.endDate ?? lastDate;
-  if (startDate === undefined || endDate === undefined || startDate > endDate) {
-    return null;
-  }
-  return { startDate, endDate };
-}
-
-function inclusiveDayCount(startDate: string, endDate: string): number {
-  const start = new Date(`${startDate}T00:00:00Z`).getTime();
-  const end = new Date(`${endDate}T00:00:00Z`).getTime();
-  return Math.floor((end - start) / 86_400_000) + 1;
-}
-
-function chooseHistoryTrendGranularity(
-  startDate: string,
-  endDate: string,
-): HistoryTrendGranularity {
-  const days = inclusiveDayCount(startDate, endDate);
-  if (days <= 31) {
-    return "day";
-  }
-  if (days <= 180) {
-    return "week";
-  }
-  return "month";
-}
-
-function maxDate(left: string, right: string): string {
-  return left > right ? left : right;
-}
-
-function minDate(left: string, right: string): string {
-  return left < right ? left : right;
-}
-
-function nextMonthStart(monthStartDate: string): string {
-  const nextDay = addDays(getMonthEndDate(monthStartDate), 1).padStart(10, "0");
-  return `${nextDay.slice(0, 7)}-01`;
-}
-
-function buildTrendBuckets(
-  startDate: string,
-  endDate: string,
-  granularity: HistoryTrendGranularity,
-): Array<{ startDate: string; endDate: string }> {
-  const buckets: Array<{ startDate: string; endDate: string }> = [];
-  let cursor =
-    granularity === "day"
-      ? startDate
-      : granularity === "week"
-        ? calculateWeekStartDate(startDate, 1).padStart(10, "0")
-        : `${startDate.slice(0, 7)}-01`;
-
-  while (cursor <= endDate) {
-    const rawEndDate =
-      granularity === "day"
-        ? cursor
-        : granularity === "week"
-          ? addDays(cursor, Math.min(6, inclusiveDayCount(cursor, endDate) - 1)).padStart(10, "0")
-          : getMonthEndDate(cursor);
-    buckets.push({
-      startDate: maxDate(cursor, startDate),
-      endDate: minDate(rawEndDate, endDate),
-    });
-    if (rawEndDate >= endDate) {
-      break;
-    }
-    cursor =
-      granularity === "day"
-        ? addDays(cursor, 1).padStart(10, "0")
-        : granularity === "week"
-          ? addDays(cursor, 7).padStart(10, "0")
-          : nextMonthStart(cursor);
-  }
-
-  return buckets;
-}
-
-export function buildHistoryTrend(
-  groups: SearchableHistoryGroup[],
-  filters: ExpenseSearchFilters,
-): HistoryTrendPoint[] {
-  const range = getDateRange(groups, filters);
-  if (range === null) {
-    return [];
-  }
-
-  const trendRangeError = getHistoryTrendRangeError(range.startDate, range.endDate);
-  if (trendRangeError !== null) {
-    throw new ExpenseSearchDomainError(trendRangeError);
-  }
-
-  const granularity = chooseHistoryTrendGranularity(range.startDate, range.endDate);
-  const points: HistoryTrendPoint[] = buildTrendBuckets(
-    range.startDate,
-    range.endDate,
-    granularity,
-  ).map((bucket) => ({
-    key: bucket.startDate,
-    startDate: bucket.startDate,
-    endDate: bucket.endDate,
-    granularity,
-    totalExpenseYen: 0,
-    totalIncomeYen: 0,
-    netAmountYen: 0,
-  }));
-  const bucketKey = (date: string) =>
-    granularity === "day"
-      ? date
-      : granularity === "week"
-        ? calculateWeekStartDate(date, 1).padStart(10, "0")
-        : date.slice(0, 7);
-  const pointByKey = new Map(points.map((point) => [bucketKey(point.startDate), point]));
-
-  for (const group of groups) {
-    const date = group.date;
-    if (date < range.startDate || date > range.endDate) {
-      continue;
-    }
-    const point = pointByKey.get(bucketKey(date));
-    if (point === undefined) {
-      continue;
-    }
-    if (group.type === "income") {
-      point.totalIncomeYen += group.amountYen;
-    } else {
-      point.totalExpenseYen += group.amountYen;
-    }
-  }
-  for (const point of points) {
-    point.netAmountYen = point.totalIncomeYen - point.totalExpenseYen;
-  }
-  return points;
-}
-
 export function calculatePreviousHistoryPeriod(
   startDate: string | undefined,
   endDate: string | undefined,
-): PreviousHistoryPeriod | null {
+): HistoryDateRange | null {
   if (startDate === undefined || endDate === undefined || startDate > endDate) {
     return null;
   }
@@ -336,27 +170,14 @@ function percentageChange(current: number, previous: number): number | null {
   return Math.round(((current - previous) / previous) * 100);
 }
 
-export function buildHistoryComparison({
-  current,
-  currentStartDate,
-  currentEndDate,
-  previous,
-  previousPeriod,
-}: {
-  current: HistoryAggregate;
-  currentStartDate: string;
-  currentEndDate: string;
-  previous: HistoryAggregate;
-  previousPeriod: PreviousHistoryPeriod;
-}): HistoryComparison {
-  const previousByCategory = new Map(
-    previous.byCategory.map((category) => [category.categoryId, category]),
-  );
-  const currentByCategory = new Map(
-    current.byCategory.map((category) => [category.categoryId, category]),
-  );
+function topCategoryChanges(
+  current: CategorySummary[],
+  previous: CategorySummary[],
+): HistoryCategoryChange[] {
+  const previousByCategory = new Map(previous.map((category) => [category.categoryId, category]));
+  const currentByCategory = new Map(current.map((category) => [category.categoryId, category]));
   const categoryIds = new Set([...currentByCategory.keys(), ...previousByCategory.keys()]);
-  const categoryChanges = Array.from(categoryIds)
+  return Array.from(categoryIds)
     .map((categoryId) => {
       const currentCategory = currentByCategory.get(categoryId);
       const previousCategory = previousByCategory.get(categoryId);
@@ -379,7 +200,21 @@ export function buildHistoryComparison({
         left.categoryName.localeCompare(right.categoryName),
     )
     .slice(0, 5);
+}
 
+export function buildHistoryComparison({
+  current,
+  currentStartDate,
+  currentEndDate,
+  previous,
+  previousPeriod,
+}: {
+  current: HistoryAggregate;
+  currentStartDate: string;
+  currentEndDate: string;
+  previous: HistoryAggregate;
+  previousPeriod: HistoryDateRange;
+}): HistoryComparison {
   return {
     currentStartDate,
     currentEndDate,
@@ -390,7 +225,7 @@ export function buildHistoryComparison({
     diffExpenseYen: current.totalExpenseYen - previous.totalExpenseYen,
     diffIncomeYen: current.totalIncomeYen - previous.totalIncomeYen,
     diffNetYen: current.netAmountYen - previous.netAmountYen,
-    categoryChanges,
+    categoryChanges: topCategoryChanges(current.byCategory, previous.byCategory),
     hasPreviousData: previous.count > 0,
   };
 }
