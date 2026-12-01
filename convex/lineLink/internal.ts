@@ -1,5 +1,7 @@
 import { v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
+import type { MutationCtx } from "../_generated/server";
+import { createLineLinkScheduler } from "../../lib/convex/lineLink/convexLineLinkScheduler";
 import { internalMutation } from "../_generated/server";
 import { createLineLinkMutationDeps } from "../../lib/convex/lineLink/lineLinkDeps";
 import {
@@ -12,6 +14,18 @@ import {
   recordFailedLineLinkRequest,
 } from "../../lib/usecase/lineLink";
 
+export async function createRequestHandler(
+  ctx: MutationCtx,
+  args: Parameters<typeof createLineLinkRequest>[1],
+): Promise<Id<"lineLinkRequests">> {
+  const requestId = (await createLineLinkRequest(
+    createLineLinkMutationDeps(ctx),
+    args,
+  )) as Id<"lineLinkRequests">;
+  await createLineLinkScheduler(ctx).scheduleRequestExpiration(args.expiresAt, requestId);
+  return requestId;
+}
+
 export const createRequest = internalMutation({
   args: {
     userId: v.string(),
@@ -21,8 +35,7 @@ export const createRequest = internalMutation({
     expiresAt: v.number(),
   },
   returns: v.id("lineLinkRequests"),
-  handler: async (ctx, args) =>
-    (await createLineLinkRequest(createLineLinkMutationDeps(ctx), args)) as Id<"lineLinkRequests">,
+  handler: createRequestHandler,
 });
 
 export const claimRequest = internalMutation({

@@ -21,6 +21,8 @@ export const MAX_RECEIPT_ANALYSIS_DRAFT_IDS =
 
 // 1回の画像解析バッチで受け付ける最大枚数。有料の解析呼び出し件数をサーバー側で制限する
 export const MAX_RECEIPT_ANALYSIS_BATCH_FILES = 10;
+export const MAX_RECEIPT_ANALYSIS_ACTIVE_JOBS = 100;
+export const MAX_RECEIPT_ANALYSIS_FILE_NAME_BYTES = 255;
 
 // analyzeImageJob は Convex runtime の action で実行上限は30分。startAttempt 時点の
 // updatedAt からこの時間を超えて running に残る job は起動元の action が既に死んでおり、

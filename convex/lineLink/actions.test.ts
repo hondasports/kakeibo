@@ -10,15 +10,10 @@ import {
 } from "./actions";
 import { sha256 } from "./actions";
 
-function createActionCtx(
-  identity: UserIdentity | null,
-  mutations = vi.fn(),
-  scheduler = { runAfter: vi.fn().mockResolvedValue(undefined) },
-) {
+function createActionCtx(identity: UserIdentity | null, mutations = vi.fn()) {
   return {
     auth: { getUserIdentity: vi.fn().mockResolvedValue(identity) },
     runMutation: mutations,
-    scheduler,
   } as unknown as ActionCtx;
 }
 
@@ -104,23 +99,26 @@ describe("LINE OAuth action", () => {
     }
   });
 
-  it("mock開始は短命requestを作成し、期限後削除をscheduleする", async () => {
+  it("mock開始は短命requestを作成し、ローカルのcallback URLを返す", async () => {
     const restore = setEnvironment({ LINE_INTEGRATION_MODE: "mock" });
     const mutations = vi
       .fn()
       .mockResolvedValueOnce({ expiredCount: 0 })
       .mockResolvedValueOnce("request-id");
-    const scheduler = { runAfter: vi.fn().mockResolvedValue(undefined) };
     try {
       await expect(
-        startLineLinkHandler(createActionCtx(authenticatedIdentity, mutations, scheduler)),
+        startLineLinkHandler(createActionCtx(authenticatedIdentity, mutations)),
       ).resolves.toMatchObject({
         authorizationUrl: expect.stringMatching(/^\/settings\/line\/callback\?/),
       });
       expect(mutations).toHaveBeenCalledTimes(2);
-      expect(scheduler.runAfter).toHaveBeenCalledWith(10 * 60 * 1000 + 1_000, expect.anything(), {
-        requestId: "request-id",
-      });
+      expect(mutations).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          userId: authenticatedIdentity.tokenIdentifier,
+          expiresAt: expect.any(Number),
+        }),
+      );
     } finally {
       restore();
     }

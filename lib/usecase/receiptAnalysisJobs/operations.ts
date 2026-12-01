@@ -12,7 +12,9 @@ import {
   canCancelReceiptAnalysisJob,
   canRetryReceiptAnalysisJob,
   clampReceiptAnalysisCleanupLimit,
+  MAX_RECEIPT_ANALYSIS_ACTIVE_JOBS,
   MAX_RECEIPT_ANALYSIS_BATCH_FILES,
+  MAX_RECEIPT_ANALYSIS_FILE_NAME_BYTES,
   RECEIPT_ANALYSIS_GROUP_SCOPE_ERROR,
   RECEIPT_ANALYSIS_STALE_JOB_ERROR,
   RECEIPT_ANALYSIS_STALE_JOB_MS,
@@ -41,6 +43,20 @@ export async function scheduleAiReviewNotificationIfNeeded(
   await deps.scheduler.scheduleAiReviewCheck(60 * 60 * 1000, batchId);
 }
 
+async function assertReceiptAnalysisCapacity(
+  store: ReceiptAnalysisStore,
+  groupId: string,
+  additionalJobs: number,
+): Promise<void> {
+  const firstRejectedCount = MAX_RECEIPT_ANALYSIS_ACTIVE_JOBS - additionalJobs + 1;
+  const active = await store.listActiveJobsByGroup(groupId, firstRejectedCount);
+  if (active.length >= firstRejectedCount) {
+    throw new ReceiptAnalysisJobDomainError(
+      `グループで同時に処理できる画像は${MAX_RECEIPT_ANALYSIS_ACTIVE_JOBS}枚までです。処理が終わってから再度お試しください`,
+    );
+  }
+}
+
 export async function createReceiptAnalysisBatch(
   store: ReceiptAnalysisStore,
   groupId: string,
@@ -54,6 +70,19 @@ export async function createReceiptAnalysisBatch(
     throw new ReceiptAnalysisJobDomainError(
       `一度に解析できるのは${MAX_RECEIPT_ANALYSIS_BATCH_FILES}枚までです`,
     );
+  const encoder = new TextEncoder();
+  if (
+    fileNames.some(
+      (name) =>
+        name.length > MAX_RECEIPT_ANALYSIS_FILE_NAME_BYTES ||
+        encoder.encode(name).length > MAX_RECEIPT_ANALYSIS_FILE_NAME_BYTES,
+    )
+  ) {
+    throw new ReceiptAnalysisJobDomainError(
+      `画像のファイル名は${MAX_RECEIPT_ANALYSIS_FILE_NAME_BYTES}バイト以内にしてください`,
+    );
+  }
+  await assertReceiptAnalysisCapacity(store, groupId, fileNames.length);
   const batchId = await store.insertBatch({
     groupId,
     createdByUserId: userId,
@@ -93,6 +122,7 @@ export async function retryReceiptAnalysisJob(
   if (!canRetryReceiptAnalysisJob(job.status)) {
     throw new ReceiptAnalysisJobDomainError("Only failed or needs_review jobs can be retried");
   }
+  await assertReceiptAnalysisCapacity(store, groupId, 1);
   await store.clearJobFields(jobId, { status: "queued", clearError: true, updatedAt: now });
 }
 
