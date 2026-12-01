@@ -75,6 +75,21 @@ describe("production-release workflow", () => {
     expect(yaml).toContain("needs: [release-candidate, preflight]");
   });
 
+  test("候補 smoke の成否にかかわらず、ゲートに影響させずレポートを集計する", () => {
+    const steps = parse(workflow()).jobs["release-candidate"].steps;
+    const smoke = steps.findIndex(
+      (step: { name: string }) => step.name === "Run Vercel release candidate smoke E2E",
+    );
+    expect(smoke).toBeGreaterThanOrEqual(0);
+    expect(steps[smoke]["continue-on-error"]).toBeUndefined();
+    expect(steps[smoke + 1]).toMatchObject({
+      name: "Report flaky tests",
+      if: "always()",
+      "continue-on-error": true,
+      run: 'node scripts/report-flaky-e2e.mjs >> "$GITHUB_STEP_SUMMARY"',
+    });
+  });
+
   test("候補ビルドが使った Convex URL を smoke E2E に渡す", () => {
     const steps: { name?: string; run?: string }[] =
       parse(workflow()).jobs["release-candidate"].steps;

@@ -221,15 +221,7 @@ export async function runPrepush({
           }
         })();
       if (!range) return [];
-      return git(root, [
-        "--no-pager",
-        "diff",
-        "--name-only",
-        "--no-renames",
-        // D除外: 削除されたファイルは検証対象にしない（select側でも存在確認する）
-        "--diff-filter=ACMRTUXB",
-        `${range}...${head}`,
-      ])
+      return git(root, ["--no-pager", "diff", "--name-only", "--no-renames", `${range}...${head}`])
         .split("\n")
         .filter(Boolean);
     },

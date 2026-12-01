@@ -286,6 +286,11 @@ jobs:
           VITE_CONVEX_SITE_URL: ${{ vars.VITE_CONVEX_SITE_URL }}
           E2E_CLEANUP_SECRET: ${{ secrets.E2E_CLEANUP_SECRET }}
 
+      - name: Report flaky tests
+        if: always()
+        continue-on-error: true
+        run: node scripts/report-flaky-e2e.mjs >> "$GITHUB_STEP_SUMMARY"
+
       - name: Write release candidate summary
         env:
           VERCEL_RELEASE_CANDIDATE_URL: ${{ steps.vercel.outputs.url }}

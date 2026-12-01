@@ -85,6 +85,27 @@ describe("unitRelatedTargets", () => {
 });
 
 describe("runPrepush", () => {
+  test.each([
+    "src/features/app-shell/components/ProductUpdateRelease.tsx",
+    "src/features/app-shell/components/RemovedComponent.tsx",
+  ])("feature境界テストを追加・更新・削除された対象ソース %s に対応させる", async (file) => {
+    const calls = [];
+    const code = await runPrepush({
+      cwd: repoRoot,
+      changedFilesOverride: [file],
+      gitOps: gitOpsFor(),
+      out: () => {},
+      runStep: (_cmd, args) => {
+        calls.push(args);
+        return 0;
+      },
+    });
+    expect(code).toBe(0);
+    expect(calls.find((args) => args.includes("related"))).toContain(
+      "src/featureImportBoundary.test.ts",
+    );
+    if (file.includes("RemovedComponent")) expect(calls.flat()).not.toContain(file);
+  });
   test("hook由来のGIT_*は各stepの環境から除く", async () => {
     const env = { GIT_DIR: "dummy", PATH: "/bin" };
     const calls = [];
