@@ -42,14 +42,17 @@ describe("summarizeE2EReport", () => {
 
 const reportScript = fileURLToPath(new URL("./report-flaky-e2e.mjs", import.meta.url));
 
-function runReporter(tests) {
+function runReporter(tests, errors = []) {
   const cwd = mkdtempSync(join(tmpdir(), "e2e-summary-"));
   try {
     if (tests) {
       mkdirSync(join(cwd, "e2e-results"));
       writeFileSync(
         join(cwd, "e2e-results/results.json"),
-        JSON.stringify({ suites: [{ specs: [{ file: "e2e/a.spec.ts", title: "例", tests }] }] }),
+        JSON.stringify({
+          errors,
+          suites: [{ specs: [{ file: "e2e/a.spec.ts", title: "例", tests }] }],
+        }),
       );
     }
     const result = spawnSync(process.execPath, [reportScript], { cwd, encoding: "utf8" });
@@ -65,10 +68,26 @@ describe("E2Eの集計出力", () => {
     expect(runReporter()).toContain("`e2e-results/results.json` なし");
   });
   it("スキップだけの結果を初回成功や最終失敗と区別する", () => {
-    const summary = runReporter([{ status: "skipped", results: [{ status: "skipped" }] }]);
+    const summary = runReporter([
+      { status: "skipped", expectedStatus: "skipped", results: [{ status: "skipped" }] },
+    ]);
     expect(summary).toContain("初回成功 0 件 / 最終失敗 0 件 / スキップ 1 件 / 再試行成功 0 件");
     expect(summary).not.toContain("全テスト初回通過");
   });
+  it("グローバルタイムアウトで中断・未実行になったケースと指定スキップを区別する", () => {
+    const summary = runReporter(
+      [
+        { status: "skipped", expectedStatus: "passed", results: [{ status: "interrupted" }] },
+        { status: "skipped", expectedStatus: "passed", results: [] },
+        { status: "skipped", expectedStatus: "passed", results: [{ status: "skipped" }] },
+        { status: "skipped", expectedStatus: "skipped", results: [{ status: "skipped" }] },
+      ],
+      [{ message: "Timed out waiting for the entire test run" }],
+    );
+    expect(summary).toContain("最終失敗 0 件 / スキップ 1 件");
+    expect(summary).toContain("中断 1 件 / 未実行 2 件 / 実行全体のエラー 1 件");
+  });
+
   it("初回成功・最終失敗・再試行成功を数え、再試行成功の場所を表示する", () => {
     const summary = runReporter([
       { status: "expected", results: [{ status: "passed" }] },

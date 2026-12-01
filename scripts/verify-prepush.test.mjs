@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
@@ -85,14 +86,11 @@ describe("unitRelatedTargets", () => {
 });
 
 describe("runPrepush", () => {
-  test.each([
-    "src/features/app-shell/components/ProductUpdateRelease.tsx",
-    "src/features/app-shell/components/RemovedComponent.tsx",
-  ])("feature境界テストを追加・更新・削除された対象ソース %s に対応させる", async (file) => {
+  test("追加・変更されたTSXソースからfeature境界テストを選ぶ", async () => {
     const calls = [];
     const code = await runPrepush({
       cwd: repoRoot,
-      changedFilesOverride: [file],
+      changedFilesOverride: ["src/features/app-shell/components/ProductUpdateRelease.tsx"],
       gitOps: gitOpsFor(),
       out: () => {},
       runStep: (_cmd, args) => {
@@ -104,7 +102,61 @@ describe("runPrepush", () => {
     expect(calls.find((args) => args.includes("related"))).toContain(
       "src/featureImportBoundary.test.ts",
     );
-    if (file.includes("RemovedComponent")) expect(calls.flat()).not.toContain(file);
+  });
+
+  test("削除コミットのGit差分からfeature境界テストを選ぶ", async () => {
+    const cwd = tmpdirFixture();
+    const git = (...args) =>
+      execFileSync(
+        "git",
+        [
+          "-c",
+          "user.name=Fixture",
+          "-c",
+          "user.email=fixture@example.test",
+          "-c",
+          "commit.gpgsign=false",
+          "-c",
+          "core.hooksPath=/dev/null",
+          ...args,
+        ],
+        { cwd, env: sanitizeHookEnv(), encoding: "utf8" },
+      ).trim();
+    const removed = "src/RemovedComponent.tsx";
+    const boundaryTest = "src/featureImportBoundary.test.ts";
+    mkdirSync(path.join(cwd, "src"));
+    mkdirSync(path.join(cwd, "scripts"));
+    writeFileSync(
+      path.join(cwd, "scripts/unit-related-map.json"),
+      readFileSync(path.join(repoRoot, "scripts/unit-related-map.json")),
+    );
+    writeFileSync(path.join(cwd, removed), "");
+    writeFileSync(path.join(cwd, boundaryTest), "");
+    git("init", "--quiet");
+    git("add", ".");
+    git("commit", "--quiet", "-m", "fixture");
+    const base = git("rev-parse", "HEAD");
+    git("rm", "--quiet", removed);
+    git("commit", "--quiet", "-m", "delete fixture source");
+    const calls = [];
+    const code = await runPrepush({
+      cwd,
+      argv: ["--base", base],
+      out: () => {},
+      runStep: (_cmd, args) => {
+        calls.push(args);
+        return 0;
+      },
+    });
+    expect(code).toBe(0);
+    expect(calls.find((args) => args.includes("related"))).toEqual([
+      "exec",
+      "vitest",
+      "related",
+      "--run",
+      "--passWithNoTests",
+      boundaryTest,
+    ]);
   });
   test("hook由来のGIT_*は各stepの環境から除く", async () => {
     const env = { GIT_DIR: "dummy", PATH: "/bin" };

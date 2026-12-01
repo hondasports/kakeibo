@@ -21,7 +21,8 @@ try {
   process.exit(0);
 }
 
-const { firstPass, failed, skipped, expectedFailure, flaky } = summarizeE2EReport(report);
+const { firstPass, failed, skipped, interrupted, notRun, runErrors, expectedFailure, flaky } =
+  summarizeE2EReport(report);
 console.log(
   flaky.length
     ? `### E2E flaky report — ${flaky.length} 件のpassed-on-retry\n`
@@ -29,6 +30,9 @@ console.log(
 );
 const summary = `初回成功 ${firstPass} 件 / 最終失敗 ${failed} 件 / スキップ ${skipped} 件 / 再試行成功 ${flaky.length} 件`;
 console.log(expectedFailure > 0 ? `${summary} / 期待どおりの失敗 ${expectedFailure} 件` : summary);
+if (interrupted > 0 || notRun > 0 || runErrors > 0) {
+  console.log(`中断 ${interrupted} 件 / 未実行 ${notRun} 件 / 実行全体のエラー ${runErrors} 件`);
+}
 if (!flaky.length) {
   console.log("\nflaky なし");
   process.exit(0);
