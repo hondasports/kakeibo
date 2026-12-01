@@ -1389,7 +1389,7 @@ job の現状態を検査する。`retryImageJob` が `failed` / `needs_review` 
 `createBatch` は1回につき10枚まで受け付ける。上限は `lib/domain/receiptAnalysisJobs/rules.ts` の
 `MAX_RECEIPT_ANALYSIS_BATCH_FILES` で定義し、超過時は batch・job を作成せず拒否する。
 
-有料解析の開始確定時には、グループごとに日本時間の暦日で開始回数を数える。上限は `lib/domain/receiptAnalysisJobs/dailyUsage.ts` の `RECEIPT_ANALYSIS_DAILY_LIMIT`（100回）で、開始を確定した再試行も1回として数える。上限に達すると有料解析を行わず、ジョブを失敗に確定する。初回は案内付きの失敗下書きを作り、再試行元の下書きがある場合はその下書きを維持する。上限は日本時間の毎日午前0時にリセットされる。
+Web 画像解析の開始確定時には、グループごとに日本時間の暦日で開始回数を数える。モックの解析も対象に含む。上限は `lib/domain/receiptAnalysisJobs/dailyUsage.ts` の `RECEIPT_ANALYSIS_DAILY_LIMIT`（100回）で、開始を確定した再試行も1回として数える。上限に達すると画像解析を行わず、ジョブを失敗に確定する。初回は案内付きの失敗下書きを作り、再試行元の下書きがある場合はその下書きを維持する。上限は日本時間の毎日午前0時にリセットされる。
 
 `running` または `queued` のまま `updatedAt` が `RECEIPT_ANALYSIS_STALE_JOB_MS`（45分）を
 超えた job は、起動元の action が実行上限（Convex runtime の action は30分）で既に
@@ -1944,7 +1944,7 @@ LINE連携はClerkのWeb認証を置き換えず、Clerkの`identity.tokenIdenti
 ### 22.2 OAuth 2.1 + PKCE連携
 
 1. 認証済みユーザーがWeb設定画面から連携開始を要求する。
-2. サーバーが短命な一回限りのstate、nonce、PKCE verifierを生成し、ユーザー識別子と有効期限を保存する。クライアントへの戻り値は `{ authorizationUrl }`。real mode では `state`、`nonce`、`code_challenge`、`code_challenge_method=S256` を含む LINE Login の認可URLを返す。mock mode ではローカルの callback URL を返す。
+2. サーバーが短命な一回限りのstate、nonce、PKCE verifierを生成し、ユーザー識別子と有効期限を保存する。クライアントへの戻り値は `{ authorizationUrl }`。real mode では `state`、`nonce`、`code_challenge`、`code_challenge_method=S256` を含む LINE Login の認可URLを返す。mock mode では表示中のアプリと同じオリジンの callback へ遷移する相対 URL を返す。
 3. LINE Loginへリダイレクトし、callbackではraw queryのcode/stateを受け取る。
 4. stateを原子的に予約して再利用を拒否し、LINE token endpointへcode、redirect URI、verifierを送る。
 5. ID tokenのnonce、audience、issuer、有効期限を検証し、取得したLINE userIdを有効な連携として保存する。
