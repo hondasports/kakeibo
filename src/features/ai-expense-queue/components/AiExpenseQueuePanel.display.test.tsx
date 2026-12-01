@@ -134,6 +134,43 @@ describe("AiExpenseQueuePanel（表示）", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("サーバーの下書きから状態ごとの件数と主操作を表示する", () => {
+    // 一覧クエリの結果から、実際のキュー変換を経由して表示する。
+    const drafts = ["ready", "needs_review", "failed"].map((status) => ({
+      _id: `draft-${status}`,
+      status,
+      documentType: "receipt",
+      imageFileName: `${status}.png`,
+      shopName: "店舗",
+      categoryId: "cat-food",
+      date: "2026-05-18",
+      amountYen: 1200,
+      reviewReasons: status === "needs_review" ? ["low_confidence"] : [],
+    }));
+    useQueryMock.mockImplementation((reference: string, args: { status?: string }) => {
+      if (reference === "aiExpenseDrafts.queries.listByStatus") {
+        return drafts.filter((draft) => draft.status === args.status);
+      }
+      return [];
+    });
+
+    renderWithProviders(<AiExpenseQueuePanel />);
+
+    expect(screen.getByText("登録できます 1件")).toBeVisible();
+    expect(screen.getByText("確認待ち 1件")).toBeVisible();
+    expect(screen.getByText("読み取り失敗 1件")).toBeVisible();
+    for (const [section, action] of [
+      ["登録できます", "登録する"],
+      ["確認待ち", "確認する"],
+      ["読み取り失敗", "再撮影"],
+    ]) {
+      expect(
+        within(screen.getByRole("region", { name: section })).getByRole("button", { name: action }),
+      ).toBeVisible();
+    }
+    expect(screen.queryByText("撮影して、あとでまとめて確認できます。")).not.toBeInTheDocument();
+  });
+
   it("確認理由は優先度順の1件目を表示し、残りは件数だけ出す", () => {
     renderWithProviders(
       <AiExpenseQueuePanel

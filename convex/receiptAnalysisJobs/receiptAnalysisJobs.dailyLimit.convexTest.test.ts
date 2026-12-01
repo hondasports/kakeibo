@@ -676,3 +676,107 @@ describe("日次利用上限の結合確認（永続状態）", () => {
     });
   });
 });
+
+describe("Web画像解析の受付枠", () => {
+  async function snapshotGroup(t: ReturnType<typeof convexTest>, groupId: Id<"groups">) {
+    return t.run(async (ctx) => ({
+      batches: await ctx.db
+        .query("receiptAnalysisBatches")
+        .withIndex("by_group_id_and_created_at", (q) => q.eq("groupId", groupId))
+        .collect(),
+      jobs: await ctx.db
+        .query("receiptAnalysisImageJobs")
+        .withIndex("by_group_id_and_created_at", (q) => q.eq("groupId", groupId))
+        .collect(),
+    }));
+  }
+
+  it("同時受付でグループの空き1枚を超えず、別グループの受付には影響しない", async () => {
+    const t = convexTest(schema, convexTestModules);
+    const groupId = await seedGroup(t);
+    const otherGroupId = await seedGroup(t, { userId: OTHER_USER_ID });
+    await seedBatchWithJobs(
+      t,
+      groupId,
+      Array.from({ length: 99 }, (_, i) => ({ status: i % 2 === 0 ? "queued" : "running" })),
+    );
+    await seedBatchWithJobs(t, groupId, [{ status: "failed" }]);
+    const asUser = t.withIdentity(identity);
+    const before = await snapshotGroup(t, groupId);
+    await expect(
+      asUser.mutation(api.receiptAnalysisJobs.mutations.createBatch, {
+        fileNames: ["overflow-one.jpg", "overflow-two.jpg"],
+      }),
+    ).rejects.toThrow("100枚");
+    await expect(snapshotGroup(t, groupId)).resolves.toEqual(before);
+    const results = await Promise.allSettled([
+      asUser.mutation(api.receiptAnalysisJobs.mutations.createBatch, { fileNames: ["first.jpg"] }),
+      asUser.mutation(api.receiptAnalysisJobs.mutations.createBatch, { fileNames: ["second.jpg"] }),
+    ]);
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter((result) => result.status === "rejected")).toEqual([
+      expect.objectContaining({
+        reason: expect.objectContaining({ message: expect.stringContaining("100枚") }),
+      }),
+    ]);
+    const { batches, jobs } = await snapshotGroup(t, groupId);
+    expect(batches).toHaveLength(3);
+    expect(jobs.filter((job) => job.status === "queued" || job.status === "running")).toHaveLength(
+      100,
+    );
+    await expect(
+      t
+        .withIdentity({ ...identity, tokenIdentifier: OTHER_USER_ID })
+        .mutation(api.receiptAnalysisJobs.mutations.createBatch, { fileNames: ["other.jpg"] }),
+    ).resolves.toMatchObject({ batch: { groupId: otherGroupId } });
+  });
+
+  it("ファイル名のUTF-8境界を検証し、不正なバッチの一部を保存しない", async () => {
+    const t = convexTest(schema, convexTestModules);
+    const groupId = await seedGroup(t);
+    const asUser = t.withIdentity(identity);
+    const acceptedNames = ["a".repeat(255), "あ".repeat(85)];
+    await expect(
+      asUser.mutation(api.receiptAnalysisJobs.mutations.createBatch, { fileNames: acceptedNames }),
+    ).resolves.toMatchObject({ jobs: acceptedNames.map((fileName) => ({ fileName })) });
+    const before = await snapshotGroup(t, groupId);
+    for (const invalidName of ["a".repeat(256), "あ".repeat(85) + "a"]) {
+      await expect(
+        asUser.mutation(api.receiptAnalysisJobs.mutations.createBatch, {
+          fileNames: ["valid.jpg", invalidName],
+        }),
+      ).rejects.toThrow("255バイト");
+      await expect(snapshotGroup(t, groupId)).resolves.toEqual(before);
+    }
+  });
+
+  it("枠が埋まったときに再試行の状態を保持し、既存の回復処理後に再受付する", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(RECEIPT_ANALYSIS_STALE_JOB_MS + 2);
+    const t = convexTest(schema, convexTestModules);
+    const groupId = await seedGroup(t);
+    const {
+      jobIds: [failedJob],
+    } = await seedBatchWithJobs(t, groupId, [{ status: "failed" }]);
+    await seedBatchWithJobs(
+      t,
+      groupId,
+      Array.from({ length: 100 }, () => ({ status: "running" })),
+    );
+    const asUser = t.withIdentity(identity);
+    const before = await snapshotGroup(t, groupId);
+    await expect(
+      asUser.mutation(api.receiptAnalysisJobs.mutations.retryImageJob, { jobId: failedJob }),
+    ).rejects.toThrow("100枚");
+    await expect(snapshotGroup(t, groupId)).resolves.toEqual(before);
+    await expect(
+      t.mutation(internal.receiptAnalysisJobs.internal.recoverStaleReceiptAnalysisJobs, {}),
+    ).resolves.toEqual({ recoveredCount: 100 });
+    await asUser.mutation(api.receiptAnalysisJobs.mutations.retryImageJob, { jobId: failedJob });
+    await expect(
+      asUser.mutation(api.receiptAnalysisJobs.mutations.createBatch, {
+        fileNames: ["after-recovery.jpg"],
+      }),
+    ).resolves.toMatchObject({ jobs: [{ status: "queued" }] });
+  });
+});

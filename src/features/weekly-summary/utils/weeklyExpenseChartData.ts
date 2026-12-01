@@ -1,5 +1,6 @@
 import { calculateWeekEndDate } from "../../../../lib/domain/week/weekDates";
 import { formatYen } from "../../../../lib/domain/common/currency";
+import { OTHER_SERIES_DATA_KEY, toSeriesDataKey } from "../../../utils/chartSeries";
 import { formatDateForDisplay } from "../../../utils/date";
 import { designTokens } from "../../../designTokens";
 
@@ -39,13 +40,8 @@ type WeeklyExpenseSource = {
   byCategory?: WeeklyCategoryBreakdown[];
 };
 
-export const OTHER_CATEGORY_ID = "__other__";
 export const MAX_STACKED_CATEGORIES = 5;
 const OTHER_CATEGORY_COLOR = designTokens.color.brand.mist;
-
-export function toSeriesDataKey(categoryId: string): string {
-  return `series_${categoryId.replace(/[^a-zA-Z0-9]/g, "_")}`;
-}
 
 function buildStackedSeries(displayWeeks: WeeklyExpenseSource[]): WeeklyExpenseChartSeries[] {
   const categoryTotals = new Map<
@@ -81,7 +77,7 @@ function buildStackedSeries(displayWeeks: WeeklyExpenseSource[]): WeeklyExpenseC
 
   if (rankedCategories.length > MAX_STACKED_CATEGORIES) {
     series.push({
-      dataKey: toSeriesDataKey(OTHER_CATEGORY_ID),
+      dataKey: OTHER_SERIES_DATA_KEY,
       label: "その他",
       color: OTHER_CATEGORY_COLOR,
     });
@@ -100,13 +96,9 @@ function buildStackedDataset({
   series: WeeklyExpenseChartSeries[];
 }): Array<Record<string, string | number>> {
   const topCategoryIds = new Set(
-    series
-      .map((entry) => entry.dataKey)
-      .filter((dataKey) => dataKey !== toSeriesDataKey(OTHER_CATEGORY_ID)),
+    series.map((entry) => entry.dataKey).filter((dataKey) => dataKey !== OTHER_SERIES_DATA_KEY),
   );
-  const includesOther = series.some(
-    (entry) => entry.dataKey === toSeriesDataKey(OTHER_CATEGORY_ID),
-  );
+  const includesOther = series.some((entry) => entry.dataKey === OTHER_SERIES_DATA_KEY);
 
   return items.map((item) => {
     const weekSource = displayWeeks.find((week) => week.weekStartDate === item.weekStartDate);
@@ -121,8 +113,7 @@ function buildStackedDataset({
       if (topCategoryIds.has(dataKey)) {
         row[dataKey] = category.totalAmountYen;
       } else if (includesOther) {
-        const otherKey = toSeriesDataKey(OTHER_CATEGORY_ID);
-        row[otherKey] = Number(row[otherKey]) + category.totalAmountYen;
+        row[OTHER_SERIES_DATA_KEY] = Number(row[OTHER_SERIES_DATA_KEY]) + category.totalAmountYen;
       }
     }
 

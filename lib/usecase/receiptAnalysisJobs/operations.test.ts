@@ -25,6 +25,7 @@ describe("createReceiptAnalysisBatch", () => {
   it("上限10件はbatchとjobを全件作成する", async () => {
     const jobs = new Map<string, ReceiptAnalysisJobRecord>();
     const store = {
+      listActiveJobsByGroup: vi.fn().mockResolvedValue([]),
       insertBatch: vi.fn().mockResolvedValue("batch-1"),
       insertJob: vi.fn().mockImplementation(async (fields: { imageIndex: number }) => {
         const id = `job-${fields.imageIndex}`;

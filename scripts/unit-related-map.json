@@ -27,6 +27,8 @@
   "scripts/check-pr-product-update.ts": ["tests/workflow/prUpdateSpecWorkflow.test.ts"],
   "scripts/generate-product-updates.ts": ["tests/workflow/productionReleaseWorkflow.test.ts"],
   "skills/local-dev-env/SKILL.md": ["tests/workflow/localConvexWorkflow.test.ts"],
+  "src/**/*.ts": ["src/featureImportBoundary.test.ts"],
+  "src/**/*.tsx": ["src/featureImportBoundary.test.ts"],
   "src/App.css": [
     "src/App.breakpoints.test.ts",
     "src/features/ai-expense-queue/components/QueueContent.responsive.test.ts",

@@ -54,6 +54,24 @@ describe("ExportPage", () => {
     queryMock.mockResolvedValue({ groupId: "g1", rows: [sampleRow], truncated: false });
   });
 
+  it.each([
+    ["2026-05-31T14:59:59.999Z", "2026-05-01", "2026-05-31"],
+    ["2026-05-31T15:00:00.000Z", "2026-06-01", "2026-06-30"],
+  ])("JSTの月境界 %s から初期期間を決める", (now, start, end) => {
+    vi.stubEnv("TZ", "UTC");
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(now));
+      expect(new Date().getTimezoneOffset()).toBe(0);
+      renderPage();
+      expect(screen.getByLabelText("開始日")).toHaveValue(start);
+      expect(screen.getByLabelText("終了日")).toHaveValue(end);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("種別・期間がクエリ引数に反映され、件数とファイル名を表示する", async () => {
     const user = userEvent.setup();
     renderPage();

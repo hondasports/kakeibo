@@ -274,3 +274,20 @@ describe("listExportEntries", () => {
     ).rejects.toThrow("開始日は終了日以前の日付を指定してください");
   });
 });
+
+it("存在しない日付・対応年の下限未満は公開クエリで拒否し、0100年は受け付ける", async () => {
+  const t = convexTest(schema, convexTestModules);
+  await seed(t);
+  const client = t.withIdentity(identity("export-user"));
+  for (const startDate of ["0099-12-31", "2026-02-30"]) {
+    await expect(
+      client.query(api.dataExport.listExportEntries, { startDate, endDate: "2026-03-01" }),
+    ).rejects.toThrow("実在する日付");
+  }
+  await expect(
+    client.query(api.dataExport.listExportEntries, {
+      startDate: "0100-02-28",
+      endDate: "0100-02-28",
+    }),
+  ).resolves.toMatchObject({ rows: [], truncated: false });
+});

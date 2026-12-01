@@ -1,10 +1,11 @@
 // @vitest-environment edge-runtime
 
 import { convexTest } from "convex-test";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { api, internal } from "../_generated/api";
 import schema from "../schema";
 import { convexTestModules } from "../test.setup";
+import { createRequestHandler } from "./internal";
 import { getLineIntegrationMode, getLineLinkFeedback } from "./model";
 
 const identity = (userId: string) => ({
@@ -346,5 +347,75 @@ describe("LINE 連携の保存・認可", () => {
     const links = await t.run(async (ctx) => ctx.db.query("lineAccountLinks").collect());
     expect(links.filter((link) => link.status === "active")).toHaveLength(1);
     expect(links.filter((link) => link.status === "revoked")).toHaveLength(2);
+  });
+});
+
+describe("LINE連携リクエストの期限切れ予約", () => {
+  it("期限切れ予約に失敗するとリクエストと監査記録をロールバックする", async () => {
+    const t = convexTest(schema, convexTestModules);
+    await expect(
+      t.run((ctx) =>
+        createRequestHandler(
+          {
+            ...ctx,
+            scheduler: {
+              ...ctx.scheduler,
+              runAt: async () => {
+                throw new Error("schedule failed");
+              },
+            },
+          },
+          {
+            userId: "rollback-user",
+            stateHash: "rollback-state",
+            nonceHash: "rollback-nonce",
+            codeVerifier: "fixture",
+            expiresAt: Date.now() + 60_000,
+          },
+        ),
+      ),
+    ).rejects.toThrow("schedule failed");
+    await expect(
+      t.run(async (ctx) => ({
+        requests: await ctx.db.query("lineLinkRequests").collect(),
+        audit: await ctx.db.query("lineLinkAuditLogs").collect(),
+        scheduled: await ctx.db.system.query("_scheduled_functions").collect(),
+      })),
+    ).resolves.toEqual({ requests: [], audit: [], scheduled: [] });
+  });
+  it("リクエストと監査記録を作成し、同じ処理で期限後の削除を予約する", async () => {
+    vi.useFakeTimers();
+    try {
+      const now = Date.now();
+      const t = convexTest(schema, convexTestModules);
+      const userId = "expiry-user";
+      const expiresAt = now + 60_000;
+      const requestId = await t.mutation(internal.lineLink.internal.createRequest, {
+        userId,
+        stateHash: "expiry-state",
+        nonceHash: "expiry-nonce",
+        codeVerifier: "fixture",
+        expiresAt,
+      });
+      const { request, audit, scheduled } = await t.run(async (ctx) => ({
+        request: await ctx.db.get(requestId),
+        audit: await ctx.db.query("lineLinkAuditLogs").collect(),
+        scheduled: await ctx.db.system.query("_scheduled_functions").collect(),
+      }));
+      expect(request).toMatchObject({ expiresAt, status: "pending" });
+      expect(audit).toMatchObject([{ userId, action: "started", result: "success" }]);
+      expect(scheduled).toMatchObject([
+        {
+          name: expect.stringMatching(/lineLink\/internal(?:\.js)?:expireRequest$/),
+          scheduledTime: expiresAt + 1_000,
+          args: [{ requestId }],
+        },
+      ]);
+      await t.finishAllScheduledFunctions(vi.runAllTimers);
+      await expect(t.run((ctx) => ctx.db.get(requestId))).resolves.toBeNull();
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+    }
   });
 });

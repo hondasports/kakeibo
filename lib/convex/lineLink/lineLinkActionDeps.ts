@@ -2,7 +2,6 @@
 
 import type { ActionCtx } from "../../../convex/_generated/server";
 import type { LineProviderClient } from "../../domain/lineLink/provider";
-import { createLineLinkScheduler } from "./convexLineLinkScheduler";
 import { createLineLinkActionRunner } from "./lineLinkActionRunner";
 import { getLineIntegrationMode, getLineLoginConfiguration } from "./lineIntegrationConfig";
 import { lineProviderClient, randomUrlSafeValue, sha256 } from "./lineProviderClient";
@@ -13,7 +12,6 @@ export function createLineLinkActionDeps(
 ) {
   return {
     runner: createLineLinkActionRunner(ctx),
-    scheduler: createLineLinkScheduler(ctx),
     provider,
     getMode: getLineIntegrationMode,
     getRealConfiguration: getLineLoginConfiguration,
