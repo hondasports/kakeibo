@@ -1,6 +1,5 @@
 import type { LineLinkActionRunner } from "../../domain/lineLink/actionRunner";
 import type { LineIntegrationMode } from "../../domain/lineLink/integrationMode";
-import type { LineLinkScheduler } from "../../domain/lineLink/scheduler";
 
 export const LINE_LINK_REQUEST_TTL_MS = 10 * 60 * 1000;
 
@@ -12,7 +11,6 @@ export type LineLoginConfiguration = {
 
 type StartLineLinkDeps = {
   runner: LineLinkActionRunner;
-  scheduler: LineLinkScheduler;
   getMode(): LineIntegrationMode;
   getRealConfiguration(): LineLoginConfiguration;
   randomUrlSafeValue(): string;
@@ -36,14 +34,13 @@ export async function startLineLink(
   const state = deps.randomUrlSafeValue();
   const nonce = deps.randomUrlSafeValue();
   const codeVerifier = deps.randomUrlSafeValue();
-  const requestId = await deps.runner.createRequest({
+  await deps.runner.createRequest({
     userId,
     stateHash: deps.hash(state),
     nonceHash: deps.hash(nonce),
     codeVerifier,
     expiresAt: deps.now() + LINE_LINK_REQUEST_TTL_MS,
   });
-  await deps.scheduler.scheduleRequestExpiration(LINE_LINK_REQUEST_TTL_MS + 1_000, requestId);
 
   if (mode === "mock") {
     return {
