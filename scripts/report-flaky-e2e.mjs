@@ -4,7 +4,7 @@
  * （summary出力は観測でありゲートではない）。
  */
 import { existsSync, readFileSync } from "node:fs";
-import { flakyFromJsonReport } from "./flaky-e2e.mjs";
+import { summarizeE2EReport } from "./flaky-e2e.mjs";
 
 const REPORT = "e2e-results/results.json";
 
@@ -21,14 +21,24 @@ try {
   process.exit(0);
 }
 
-const flaky = flakyFromJsonReport(report);
+const { firstPass, failed, skipped, interrupted, notRun, runErrors, expectedFailure, flaky } =
+  summarizeE2EReport(report);
+console.log(
+  flaky.length
+    ? `### E2E flaky report — ${flaky.length} 件のpassed-on-retry\n`
+    : "### E2E flaky report\n",
+);
+const summary = `初回成功 ${firstPass} 件 / 最終失敗 ${failed} 件 / スキップ ${skipped} 件 / 再試行成功 ${flaky.length} 件`;
+console.log(expectedFailure > 0 ? `${summary} / 期待どおりの失敗 ${expectedFailure} 件` : summary);
+if (interrupted > 0 || notRun > 0 || runErrors > 0) {
+  console.log(`中断 ${interrupted} 件 / 未実行 ${notRun} 件 / 実行全体のエラー ${runErrors} 件`);
+}
 if (!flaky.length) {
-  console.log("### E2E flaky report\n\nflaky なし（全テスト初回通過またはリトライでも失敗）");
+  console.log("\nflaky なし");
   process.exit(0);
 }
 
-console.log(`### E2E flaky report — ${flaky.length} 件のpassed-on-retry\n`);
-console.log("| file | title |");
+console.log("\n| file | title |");
 console.log("|---|---|");
 for (const t of flaky) console.log(`| ${t.file} | ${t.title} |`);
 console.log("\nflaky テストはfollow-up Issueを起票して追跡する（#958 AC7）。");

@@ -48,7 +48,7 @@ describe("ciMappedUnitTests", () => {
   });
 
   test("mapに当たらない変更は空", () => {
-    expect(ciMappedUnitTests(["src/App.tsx"], { cwd: repoRoot })).toEqual([]);
+    expect(ciMappedUnitTests(["src/index.css"], { cwd: repoRoot })).toEqual([]);
   });
 
   test("mapにあって存在しないテストは対象外", () => {

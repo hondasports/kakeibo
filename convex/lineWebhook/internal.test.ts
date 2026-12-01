@@ -1,7 +1,7 @@
 // @vitest-environment edge-runtime
 
 import { convexTest } from "convex-test";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "../_generated/api";
 import schema from "../schema";
 import { convexTestModules } from "../test.setup";
@@ -16,6 +16,12 @@ const linkedEvent = {
 };
 
 describe("LINE webhook event claim", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+  });
+
   it("active linkのあるイベントだけをkakeibo userへ解決し、allowlistを保存する", async () => {
     const t = convexTest(schema, convexTestModules);
     await t.run(async (ctx) => {
@@ -39,7 +45,18 @@ describe("LINE webhook event claim", () => {
       scheduledImageCount: 0,
     });
 
-    const events = await t.run(async (ctx) => ctx.db.query("lineWebhookEvents").collect());
+    const { events, scheduled } = await t.run(async (ctx) => ({
+      events: await ctx.db.query("lineWebhookEvents").collect(),
+      scheduled: await ctx.db.system.query("_scheduled_functions").collect(),
+    }));
+    expect(scheduled).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: expect.stringMatching(/lineWebhook\/actions(?:\.js)?:sendSummaryReply$/),
+          state: { kind: "pending" },
+        }),
+      ]),
+    );
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
       webhookEventId: "event-linked",
@@ -404,7 +421,20 @@ describe("LINE webhook event claim", () => {
     const state = await t.run(async (ctx) => ({
       events: await ctx.db.query("lineWebhookEvents").collect(),
       jobs: await ctx.db.query("lineImageJobs").collect(),
+      scheduled: await ctx.db.system.query("_scheduled_functions").collect(),
     }));
+    expect(state.scheduled).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: expect.stringMatching(/lineWebhook\/actions(?:\.js)?:sendUnlinkedGuide$/),
+          state: { kind: "pending" },
+        }),
+        expect.objectContaining({
+          name: expect.stringMatching(/lineWebhook\/image(?:\.js)?:processLinkedImage$/),
+          state: { kind: "pending" },
+        }),
+      ]),
+    );
     expect(state.jobs).toHaveLength(1);
     expect(state.jobs[0]).toMatchObject({
       webhookEventId: "event-image-linked",
@@ -418,8 +448,8 @@ describe("LINE webhook event claim", () => {
     expect(unlinkedEvent).toMatchObject({ delivery: "unlinked" });
     expect(unlinkedEvent?.userId).toBeUndefined();
     expect(unlinkedEvent?.messageId).toBeUndefined();
-    expect(JSON.stringify(state)).not.toContain("line-user-");
-    expect(JSON.stringify(state)).not.toContain("reply-token");
-    expect(JSON.stringify(state)).not.toContain("data:image");
+    expect(JSON.stringify({ events: state.events, jobs: state.jobs })).not.toContain("line-user-");
+    expect(JSON.stringify({ events: state.events, jobs: state.jobs })).not.toContain("reply-token");
+    expect(JSON.stringify({ events: state.events, jobs: state.jobs })).not.toContain("data:image");
   });
 });
