@@ -98,6 +98,51 @@ describe("SummaryPage", () => {
     navigateMock.mockReset();
   });
 
+  it("前週差を表示し、カテゴリと支出一覧は表示週の明細に限定する", () => {
+    const currentReceipt = { ...summaryResult.receipts[0], amountYen: 6280 };
+    useQueryMock.mockReturnValue({
+      ...summaryResult,
+      count: 1,
+      totalAmountYen: 6280,
+      prevWeekTotalAmountYen: 7000,
+      byCategory: [
+        {
+          categoryId: currentReceipt.categoryId,
+          categoryName: currentReceipt.categoryName,
+          categoryColor: currentReceipt.categoryColor,
+          count: 1,
+          totalAmountYen: 6280,
+        },
+      ],
+      receipts: [currentReceipt],
+    });
+    const originalQuery = useQueryExperimentalMock.getMockImplementation();
+    useQueryExperimentalMock.mockImplementation((options: { query: unknown; args: unknown }) => {
+      if (options.args && typeof options.args === "object" && "weekStartDate" in options.args) {
+        return {
+          status: "success",
+          data: {
+            weeks: [
+              { weekStartDate: "2026-06-08", totalAmountYen: 7000 },
+              { weekStartDate: "2026-06-15", totalAmountYen: 6280 },
+            ],
+          },
+        };
+      }
+      return originalQuery?.(options);
+    });
+
+    renderSummaryPage();
+
+    expect(screen.getByLabelText("前週差")).toHaveTextContent("−720円");
+    const categories = screen.getByTestId("weekly-category-breakdown");
+    const receipts = screen.getByLabelText("週次サマリーの支出一覧");
+    for (const section of [categories, receipts]) {
+      expect(section).toHaveTextContent("6,280");
+      expect(section).not.toHaveTextContent("7,000");
+    }
+  });
+
   it("振り返りとセッション完了のUIを表示しない", () => {
     renderSummaryPage();
 

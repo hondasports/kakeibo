@@ -1,10 +1,12 @@
 import "./MonthlySummaryPageTestMocks";
 import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
+import { jaJP } from "@mui/x-date-pickers/locales";
+import "dayjs/locale/ja";
 import { getCurrentMonth } from "../../../../lib/domain/common/month";
 import { renderWithProviders } from "../../../test/render";
 import { getCurrentWeekStartDate } from "../../week";
@@ -128,6 +130,42 @@ describe("MonthlySummaryPage（表示・遷移）", () => {
     expect(navigateMock).toHaveBeenNthCalledWith(2, "/months/2026-08");
     expect(navigateMock).toHaveBeenNthCalledWith(3, "/months/2026-08");
   });
+  it("年月ピッカーは年の選択中に移動せず、月確定後にURLと表示を更新する", async () => {
+    const user = userEvent.setup();
+    function CurrentPath() {
+      return <output aria-label="現在のURL">{useLocation().pathname}</output>;
+    }
+    renderWithProviders(
+      <MemoryRouter initialEntries={["/months/2026-08"]}>
+        <LocalizationProvider
+          adapterLocale="ja"
+          dateAdapter={AdapterDayjs}
+          localeText={jaJP.components.MuiLocalizationProvider.defaultProps.localeText}
+        >
+          <Routes>
+            <Route path="/months/:month" element={<MonthlySummaryPage />} />
+          </Routes>
+          <CurrentPath />
+        </LocalizationProvider>
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "表示する月を選ぶ（現在: 2026年8月）" }));
+    const dialog = screen.getByRole("dialog");
+    await user.click(
+      within(dialog).getByRole("button", { name: /カレンダー表示から年選択表示に切り替える/ }),
+    );
+    await user.click(within(dialog).getByRole("radio", { name: /^2025$/ }));
+    expect(screen.getByLabelText("現在のURL")).toHaveTextContent("/months/2026-08");
+    await user.click(within(dialog).getByRole("radio", { name: /^8月$/ }));
+    await waitFor(() =>
+      expect(screen.getByLabelText("現在のURL")).toHaveTextContent("/months/2025-08"),
+    );
+    expect(
+      screen.getByRole("button", { name: "表示する月を選ぶ（現在: 2025年8月）" }),
+    ).toBeVisible();
+  });
+
   it("カレンダーの日付選択で日別一覧へ遷移する", async () => {
     const user = userEvent.setup();
 
