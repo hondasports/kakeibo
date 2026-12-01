@@ -1373,12 +1373,13 @@ Convex API は `api.<module>.<queries|mutations|actions>.<functionName>` 形式�
 - `receiptAnalysisJobs.actions.analyzeImageJob(jobId, imageDataUrl)`
 - `receiptAnalysisJobs.mutations.retryImageJob(jobId)`
 - `receiptAnalysisJobs.mutations.cancelImageJob(jobId)`
-- `receiptAnalysisJobs.internal.finalizeBatchStatus(batchId)`（internal）
+- `receiptAnalysisJobs.internal.finalizeAnalysisAttempt(args)`（internal）
+- `receiptAnalysisJobs.internal.recomputeBatchProgress(batchId)`（internal）
 - `receiptAnalysisJobs.internal.getBatchById(batchId)`（internal）
 - `receiptAnalysisJobs.actions.checkAiReviewRequired(batchId)`（internal action）
 
 バッチ画像解析は `receiptAnalysisBatches` / `receiptAnalysisImageJobs` テーブルで管理する。
-各ジョブは `analyzeImageJob` action で非同期に処理され、完了時に internal の `finalizeBatchStatus` でバッチ状態を更新する。
+各ジョブは `analyzeImageJob` action で非同期に処理する。完了時に `finalizeAnalysisAttempt` でジョブを終端に確定し、適用されたときは `recomputeBatchProgress` でジョブの実状態からバッチの進捗を再計算する。`incrementBatchProcessedCount` と `finalizeBatchStatus` はデプロイ前に開始した action の互換入口として同じ再計算を呼ぶ。
 
 `analyzeImageJob` は job が `queued` のときだけ画像解析を実行し、それ以外の状態では解析せずに終了する。
 有料の解析呼び出しを不正な状態で開始しないよう、`updateJobStatus` も `running` への遷移時に
@@ -1388,6 +1389,8 @@ job の現状態を検査する。`retryImageJob` が `failed` / `needs_review` 
 `createBatch` は1回につき10枚まで受け付ける。上限は `lib/domain/receiptAnalysisJobs/rules.ts` の
 `MAX_RECEIPT_ANALYSIS_BATCH_FILES` で定義し、超過時は batch・job を作成せず拒否する。
 
+有料解析の開始確定時には、グループごとに日本時間の暦日で開始回数を数える。上限は `lib/domain/receiptAnalysisJobs/dailyUsage.ts` の `RECEIPT_ANALYSIS_DAILY_LIMIT`（100回）で、開始を確定した再試行も1回として数える。上限に達すると有料解析を行わず、ジョブを失敗に確定する。初回は案内付きの失敗下書きを作り、再試行元の下書きがある場合はその下書きを維持する。上限は日本時間の毎日午前0時にリセットされる。
+
 `running` または `queued` のまま `updatedAt` が `RECEIPT_ANALYSIS_STALE_JOB_MS`（45分）を
 超えた job は、起動元の action が実行上限（Convex runtime の action は30分）で既に
 止まっているか、action の呼び出し自体が届いていないとみなし、cron の
@@ -1395,7 +1398,7 @@ job の現状態を検査する。`retryImageJob` が `failed` / `needs_review` 
 `queued` の待機は通常数秒で `startAttempt` が `running` へ進めるため、45分経っても
 `queued` の job は呼び出し不達または action 開始前の停止として安全に確定できる。
 1回の実行あたり最大 `RECEIPT_ANALYSIS_STALE_RECOVERY_BATCH_SIZE`（100件）まで処理し、
-`failed` への遷移は通常の `updateJobStatus` と同じ経路（終端通知の予約を含む）で行う。
+`failed` への遷移には `updateReceiptAnalysisJobStatus` を使う。終端通知を予約し、回復対象のバッチの進捗を再計算する。
 
 回復時は通常の解析失敗と同じ最終状態にそろえる。初回解析で止まった job（draftId なし）
 には失敗 draft を作成して job に紐づけ、再解析で止まった job（draftId あり）は既存
@@ -1413,7 +1416,7 @@ draft をそのまま維持する。これにより回復した job はキュー
 根本対応は draft に起動元 jobId を持たせる schema 変更で、この変更の範囲外。
 
 `createBatch` 時に `receiptAnalysisBatches.createdByUserId` に実行ユーザーの `tokenIdentifier` を保存する。
-ジョブが `needs_review` など terminal 状態に更新されると、`updateJobStatus` は `aiReviewNotificationScheduledAt` を記録し、
+ジョブが `needs_review` など terminal 状態に更新されると、対象バッチに `aiReviewNotificationScheduledAt` を記録し、
 60 分後に `checkAiReviewRequired` をスケジュールする。60 分後に、バッチのジョブが指す下書きのうち同じグループに実在して `needs_review` のものが残っていれば、
 `createdByUserId` に紐づくメールアドレスへ `ai_review_required` テンプレートの通知を送信する。
 件数はジョブの状態ではなく下書きの状態から、通知を積む mutation（`notifications.internal.enqueueAiReviewNotifications`）の
@@ -1941,7 +1944,7 @@ LINE連携はClerkのWeb認証を置き換えず、Clerkの`identity.tokenIdenti
 ### 22.2 OAuth 2.1 + PKCE連携
 
 1. 認証済みユーザーがWeb設定画面から連携開始を要求する。
-2. サーバーが短命な一回限りのstate、nonce、PKCE verifierを生成し、ユーザー識別子と有効期限を保存する。クライアントへは認可URLとchallengeだけを返す。
+2. サーバーが短命な一回限りのstate、nonce、PKCE verifierを生成し、ユーザー識別子と有効期限を保存する。クライアントへの戻り値は `{ authorizationUrl }`。real mode では `state`、`nonce`、`code_challenge`、`code_challenge_method=S256` を含む LINE Login の認可URLを返す。mock mode ではローカルの callback URL を返す。
 3. LINE Loginへリダイレクトし、callbackではraw queryのcode/stateを受け取る。
 4. stateを原子的に予約して再利用を拒否し、LINE token endpointへcode、redirect URI、verifierを送る。
 5. ID tokenのnonce、audience、issuer、有効期限を検証し、取得したLINE userIdを有効な連携として保存する。

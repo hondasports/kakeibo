@@ -127,7 +127,9 @@ Clerk Dashboard の JWT template `convex` には `email`（`{{user.primary_email
 | `E2E_CLERK_USER_ID`  | E2E操作を許可する固定テストユーザーの Clerk tokenIdentifier | ✅    | 生成 | ✅         | .env.local / Convex Dashboard |
 | `E2E_SYSTEM_ADMIN_MEMBERSHIP_FIXTURE` | system admin のメンバーシップ E2E（`e2e/system-admin-membership.spec.ts`・`e2e/notifications.spec.ts`）を有効にする。`"true"` のみ有効 | 任意 | 認証付き matrix で `true` | ❌ | workflow（`e2e.yml`・`preview-deploy.yml`） |
 | `E2E_SYSTEM_ADMIN_SEARCH_FIXTURE` | system admin の検索 E2E（`e2e/system-admin-search.spec.ts`）を有効にする。`"true"` のみ有効 | 任意 | 認証付き matrix で `true` | ❌ | workflow（`e2e.yml`・`preview-deploy.yml`） |
-| `PLAYWRIGHT_BYPASS_SECRET` | Playwright が Vercel Protection Bypass を使うための変数。設定時に `playwright.config.ts` が storageState を作り、`e2e/global-setup.ts` が bypass state を準備する | 任意 | `production-release.yml` が渡す | ✅ | workflow のみ（GitHub Secret `VERCEL_AUTOMATION_BYPASS_SECRET` の値を渡す） |
+| `PLAYWRIGHT_BYPASS_SECRET` | Playwright が Vercel Protection Bypass を使うための変数。設定時に `e2e/global-setup.ts` から `scripts/lib/vercel-protection.ts` を呼び、対象ホストの bypass cookie を storageState に保存する。`playwright.config.ts` はそのファイルを参照する | 任意 | `production-release.yml` が渡す | ✅ | workflow のみ（GitHub Secret `VERCEL_AUTOMATION_BYPASS_SECRET` の値を渡す） |
+
+Vercel の bypass cookie は Preview へのアクセスに使う。アプリの Clerk 認証には別途 Clerk Testing Token を使う。
 
 Convex の E2E 専用 HTTP エンドポイント（`convex/http.ts` / `convex/e2eHttp/`）は常時登録される。各handlerは実行時に `APP_ENV=development`、`E2E_CLEANUP_SECRET` とヘッダ `X-E2E-Cleanup-Secret` を検証する。環境が許可外またはsecretが未設定なら503、不正なsecretなら401を返す。
 
