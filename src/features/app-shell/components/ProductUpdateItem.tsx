@@ -1,4 +1,4 @@
-import { Box, Stack, Typography } from "@mui/material";
+import { Box, Typography } from "@mui/material";
 import type { ProductUpdate } from "../../../../lib/domain/productUpdates";
 
 type ProductUpdateItemProps = {
@@ -7,13 +7,18 @@ type ProductUpdateItemProps = {
 
 export function ProductUpdateItem({ update }: ProductUpdateItemProps) {
   return (
-    <Stack spacing={1}>
+    <Box component="li">
       <Typography component="h3" variant="h6">
         {update.title}
       </Typography>
-      <Typography variant="body1">{update.summary}</Typography>
+      <Typography color="text.secondary" sx={{ mt: 0.5 }} variant="body2">
+        {update.summary}
+      </Typography>
       {update.items && update.items.length > 0 ? (
-        <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
+        <Box
+          component="ul"
+          sx={{ color: "text.secondary", listStyleType: "circle", m: 0, mt: 0.5, pl: 2.5 }}
+        >
           {update.items.map((item, index) => (
             <Typography component="li" key={index} variant="body2">
               {item}
@@ -21,6 +26,6 @@ export function ProductUpdateItem({ update }: ProductUpdateItemProps) {
           ))}
         </Box>
       ) : null}
-    </Stack>
+    </Box>
   );
 }
