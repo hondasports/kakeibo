@@ -20,8 +20,14 @@ describe("ExpenseEntryForm（single）", () => {
           categories={categories}
         />,
       );
-      expect(screen.getByLabelText("店舗名 / 支払先")).toBeInTheDocument();
-      expect(screen.getByLabelText("合計金額")).toBeInTheDocument();
+      expect(screen.getByLabelText("合計金額")).toBeVisible();
+      expect(screen.getByLabelText("店舗名 / 支払先")).toBeVisible();
+      const days = screen.getByRole("listbox", { name: "週内の日付候補" });
+      expect(days).toBeVisible();
+      expect(within(days).getAllByRole("option")).toHaveLength(7);
+      const options = screen.getByRole("listbox", { name: "カテゴリ候補" });
+      expect(options).toBeVisible();
+      expect(within(options).getAllByRole("option")).toHaveLength(categories.length);
       expect(screen.getByRole("button", { name: "保存して次へ" })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "カテゴリ別の内訳を追加" })).toBeInTheDocument();
       expect(screen.getByRole("option", { name: /食費/ })).toHaveAttribute("aria-selected", "true");

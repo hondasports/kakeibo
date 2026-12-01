@@ -157,20 +157,6 @@ test.describe("Issue #144 読み取りUI", () => {
   });
 });
 
-test.describe("Issue #146 AI支出下書きの確認要否分類（/__e2e__/ fixture・サーバー保存なし）", () => {
-  // 表示内容・操作可否は AiExpenseQueuePanel.display.test がカバーするため、
-  // 実ブラウザ固有の capture 属性だけをここで確認する。
-  test("@smoke 失敗下書きの再撮影inputにcapture=environmentが付く", async ({ page }) => {
-    await gotoAuthenticated(page, "/__e2e__/ai-expense-queue");
-
-    const queue = page.getByRole("region", { name: "レシート入力" });
-    await expect(queue).toBeVisible();
-    const failedSection = queue.getByRole("region", { name: "読み取り失敗" });
-    await expect(failedSection.getByRole("button", { name: "再撮影" })).toBeEnabled();
-    await expect(page.getByLabel("再撮影する画像を選択")).toHaveAttribute("capture", "environment");
-  });
-});
-
 test.describe("下書き確認の税状態保存", () => {
   test.beforeEach(async () => {
     await cleanupAiExpenseQueue();
@@ -351,43 +337,29 @@ test.describe("Issue #1123 AI下書き登録から週次サマリー", () => {
   });
 });
 
-test.describe("Issue #337 レシート入力UI改善の表示・操作回帰（/__e2e__/ fixture・サーバー保存なし）", () => {
-  test("@smoke 一覧で状態サマリーと次の操作導線が表示される", async ({ page }) => {
+test.describe("Issue #337 レシート入力のモバイルレイアウト（/__e2e__/ fixture・サーバー保存なし）", () => {
+  test("@smoke 406pxで状態サマリーと画像追加ボタンが収まる", async ({ page }) => {
     await page.setViewportSize({ width: 406, height: 687 });
     await gotoAuthenticated(page, "/__e2e__/ai-expense-queue");
 
     const queue = page.getByRole("region", { name: "レシート入力" });
     const statusSummary = page.locator(".ai-expense-queue-status-summary");
-    await expect(statusSummary).toBeVisible();
-    await expect(queue.getByText("登録できます 1件")).toBeVisible();
-    await expect(queue.getByText("確認待ち 1件")).toBeVisible();
-    await expect(queue.getByText("読み取り失敗 1件")).toBeVisible();
-    await expect(queue.getByRole("button", { name: "画像を読み取る" })).toBeVisible();
-    await expect(queue.getByText("撮影して、あとでまとめて確認できます。")).toHaveCount(0);
-
-    await expect(
-      queue.getByRole("region", { name: "確認待ち" }).getByRole("button", { name: "確認する" }),
-    ).toBeVisible();
-    await expect(
-      queue.getByRole("region", { name: "登録できます" }).getByRole("button", { name: "登録する" }),
-    ).toBeVisible();
-    await expect(
-      queue.getByRole("region", { name: "読み取り失敗" }).getByRole("button", { name: "再撮影" }),
-    ).toBeVisible();
-
-    await expectLocatorInsideViewport(queue);
-    await expectLocatorInsideViewport(statusSummary);
     const cameraButton = queue.getByRole("button", { name: "カメラで撮影" });
     const imageButton = queue.getByRole("button", { name: "画像を読み取る" });
     const failedChip = queue.getByText("読み取り失敗 1件");
     const registered = queue.getByRole("region", { name: "登録済み" });
-    await expect(cameraButton).toBeVisible();
-    await expect(registered).toBeVisible();
+    for (const element of [
+      queue,
+      statusSummary,
+      cameraButton,
+      imageButton,
+      failedChip,
+      registered,
+    ]) {
+      await expect(element).toBeVisible();
+      await expectLocatorInsideViewport(element);
+    }
     await expectNoHorizontalOverflow(page);
-    await expectLocatorInsideViewport(cameraButton);
-    await expectLocatorInsideViewport(imageButton);
-    await expectLocatorInsideViewport(failedChip);
-    await expectLocatorInsideViewport(registered);
   });
 });
 

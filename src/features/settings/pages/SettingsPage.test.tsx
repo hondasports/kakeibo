@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../test/render";
 import { MemoryRouter } from "react-router-dom";
@@ -60,9 +60,12 @@ describe("SettingsPage", () => {
     ).toBeInTheDocument();
 
     const ledger = screen.getByTestId("settings-ledger");
+    expect(ledger).toBeVisible();
     expect(ledger.querySelectorAll(":scope > .settings-ledger-section")).toHaveLength(11);
     expect(
-      screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
+      within(ledger)
+        .getAllByRole("heading", { level: 2 })
+        .map((heading) => heading.textContent),
     ).toEqual([
       "グループ",
       "カテゴリ",

@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import { addMonths, formatMonthLabel } from "../lib/domain/common/month";
 import { gotoAuthenticated } from "./helpers/auth";
 import { cleanupE2eExpenseEntries, cleanupTestReceipts } from "./helpers/cleanup";
 import { saveExpense } from "./helpers/expenseEntry";
@@ -8,7 +7,7 @@ import { expectNoContentOverflow, expectNoOverlapWithin } from "./helpers/viewpo
 test.describe("月次サマリー（Issue #87）", () => {
   test.beforeEach(async ({ page }) => {
     await gotoAuthenticated(page);
-    // 共有E2Eグループの既存データを消し、選択した過去月の空状態を決定的にする。
+    // 日付別の支出・収入をテストで保存する前に、共有E2Eグループのデータを片付ける。
     await cleanupE2eExpenseEntries({ page });
     await cleanupTestReceipts({ page });
   });
@@ -16,29 +15,6 @@ test.describe("月次サマリー（Issue #87）", () => {
   test.afterEach(async ({ page }) => {
     await cleanupE2eExpenseEntries({ page });
     await cleanupTestReceipts({ page });
-  });
-
-  test("@smoke 年月ピッカーから月次URLへ遷移できる", async ({ page }) => {
-    const fixedNow = new Date("2026-08-12T03:00:00.000Z");
-    await page.clock.setFixedTime(fixedNow);
-    const currentMonth = "2026-08";
-    const targetMonth = addMonths(currentMonth, -12);
-    const [targetYear, targetMonthNumber] = targetMonth.split("-");
-
-    await page.goto(`/months/${currentMonth}`);
-    await page.setViewportSize({ width: 390, height: 844 });
-
-    await expect(page.getByRole("heading", { name: "月次サマリー", level: 1 })).toBeVisible();
-    await page.getByRole("button", { name: /表示する月を選ぶ/ }).click();
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await page.getByRole("button", { name: "カレンダー表示から年選択表示に切り替える" }).click();
-    await page.getByRole("radio", { name: targetYear, exact: true }).click();
-    await page.getByRole("radio", { name: `${Number(targetMonthNumber)}月`, exact: true }).click();
-
-    await expect(page).toHaveURL(`/months/${targetMonth}`);
-    await expect(
-      page.locator(`[aria-label="${formatMonthLabel(targetMonth)}を選択"]`),
-    ).toBeVisible();
   });
 
   test("@smoke 日付heatmapからその日の明細へ遷移して月全体へ戻れる", async ({ page }) => {

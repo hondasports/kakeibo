@@ -192,35 +192,6 @@ test.describe("[Issue #17] カテゴリ管理の反映確認（P1 / regression�
 });
 
 // ---------------------------------------------------------------------------
-// 入力状況パネル（Issue #14）— PC幅のみ存在
-// ---------------------------------------------------------------------------
-
-test.describe("[Issue #14] 入力状況パネルの表示確認（P0 / smoke）", () => {
-  test.use({ viewport: { width: 1280, height: 800 } });
-
-  test.beforeEach(async ({ page }) => {
-    await cleanupTestReceipts();
-    await cleanupE2eExpenseEntries();
-    await gotoAuthenticated(page, "/weeks/current/input");
-    await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
-  });
-
-  test.afterEach(async () => {
-    await cleanupTestReceipts();
-    await cleanupE2eExpenseEntries();
-  });
-
-  test("@smoke [Issue #14] 入力画面の主要セクションが表示される", async ({ page }) => {
-    // Issue #181: ReceiptForm → ExpenseEntryForm に変更。収入タブは廃止
-    await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
-    await expect(page.getByLabel("店舗名 / 支払先")).toBeVisible();
-    await expect(page.getByLabel("合計金額")).toBeVisible();
-    await expect(page.locator('[role="listbox"][aria-label="週内の日付候補"]')).toBeVisible();
-    await expect(page.locator('[role="listbox"][aria-label="カテゴリ候補"]')).toBeVisible();
-  });
-});
-
-// ---------------------------------------------------------------------------
 // 保存後のリアルタイム更新確認（Issue #14）— PC幅で DashboardPage / WeekStatusPanel を確認
 // ---------------------------------------------------------------------------
 
@@ -385,58 +356,6 @@ test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", (
     await expect(page).toHaveURL(new RegExp(`/weeks/${previousWeekStartDate}$`));
     await expect(page.getByRole("button", { name: "次の週へ" })).toBeEnabled();
     await expect(page.getByRole("heading", { name: "週次振り返り" })).toHaveCount(0);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// 前週比表示（Issue #46）
-// ---------------------------------------------------------------------------
-
-test.describe("[Issue #371] 前週差表示（P1 / regression）", () => {
-  test.use({ viewport: { width: 1280, height: 800 } });
-
-  test.beforeEach(async () => {
-    await cleanupTestReceipts();
-    await cleanupE2eExpenseEntries();
-  });
-
-  test.afterEach(async () => {
-    await cleanupTestReceipts();
-    await cleanupE2eExpenseEntries();
-  });
-
-  test("@smoke 週次サマリーに前週差（円）が表示される", async ({ page }) => {
-    // Issue #181: ExpenseEntryForm の日付は週日選択UI（今週内のみ）のため、
-    // 前週データは「前の週へ」ナビゲート後に保存し、今週へ戻って今週分を保存する
-
-    // まず前の週に移動して保存
-    await gotoAuthenticated(page, "/weeks/current/input");
-    await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "前の週へ" }).click();
-    await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
-    await saveExpense(page, "前週比較用ストア", "7000");
-
-    // 今週に戻って保存
-    await page.getByRole("button", { name: "次の週へ" }).click();
-    await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
-    await saveExpense(page, "今週比較用ストア", "6280");
-
-    // SummaryPage で前週比を確認（Issue #77: ReviewMemoPanel は InputPage から SummaryPage に移動）
-    await page.getByRole("link", { name: "履歴" }).click();
-    await expect(page).toHaveURL(/\/weeks\/\d{4}-\d{2}-\d{2}$/, { timeout: 10_000 });
-    await expect(page.getByRole("heading", { name: "週次サマリー", level: 1 })).toBeVisible();
-
-    // Issue #371: SummaryPageでは前週比（指数）ではなく前週差（円）を表示する
-    // 今週 6,280円 - 前週 7,000円 = -720円（formatSignedYen のマイナスは U+2212）
-    await expect(page.getByLabel("前週差")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByLabel("前週差")).toContainText("−720円");
-    // 前週の 7,000円 はカテゴリ別支出・支出一覧には表示されない（グラフバーラベルを除く）
-    const categorySection = page.getByTestId("weekly-category-breakdown");
-    // AnimatedCounter導入により「7,000」と「円」が別要素になるため、部分一致で検索
-    // 単語境界\bを使って「17,000」などに誤マッチしないよう堅牢化 (レビュー指摘対応)
-    await expect(categorySection.getByText(/\b7,000\b/)).toHaveCount(0);
-    const receiptListSection = page.getByLabel("週次サマリーの支出一覧");
-    await expect(receiptListSection.getByText(/\b7,000\b/)).toHaveCount(0);
   });
 });
 

@@ -312,9 +312,14 @@ describe("AiExpenseQueuePanel（再試行・削除）", () => {
 
     renderWithProviders(<AiExpenseQueuePanel />);
 
-    await user.click(screen.getByRole("button", { name: "再撮影" }));
+    const failedSection = screen.getByRole("region", { name: "読み取り失敗" });
+    const retake = within(failedSection).getByRole("button", { name: "再撮影" });
+    expect(retake).toBeEnabled();
+    await user.click(retake);
+    const input = screen.getByLabelText("再撮影する画像を選択");
+    expect(input).toHaveAttribute("capture", "environment");
     await user.upload(
-      screen.getByLabelText("再撮影する画像を選択"),
+      input,
       new File(["retry"], "failed-receipt-retry.png", { type: "image/png" }),
     );
 

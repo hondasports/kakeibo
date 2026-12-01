@@ -39,7 +39,7 @@ vi.mock("react-router-dom", async (importOriginal) => {
         latestNavigate.current(to, options);
       }, []);
     },
-    useParams: () => ({ month: routeMonth.value }),
+    useParams: () => ({ month: actual.useParams().month ?? routeMonth.value }),
   };
 });
 
