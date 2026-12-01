@@ -123,10 +123,11 @@ describe("ProductUpdateList", () => {
       .getAllByRole("listitem")
       .filter((item) => item.parentElement === updateList);
     expect(updateItems).toHaveLength(2);
-    // 行頭の記号（::marker）は、liがlist-itemのままで、ulの記号の種類がnoneでないときだけ出る
-    expect(getComputedStyle(updateList).listStyleType).toBe("disc");
+    // jsdomは::markerを描画しないため、記号が出る前提（各liがlist-itemで、記号の種類がdisc）だけを確かめる。
+    // 実ブラウザでの表示はE2Eで確かめていない。CIの生成JSONは空で、E2Eでは一覧が描画されないため。
     for (const item of updateItems) {
       expect(getComputedStyle(item).display).toBe("list-item");
+      expect(getComputedStyle(item).listStyleType).toBe("disc");
     }
 
     expect(within(updateItems[0]).getByRole("heading", { level: 3 })).toHaveTextContent(
