@@ -33,24 +33,48 @@ export type WeekSummaryResult = {
   prevWeekTotalAmountYen: number | null;
 };
 
+async function getPreviousWeekComparison(
+  store: SummaryStore,
+  groupId: string,
+  weekStartDate: string,
+) {
+  const previousWeek = calculateRelativeWeekStartDate(weekStartDate, -1);
+  const receipts = await store.getWeekSpendingEntries(groupId, previousWeek);
+  const { count, totalAmountYen } = summarizeReceipts(receipts);
+  return { prevWeekReceiptCount: count, prevWeekTotalAmountYen: count > 0 ? totalAmountYen : null };
+}
+
+function getCategoryIds(entryGroups: Array<Array<{ categoryId: string }>>): string[] {
+  const ids = new Set<string>();
+  for (const entries of entryGroups) {
+    for (const entry of entries) {
+      ids.add(entry.categoryId);
+    }
+  }
+  return Array.from(ids);
+}
+
+function summarizeSpendingDetails(receipts: SpendingEntry[], categories: CategoryInfoMap) {
+  return {
+    ...summarizeReceipts(receipts),
+    byCategory: summarizeByCategory(receipts, categories),
+    receipts: receipts.map((entry) => mapSpendingEntryToSummaryReceipt(entry, categories)),
+  };
+}
+
+function summarizeIncomeDetails(incomes: IncomeListEntry[]) {
+  const { count, totalAmountYen } = summarizeReceipts(incomes);
+  return { totalIncomeYen: totalAmountYen, incomeCount: count, incomes };
+}
+
 export async function getWeekSummary(
   store: SummaryStore,
   groupId: string,
   args: { weekStartDate: string },
 ): Promise<WeekSummaryResult> {
   const receipts = await store.getWeekSpendingEntries(groupId, args.weekStartDate);
-  const prevWeekStartDate = calculateRelativeWeekStartDate(args.weekStartDate, -1);
-  const prevWeekReceipts = await store.getWeekSpendingEntries(groupId, prevWeekStartDate);
-
-  const { count, totalAmountYen } = summarizeReceipts(receipts);
-  const prevWeekSummary = summarizeReceipts(prevWeekReceipts);
-
-  return {
-    count,
-    totalAmountYen,
-    prevWeekReceiptCount: prevWeekSummary.count,
-    prevWeekTotalAmountYen: prevWeekSummary.count > 0 ? prevWeekSummary.totalAmountYen : null,
-  };
+  const comparison = await getPreviousWeekComparison(store, groupId, args.weekStartDate);
+  return { ...summarizeReceipts(receipts), ...comparison };
 }
 
 export type WeekSummaryWithCategoriesResult = {
@@ -71,37 +95,11 @@ export async function getWeekSummaryWithCategories(
   args: { weekStartDate: string },
 ): Promise<WeekSummaryWithCategoriesResult> {
   const receipts = await store.getWeekSpendingEntries(groupId, args.weekStartDate);
-  const prevWeekStartDate = calculateRelativeWeekStartDate(args.weekStartDate, -1);
-  const prevWeekReceipts = await store.getWeekSpendingEntries(groupId, prevWeekStartDate);
-
-  const categoryIds = Array.from(new Set(receipts.map((receipt) => receipt.categoryId)));
-  const categoryInfoMap = await store.buildCategoryInfoMap(groupId, categoryIds);
-
-  const { count, totalAmountYen } = summarizeReceipts(receipts);
-  const prevWeekSummary = summarizeReceipts(prevWeekReceipts);
-
-  const receiptsWithCategory: SummaryReceiptEntry[] = [];
-  for (const receipt of receipts) {
-    receiptsWithCategory.push(mapSpendingEntryToSummaryReceipt(receipt, categoryInfoMap));
-  }
-
-  const byCategory = summarizeByCategory(receipts, categoryInfoMap);
-
-  const incomeEntries = await store.getWeekIncomeEntries(groupId, args.weekStartDate);
-  const totalIncomeYen = incomeEntries.reduce((sum, entry) => sum + entry.amountYen, 0);
-  const incomeCount = incomeEntries.length;
-
-  return {
-    count,
-    totalAmountYen,
-    totalIncomeYen,
-    incomeCount,
-    byCategory,
-    prevWeekReceiptCount: prevWeekSummary.count,
-    prevWeekTotalAmountYen: prevWeekSummary.count > 0 ? prevWeekSummary.totalAmountYen : null,
-    receipts: receiptsWithCategory,
-    incomes: incomeEntries,
-  };
+  const comparison = await getPreviousWeekComparison(store, groupId, args.weekStartDate);
+  const categories = await store.buildCategoryInfoMap(groupId, getCategoryIds([receipts]));
+  const spending = summarizeSpendingDetails(receipts, categories);
+  const incomes = await store.getWeekIncomeEntries(groupId, args.weekStartDate);
+  return { ...spending, ...summarizeIncomeDetails(incomes), ...comparison };
 }
 
 export type FourWeeksSummaryResult = {
@@ -111,44 +109,35 @@ export type FourWeeksSummaryResult = {
     totalAmountYen: number;
     byCategory: CategorySummary[];
   }>;
-  /** データが存在する週の数（グラフ表示判定に使用） */
+  /** 支出合計が0円を超える週の数（グラフ表示判定に使用） */
   weekCount: number;
 };
+
+async function loadFourWeeksOfSpending(store: SummaryStore, groupId: string, targetWeek: string) {
+  const weeks: Array<{ weekStartDate: string; receipts: SpendingEntry[] }> = [];
+  for (let offset = 0; offset < 4; offset++) {
+    const weekStartDate = calculateRelativeWeekStartDate(targetWeek, -offset);
+    const receipts = await store.getWeekSpendingEntries(groupId, weekStartDate);
+    weeks.push({ weekStartDate, receipts });
+  }
+  return weeks;
+}
 
 export async function getFourWeeksSummary(
   store: SummaryStore,
   groupId: string,
   args: { weekStartDate: string },
 ): Promise<FourWeeksSummaryResult> {
-  const weeklyReceipts: Array<{ weekStartDate: string; receipts: SpendingEntry[] }> = [];
-  const allCategoryIds = new Set<string>();
+  const newestFirst = await loadFourWeeksOfSpending(store, groupId, args.weekStartDate);
+  const categoryIds = getCategoryIds(newestFirst.map((week) => week.receipts));
+  const categories = await store.buildCategoryInfoMap(groupId, categoryIds);
 
-  for (let i = 0; i < 4; i++) {
-    const targetWeekStartDate = calculateRelativeWeekStartDate(args.weekStartDate, -i);
-    const receipts = await store.getWeekSpendingEntries(groupId, targetWeekStartDate);
-    weeklyReceipts.push({ weekStartDate: targetWeekStartDate, receipts });
-    for (const receipt of receipts) {
-      allCategoryIds.add(receipt.categoryId);
-    }
-  }
-
-  const categoryInfoMap = await store.buildCategoryInfoMap(groupId, Array.from(allCategoryIds));
-
-  const descWeeks = weeklyReceipts.map(({ weekStartDate, receipts }) => {
-    const { totalAmountYen } = summarizeReceipts(receipts);
-    return {
-      weekStartDate,
-      totalAmountYen,
-      byCategory: summarizeByCategory(receipts, categoryInfoMap),
-    };
-  });
-
-  // 古い順（昇順）に並べ替え
-  const weeks = descWeeks.reverse();
-
-  const weekCount = weeks.filter((w) => w.totalAmountYen > 0).length;
-
-  return { weeks, weekCount };
+  const weeks = newestFirst.reverse().map(({ weekStartDate, receipts }) => ({
+    weekStartDate,
+    totalAmountYen: summarizeReceipts(receipts).totalAmountYen,
+    byCategory: summarizeByCategory(receipts, categories),
+  }));
+  return { weeks, weekCount: weeks.filter((week) => week.totalAmountYen > 0).length };
 }
 
 export type MonthlySummaryWithCategoriesResult = {
@@ -171,25 +160,10 @@ export async function getMonthSummaryWithCategories(
   const receipts = await store.getMonthSpendingEntries(groupId, monthStartDate);
   const incomes = await store.getMonthIncomeEntries(groupId, monthStartDate);
 
-  const categoryIds = Array.from(new Set(receipts.map((receipt) => receipt.categoryId)));
-  const categoryInfoMap = await store.buildCategoryInfoMap(groupId, categoryIds);
-  const { count, totalAmountYen } = summarizeReceipts(receipts);
-  const totalIncomeYen = incomes.reduce((sum, income) => sum + income.amountYen, 0);
-
-  const receiptsWithCategory = receipts.map((receipt) =>
-    mapSpendingEntryToSummaryReceipt(receipt, categoryInfoMap),
-  );
-
-  return {
-    count,
-    totalAmountYen,
-    totalIncomeYen,
-    netAmountYen: totalIncomeYen - totalAmountYen,
-    incomeCount: incomes.length,
-    byCategory: summarizeByCategory(receipts, categoryInfoMap),
-    receipts: receiptsWithCategory,
-    incomes,
-  };
+  const categories = await store.buildCategoryInfoMap(groupId, getCategoryIds([receipts]));
+  const spending = summarizeSpendingDetails(receipts, categories);
+  const income = summarizeIncomeDetails(incomes);
+  return { ...spending, ...income, netAmountYen: income.totalIncomeYen - spending.totalAmountYen };
 }
 
 export async function getYearSummary(
@@ -198,14 +172,8 @@ export async function getYearSummary(
   args: { year: string },
 ): Promise<YearlySummary> {
   const monthSources = await store.getYearAggregationEntries(groupId, args.year);
-  const categoryIds = new Set<string>();
-  for (const source of monthSources) {
-    for (const expense of source.expenses) {
-      categoryIds.add(expense.categoryId);
-    }
-  }
-
-  const categoryInfoMap = await store.buildCategoryInfoMap(groupId, Array.from(categoryIds));
+  const categoryIds = getCategoryIds(monthSources.map((source) => source.expenses));
+  const categoryInfoMap = await store.buildCategoryInfoMap(groupId, categoryIds);
   return summarizeYearlyTrend({
     year: args.year,
     months: monthSources,
