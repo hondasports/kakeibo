@@ -1388,6 +1388,10 @@ job の現状態を検査する。`retryImageJob` が `failed` / `needs_review` 
 
 `createBatch` は1回につき10枚まで受け付ける。上限は `lib/domain/receiptAnalysisJobs/rules.ts` の
 `MAX_RECEIPT_ANALYSIS_BATCH_FILES` で定義し、超過時は batch・job を作成せず拒否する。
+ファイル名は保存前に UTF-8 で検証し、`MAX_RECEIPT_ANALYSIS_FILE_NAME_BYTES`（255バイト）まで受け付ける。
+グループ内の `queued`・`running` の合計に、今回追加する画像を含めて
+`MAX_RECEIPT_ANALYSIS_ACTIVE_JOBS`（100枚）を超える場合は受付を拒否する。
+再試行で `queued` に戻す場合にも同じ枠を使う。枠の確認とジョブの書き込みは同じ mutation の中で行う。
 
 Web 画像解析の開始確定時には、グループごとに日本時間の暦日で開始回数を数える。モックの解析も対象に含む。上限は `lib/domain/receiptAnalysisJobs/dailyUsage.ts` の `RECEIPT_ANALYSIS_DAILY_LIMIT`（100回）で、開始を確定した再試行も1回として数える。上限に達すると画像解析を行わず、ジョブを失敗に確定する。初回は案内付きの失敗下書きを作り、再試行元の下書きがある場合はその下書きを維持する。上限は日本時間の毎日午前0時にリセットされる。
 

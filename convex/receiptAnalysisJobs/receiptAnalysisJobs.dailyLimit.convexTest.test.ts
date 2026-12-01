@@ -702,6 +702,13 @@ describe("Web画像解析の受付枠", () => {
     );
     await seedBatchWithJobs(t, groupId, [{ status: "failed" }]);
     const asUser = t.withIdentity(identity);
+    const before = await snapshotGroup(t, groupId);
+    await expect(
+      asUser.mutation(api.receiptAnalysisJobs.mutations.createBatch, {
+        fileNames: ["overflow-one.jpg", "overflow-two.jpg"],
+      }),
+    ).rejects.toThrow("100枚");
+    await expect(snapshotGroup(t, groupId)).resolves.toEqual(before);
     const results = await Promise.allSettled([
       asUser.mutation(api.receiptAnalysisJobs.mutations.createBatch, { fileNames: ["first.jpg"] }),
       asUser.mutation(api.receiptAnalysisJobs.mutations.createBatch, { fileNames: ["second.jpg"] }),
