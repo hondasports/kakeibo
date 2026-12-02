@@ -1,9 +1,11 @@
 import { useId, useState } from "react";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import { Box, Button, Paper, Skeleton, Stack, Typography } from "@mui/material";
-import { ReceiptRow } from "./ReceiptRow";
+import { Box, Paper, Stack, Typography } from "@mui/material";
 import type { IncomeItem, ReceiptDateFormat } from "../types/types";
-import { incomeItemToReceiptItem } from "../types/types";
+import {
+  IncomeListContent,
+  IncomeListExpandButton,
+  orderIncomeItems,
+} from "./IncomeListCardSections";
 
 export function IncomeListCard({
   count,
@@ -33,12 +35,7 @@ export function IncomeListCard({
   const listId = useId();
   // 週次サマリーへの導線は日付のリンクで出すので、操作列の要否には数えない
   const hasRowActions = Boolean(onEditIncome || onDeleteIncome);
-  const orderedIncomes = preserveOrder
-    ? incomes
-    : incomes
-        .map((income, index) => ({ income, index }))
-        .sort((a, b) => b.income.date.localeCompare(a.income.date) || b.index - a.index)
-        .map(({ income }) => income);
+  const orderedIncomes = orderIncomeItems({ incomes, preserveOrder });
   const visibleIncomes = expanded ? orderedIncomes : orderedIncomes.slice(0, 5);
   const remainingCount = Math.max(incomes.length - visibleIncomes.length, 0);
 
@@ -56,58 +53,25 @@ export function IncomeListCard({
             className={`receipt-list receipt-list--income${hasRowActions ? "" : " receipt-list--no-actions"}${dateFormat === "yearMonthDay" ? " receipt-list--with-year" : ""}`}
             role={!isLoading && count > 0 ? "table" : undefined}
           >
-            {isLoading ? (
-              <>
-                <Skeleton variant="text" height={40} />
-                <Skeleton variant="text" height={40} />
-                <Skeleton variant="text" height={40} />
-              </>
-            ) : count === 0 ? (
-              <Typography color="text.secondary" variant="body2">
-                {emptyMessage}
-              </Typography>
-            ) : (
-              <>
-                <Box className="receipt-list-header receipt-list-header--income" role="row">
-                  <span role="columnheader">日付</span>
-                  <span role="columnheader">内容</span>
-                  <span role="columnheader">金額（円）</span>
-                  <span role="columnheader">メモ</span>
-                  {hasRowActions && <span role="columnheader">操作</span>}
-                </Box>
-                {visibleIncomes.map((income) => {
-                  const receipt = incomeItemToReceiptItem(income);
-                  return (
-                    <ReceiptRow
-                      key={income._id}
-                      dateFormat={dateFormat}
-                      receipt={receipt}
-                      showCategory={false}
-                      onDelete={onDeleteIncome ? () => onDeleteIncome(income) : undefined}
-                      onEdit={onEditIncome ? () => onEditIncome(income) : undefined}
-                      weekSummaryPath={weekSummaryPath}
-                    />
-                  );
-                })}
-              </>
-            )}
+            <IncomeListContent
+              count={count}
+              dateFormat={dateFormat}
+              emptyMessage={emptyMessage}
+              hasRowActions={hasRowActions}
+              isLoading={isLoading}
+              onDeleteIncome={onDeleteIncome}
+              onEditIncome={onEditIncome}
+              visibleIncomes={visibleIncomes}
+              weekSummaryPath={weekSummaryPath}
+            />
           </Box>
           {!isLoading && count > 0 && (remainingCount > 0 || expanded) && (
-            <Button
-              aria-controls={listId}
-              aria-expanded={expanded}
-              endIcon={<ExpandMoreIcon />}
-              onClick={() => setExpanded((current) => !current)}
-              sx={{
-                alignSelf: "center",
-                minHeight: 44,
-                minWidth: 204,
-                ...(expanded && { "& .MuiButton-endIcon": { transform: "rotate(180deg)" } }),
-              }}
-              variant="outlined"
-            >
-              {expanded ? "閉じる" : `さらに${remainingCount}件を見る`}
-            </Button>
+            <IncomeListExpandButton
+              expanded={expanded}
+              listId={listId}
+              remainingCount={remainingCount}
+              onToggle={() => setExpanded((current) => !current)}
+            />
           )}
         </Stack>
       </Box>
