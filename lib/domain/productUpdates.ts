@@ -110,10 +110,8 @@ export function sortProductUpdates<T extends { version: string }>(updates: T[]):
   return [...updates].sort((a, b) => compareVersionStrings(a.version, b.version));
 }
 
-export function validateProductUpdateDraft(
-  draft: ProductUpdateDraft,
-  existingIds?: Set<string>,
-): void {
+/** 更新draftの必須項目とID重複を検証する。 */
+function validateProductUpdateDraftIdentity(draft: ProductUpdateDraft, existingIds?: Set<string>) {
   if (!draft.id || draft.id.trim() === "") {
     throw new ProductUpdateValidationError("ProductUpdate id is required");
   }
@@ -129,19 +127,29 @@ export function validateProductUpdateDraft(
   if (!draft.summary || draft.summary.trim() === "") {
     throw new ProductUpdateValidationError("ProductUpdate summary is required");
   }
+}
 
-  if (draft.items) {
-    if (draft.items.length === 0) {
-      throw new ProductUpdateValidationError("ProductUpdate items must not be empty when provided");
-    }
-
-    for (const item of draft.items) {
-      if (!item || item.trim() === "") {
-        throw new ProductUpdateValidationError("ProductUpdate item must not be empty");
-      }
-    }
+/** 更新draftの箇条書き項目を検証する。 */
+function validateProductUpdateDraftItems(draft: ProductUpdateDraft) {
+  if (!draft.items) return;
+  if (draft.items.length === 0) {
+    throw new ProductUpdateValidationError("ProductUpdate items must not be empty when provided");
   }
 
+  for (const item of draft.items) {
+    if (!item || item.trim() === "") {
+      throw new ProductUpdateValidationError("ProductUpdate item must not be empty");
+    }
+  }
+}
+
+/** 更新draftの内容と分類を検証する。 */
+export function validateProductUpdateDraft(
+  draft: ProductUpdateDraft,
+  existingIds?: Set<string>,
+): void {
+  validateProductUpdateDraftIdentity(draft, existingIds);
+  validateProductUpdateDraftItems(draft);
   if (draft.category !== undefined && !PRODUCT_UPDATE_CATEGORIES.includes(draft.category)) {
     throw new ProductUpdateValidationError(`Invalid ProductUpdate category: ${draft.category}`);
   }
@@ -193,22 +201,12 @@ export function mergeGeneratedAndManualDrafts({
   return merged;
 }
 
-export function validateProductionProductUpdates(
-  payload: unknown,
-): asserts payload is ProductionProductUpdates {
-  if (!payload || typeof payload !== "object") {
-    throw new ProductUpdateValidationError("ProductionProductUpdates must be an object");
-  }
-
-  const p = payload as ProductionProductUpdates;
+/** release metadataの形式と同時提供ルールを検証する。 */
+function validateProductionReleaseMetadata(p: ProductionProductUpdates) {
   validateAppVersion(p.version);
 
   if (!PUBLISHED_AT_PATTERN.test(p.publishedAt)) {
     throw new ProductUpdateValidationError(`Invalid publishedAt: ${p.publishedAt}`);
-  }
-
-  if (!Array.isArray(p.updates)) {
-    throw new ProductUpdateValidationError("updates must be an array");
   }
 
   const hasSourceRef = p.sourceRef !== undefined;
@@ -238,49 +236,49 @@ export function validateProductionProductUpdates(
   if (p.sourceSha !== undefined && !/^[0-9a-f]{40}$/i.test(p.sourceSha)) {
     throw new ProductUpdateValidationError("sourceSha must be a 40-character hexadecimal string");
   }
+}
 
-  if (p.pullRequestDecisions !== undefined) {
-    if (!Array.isArray(p.pullRequestDecisions)) {
-      throw new ProductUpdateValidationError("pullRequestDecisions must be an array");
+/** PRごとの掲載判断の形式と重複を検証する。 */
+function validatePullRequestDecisions(decisions: PullRequestDecision[] | undefined) {
+  if (decisions === undefined) return;
+  if (!Array.isArray(decisions)) {
+    throw new ProductUpdateValidationError("pullRequestDecisions must be an array");
+  }
+  const seenPullRequests = new Set<number>();
+  for (const decision of decisions) {
+    if (!decision || typeof decision !== "object") {
+      throw new ProductUpdateValidationError("pullRequestDecisions entries must be objects");
     }
-    const seenPullRequests = new Set<number>();
-    for (const decision of p.pullRequestDecisions) {
-      if (!decision || typeof decision !== "object") {
-        throw new ProductUpdateValidationError("pullRequestDecisions entries must be objects");
-      }
-      const d = decision as PullRequestDecision;
-      if (!Number.isSafeInteger(d.pullRequest) || d.pullRequest <= 0) {
-        throw new ProductUpdateValidationError(
-          "pullRequestDecisions.pullRequest must be a positive integer",
-        );
-      }
-      if (seenPullRequests.has(d.pullRequest)) {
-        throw new ProductUpdateValidationError(
-          `pullRequestDecisions contains duplicated PR: ${d.pullRequest}`,
-        );
-      }
-      seenPullRequests.add(d.pullRequest);
-      if (!PULL_REQUEST_DECISION_OUTCOMES.includes(d.outcome)) {
-        throw new ProductUpdateValidationError(
-          `Invalid pullRequestDecisions outcome: ${d.outcome}`,
-        );
-      }
-      if (typeof d.reason !== "string" || d.reason.trim() === "") {
-        throw new ProductUpdateValidationError(
-          "pullRequestDecisions.reason must be a non-empty string",
-        );
-      }
-      if (
-        d.updateId !== undefined &&
-        (typeof d.updateId !== "string" || d.updateId.trim() === "")
-      ) {
-        throw new ProductUpdateValidationError(
-          "pullRequestDecisions.updateId must be a non-empty string when provided",
-        );
-      }
+    const d = decision as PullRequestDecision;
+    if (!Number.isSafeInteger(d.pullRequest) || d.pullRequest <= 0) {
+      throw new ProductUpdateValidationError(
+        "pullRequestDecisions.pullRequest must be a positive integer",
+      );
+    }
+    if (seenPullRequests.has(d.pullRequest)) {
+      throw new ProductUpdateValidationError(
+        `pullRequestDecisions contains duplicated PR: ${d.pullRequest}`,
+      );
+    }
+    seenPullRequests.add(d.pullRequest);
+    if (!PULL_REQUEST_DECISION_OUTCOMES.includes(d.outcome)) {
+      throw new ProductUpdateValidationError(`Invalid pullRequestDecisions outcome: ${d.outcome}`);
+    }
+    if (typeof d.reason !== "string" || d.reason.trim() === "") {
+      throw new ProductUpdateValidationError(
+        "pullRequestDecisions.reason must be a non-empty string",
+      );
+    }
+    if (d.updateId !== undefined && (typeof d.updateId !== "string" || d.updateId.trim() === "")) {
+      throw new ProductUpdateValidationError(
+        "pullRequestDecisions.updateId must be a non-empty string when provided",
+      );
     }
   }
+}
 
+/** 更新項目の形式とrelease metadataとの一致を検証する。 */
+function validateProductionUpdateEntries(p: ProductionProductUpdates) {
   const seenIds = new Set<string>();
   for (const update of p.updates) {
     validateProductUpdateDraft(update, seenIds);
@@ -299,6 +297,23 @@ export function validateProductionProductUpdates(
       );
     }
   }
+}
+
+/** production用の更新一覧payloadを検証する。 */
+export function validateProductionProductUpdates(
+  payload: unknown,
+): asserts payload is ProductionProductUpdates {
+  if (!payload || typeof payload !== "object") {
+    throw new ProductUpdateValidationError("ProductionProductUpdates must be an object");
+  }
+
+  const p = payload as ProductionProductUpdates;
+  validateProductionReleaseMetadata(p);
+  if (!Array.isArray(p.updates)) {
+    throw new ProductUpdateValidationError("updates must be an array");
+  }
+  validatePullRequestDecisions(p.pullRequestDecisions);
+  validateProductionUpdateEntries(p);
 }
 
 export function mergeProductUpdates({

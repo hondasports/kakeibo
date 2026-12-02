@@ -76,18 +76,97 @@ function reply(replyKind: LineReplyKind, replyText: string) {
   return { replyKind, replyText };
 }
 
-export async function buildSummaryReply(
+/** 実行中の連携が、この応答jobの対象linkと一致するか確認する。 */
+async function hasMatchingActiveLineLink(
   deps: BuildSummaryReplyDeps,
   args: Omit<SummaryReplyJobArgs, "replyToken">,
-): Promise<{ replyText: string; replyKind: LineReplyKind }> {
+) {
   const activeLinks = await deps.accountLinks.listActiveByUserId(args.userId, 2);
   const resolution = resolveActiveLink(activeLinks);
-  if (
+  return !(
     resolution.kind !== "single" ||
     resolution.link.id !== args.linkId ||
     resolution.link.userId !== args.userId ||
     resolution.link.lineUserId !== args.lineUserId
-  ) {
+  );
+}
+
+type SummaryGroupResolution =
+  | { kind: "group"; groupId: string }
+  | { kind: "reply"; replyKind: LineReplyKind; replyText: string };
+
+/** active groupと削除状態を解決し、応答可能なgroupだけを返す。 */
+async function resolveSummaryGroup(
+  deps: BuildSummaryReplyDeps,
+  userId: string,
+): Promise<SummaryGroupResolution> {
+  const groupResolution = await deps.activeGroup.resolve(userId);
+  if (groupResolution.status === "no_group") {
+    return { kind: "reply", ...reply("no_group", LINE_NO_GROUP_MESSAGE) };
+  }
+  if (groupResolution.status === "unresolved") {
+    return { kind: "reply", ...reply("unresolved", LINE_UNRESOLVED_GROUP_MESSAGE) };
+  }
+
+  const group = await deps.groups.get(groupResolution.groupId);
+  if (group === null || isGroupDeleted(group)) {
+    return { kind: "reply", ...reply("no_group", LINE_NO_GROUP_MESSAGE) };
+  }
+  return { kind: "group", groupId: groupResolution.groupId };
+}
+
+/** ユーザー設定の週開始曜日から今週の集計を読む。 */
+async function loadCurrentWeekSummary(
+  deps: BuildSummaryReplyDeps,
+  groupId: string,
+  userId: string,
+  nowMs: number,
+) {
+  const weekStartDay = await deps.userSettings.resolveWeeklyStartDay(userId);
+  const today = getTodayDateStringInJapan(nowMs);
+  const weekStartDate = calculateWeekStartDate(today, weekStartDay);
+  const weekSummary = await loadWeekSummary(deps, groupId, weekStartDate);
+  return { weekStartDate, weekSummary };
+}
+
+/** 週次支出・収入・カテゴリ内訳コマンドの応答文を作る。 */
+function buildBasicWeekCommandReply(
+  command: ReturnType<typeof parseLineSummaryCommand>,
+  weekSummary: Awaited<ReturnType<typeof loadWeekSummary>>,
+) {
+  if (command.type === "week_expense") {
+    return reply("week_expense", formatWeekExpenseReply(weekSummary));
+  }
+  if (command.type === "week_income") {
+    return reply("week_income", formatWeekIncomeReply(weekSummary));
+  }
+  if (command.type === "week_categories") {
+    return reply("week_categories", formatWeekCategoriesReply(weekSummary));
+  }
+  return null;
+}
+
+/** カテゴリ指定コマンドに一致するカテゴリの週次応答文を作る。 */
+async function buildCategoryLookupReply(
+  deps: BuildSummaryReplyDeps,
+  command: Extract<ReturnType<typeof parseLineSummaryCommand>, { type: "category_lookup" }>,
+  groupId: string,
+  weekSummary: Awaited<ReturnType<typeof loadWeekSummary>>,
+) {
+  const categories = await deps.summaryData.listActiveCategories(groupId, MAX_CATEGORIES_PER_GROUP);
+  const category = resolveCategoryLookup(command.name, categories);
+  if (category === undefined) {
+    return reply("help", LINE_HELP_MESSAGE);
+  }
+  const matched = weekSummary.byCategory.find((entry) => entry.categoryId === category.id);
+  return reply("category_lookup", formatCategoryReply(weekSummary, category.name, matched));
+}
+
+export async function buildSummaryReply(
+  deps: BuildSummaryReplyDeps,
+  args: Omit<SummaryReplyJobArgs, "replyToken">,
+): Promise<{ replyText: string; replyKind: LineReplyKind }> {
+  if (!(await hasMatchingActiveLineLink(deps, args))) {
     return reply("unlinked", LINE_UNLINKED_GUIDANCE_MESSAGE);
   }
 
@@ -99,49 +178,27 @@ export async function buildSummaryReply(
     return reply("receipt_guide", LINE_RECEIPT_GUIDE_MESSAGE);
   }
 
-  const groupResolution = await deps.activeGroup.resolve(args.userId);
-  if (groupResolution.status === "no_group") {
-    return reply("no_group", LINE_NO_GROUP_MESSAGE);
-  }
-  if (groupResolution.status === "unresolved") {
-    return reply("unresolved", LINE_UNRESOLVED_GROUP_MESSAGE);
+  const groupResolution = await resolveSummaryGroup(deps, args.userId);
+  if (groupResolution.kind === "reply") {
+    return { replyKind: groupResolution.replyKind, replyText: groupResolution.replyText };
   }
 
-  const groupId = groupResolution.groupId;
-  const group = await deps.groups.get(groupId);
-  if (group === null || isGroupDeleted(group)) {
-    return reply("no_group", LINE_NO_GROUP_MESSAGE);
-  }
-
-  const weekStartDay = await deps.userSettings.resolveWeeklyStartDay(args.userId);
-  const today = getTodayDateStringInJapan(args.nowMs);
-  const weekStartDate = calculateWeekStartDate(today, weekStartDay);
-  const weekSummary = await loadWeekSummary(deps, groupId, weekStartDate);
-
-  if (command.type === "week_expense") {
-    return reply("week_expense", formatWeekExpenseReply(weekSummary));
-  }
-  if (command.type === "week_income") {
-    return reply("week_income", formatWeekIncomeReply(weekSummary));
-  }
-  if (command.type === "week_categories") {
-    return reply("week_categories", formatWeekCategoriesReply(weekSummary));
+  const { weekStartDate, weekSummary } = await loadCurrentWeekSummary(
+    deps,
+    groupResolution.groupId,
+    args.userId,
+    args.nowMs,
+  );
+  const basicReply = buildBasicWeekCommandReply(command, weekSummary);
+  if (basicReply) {
+    return basicReply;
   }
   if (command.type === "week_trend") {
-    const weeks = await loadTrendWeeks(deps, groupId, weekStartDate);
+    const weeks = await loadTrendWeeks(deps, groupResolution.groupId, weekStartDate);
     return reply("week_trend", formatWeekTrendReply({ weeks }));
   }
   if (command.type === "category_lookup") {
-    const categories = await deps.summaryData.listActiveCategories(
-      groupId,
-      MAX_CATEGORIES_PER_GROUP,
-    );
-    const category = resolveCategoryLookup(command.name, categories);
-    if (category === undefined) {
-      return reply("help", LINE_HELP_MESSAGE);
-    }
-    const matched = weekSummary.byCategory.find((entry) => entry.categoryId === category.id);
-    return reply("category_lookup", formatCategoryReply(weekSummary, category.name, matched));
+    return await buildCategoryLookupReply(deps, command, groupResolution.groupId, weekSummary);
   }
 
   return reply("week_summary", formatWeekSummaryReply(weekSummary));

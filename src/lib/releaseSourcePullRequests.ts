@@ -173,6 +173,136 @@ type PullRequestCollection = {
   errors: string[];
 };
 
+type PullRequestEvaluation = {
+  decision?: PullRequestDecision;
+  draft?: ProductUpdateDraft;
+  error?: string;
+};
+
+/** PR判定レコードを必要な項目だけで組み立てる。 */
+function buildPullRequestDecision(
+  pullRequest: number,
+  outcome: PullRequestDecision["outcome"],
+  reason: string,
+  updateId?: string,
+): PullRequestDecision {
+  return updateId === undefined
+    ? { pullRequest, outcome, reason }
+    : { pullRequest, outcome, reason, updateId };
+}
+
+/** 統合ブランチ自身のPRを収集対象外へ判定する。 */
+function decideIntegrationHeadPullRequest(
+  ref: ParsedPullRequestRef,
+  record: SourcePullRequestRecord | undefined,
+) {
+  const headRef = record?.headRef ?? ref.headRef;
+  return isIntegrationHeadRef(headRef)
+    ? buildPullRequestDecision(
+        ref.number,
+        "integration",
+        `統合PR(head: ${headRef})のため収集対象外`,
+      )
+    : null;
+}
+
+/** マージされていないPR参照を収集対象外へ判定する。 */
+function decideUnmergedPullRequest(ref: ParsedPullRequestRef, record: SourcePullRequestRecord) {
+  return record.mergedAt === null
+    ? buildPullRequestDecision(ref.number, "not_merged", "マージされていないPR参照のため対象外")
+    : null;
+}
+
+/** 統合ブランチ以外をbaseに持つ子PRを収集対象外へ判定する。 */
+function decideChildPullRequest(ref: ParsedPullRequestRef, record: SourcePullRequestRecord) {
+  // 親PR方式の子PRは base が統合ブランチではない。更新履歴は親PRに書くため、ここでは検証しない
+  return !isIntegrationHeadRef(record.baseRef)
+    ? buildPullRequestDecision(
+        ref.number,
+        "integration",
+        `親ブランチ(base: ${record.baseRef})への子PRのため収集対象外。更新履歴は親PRで記入する`,
+      )
+    : null;
+}
+
+/** 既公開の更新履歴に含まれるPRを収集対象外へ判定する。 */
+function decideAlreadyPublishedPullRequest(
+  ref: ParsedPullRequestRef,
+  unpublishedNumbers: Set<number> | undefined,
+) {
+  return unpublishedNumbers && !unpublishedNumbers.has(ref.number)
+    ? buildPullRequestDecision(ref.number, "skipped", "既に公開済みの更新履歴に含まれるため対象外")
+    : null;
+}
+
+/** 更新履歴ブロックを持たないbot PRを記入対象外へ判定する。 */
+function decideExemptBotPullRequest(ref: ParsedPullRequestRef, record: SourcePullRequestRecord) {
+  // dependabot等の記入しないbotのみ例外。マーカーを書いたbotは通常どおり検証する
+  const hasUpdateSpecMarker = (record.body ?? "").includes(UPDATE_SPEC_START_MARKER);
+  return record.authorType === "Bot" && !hasUpdateSpecMarker
+    ? buildPullRequestDecision(
+        ref.number,
+        "exempt_bot",
+        "bot作成PRで更新履歴ブロックがないため記入対象外",
+      )
+    : null;
+}
+
+/** 掲載specから更新draftまたは掲載不可判定を組み立てる。 */
+function evaluateProductUpdateSpec(
+  ref: ParsedPullRequestRef,
+  record: SourcePullRequestRecord,
+): PullRequestEvaluation {
+  const specResult = readProductUpdateSpec(record.body);
+  if (!specResult.ok) {
+    return { error: `PR #${ref.number}: ${specResult.errors.join(" / ")}` };
+  }
+
+  const spec = specResult.spec;
+  if (spec.publish === false) {
+    return { decision: buildPullRequestDecision(ref.number, "skipped", spec.reason) };
+  }
+
+  const title = titleForProductUpdate(record.title);
+  const summary = sanitizeExternalText(spec.description);
+  if (title === "" || summary === "") {
+    return {
+      error: `PR #${ref.number}: 掲載原稿から title/summary を組み立てられませんでした(title="${record.title}")`,
+    };
+  }
+
+  const updateId = `pr-${ref.number}`;
+  return {
+    decision: buildPullRequestDecision(
+      ref.number,
+      "published",
+      `category: ${spec.category}`,
+      updateId,
+    ),
+    draft: { id: updateId, title, summary, category: spec.category },
+  };
+}
+
+/** 単一PRへ更新履歴収集ルールを優先順位どおり適用する。 */
+function evaluatePullRequestForCollection(
+  ref: ParsedPullRequestRef,
+  record: SourcePullRequestRecord | undefined,
+  unpublishedNumbers: Set<number> | undefined,
+): PullRequestEvaluation {
+  const integrationDecision = decideIntegrationHeadPullRequest(ref, record);
+  if (integrationDecision) return { decision: integrationDecision };
+  if (!record) {
+    return { error: `PR #${ref.number}: GitHub API から取得できませんでした` };
+  }
+  const gateDecision =
+    decideUnmergedPullRequest(ref, record) ??
+    decideChildPullRequest(ref, record) ??
+    decideAlreadyPublishedPullRequest(ref, unpublishedNumbers) ??
+    decideExemptBotPullRequest(ref, record);
+  if (gateDecision) return { decision: gateDecision };
+  return evaluateProductUpdateSpec(ref, record);
+}
+
 /**
  * Apply the suzumemo-update spec to every in-range pull request and produce drafts plus
  * the per-PR decision record. Extraction failures stay errors: they are never converted
@@ -189,95 +319,14 @@ export function collectPullRequestDecisions(
   const errors: string[] = [];
 
   for (const ref of refs) {
-    const record = records.get(ref.number);
-    const headRef = record?.headRef ?? ref.headRef;
-
-    if (isIntegrationHeadRef(headRef)) {
-      decisions.push({
-        pullRequest: ref.number,
-        outcome: "integration",
-        reason: `統合PR(head: ${headRef})のため収集対象外`,
-      });
-      continue;
-    }
-
-    if (!record) {
-      errors.push(`PR #${ref.number}: GitHub API から取得できませんでした`);
-      continue;
-    }
-
-    if (record.mergedAt === null) {
-      decisions.push({
-        pullRequest: ref.number,
-        outcome: "not_merged",
-        reason: "マージされていないPR参照のため対象外",
-      });
-      continue;
-    }
-
-    // 親PR方式の子PRは base が統合ブランチではない。更新履歴は親PRに書くため、ここでは検証しない
-    if (!isIntegrationHeadRef(record.baseRef)) {
-      decisions.push({
-        pullRequest: ref.number,
-        outcome: "integration",
-        reason: `親ブランチ(base: ${record.baseRef})への子PRのため収集対象外。更新履歴は親PRで記入する`,
-      });
-      continue;
-    }
-
-    if (unpublishedNumbers && !unpublishedNumbers.has(ref.number)) {
-      decisions.push({
-        pullRequest: ref.number,
-        outcome: "skipped",
-        reason: "既に公開済みの更新履歴に含まれるため対象外",
-      });
-      continue;
-    }
-
-    // dependabot等の記入しないbotのみ例外。マーカーを書いたbotは通常どおり検証する
-    const hasUpdateSpecMarker = (record.body ?? "").includes(UPDATE_SPEC_START_MARKER);
-    if (record.authorType === "Bot" && !hasUpdateSpecMarker) {
-      decisions.push({
-        pullRequest: ref.number,
-        outcome: "exempt_bot",
-        reason: "bot作成PRで更新履歴ブロックがないため記入対象外",
-      });
-      continue;
-    }
-
-    const specResult = readProductUpdateSpec(record.body);
-    if (!specResult.ok) {
-      errors.push(`PR #${ref.number}: ${specResult.errors.join(" / ")}`);
-      continue;
-    }
-
-    const spec = specResult.spec;
-    if (spec.publish === false) {
-      decisions.push({
-        pullRequest: ref.number,
-        outcome: "skipped",
-        reason: spec.reason,
-      });
-      continue;
-    }
-
-    const title = titleForProductUpdate(record.title);
-    const summary = sanitizeExternalText(spec.description);
-    if (title === "" || summary === "") {
-      errors.push(
-        `PR #${ref.number}: 掲載原稿から title/summary を組み立てられませんでした(title="${record.title}")`,
-      );
-      continue;
-    }
-
-    const updateId = `pr-${ref.number}`;
-    drafts.push({ id: updateId, title, summary, category: spec.category });
-    decisions.push({
-      pullRequest: ref.number,
-      outcome: "published",
-      reason: `category: ${spec.category}`,
-      updateId,
-    });
+    const evaluation = evaluatePullRequestForCollection(
+      ref,
+      records.get(ref.number),
+      unpublishedNumbers,
+    );
+    if (evaluation.error) errors.push(evaluation.error);
+    if (evaluation.draft) drafts.push(evaluation.draft);
+    if (evaluation.decision) decisions.push(evaluation.decision);
   }
 
   return { decisions, drafts, errors };

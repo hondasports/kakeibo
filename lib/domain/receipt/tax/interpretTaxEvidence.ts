@@ -190,7 +190,21 @@ export function aiAxisEvidence(input: ReceiptTaxInput) {
   };
 }
 
-export function reconciliationAxisEvidence(input: ReceiptTaxInput) {
+type ReconciliationMeasurements = {
+  basesReconciled: boolean;
+  hasItems: boolean;
+  itemPrintedTotal: number;
+  itemTotal: number;
+  itemTreatment: PriceTaxTreatment;
+  summaries: ReturnType<typeof distinctTaxSummaryAmounts>;
+  summariesAreVerified: boolean;
+  summaryRates: Set<TaxRatePercent | null>;
+  summaryTotal: number;
+  summaryTreatment: PriceTaxTreatment;
+};
+
+/** 税サマリ照合に使う明細・サマリの測定値を計算する。 */
+function measureTaxReconciliation(input: ReceiptTaxInput): ReconciliationMeasurements {
   const summaries = distinctTaxSummaryAmounts(input.taxSummaries);
   const summariesAreVerified =
     input.taxSummaries.length > 0 &&
@@ -224,31 +238,65 @@ export function reconciliationAxisEvidence(input: ReceiptTaxInput) {
       : itemTreatment === "excluded"
         ? itemPrintedTotal + summaries.reduce((sum, summary) => sum + summary.taxYen, 0)
         : Number.NaN;
-  const isFullyReconciled =
-    summariesAreVerified &&
-    Number.isFinite(summaryTotal) &&
-    summaryTotal === input.amountYen &&
-    input.items.length > 0 &&
-    itemTreatment !== "perItem" &&
-    (itemTreatment === summaryTreatment || basesReconciled) &&
-    itemTotal === input.amountYen;
-  if (!isFullyReconciled) {
-    return {
-      treatment: "unknown" as const,
-      composition: "unknown" as const,
-      evidence: [],
-      mismatch:
-        summariesAreVerified &&
-        ((Number.isFinite(summaryTotal) && summaryTotal !== input.amountYen) ||
-          (input.items.length > 0 && Number.isFinite(itemTotal) && itemTotal !== input.amountYen) ||
-          (input.items.length > 0 &&
-            itemTreatment !== "unknown" &&
-            summaryTreatment !== "unknown" &&
-            itemTreatment !== summaryTreatment &&
-            !basesReconciled)),
-    };
-  }
-  const treatment = itemTreatment;
+  return {
+    basesReconciled,
+    hasItems: input.items.length > 0,
+    itemPrintedTotal,
+    itemTotal,
+    itemTreatment,
+    summaries,
+    summariesAreVerified,
+    summaryRates,
+    summaryTotal,
+    summaryTreatment,
+  };
+}
+
+/** 明細・サマリ・支払合計が完全に一致するか判定する。 */
+function isFullyReconciled(measurements: ReconciliationMeasurements, paymentTotal: number) {
+  return (
+    measurements.summariesAreVerified &&
+    Number.isFinite(measurements.summaryTotal) &&
+    measurements.summaryTotal === paymentTotal &&
+    measurements.hasItems &&
+    measurements.itemTreatment !== "perItem" &&
+    (measurements.itemTreatment === measurements.summaryTreatment ||
+      measurements.basesReconciled) &&
+    measurements.itemTotal === paymentTotal
+  );
+}
+
+/** verifiedサマリ照合の矛盾があるか判定する。 */
+function hasReconciliationMismatch(measurements: ReconciliationMeasurements, paymentTotal: number) {
+  return (
+    measurements.summariesAreVerified &&
+    ((Number.isFinite(measurements.summaryTotal) && measurements.summaryTotal !== paymentTotal) ||
+      (measurements.hasItems &&
+        Number.isFinite(measurements.itemTotal) &&
+        measurements.itemTotal !== paymentTotal) ||
+      (measurements.hasItems &&
+        measurements.itemTreatment !== "unknown" &&
+        measurements.summaryTreatment !== "unknown" &&
+        measurements.itemTreatment !== measurements.summaryTreatment &&
+        !measurements.basesReconciled))
+  );
+}
+
+/** 完全一致しない照合結果を返す。 */
+function buildUnreconciledAxisEvidence(
+  measurements: ReconciliationMeasurements,
+  paymentTotal: number,
+) {
+  return {
+    treatment: "unknown" as const,
+    composition: "unknown" as const,
+    evidence: [],
+    mismatch: hasReconciliationMismatch(measurements, paymentTotal),
+  };
+}
+
+/** 完全一致した照合結果を返す。 */
+function buildReconciledAxisEvidence(input: ReceiptTaxInput, treatment: PriceTaxTreatment) {
   const composition = compositionFromRates(
     input.taxSummaries.map((summary) => summary.taxRatePercent),
   );
@@ -261,6 +309,14 @@ export function reconciliationAxisEvidence(input: ReceiptTaxInput) {
     ],
     mismatch: false,
   };
+}
+
+/** verifiedな税サマリ照合から全体税証拠を導く。 */
+export function reconciliationAxisEvidence(input: ReceiptTaxInput) {
+  const measurements = measureTaxReconciliation(input);
+  return isFullyReconciled(measurements, input.amountYen)
+    ? buildReconciledAxisEvidence(input, measurements.itemTreatment)
+    : buildUnreconciledAxisEvidence(measurements, input.amountYen);
 }
 
 export function arithmeticTreatment(input: ReceiptTaxInput): PriceTaxTreatment {

@@ -125,18 +125,15 @@ export type ExpenseSearchFormValidation = {
   formError: string | null;
 };
 
-// 判定・文言は lib/domain/expenseSearch/filter.ts が正本。
-// parse は先頭の1件だけ返すため、項目ごとの近接表示にはこちらで各フィールドへ割り当てる。
-export function validateExpenseSearchForm(
-  state: ExpenseSearchFormState,
-): ExpenseSearchFormValidation {
-  const fieldErrors: ExpenseSearchFieldErrors = {};
-
+/** 店舗検索文字列の項目エラーを返す。 */
+function getShopQueryFieldError(state: ExpenseSearchFormState): ExpenseSearchFieldErrors {
   const shopQueryError = getShopQueryError(state.shopQuery.trim());
-  if (shopQueryError !== null) {
-    fieldErrors.shopQuery = shopQueryError;
-  }
+  return shopQueryError === null ? {} : { shopQuery: shopQueryError };
+}
 
+/** 金額入力と金額範囲の項目エラーを返す。 */
+function getAmountFieldErrors(state: ExpenseSearchFormState): ExpenseSearchFieldErrors {
+  const fieldErrors: ExpenseSearchFieldErrors = {};
   const minAmountYen = parseOptionalInteger(state.minAmountYen);
   const maxAmountYen = parseOptionalInteger(state.maxAmountYen);
   if (minAmountYen !== undefined) {
@@ -157,7 +154,12 @@ export function validateExpenseSearchForm(
       fieldErrors.minAmountYen = rangeError;
     }
   }
+  return fieldErrors;
+}
 
+/** 日付入力と日付範囲の項目エラーを返す。 */
+function getDateFieldErrors(state: ExpenseSearchFormState): ExpenseSearchFieldErrors {
+  const fieldErrors: ExpenseSearchFieldErrors = {};
   const startDate = state.startDate.length > 0 ? state.startDate : undefined;
   const endDate = state.endDate.length > 0 ? state.endDate : undefined;
   if (startDate !== undefined) {
@@ -178,7 +180,20 @@ export function validateExpenseSearchForm(
       fieldErrors.startDate = rangeError;
     }
   }
+  return fieldErrors;
+}
 
+// 判定・文言は lib/domain/expenseSearch/filter.ts が正本。
+// parse は先頭の1件だけ返すため、項目ごとの近接表示にはこちらで各フィールドへ割り当てる。
+/** 検索フォーム全体の項目エラーとフォームエラーを返す。 */
+export function validateExpenseSearchForm(
+  state: ExpenseSearchFormState,
+): ExpenseSearchFormValidation {
+  const fieldErrors: ExpenseSearchFieldErrors = {
+    ...getShopQueryFieldError(state),
+    ...getAmountFieldErrors(state),
+    ...getDateFieldErrors(state),
+  };
   const ok = Object.keys(fieldErrors).length === 0;
   // フィールドに割り当てられないエラー（将来追加される検証など）だけフォーム全体のエラーとして残す。
   const parsed = parseExpenseSearchFormState(state);

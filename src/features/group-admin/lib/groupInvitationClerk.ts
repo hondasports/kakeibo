@@ -52,6 +52,36 @@ export function hasPasswordField(fields: string[]) {
   return fields.some((field) => passwordFieldNames.has(field));
 }
 
+/** Clerkエラー本体の直接メッセージを返す。 */
+function collectDirectClerkErrorMessages(error: { longMessage?: unknown; message?: unknown }) {
+  const messages: string[] = [];
+  if (typeof error.message === "string") {
+    messages.push(error.message);
+  }
+  if (typeof error.longMessage === "string") {
+    messages.push(error.longMessage);
+  }
+  return messages;
+}
+
+/** Clerkエラー1件のcodeとメッセージを返す。 */
+function collectNestedClerkErrorMessages(item: unknown) {
+  if (!item || typeof item !== "object") return [];
+  const clerkError = item as { code?: unknown; longMessage?: unknown; message?: unknown };
+  const messages: string[] = [];
+  if (typeof clerkError.code === "string") {
+    messages.push(clerkError.code);
+  }
+  if (typeof clerkError.message === "string") {
+    messages.push(clerkError.message);
+  }
+  if (typeof clerkError.longMessage === "string") {
+    messages.push(clerkError.longMessage);
+  }
+  return messages;
+}
+
+/** Clerkエラーから判定用の文字列を順序どおり集める。 */
 export function collectClerkErrorMessages(error: unknown) {
   if (typeof error === "string") {
     return [error];
@@ -61,33 +91,15 @@ export function collectClerkErrorMessages(error: unknown) {
     return [];
   }
 
-  const messages: string[] = [];
   const maybeError = error as {
     errors?: unknown;
     longMessage?: unknown;
     message?: unknown;
   };
-  if (typeof maybeError.message === "string") {
-    messages.push(maybeError.message);
-  }
-  if (typeof maybeError.longMessage === "string") {
-    messages.push(maybeError.longMessage);
-  }
+  const messages = collectDirectClerkErrorMessages(maybeError);
   if (Array.isArray(maybeError.errors)) {
     for (const item of maybeError.errors) {
-      if (!item || typeof item !== "object") {
-        continue;
-      }
-      const clerkError = item as { code?: unknown; longMessage?: unknown; message?: unknown };
-      if (typeof clerkError.code === "string") {
-        messages.push(clerkError.code);
-      }
-      if (typeof clerkError.message === "string") {
-        messages.push(clerkError.message);
-      }
-      if (typeof clerkError.longMessage === "string") {
-        messages.push(clerkError.longMessage);
-      }
+      messages.push(...collectNestedClerkErrorMessages(item));
     }
   }
 
@@ -107,8 +119,54 @@ export function buildInvitationFallbackUrl(token: string | null) {
  * signUp.update のエラーから first_name / last_name 各フィールド向けの
  * メッセージを取り出す。paramName が一致しない項目は返さない（全体Alert側に委ねる）。
  */
-export function extractProfileFieldErrors(error: unknown) {
-  const result: { firstName?: string; lastName?: string } = {};
+type ProfileFieldErrors = { firstName?: string; lastName?: string };
+
+/** Clerkエラー項目の対象フィールド名を読み取る。 */
+function readClerkErrorParamName(item: unknown) {
+  if (!item || typeof item !== "object") return "";
+  const clerkError = item as { meta?: { paramName?: unknown } };
+  return typeof clerkError.meta?.paramName === "string" ? clerkError.meta.paramName : "";
+}
+
+/** Clerkエラー項目の表示候補メッセージを読み取る。 */
+function readClerkErrorRawMessage(item: unknown) {
+  if (!item || typeof item !== "object") return undefined;
+  const clerkError = item as { longMessage?: unknown; message?: unknown };
+  return typeof clerkError.longMessage === "string" && clerkError.longMessage !== ""
+    ? clerkError.longMessage
+    : typeof clerkError.message === "string" && clerkError.message !== ""
+      ? clerkError.message
+      : undefined;
+}
+
+/** 姓名どちらかのフィールドエラーをアプリ文言で記録する。 */
+function assignProfileFieldError(
+  result: ProfileFieldErrors,
+  paramName: string,
+  rawMessage: string | undefined,
+) {
+  if (firstNameFieldNames.has(paramName)) {
+    // Clerkの文言は英語のことが多いため、表示はアプリ側の文言に寄せる（生文言は開発時のみ）
+    result.firstName =
+      import.meta.env.DEV && rawMessage
+        ? `名を確認してください（${rawMessage}）`
+        : "名を確認してください";
+    return;
+  }
+  if (lastNameFieldNames.has(paramName)) {
+    result.lastName =
+      import.meta.env.DEV && rawMessage
+        ? `姓を確認してください（${rawMessage}）`
+        : "姓を確認してください";
+  }
+}
+
+/**
+ * signUp.update のエラーから first_name / last_name 各フィールド向けの
+ * メッセージを取り出す。paramName が一致しない項目は返さない（全体Alert側に委ねる）。
+ */
+export function extractProfileFieldErrors(error: unknown): ProfileFieldErrors {
+  const result: ProfileFieldErrors = {};
   if (!error || typeof error !== "object") {
     return result;
   }
@@ -117,34 +175,7 @@ export function extractProfileFieldErrors(error: unknown) {
     return result;
   }
   for (const item of errors) {
-    if (!item || typeof item !== "object") {
-      continue;
-    }
-    const clerkError = item as {
-      longMessage?: unknown;
-      message?: unknown;
-      meta?: { paramName?: unknown };
-    };
-    const paramName =
-      typeof clerkError.meta?.paramName === "string" ? clerkError.meta.paramName : "";
-    const rawMessage =
-      typeof clerkError.longMessage === "string" && clerkError.longMessage !== ""
-        ? clerkError.longMessage
-        : typeof clerkError.message === "string" && clerkError.message !== ""
-          ? clerkError.message
-          : undefined;
-    if (firstNameFieldNames.has(paramName)) {
-      // Clerkの文言は英語のことが多いため、表示はアプリ側の文言に寄せる（生文言は開発時のみ）
-      result.firstName =
-        import.meta.env.DEV && rawMessage
-          ? `名を確認してください（${rawMessage}）`
-          : "名を確認してください";
-    } else if (lastNameFieldNames.has(paramName)) {
-      result.lastName =
-        import.meta.env.DEV && rawMessage
-          ? `姓を確認してください（${rawMessage}）`
-          : "姓を確認してください";
-    }
+    assignProfileFieldError(result, readClerkErrorParamName(item), readClerkErrorRawMessage(item));
   }
   return result;
 }

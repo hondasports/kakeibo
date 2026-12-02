@@ -30,6 +30,15 @@ type Deps = Pick<
   | "accountDeletionRequests"
 >;
 
+type MembershipOperationArgs = {
+  tokenIdentifier: string;
+  targetUserId: string;
+  operation: MembershipOperation;
+  sourceGroupId?: string;
+  targetGroupId?: string;
+  reason: string;
+};
+
 async function requireActiveGroup(deps: Pick<Deps, "groups">, groupId: string) {
   const group = await deps.groups.get(groupId);
   if (!group || (group.status !== undefined && group.status !== "active")) {
@@ -38,6 +47,7 @@ async function requireActiveGroup(deps: Pick<Deps, "groups">, groupId: string) {
   return group;
 }
 
+/** メンバーシップ変更通知を対象ユーザーとownerへ重複なく挿入する。 */
 async function insertMembershipChangeNotifications(
   deps: Pick<Deps, "memberships" | "users" | "notifications">,
   auditId: string,
@@ -85,23 +95,13 @@ async function insertMembershipChangeNotifications(
   }
 }
 
-export async function systemAdminMembershipOperation(
-  deps: Deps,
-  args: {
-    tokenIdentifier: string;
-    targetUserId: string;
-    operation: MembershipOperation;
-    sourceGroupId?: string;
-    targetGroupId?: string;
-    reason: string;
-  },
-) {
+/** 管理者・理由・操作形状・対象ユーザーの前提を検証する。 */
+async function validateMembershipOperationRequest(deps: Deps, args: MembershipOperationArgs) {
   const { user: actor } = await requireSystemAdminActor(deps, args.tokenIdentifier);
   const reasonResult = normalizeSystemAdminReason(args.reason);
   if (!reasonResult.success) {
     throw new ConvexError(getNormalizeReasonErrorMessage(reasonResult.error));
   }
-  const reason = reasonResult.reason;
   const shapeResult = validateMembershipOperationShape(
     args.operation,
     args.sourceGroupId,
@@ -123,7 +123,20 @@ export async function systemAdminMembershipOperation(
     { requests: deps.accountDeletionRequests },
     targetUser.userId,
   );
+  return { actor, targetUser, reason: reasonResult.reason };
+}
 
+type ValidatedMembershipOperationRequest = Awaited<
+  ReturnType<typeof validateMembershipOperationRequest>
+>;
+type TargetUser = ValidatedMembershipOperationRequest["targetUser"];
+
+/** 操作対象のグループ・所属・active状態を読み込み、前提を検証する。 */
+async function loadMembershipOperationContext(
+  deps: Deps,
+  args: MembershipOperationArgs,
+  targetUser: TargetUser,
+) {
   const sourceGroup = args.sourceGroupId
     ? await requireActiveGroup(deps, args.sourceGroupId)
     : undefined;
@@ -156,89 +169,235 @@ export async function systemAdminMembershipOperation(
   ) {
     throw new ConvexError("activeグループの所属が見つからないため操作できません");
   }
-  const beforeActiveGroupId = targetUser.activeGroupId;
-  let afterActiveGroupId = beforeActiveGroupId;
-  let beforeMembershipStatus: GroupMembershipStatus = "none";
-  let afterMembershipStatus: GroupMembershipStatus = "none";
-  let action: SystemAdminAuditAction;
-  let notificationGroupIds: Array<string | undefined> = [];
+  return {
+    sourceGroup,
+    targetGroup,
+    sourceMembership,
+    targetMembership,
+    clearActiveGroup,
+    clearActiveMembership,
+  };
+}
 
+type MembershipOperationContext = Awaited<ReturnType<typeof loadMembershipOperationContext>>;
+
+type MembershipOperationOutcome = {
+  action: SystemAdminAuditAction;
+  beforeActiveGroupId: string | undefined;
+  afterActiveGroupId: string | undefined;
+  beforeMembershipStatus: GroupMembershipStatus;
+  afterMembershipStatus: GroupMembershipStatus;
+  notificationGroupIds: Array<string | undefined>;
+};
+
+/** グループへの所属追加を実行する。 */
+async function executeAddMembership(
+  deps: Deps,
+  targetUser: TargetUser,
+  targetGroup: MembershipOperationContext["targetGroup"],
+  targetMembership: MembershipOperationContext["targetMembership"],
+  beforeActiveGroupId: string | undefined,
+): Promise<MembershipOperationOutcome> {
+  if (targetMembership) throw new ConvexError("このユーザーはすでにグループに所属しています");
+  await deps.memberships.insert({
+    groupId: targetGroup!.id,
+    userId: targetUser.userId,
+    role: "member",
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  });
+  return {
+    action: "system_admin_membership_added",
+    beforeActiveGroupId,
+    afterActiveGroupId: beforeActiveGroupId,
+    beforeMembershipStatus: "none",
+    afterMembershipStatus: "member",
+    notificationGroupIds: [targetGroup!.id],
+  };
+}
+
+/** グループからの所属解除を実行する。 */
+async function executeRemoveMembership(
+  deps: Deps,
+  targetUser: TargetUser,
+  sourceGroup: MembershipOperationContext["sourceGroup"],
+  sourceMembership: MembershipOperationContext["sourceMembership"],
+  beforeActiveGroupId: string | undefined,
+): Promise<MembershipOperationOutcome> {
+  if (!sourceMembership) throw new ConvexError("指定されたメンバーが見つかりません");
+  if (sourceMembership.role === "owner") {
+    throw new ConvexError("ownerの所属解除はこの操作ではできません");
+  }
+  await deps.memberships.delete(sourceMembership.id);
+  return {
+    action: "system_admin_membership_removed",
+    beforeActiveGroupId,
+    afterActiveGroupId:
+      targetUser.activeGroupId === sourceGroup!.id ? undefined : beforeActiveGroupId,
+    beforeMembershipStatus: "member",
+    afterMembershipStatus: "none",
+    notificationGroupIds: [sourceGroup!.id],
+  };
+}
+
+/** グループ間の所属付替えを実行する。 */
+async function executeTransferMembership(
+  deps: Deps,
+  targetUser: TargetUser,
+  sourceGroup: MembershipOperationContext["sourceGroup"],
+  targetGroup: MembershipOperationContext["targetGroup"],
+  sourceMembership: MembershipOperationContext["sourceMembership"],
+  targetMembership: MembershipOperationContext["targetMembership"],
+  beforeActiveGroupId: string | undefined,
+): Promise<MembershipOperationOutcome> {
+  if (!sourceMembership) throw new ConvexError("移動元グループの所属が見つかりません");
+  if (sourceMembership.role === "owner") {
+    throw new ConvexError("ownerの付替えはこの操作ではできません");
+  }
+  if (targetMembership) throw new ConvexError("移動先グループにすでに所属しています");
+  await deps.memberships.delete(sourceMembership.id);
+  await deps.memberships.insert({
+    groupId: targetGroup!.id,
+    userId: targetUser.userId,
+    role: "member",
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  });
+  return {
+    action: "system_admin_membership_transferred",
+    beforeActiveGroupId,
+    afterActiveGroupId:
+      targetUser.activeGroupId === sourceGroup!.id ? targetGroup!.id : beforeActiveGroupId,
+    beforeMembershipStatus: "member",
+    afterMembershipStatus: "member",
+    notificationGroupIds: [sourceGroup!.id, targetGroup!.id],
+  };
+}
+
+/** activeグループ設定のbefore/afterを組み立てる。 */
+function executeSetActiveMembership(
+  targetUser: TargetUser,
+  targetGroup: MembershipOperationContext["targetGroup"],
+  targetMembership: MembershipOperationContext["targetMembership"],
+  beforeActiveGroupId: string | undefined,
+): MembershipOperationOutcome {
+  if (!targetMembership) throw new ConvexError("activeグループに指定する所属がありません");
+  if (targetUser.activeGroupId === targetGroup!.id) {
+    throw new ConvexError("すでにactiveグループに設定されています");
+  }
+  return {
+    action: "system_admin_active_group_set",
+    beforeActiveGroupId,
+    afterActiveGroupId: targetGroup!.id,
+    beforeMembershipStatus: targetMembership.role,
+    afterMembershipStatus: targetMembership.role,
+    notificationGroupIds: [targetGroup!.id],
+  };
+}
+
+/** activeグループ解除のbefore/afterを組み立てる。 */
+function executeClearActiveMembership(
+  targetUser: TargetUser,
+  clearActiveMembership: MembershipOperationContext["clearActiveMembership"],
+  beforeActiveGroupId: string | undefined,
+): MembershipOperationOutcome {
+  if (!targetUser.activeGroupId) throw new ConvexError("activeグループは未選択です");
+  const membershipStatus = clearActiveMembership?.role ?? "none";
+  return {
+    action: "system_admin_active_group_cleared",
+    beforeActiveGroupId,
+    afterActiveGroupId: undefined,
+    beforeMembershipStatus: membershipStatus,
+    afterMembershipStatus: membershipStatus,
+    notificationGroupIds: [targetUser.activeGroupId],
+  };
+}
+
+/** 操作種別に応じてメンバーシップを変更し、監査用のbefore/afterを返す。 */
+async function executeMembershipOperation(
+  deps: Deps,
+  args: MembershipOperationArgs,
+  targetUser: TargetUser,
+  context: MembershipOperationContext,
+): Promise<MembershipOperationOutcome> {
+  const beforeActiveGroupId = targetUser.activeGroupId;
   switch (args.operation) {
     case "add":
-      if (targetMembership) throw new ConvexError("このユーザーはすでにグループに所属しています");
-      await deps.memberships.insert({
-        groupId: targetGroup!.id,
-        userId: targetUser.userId,
-        role: "member",
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-      });
-      beforeMembershipStatus = "none";
-      afterMembershipStatus = "member";
-      action = "system_admin_membership_added";
-      notificationGroupIds = [targetGroup!.id];
-      break;
+      return executeAddMembership(
+        deps,
+        targetUser,
+        context.targetGroup,
+        context.targetMembership,
+        beforeActiveGroupId,
+      );
     case "remove":
-      if (!sourceMembership) throw new ConvexError("指定されたメンバーが見つかりません");
-      if (sourceMembership.role === "owner") {
-        throw new ConvexError("ownerの所属解除はこの操作ではできません");
-      }
-      await deps.memberships.delete(sourceMembership.id);
-      if (targetUser.activeGroupId === sourceGroup!.id) afterActiveGroupId = undefined;
-      beforeMembershipStatus = "member";
-      afterMembershipStatus = "none";
-      action = "system_admin_membership_removed";
-      notificationGroupIds = [sourceGroup!.id];
-      break;
+      return executeRemoveMembership(
+        deps,
+        targetUser,
+        context.sourceGroup,
+        context.sourceMembership,
+        beforeActiveGroupId,
+      );
     case "transfer":
-      if (!sourceMembership) throw new ConvexError("移動元グループの所属が見つかりません");
-      if (sourceMembership.role === "owner") {
-        throw new ConvexError("ownerの付替えはこの操作ではできません");
-      }
-      if (targetMembership) throw new ConvexError("移動先グループにすでに所属しています");
-      await deps.memberships.delete(sourceMembership.id);
-      await deps.memberships.insert({
-        groupId: targetGroup!.id,
-        userId: targetUser.userId,
-        role: "member",
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-      });
-      if (targetUser.activeGroupId === sourceGroup!.id) afterActiveGroupId = targetGroup!.id;
-      beforeMembershipStatus = "member";
-      afterMembershipStatus = "member";
-      action = "system_admin_membership_transferred";
-      notificationGroupIds = [sourceGroup!.id, targetGroup!.id];
-      break;
+      return executeTransferMembership(
+        deps,
+        targetUser,
+        context.sourceGroup,
+        context.targetGroup,
+        context.sourceMembership,
+        context.targetMembership,
+        beforeActiveGroupId,
+      );
     case "set_active":
-      if (!targetMembership) throw new ConvexError("activeグループに指定する所属がありません");
-      if (targetUser.activeGroupId === targetGroup!.id) {
-        throw new ConvexError("すでにactiveグループに設定されています");
-      }
-      afterActiveGroupId = targetGroup!.id;
-      beforeMembershipStatus = targetMembership.role;
-      afterMembershipStatus = targetMembership.role;
-      action = "system_admin_active_group_set";
-      notificationGroupIds = [targetGroup!.id];
-      break;
+      return executeSetActiveMembership(
+        targetUser,
+        context.targetGroup,
+        context.targetMembership,
+        beforeActiveGroupId,
+      );
     case "clear_active":
-      if (!targetUser.activeGroupId) throw new ConvexError("activeグループは未選択です");
-      afterActiveGroupId = undefined;
-      beforeMembershipStatus = clearActiveMembership?.role ?? "none";
-      afterMembershipStatus = beforeMembershipStatus;
-      action = "system_admin_active_group_cleared";
-      notificationGroupIds = [targetUser.activeGroupId];
-      break;
+      return executeClearActiveMembership(
+        targetUser,
+        context.clearActiveMembership,
+        beforeActiveGroupId,
+      );
   }
+}
 
-  if (args.operation === "set_active" || args.operation === "clear_active") {
+/** 操作結果に応じてユーザーのactiveグループを同期する。 */
+async function syncActiveGroup(
+  deps: Deps,
+  targetUser: TargetUser,
+  operation: MembershipOperation,
+  beforeActiveGroupId: string | undefined,
+  afterActiveGroupId: string | undefined,
+) {
+  if (operation === "set_active" || operation === "clear_active") {
     await deps.users.setActiveGroup(targetUser.docId, afterActiveGroupId, Date.now());
   } else if (afterActiveGroupId !== beforeActiveGroupId) {
     await deps.users.setActiveGroup(targetUser.docId, afterActiveGroupId, Date.now());
   }
+}
 
-  const auditId = await deps.auditLogs.insert({
-    action,
+/** メンバーシップ操作の監査ログを挿入する。 */
+async function insertMembershipOperationAuditLog({
+  deps,
+  actor,
+  targetUser,
+  reason,
+  context,
+  outcome,
+}: {
+  deps: Deps;
+  actor: ValidatedMembershipOperationRequest["actor"];
+  targetUser: TargetUser;
+  reason: string;
+  context: MembershipOperationContext;
+  outcome: Awaited<ReturnType<typeof executeMembershipOperation>>;
+}) {
+  const { sourceGroup, targetGroup, clearActiveGroup } = context;
+  return deps.auditLogs.insert({
+    action: outcome.action,
     actorType: "system_admin",
     actorUserId: actor.docId,
     targetKind: "user",
@@ -249,22 +408,44 @@ export async function systemAdminMembershipOperation(
     sourceGroupNameSnapshot: sourceGroup?.name ?? clearActiveGroup?.name,
     targetGroupId: targetGroup?.id,
     targetGroupNameSnapshot: targetGroup?.name,
-    beforeMembershipStatus,
-    afterMembershipStatus,
-    beforeActiveGroupId,
-    afterActiveGroupId,
+    beforeMembershipStatus: outcome.beforeMembershipStatus,
+    afterMembershipStatus: outcome.afterMembershipStatus,
+    beforeActiveGroupId: outcome.beforeActiveGroupId,
+    afterActiveGroupId: outcome.afterActiveGroupId,
     reason,
     result: "success",
     createdAt: Date.now(),
+  });
+}
+
+/** システム管理者によるメンバーシップ操作を検証・実行・監査・通知する。 */
+export async function systemAdminMembershipOperation(deps: Deps, args: MembershipOperationArgs) {
+  const { actor, targetUser, reason } = await validateMembershipOperationRequest(deps, args);
+  const context = await loadMembershipOperationContext(deps, args, targetUser);
+  const outcome = await executeMembershipOperation(deps, args, targetUser, context);
+  await syncActiveGroup(
+    deps,
+    targetUser,
+    args.operation,
+    outcome.beforeActiveGroupId,
+    outcome.afterActiveGroupId,
+  );
+  const auditId = await insertMembershipOperationAuditLog({
+    deps,
+    actor,
+    targetUser,
+    reason,
+    context,
+    outcome,
   });
   await insertMembershipChangeNotifications(
     deps,
     auditId,
     targetUser.docId,
-    notificationGroupIds,
+    outcome.notificationGroupIds,
     args.operation,
-    sourceGroup?.id ?? clearActiveGroup?.id,
-    targetGroup?.id,
+    context.sourceGroup?.id ?? context.clearActiveGroup?.id,
+    context.targetGroup?.id,
   );
   return { operation: args.operation, status: "success" as const };
 }

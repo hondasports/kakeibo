@@ -7,10 +7,23 @@ import type { UserSearchType } from "../../../../lib/domain/systemAdmin/searchQu
 
 export type StatusFilter = SystemAdminStatus;
 
-export function useSystemAdminManagement() {
-  const context = useQuery(api.systemAdmins.getMySystemAdminContext, {});
+/** 管理者一覧の状態フィルタとページングを管理する。 */
+function useSystemAdminListState() {
   const [statusFilter, setStatusFilterState] = useState<StatusFilter>("active");
   const [cursor, setCursor] = useState<string | null>(null);
+  const list = useQuery(api.systemAdmins.listSystemAdmins, {
+    paginationOpts: { numItems: 20, cursor },
+    status: statusFilter,
+  });
+  const setStatusFilter = (value: StatusFilter) => {
+    setStatusFilterState(value);
+    setCursor(null);
+  };
+  return { cursor, list, setCursor, setStatusFilter, statusFilter };
+}
+
+/** 管理者追加候補のユーザー検索状態を管理する。 */
+function useSystemAdminCandidateSearch() {
   const [searchType, setSearchType] = useState<UserSearchType>("displayName");
   const [searchQuery, setSearchQuery] = useState("");
   const [candidates, setCandidates] = useState<UserSearchItem[]>([]);
@@ -18,27 +31,7 @@ export function useSystemAdminManagement() {
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState(false);
   const [candidatesTruncated, setCandidatesTruncated] = useState(false);
-  const [selectedTarget, setSelectedTarget] = useState<SystemAdminListItem | UserSearchItem | null>(
-    null,
-  );
-  const [pendingAction, setPendingAction] = useState<SystemAdminAction | null>(null);
-  const [mutationError, setMutationError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [snackbar, setSnackbar] = useState("");
-
-  const environment = context?.environment ?? "development";
-  const list = useQuery(api.systemAdmins.listSystemAdmins, {
-    paginationOpts: { numItems: 20, cursor },
-    status: statusFilter,
-  });
   const searchUsers = useAction(api.systemAdminSearch.searchUsers);
-  const grant = useMutation(api.systemAdmins.grantSystemAdmin);
-  const revoke = useMutation(api.systemAdmins.revokeSystemAdmin);
-
-  const setStatusFilter = (value: StatusFilter) => {
-    setStatusFilterState(value);
-    setCursor(null);
-  };
 
   const runSearch = async () => {
     const query = searchQuery.trim();
@@ -61,6 +54,33 @@ export function useSystemAdminManagement() {
       setSearching(false);
     }
   };
+
+  return {
+    candidates,
+    candidatesTruncated,
+    hasSearched,
+    runSearch,
+    searchError,
+    searching,
+    searchQuery,
+    searchType,
+    setCandidates,
+    setSearchQuery,
+    setSearchType,
+  };
+}
+
+/** 対象ユーザーへの付与・剥奪操作を実行する。 */
+function useSystemAdminTargetActions({ clearCandidates }: { clearCandidates: () => void }) {
+  const [selectedTarget, setSelectedTarget] = useState<SystemAdminListItem | UserSearchItem | null>(
+    null,
+  );
+  const [pendingAction, setPendingAction] = useState<SystemAdminAction | null>(null);
+  const [mutationError, setMutationError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [snackbar, setSnackbar] = useState("");
+  const grant = useMutation(api.systemAdmins.grantSystemAdmin);
+  const revoke = useMutation(api.systemAdmins.revokeSystemAdmin);
 
   const openAction = (target: SystemAdminListItem | UserSearchItem, action: SystemAdminAction) => {
     setMutationError("");
@@ -85,13 +105,37 @@ export function useSystemAdminManagement() {
       setSnackbar(
         `${selectedTarget.displayName} を${pendingAction === "revoke" ? "剥奪" : pendingAction === "regrant" ? "再付与" : "付与"}しました（監査ログに記録済み）`,
       );
-      setCandidates([]);
+      clearCandidates();
     } catch (error) {
       setMutationError(error instanceof Error ? error.message : "操作に失敗しました");
     } finally {
       setSaving(false);
     }
   };
+
+  return {
+    executeAction,
+    mutationError,
+    openAction,
+    pendingAction,
+    saving,
+    selectedTarget,
+    setPendingAction,
+    setSelectedTarget,
+    setSnackbar,
+    snackbar,
+  };
+}
+
+/** システム管理者管理画面の検索・一覧・操作状態をまとめる。 */
+export function useSystemAdminManagement() {
+  const context = useQuery(api.systemAdmins.getMySystemAdminContext, {});
+  const listState = useSystemAdminListState();
+  const searchState = useSystemAdminCandidateSearch();
+  const actionState = useSystemAdminTargetActions({
+    clearCandidates: () => searchState.setCandidates([]),
+  });
+  const environment = context?.environment ?? "development";
 
   const isSelf = (target: SystemAdminListItem | UserSearchItem): boolean =>
     ("isSelf" in target && Boolean(target.isSelf)) ||
@@ -101,31 +145,10 @@ export function useSystemAdminManagement() {
     );
 
   return {
-    statusFilter,
-    setStatusFilter,
-    searchType,
-    setSearchType,
-    searchQuery,
-    setSearchQuery,
-    candidates,
-    candidatesTruncated,
-    hasSearched,
-    searching,
-    searchError,
-    runSearch,
-    selectedTarget,
-    pendingAction,
-    mutationError,
-    saving,
-    snackbar,
-    openAction,
-    executeAction,
+    ...listState,
+    ...searchState,
+    ...actionState,
     isSelf,
     environment,
-    list,
-    setCursor,
-    setPendingAction,
-    setSelectedTarget,
-    setSnackbar,
   };
 }

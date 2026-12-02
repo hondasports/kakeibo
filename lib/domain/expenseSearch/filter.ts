@@ -454,18 +454,16 @@ function parseSortOrder(value: string | undefined): HistorySortOrder | null {
     : null;
 }
 
-export function parseExpenseSearchFilters(
+type FilterParseResult<T> = { ok: true; filters: T } | { ok: false; error: string };
+
+/** 検索種別と並び順を検証して返す。 */
+function parseHistoryOrderFilters(
   input: ExpenseSearchFilterInput,
-): ParsedExpenseSearchFilters {
-  const filters: ExpenseSearchFilters = {
-    entryType: "all",
-    sortOrder: DEFAULT_HISTORY_SORT_ORDER,
-  };
+): FilterParseResult<Pick<ExpenseSearchFilters, "entryType" | "sortOrder">> {
   const entryType = parseEntryType(input.entryType);
   if (entryType === null) {
     return { ok: false, error: "種別はすべて・支出・収入のいずれかで指定してください" };
   }
-  filters.entryType = entryType;
 
   const sortOrder = parseSortOrder(input.sortOrder);
   if (sortOrder === null) {
@@ -474,8 +472,15 @@ export function parseExpenseSearchFilters(
       error: "並び順は日付が新しい順・日付が古い順・金額が大きい順のいずれかで指定してください",
     };
   }
-  filters.sortOrder = sortOrder;
+  return { ok: true, filters: { entryType, sortOrder } };
+}
 
+/** 店舗検索文字列とカテゴリ条件を検証して返す。 */
+function parseTextAndCategoryFilters(
+  input: ExpenseSearchFilterInput,
+  entryType: HistoryEntryType,
+): FilterParseResult<Pick<ExpenseSearchFilters, "shopQuery" | "categoryId">> {
+  const filters: Pick<ExpenseSearchFilters, "shopQuery" | "categoryId"> = {};
   const shopQuery = input.shopQuery?.trim();
   if (shopQuery) {
     const shopQueryError = getShopQueryError(shopQuery);
@@ -488,7 +493,14 @@ export function parseExpenseSearchFilters(
   if (input.categoryId !== undefined && input.categoryId.length > 0 && entryType !== "income") {
     filters.categoryId = input.categoryId;
   }
+  return { ok: true, filters };
+}
 
+/** 金額条件と金額範囲を検証して返す。 */
+function parseAmountFilters(
+  input: ExpenseSearchFilterInput,
+): FilterParseResult<Pick<ExpenseSearchFilters, "minAmountYen" | "maxAmountYen">> {
+  const filters: Pick<ExpenseSearchFilters, "minAmountYen" | "maxAmountYen"> = {};
   if (input.minAmountYen !== undefined) {
     const amountError = getAmountYenError(input.minAmountYen);
     if (amountError !== null) {
@@ -509,7 +521,14 @@ export function parseExpenseSearchFilters(
   if (amountRangeError !== null) {
     return { ok: false, error: amountRangeError };
   }
+  return { ok: true, filters };
+}
 
+/** 日付条件と日付範囲を検証して返す。 */
+function parseDateFilters(
+  input: ExpenseSearchFilterInput,
+): FilterParseResult<Pick<ExpenseSearchFilters, "startDate" | "endDate">> {
+  const filters: Pick<ExpenseSearchFilters, "startDate" | "endDate"> = {};
   if (input.startDate !== undefined && input.startDate.length > 0) {
     const dateError = getIsoDateError(input.startDate);
     if (dateError !== null) {
@@ -530,6 +549,32 @@ export function parseExpenseSearchFilters(
   if (dateRangeError !== null) {
     return { ok: false, error: dateRangeError };
   }
-
   return { ok: true, filters };
+}
+
+/** 履歴検索条件を種別ごとに検証して返す。 */
+export function parseExpenseSearchFilters(
+  input: ExpenseSearchFilterInput,
+): ParsedExpenseSearchFilters {
+  const orderFilters = parseHistoryOrderFilters(input);
+  if (!orderFilters.ok) return orderFilters;
+
+  const textAndCategoryFilters = parseTextAndCategoryFilters(input, orderFilters.filters.entryType);
+  if (!textAndCategoryFilters.ok) return textAndCategoryFilters;
+
+  const amountFilters = parseAmountFilters(input);
+  if (!amountFilters.ok) return amountFilters;
+
+  const dateFilters = parseDateFilters(input);
+  if (!dateFilters.ok) return dateFilters;
+
+  return {
+    ok: true,
+    filters: {
+      ...orderFilters.filters,
+      ...textAndCategoryFilters.filters,
+      ...amountFilters.filters,
+      ...dateFilters.filters,
+    },
+  };
 }

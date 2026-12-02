@@ -89,20 +89,16 @@ export function aggregateDraftItemsByCategory(
   }>;
 }
 
-/**
- * レビュー入力で明細を差分更新する。
- * 変わった明細だけ patch・増えた明細は insert・消えた明細は delete し、
- * 置き換え後の明細一覧（ストレージ順）を返す。
- * existingDocs に既読の明細を渡せば DB 再取得を省略する。
- */
-export async function replaceDraftItemsForReview(
+type ExistingDraftItemsById = Map<Id<"aiExpenseDraftItems">, Doc<"aiExpenseDraftItems">>;
+
+/** 置換入力と既存明細の件数・IDを検証して読み込む。 */
+async function loadValidatedReplacementItems(
   ctx: Pick<MutationCtx, "db">,
   draftId: Id<"aiExpenseDrafts">,
   groupId: Id<"groups">,
   items: NonNullable<UpdateForReviewArgs["items"]>,
-  now: number,
   existingDocs?: Doc<"aiExpenseDraftItems">[],
-): Promise<Doc<"aiExpenseDraftItems">[]> {
+) {
   const countResult = validateReviewItemCount(items);
   if (!countResult.success) {
     throw new ConvexError(getReviewItemReplaceErrorMessage(countResult.error));
@@ -117,13 +113,27 @@ export async function replaceDraftItemsForReview(
   if (existingItems.length > DRAFT_JUDGMENT_ITEM_LIMIT) {
     throw new ConvexError(getReviewItemReplaceErrorMessage("existing_items_exceed_window"));
   }
-  const existingItemsById = new Map(existingItems.map((item) => [item._id, item]));
+  const existingItemsById: ExistingDraftItemsById = new Map(
+    existingItems.map((item) => [item._id, item]),
+  );
   const idsResult = validateReviewItemIds(items, new Set<string>(existingItemsById.keys()));
   if (!idsResult.success) {
     throw new ConvexError(getReviewItemReplaceErrorMessage(idsResult.error));
   }
+  return { existingItems, existingItemsById };
+}
 
-  const targetIndexes = items.map((item) => {
+/** 入力明細または既存明細に保存された行種別を返す。 */
+function submittedLineType(item: UpdateForReviewItem, existingItemsById: ExistingDraftItemsById) {
+  return item.lineType ?? (item.itemId ? existingItemsById.get(item.itemId)?.lineType : undefined);
+}
+
+/** 各割引行が参照する対象明細の入力indexを解決する。 */
+function resolveDiscountTargetIndexes(
+  items: NonNullable<UpdateForReviewArgs["items"]>,
+  existingItemsById: ExistingDraftItemsById,
+) {
+  return items.map((item) => {
     const previous = item.itemId === undefined ? undefined : existingItemsById.get(item.itemId);
     const target =
       item.discountTarget === undefined
@@ -142,10 +152,7 @@ export async function replaceDraftItemsForReview(
         !isDiscountLine(item.itemName, item.lineType ?? previous?.lineType) ||
         isDiscountLine(
           items[targetIndex].itemName,
-          items[targetIndex].lineType ??
-            (items[targetIndex].itemId
-              ? existingItemsById.get(items[targetIndex].itemId!)?.lineType
-              : undefined),
+          submittedLineType(items[targetIndex], existingItemsById),
         ))
     )
       return undefined;
@@ -156,28 +163,44 @@ export async function replaceDraftItemsForReview(
       !isDiscountLine(item.itemName, item.lineType ?? previous?.lineType) ||
       isDiscountLine(
         items[targetIndex].itemName,
-        items[targetIndex].lineType ??
-          (items[targetIndex].itemId
-            ? existingItemsById.get(items[targetIndex].itemId!)?.lineType
-            : undefined),
+        submittedLineType(items[targetIndex], existingItemsById),
       )
     ) {
       throw new ConvexError("Invalid discount target");
     }
     return targetIndex;
   });
+}
 
-  const submittedItemIds = new Set(
-    items
-      .map((item) => item.itemId)
-      .filter((id): id is Id<"aiExpenseDraftItems"> => id !== undefined),
-  );
+/** 入力に残らなかった既存明細を削除する。 */
+async function deleteRemovedDraftItems(
+  ctx: Pick<MutationCtx, "db">,
+  existingItems: Doc<"aiExpenseDraftItems">[],
+  submittedItemIds: Set<Id<"aiExpenseDraftItems">>,
+) {
   for (const existing of existingItems) {
     if (!submittedItemIds.has(existing._id)) {
       await ctx.db.delete(existing._id);
     }
   }
+}
 
+/** 入力明細を既存IDに応じてinsertまたはpatchする。 */
+async function upsertSubmittedDraftItems({
+  ctx,
+  draftId,
+  groupId,
+  items,
+  existingItemsById,
+  now,
+}: {
+  ctx: Pick<MutationCtx, "db">;
+  draftId: Id<"aiExpenseDrafts">;
+  groupId: Id<"groups">;
+  items: NonNullable<UpdateForReviewArgs["items"]>;
+  existingItemsById: ExistingDraftItemsById;
+  now: number;
+}) {
   const keptById = new Map<Id<"aiExpenseDraftItems">, Doc<"aiExpenseDraftItems">>();
   const insertedDocs: Doc<"aiExpenseDraftItems">[] = [];
   const submittedDocs: Doc<"aiExpenseDraftItems">[] = [];
@@ -230,7 +253,15 @@ export async function replaceDraftItemsForReview(
     keptById.set(previous._id, updated);
     submittedDocs.push(updated);
   }
+  return { keptById, insertedDocs, submittedDocs };
+}
 
+/** 明細ID確定後に割引対象リンクを同期する。 */
+async function syncDiscountTargetLinks(
+  ctx: Pick<MutationCtx, "db">,
+  submittedDocs: Doc<"aiExpenseDraftItems">[],
+  targetIndexes: Array<number | undefined>,
+) {
   for (const [index, doc] of submittedDocs.entries()) {
     const targetIndex = targetIndexes[index];
     const targetId = targetIndex === undefined ? undefined : submittedDocs[targetIndex]._id;
@@ -240,11 +271,64 @@ export async function replaceDraftItemsForReview(
       else doc.discountTargetItemId = targetId;
     }
   }
+}
 
+/** 既存順を保った置換後の明細一覧を組み立てる。 */
+function buildReplacementResult({
+  existingItems,
+  submittedItemIds,
+  keptById,
+  insertedDocs,
+}: {
+  existingItems: Doc<"aiExpenseDraftItems">[];
+  submittedItemIds: Set<Id<"aiExpenseDraftItems">>;
+  keptById: Map<Id<"aiExpenseDraftItems">, Doc<"aiExpenseDraftItems">>;
+  insertedDocs: Doc<"aiExpenseDraftItems">[];
+}) {
   return [
     ...existingItems
       .filter((item) => submittedItemIds.has(item._id))
       .map((item) => keptById.get(item._id) ?? item),
     ...insertedDocs,
   ];
+}
+
+/**
+ * レビュー入力で明細を差分更新する。
+ * 変わった明細だけ patch・増えた明細は insert・消えた明細は delete し、
+ * 置き換え後の明細一覧（ストレージ順）を返す。
+ * existingDocs に既読の明細を渡せば DB 再取得を省略する。
+ */
+export async function replaceDraftItemsForReview(
+  ctx: Pick<MutationCtx, "db">,
+  draftId: Id<"aiExpenseDrafts">,
+  groupId: Id<"groups">,
+  items: NonNullable<UpdateForReviewArgs["items"]>,
+  now: number,
+  existingDocs?: Doc<"aiExpenseDraftItems">[],
+): Promise<Doc<"aiExpenseDraftItems">[]> {
+  const { existingItems, existingItemsById } = await loadValidatedReplacementItems(
+    ctx,
+    draftId,
+    groupId,
+    items,
+    existingDocs,
+  );
+  const targetIndexes = resolveDiscountTargetIndexes(items, existingItemsById);
+  const submittedItemIds = new Set(
+    items
+      .map((item) => item.itemId)
+      .filter((id): id is Id<"aiExpenseDraftItems"> => id !== undefined),
+  );
+  await deleteRemovedDraftItems(ctx, existingItems, submittedItemIds);
+  const { keptById, insertedDocs, submittedDocs } = await upsertSubmittedDraftItems({
+    ctx,
+    draftId,
+    groupId,
+    items,
+    existingItemsById,
+    now,
+  });
+  await syncDiscountTargetLinks(ctx, submittedDocs, targetIndexes);
+  return buildReplacementResult({ existingItems, submittedItemIds, keptById, insertedDocs });
 }

@@ -94,73 +94,117 @@ export function isVerifiedTaxSummaryStatus(
   return canonicalTaxSummaryStatus(status) === "verified";
 }
 
-export function reconcileTaxSummary({
+type TaxSummaryReconciliationContext = {
+  amountYen?: number;
+  basisMode: ResolvedMode | undefined;
+  declaredMode: ResolvedMode | undefined;
+  expectedAmount: number | undefined;
+  modes: ResolvedMode[];
+  summary: ExtractedTaxSummary;
+};
+
+/** 税サマリ照合に必要な宣言値と算術候補を導出する。 */
+function buildTaxSummaryReconciliationContext({
   amountYen,
   summary,
-}: ReconcileTaxSummaryArgs): TaxSummaryConsistency {
-  const { taxMode, taxableAmountBasis } = summary;
+}: ReconcileTaxSummaryArgs): TaxSummaryReconciliationContext {
   const expectedAmount = amountYen ?? summary.taxIncludedAmountYen;
-  const modes = matchingModes(summary.taxableAmountYen, summary.taxYen, expectedAmount);
+  return {
+    amountYen,
+    basisMode: modeFromBasis(summary.taxableAmountBasis),
+    declaredMode:
+      summary.taxMode === "included" || summary.taxMode === "external"
+        ? summary.taxMode
+        : undefined,
+    expectedAmount,
+    modes: matchingModes(summary.taxableAmountYen, summary.taxYen, expectedAmount),
+    summary,
+  };
+}
 
-  const declared = taxMode === "included" || taxMode === "external" ? taxMode : undefined;
-  const basis = modeFromBasis(taxableAmountBasis);
+/** 逆転した宣言でも算術が一意なら照合済みとして返す。 */
+function reconcileUniqueInvertedDeclaration(
+  context: TaxSummaryReconciliationContext,
+): TaxSummaryConsistency | undefined {
+  const { amountYen, basisMode, declaredMode, modes, summary } = context;
   if (
-    declared &&
-    basis &&
-    declared !== basis &&
+    declaredMode &&
+    basisMode &&
+    declaredMode !== basisMode &&
     (amountYen === undefined ||
       summary.taxIncludedAmountYen === undefined ||
       summary.taxIncludedAmountYen === amountYen) &&
     modes.length === 1 &&
-    (modes[0] === declared || modes[0] === basis)
+    (modes[0] === declaredMode || modes[0] === basisMode)
   ) {
     return { status: "verified", reasons: [resolveReason(modes[0])] };
   }
+  return undefined;
+}
 
-  if (taxMode === "included" && taxableAmountBasis === "tax_excluded") {
+/** 内税・外税の宣言がbasisと逆なら矛盾として返す。 */
+function rejectInvertedDeclaration(
+  context: TaxSummaryReconciliationContext,
+): TaxSummaryConsistency | undefined {
+  const { summary } = context;
+  if (summary.taxMode === "included" && summary.taxableAmountBasis === "tax_excluded") {
     return {
       status: "contradictory",
       reasons: ["included_mode_with_tax_excluded_basis", "tax_summary_amount_mismatch"],
     };
   }
-  if (taxMode === "external" && taxableAmountBasis === "tax_included") {
+  if (summary.taxMode === "external" && summary.taxableAmountBasis === "tax_included") {
     return {
       status: "contradictory",
       reasons: ["external_mode_with_tax_included_basis", "tax_summary_amount_mismatch"],
     };
   }
-  if (taxMode === "mixed") {
-    return { status: "ambiguous", reasons: ["mixed_tax_mode"] };
-  }
+  return undefined;
+}
 
-  const declaredMode: ResolvedMode | undefined =
-    taxMode === "included" || taxMode === "external" ? taxMode : undefined;
-  const basisMode: ResolvedMode | undefined =
-    taxableAmountBasis === "tax_included"
-      ? "included"
-      : taxableAmountBasis === "tax_excluded"
-        ? "external"
-        : undefined;
+/** mixed modeを曖昧なサマリとして返す。 */
+function resolveMixedTaxMode(
+  context: TaxSummaryReconciliationContext,
+): TaxSummaryConsistency | undefined {
+  return context.summary.taxMode === "mixed"
+    ? { status: "ambiguous", reasons: ["mixed_tax_mode"] }
+    : undefined;
+}
 
-  if (declaredMode === undefined || basisMode === undefined) {
-    const suggestedMode = modes.length === 1 ? modes[0] : undefined;
-    return {
-      status: "ambiguous",
-      reasons: suggestedMode ? [resolveReason(suggestedMode)] : ["unresolved_tax_summary"],
-    };
-  }
+/** modeまたはbasisが欠けたサマリを曖昧なサマリとして返す。 */
+function resolvePartialDeclaration(
+  context: TaxSummaryReconciliationContext,
+): TaxSummaryConsistency | undefined {
+  const { basisMode, declaredMode, modes } = context;
+  if (declaredMode !== undefined && basisMode !== undefined) return undefined;
+  const suggestedMode = modes.length === 1 ? modes[0] : undefined;
+  return {
+    status: "ambiguous",
+    reasons: suggestedMode ? [resolveReason(suggestedMode)] : ["unresolved_tax_summary"],
+  };
+}
 
-  if (declaredMode !== basisMode) {
-    return {
-      status: "contradictory",
-      reasons: [
-        declaredMode === "included"
-          ? "included_mode_with_tax_excluded_basis"
-          : "external_mode_with_tax_included_basis",
-      ],
-    };
-  }
+/** modeとbasisの不一致を矛盾として返す。 */
+function rejectMismatchedDeclaration(
+  context: TaxSummaryReconciliationContext,
+): TaxSummaryConsistency | undefined {
+  const { basisMode, declaredMode } = context;
+  if (declaredMode === undefined || declaredMode === basisMode) return undefined;
+  return {
+    status: "contradictory",
+    reasons: [
+      declaredMode === "included"
+        ? "included_mode_with_tax_excluded_basis"
+        : "external_mode_with_tax_included_basis",
+    ],
+  };
+}
 
+/** 明示された税込合計と支払額の不一致を矛盾として返す。 */
+function rejectExplicitAmountMismatch(
+  context: TaxSummaryReconciliationContext,
+): TaxSummaryConsistency | undefined {
+  const { amountYen, summary } = context;
   if (
     amountYen !== undefined &&
     summary.taxIncludedAmountYen !== undefined &&
@@ -168,13 +212,21 @@ export function reconcileTaxSummary({
   ) {
     return { status: "contradictory", reasons: ["tax_included_amount_mismatch"] };
   }
+  return undefined;
+}
 
-  if (expectedAmount === undefined || modes.includes(declaredMode)) {
+/** 宣言済みサマリの金額算術を照合する。 */
+function reconcileDeclaredAmounts(context: TaxSummaryReconciliationContext): TaxSummaryConsistency {
+  const { declaredMode, expectedAmount, modes, summary } = context;
+  if (
+    declaredMode !== undefined &&
+    (expectedAmount === undefined || modes.includes(declaredMode))
+  ) {
     return { status: "verified", reasons: [] };
   }
 
   const reasons: TaxSummaryConsistencyReason[] = ["tax_summary_amount_mismatch"];
-  if (modes.length === 1 && modes[0] !== declaredMode) {
+  if (modes.length === 1 && declaredMode !== undefined && modes[0] !== declaredMode) {
     reasons.push(resolveReason(modes[0]));
     return { status: "contradictory", reasons };
   }
@@ -183,6 +235,20 @@ export function reconcileTaxSummary({
     status: summary.taxIncludedAmountYen === undefined ? "ambiguous" : "contradictory",
     reasons,
   };
+}
+
+/** 税サマリの宣言と金額算術の一致状態を判定する。 */
+export function reconcileTaxSummary(args: ReconcileTaxSummaryArgs): TaxSummaryConsistency {
+  const context = buildTaxSummaryReconciliationContext(args);
+  return (
+    reconcileUniqueInvertedDeclaration(context) ??
+    rejectInvertedDeclaration(context) ??
+    resolveMixedTaxMode(context) ??
+    resolvePartialDeclaration(context) ??
+    rejectMismatchedDeclaration(context) ??
+    rejectExplicitAmountMismatch(context) ??
+    reconcileDeclaredAmounts(context)
+  );
 }
 
 export function normalizeTaxSummary(

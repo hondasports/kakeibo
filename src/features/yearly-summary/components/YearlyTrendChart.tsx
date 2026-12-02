@@ -1,16 +1,5 @@
-import { LineChart } from "@mui/x-charts/LineChart";
-import {
-  Box,
-  Paper,
-  Skeleton,
-  Stack,
-  ToggleButton,
-  ToggleButtonGroup,
-  Typography,
-  useMediaQuery,
-} from "@mui/material";
+import { Box, Paper, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
-import { formatYenAxisTick } from "../../../../lib/domain/common/currency";
 import {
   groupedMaxYen,
   stackedMaxYen,
@@ -18,12 +7,12 @@ import {
   yAxisWidthForLabels,
   yenAxisTickLabels,
 } from "../../../utils/chartAxisLayout";
-import { designTokens } from "../../../designTokens";
+import type { YearlyTrendChartData } from "../utils/yearlyTrendChartData";
 import {
-  buildYearlyChartAriaLabel,
-  buildYearlyLineSeries,
-  type YearlyTrendChartData,
-} from "../utils/yearlyTrendChartData";
+  YearlyTrendChartBody,
+  YearlyTrendChartHeader,
+  type YearlyChartRenderConfig,
+} from "./YearlyTrendChartSections";
 
 export type YearlyChartMode = "balance" | "category";
 
@@ -34,14 +23,16 @@ type YearlyTrendChartProps = {
   onModeChange: (mode: YearlyChartMode) => void;
 };
 
-export function YearlyTrendChart({
+/** 年次チャートの系列・軸幅・データ有無を導出する。 */
+function deriveYearlyChartRenderConfig({
   chartData,
-  isLoading = false,
+  isCompact,
   mode,
-  onModeChange,
-}: YearlyTrendChartProps) {
-  const theme = useTheme();
-  const isCompact = useMediaQuery(theme.breakpoints.down("sm"));
+}: {
+  chartData?: YearlyTrendChartData;
+  isCompact: boolean;
+  mode: YearlyChartMode;
+}): YearlyChartRenderConfig {
   const labels = chartData?.labels ?? [];
   const expense = chartData?.expense ?? [];
   const income = chartData?.income ?? [];
@@ -65,108 +56,43 @@ export function YearlyTrendChart({
     right: valueAxisEndMargin(["12月"]),
     top: 16,
   };
-  const chartHeight = isCompact ? 220 : 260;
-  const hasBalanceData = expense.some((value) => value > 0) || income.some((value) => value > 0);
-  const hasCategoryData = series.length > 0 && expense.some((value) => value > 0);
+  return {
+    axisMaxYen,
+    chartData,
+    chartHeight: isCompact ? 220 : 260,
+    chartMargin,
+    dataset,
+    expense,
+    hasBalanceData: expense.some((value) => value > 0) || income.some((value) => value > 0),
+    hasCategoryData: series.length > 0 && expense.some((value) => value > 0),
+    income,
+    labels,
+    series,
+    yAxisWidth,
+  };
+}
+
+/** 年次収支・カテゴリ推移の表示modeに応じたチャートを表示する。 */
+export function YearlyTrendChart({
+  chartData,
+  isLoading = false,
+  mode,
+  onModeChange,
+}: YearlyTrendChartProps) {
+  const theme = useTheme();
+  const isCompact = useMediaQuery(theme.breakpoints.down("sm"));
+  const config = deriveYearlyChartRenderConfig({ chartData, isCompact, mode });
 
   return (
     <Paper className="paper-panel" data-testid="yearly-trend-chart" elevation={0}>
       <Box sx={{ p: { xs: 2, sm: 2.5 } }}>
-        <Stack
-          direction={{ xs: "column", sm: "row" }}
-          spacing={1.5}
-          sx={{
-            alignItems: { xs: "stretch", sm: "center" },
-            justifyContent: "space-between",
-            mb: 1.5,
-          }}
-        >
-          <Typography component="h2" variant="h6">
-            月ごとの収支推移
-          </Typography>
-          <ToggleButtonGroup
-            aria-label="年次グラフの表示切替"
-            exclusive
-            onChange={(_event, nextMode: YearlyChartMode | null) => {
-              if (nextMode !== null) {
-                onModeChange(nextMode);
-              }
-            }}
-            size="small"
-            value={mode}
-          >
-            <ToggleButton aria-label="収支の折れ線グラフ" sx={{ minHeight: 44 }} value="balance">
-              収支推移
-            </ToggleButton>
-            <ToggleButton
-              aria-label="カテゴリ別の積み上げ面グラフ"
-              sx={{ minHeight: 44 }}
-              value="category"
-            >
-              カテゴリ別
-            </ToggleButton>
-          </ToggleButtonGroup>
-        </Stack>
-
-        {isLoading ? (
-          <Skeleton
-            data-testid="yearly-trend-chart-loading"
-            height={chartHeight}
-            variant="rectangular"
-          />
-        ) : mode === "balance" && !hasBalanceData ? (
-          <Typography color="text.secondary" data-testid="yearly-trend-chart-empty" variant="body2">
-            月ごとの収支データがあると表示されます
-          </Typography>
-        ) : mode === "category" && !hasCategoryData ? (
-          <Typography color="text.secondary" data-testid="yearly-trend-chart-empty" variant="body2">
-            カテゴリ別の支出データがあると表示されます
-          </Typography>
-        ) : (
-          <Box
-            aria-label={
-              chartData
-                ? buildYearlyChartAriaLabel(mode, chartData)
-                : mode === "balance"
-                  ? "月ごとの収支推移グラフ"
-                  : "カテゴリ別の積み上げ面グラフ"
-            }
-            data-chart-height={chartHeight}
-            role="img"
-            sx={{ minWidth: 0, width: "100%" }}
-          >
-            <LineChart
-              dataset={dataset}
-              grid={{ horizontal: true }}
-              height={chartHeight}
-              hideLegend={mode === "balance"}
-              margin={chartMargin}
-              series={buildYearlyLineSeries(
-                mode,
-                {
-                  dataset,
-                  expense,
-                  income,
-                  labels,
-                  series,
-                },
-                {
-                  expense: designTokens.color.brand.sparrow,
-                  income: theme.palette.success.main,
-                },
-              )}
-              skipAnimation
-              xAxis={[{ dataKey: "label", scaleType: "point" }]}
-              yAxis={[
-                {
-                  valueFormatter: (value: number | null) =>
-                    formatYenAxisTick(value ?? 0, axisMaxYen),
-                  width: yAxisWidth,
-                },
-              ]}
-            />
-          </Box>
-        )}
+        <YearlyTrendChartHeader mode={mode} onModeChange={onModeChange} />
+        <YearlyTrendChartBody
+          config={config}
+          incomeColor={theme.palette.success.main}
+          isLoading={isLoading}
+          mode={mode}
+        />
       </Box>
     </Paper>
   );

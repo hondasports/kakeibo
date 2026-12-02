@@ -7,6 +7,7 @@ import type {
   ReceiptTaxDecision,
   ReceiptTotalResolution,
   ReceiptTaxInput,
+  ReceiptTaxInterpretation,
   TaxAllocationStatus,
   TaxRatePercent,
   TaxResolutionSource,
@@ -36,6 +37,9 @@ import type {
   AiExpenseDraftDocumentType,
   AiExpenseDraftReviewReason,
 } from "./constants";
+
+type ExtractedItem = NonNullable<ExtractReceiptFieldsResult["items"]>[number];
+type ReceiptEvidence = ReturnType<typeof prepareReceiptItemEvidence>;
 
 type DraftItem<TId = string> = {
   itemName: string;
@@ -109,7 +113,7 @@ function receiptTaxAmounts(taxSummaries: ExtractedTaxSummary[]) {
 }
 
 function classificationForExtractedItem(
-  item: NonNullable<ExtractReceiptFieldsResult["items"]>[number],
+  item: ExtractedItem,
   rawLines: ReceiptRawObservationLine[],
   classifications: ReceiptLineClassification[],
   excludedSourceLineIndexes: ReadonlySet<number> = new Set(),
@@ -151,9 +155,7 @@ function classificationForExtractedItem(
   };
 }
 
-function isNonMonetaryPromotion(
-  item: NonNullable<ExtractReceiptFieldsResult["items"]>[number],
-): boolean {
+function isNonMonetaryPromotion(item: ExtractedItem): boolean {
   const amount = item.printedAmountYen;
   return (
     amount === 0 &&
@@ -161,9 +163,7 @@ function isNonMonetaryPromotion(
   );
 }
 
-function normalizeExtractedItemForTax(
-  item: NonNullable<ExtractReceiptFieldsResult["items"]>[number],
-): ExtractedReceiptItem {
+function normalizeExtractedItemForTax(item: ExtractedItem): ExtractedReceiptItem {
   return {
     itemName: item.itemName,
     printedAmountYen: item.printedAmountYen,
@@ -177,80 +177,120 @@ function normalizeExtractedItemForTax(
   };
 }
 
-export function mapExtractionToDraftArgs<TId>(
-  extracted: ExtractReceiptFieldsResult,
-  categories: CategoryLike<TId>[],
-  imageFileName?: string,
-): DraftArgs<TId> {
-  const rawObservationLines = extracted.rawObservations ?? [];
-  const extractedTaxSummaries = (extracted.taxSummaries ?? []) as ExtractedTaxSummary[];
-  // Preserve supplied summaries (including conflicts); recover only missing rates.
-  const taxSummaries = [
+/** 入力済みの税内訳を優先し、raw observations から足りない税率だけを補う。 */
+function mergeTaxSummaries(
+  extractedTaxSummaries: ExtractedTaxSummary[],
+  rawObservationLines: ReceiptRawObservationLine[],
+  amountYen: number | null,
+): ExtractedTaxSummary[] {
+  return [
     ...extractedTaxSummaries,
-    ...deriveTaxSummariesFromObservations(rawObservationLines, extracted.amountYen).filter(
+    ...deriveTaxSummariesFromObservations(rawObservationLines, amountYen).filter(
       (summary) =>
         !extractedTaxSummaries.some(
           (existing) => existing.taxRatePercent === summary.taxRatePercent,
         ),
     ),
   ];
-  const evidence = prepareReceiptItemEvidence(extracted.items ?? [], rawObservationLines);
-  const receiptLineClassifications = classifyReceiptLines(evidence.lines, {
-    receiptTotalYen: extracted.amountYen,
-    taxAmountsYen: receiptTaxAmounts(taxSummaries),
-  });
-  const ambiguousExtractedItemIndexes: number[] = [];
-  const consumedRawLineIndexes = new Set<number>();
-  const matchedRawLineIndexByItem = new Map<
-    NonNullable<ExtractReceiptFieldsResult["items"]>[number],
-    number
-  >();
-  const extractedItems = evidence.items.filter((item, index) => {
-    if (isNonMonetaryPromotion(item)) return false;
-    const rawMatch = classificationForExtractedItem(
+}
+
+/** 抽出明細1件だけを対象にしたfallback構造分類を作る。 */
+function classifyExtractedItemFallback(
+  item: ExtractedItem,
+  taxAmountsYen: number[],
+): ReceiptLineClassification | undefined {
+  const [fallback] = classifyReceiptLines(
+    [
+      {
+        rawText: item.itemName,
+        amountText: String(item.printedAmountYen),
+        amountYen: item.printedAmountYen,
+        lineRoleCandidates: ["item"],
+        roleConfidence: item.confidence.itemName ?? 0.5,
+        explicitlyPrinted: true,
+        sourceLineIndex: 0,
+      },
+    ],
+    { taxAmountsYen },
+  );
+  return fallback;
+}
+
+type ExtractedItemSelectionState = {
+  ambiguousExtractedItemIndexes: number[];
+  consumedRawLineIndexes: Set<number>;
+  matchedRawLineIndexByItem: Map<ExtractedItem, number>;
+};
+
+/** 抽出明細が商品行として残るかを判定し、raw行との対応と曖昧さを記録する。 */
+function shouldKeepExtractedItem(
+  item: ExtractedItem,
+  index: number,
+  evidenceLines: ReceiptRawObservationLine[],
+  receiptLineClassifications: ReceiptLineClassification[],
+  taxAmountsYen: number[],
+  state: ExtractedItemSelectionState,
+): boolean {
+  if (isNonMonetaryPromotion(item)) return false;
+  const rawMatch = classificationForExtractedItem(
+    item,
+    evidenceLines,
+    receiptLineClassifications,
+    state.consumedRawLineIndexes,
+  );
+  const fromRaw = rawMatch.classification;
+  if (rawMatch.ambiguousPartialMatch) state.ambiguousExtractedItemIndexes.push(index);
+  const fallback = classifyExtractedItemFallback(item, taxAmountsYen);
+  const classification = fromRaw ?? fallback;
+  if (fromRaw) state.matchedRawLineIndexByItem.set(item, fromRaw.sourceLineIndex);
+  if (fromRaw) {
+    state.consumedRawLineIndexes.add(fromRaw.sourceLineIndex);
+    const rawAmount = evidenceLines.find(
+      (line) => line.sourceLineIndex === fromRaw.sourceLineIndex,
+    )?.amountYen;
+    if (rawAmount !== undefined && rawAmount !== null && rawAmount !== item.printedAmountYen) {
+      state.ambiguousExtractedItemIndexes.push(index);
+    }
+  }
+  if (classification?.status === "ambiguous") {
+    state.ambiguousExtractedItemIndexes.push(index);
+    return true;
+  }
+  const role = classification?.candidates[0]?.role ?? "unknown";
+  return !STRUCTURAL_NON_ITEM_ROLES.has(role);
+}
+
+/** 構造上の非商品行と非金銭行を除いた抽出明細を選ぶ。 */
+function selectExtractedItems(
+  evidence: ReceiptEvidence,
+  receiptLineClassifications: ReceiptLineClassification[],
+  taxAmountsYen: number[],
+) {
+  const state: ExtractedItemSelectionState = {
+    ambiguousExtractedItemIndexes: [],
+    consumedRawLineIndexes: new Set<number>(),
+    matchedRawLineIndexByItem: new Map<ExtractedItem, number>(),
+  };
+  const extractedItems = evidence.items.filter((item, index) =>
+    shouldKeepExtractedItem(
       item,
+      index,
       evidence.lines,
       receiptLineClassifications,
-      consumedRawLineIndexes,
-    );
-    const fromRaw = rawMatch.classification;
-    if (rawMatch.ambiguousPartialMatch) ambiguousExtractedItemIndexes.push(index);
-    const [fallback] = classifyReceiptLines(
-      [
-        {
-          rawText: item.itemName,
-          amountText: String(item.printedAmountYen),
-          amountYen: item.printedAmountYen,
-          lineRoleCandidates: ["item"],
-          roleConfidence: item.confidence.itemName ?? 0.5,
-          explicitlyPrinted: true,
-          sourceLineIndex: 0,
-        },
-      ],
-      { taxAmountsYen: receiptTaxAmounts(taxSummaries) },
-    );
-    const classification = fromRaw ?? fallback;
-    if (fromRaw) matchedRawLineIndexByItem.set(item, fromRaw.sourceLineIndex);
-    if (fromRaw) {
-      consumedRawLineIndexes.add(fromRaw.sourceLineIndex);
-      const rawAmount = evidence.lines.find(
-        (line) => line.sourceLineIndex === fromRaw.sourceLineIndex,
-      )?.amountYen;
-      if (rawAmount !== undefined && rawAmount !== null && rawAmount !== item.printedAmountYen) {
-        ambiguousExtractedItemIndexes.push(index);
-      }
-    }
-    if (classification?.status === "ambiguous") {
-      ambiguousExtractedItemIndexes.push(index);
-      return true;
-    }
-    const role = classification?.candidates[0]?.role ?? "unknown";
-    return !STRUCTURAL_NON_ITEM_ROLES.has(role);
-  });
-  const recoveredRawItems: Array<{
-    item: NonNullable<ExtractReceiptFieldsResult["items"]>[number];
-    sourceLineIndex: number;
-  }> = receiptLineClassifications.flatMap((classification) => {
+      taxAmountsYen,
+      state,
+    ),
+  );
+  return { extractedItems, ...state };
+}
+
+/** 抽出明細に対応しなかった印字済み商品行を明細として復元する。 */
+function recoverRawItems(
+  evidenceLines: ReceiptRawObservationLine[],
+  receiptLineClassifications: ReceiptLineClassification[],
+  consumedRawLineIndexes: ReadonlySet<number>,
+): Array<{ item: ExtractedItem; sourceLineIndex: number }> {
+  return receiptLineClassifications.flatMap((classification) => {
     if (
       classification.status !== "classified" ||
       consumedRawLineIndexes.has(classification.sourceLineIndex) ||
@@ -258,7 +298,7 @@ export function mapExtractionToDraftArgs<TId>(
     ) {
       return [];
     }
-    const line = evidence.lines.find(
+    const line = evidenceLines.find(
       (candidate) => candidate.sourceLineIndex === classification.sourceLineIndex,
     );
     if (!line || !line.explicitlyPrinted || line.amountYen === null || line.amountYen <= 0) {
@@ -287,63 +327,102 @@ export function mapExtractionToDraftArgs<TId>(
       },
     ];
   });
-  const markerDefinitions = [...(extracted.markerDefinitions ?? [])];
+}
+
+/** 税マーカー説明行から、明細へ適用するマーカー定義を集める。 */
+function collectMarkerDefinitions(
+  rawObservationLines: ReceiptRawObservationLine[],
+  extractedMarkerDefinitions: ReceiptMarkerDefinition[] | undefined,
+): ReceiptMarkerDefinition[] {
+  const markerDefinitions = [...(extractedMarkerDefinitions ?? [])];
   for (const line of rawObservationLines) {
     const match = line.rawText
       .normalize("NFKC")
       .match(/^\s*([※*◎軽])(?:印)?(?:は|:|：).*?(?:8\s*%|軽減税率)/);
-    if (match && !markerDefinitions.some((definition) => definition.marker === match[1])) {
-      markerDefinitions.push({ marker: match[1], description: line.rawText.normalize("NFKC") });
+    const marker = match?.[1];
+    if (marker && !markerDefinitions.some((definition) => definition.marker === marker)) {
+      markerDefinitions.push({ marker, description: line.rawText.normalize("NFKC") });
     }
   }
-  const effectiveItems = [
-    ...(extractedItems ?? []).map((item) => ({
+  return markerDefinitions;
+}
+
+/** 明細のraw行に印字された税マーカーを既存マーカーへ重複なく足す。 */
+function addPrintedMarkers(
+  item: ExtractedItem,
+  sourceLineIndex: number,
+  evidenceLines: ReceiptRawObservationLine[],
+  markerDefinitions: ReceiptMarkerDefinition[],
+): ExtractedItem {
+  const raw = evidenceLines
+    .find((line) => line.sourceLineIndex === sourceLineIndex)
+    ?.rawText.normalize("NFKC");
+  const printedMarkers = markerDefinitions
+    .filter(
+      (definition) =>
+        raw &&
+        (definition.marker === "軽"
+          ? /(?:^|\s)軽[※*]?\s*[¥￥]/.test(raw)
+          : raw.trimStart().startsWith(definition.marker)),
+    )
+    .map((definition) => definition.marker);
+  return { ...item, markers: [...new Set([...(item.markers ?? []), ...printedMarkers])] };
+}
+
+/** 抽出明細と復元明細を印字順へ並べ、印字マーカーを反映する。 */
+function buildEffectiveItems(
+  extractedItems: ExtractedItem[],
+  recoveredRawItems: Array<{ item: ExtractedItem; sourceLineIndex: number }>,
+  matchedRawLineIndexByItem: ReadonlyMap<ExtractedItem, number>,
+  evidenceLines: ReceiptRawObservationLine[],
+  markerDefinitions: ReceiptMarkerDefinition[],
+): ExtractedItem[] {
+  return [
+    ...extractedItems.map((item) => ({
       item,
       sourceLineIndex: matchedRawLineIndexByItem.get(item) ?? Number.MAX_SAFE_INTEGER,
     })),
     ...recoveredRawItems,
   ]
     .sort((left, right) => left.sourceLineIndex - right.sourceLineIndex)
-    .map(({ item, sourceLineIndex }) => {
-      const raw = evidence.lines
-        .find((line) => line.sourceLineIndex === sourceLineIndex)
-        ?.rawText.normalize("NFKC");
-      const printedMarkers = markerDefinitions
-        .filter(
-          (definition) =>
-            raw &&
-            (definition.marker === "軽"
-              ? /(?:^|\s)軽[※*]?\s*[¥￥]/.test(raw)
-              : raw.trimStart().startsWith(definition.marker)),
-        )
-        .map((definition) => definition.marker);
-      return { ...item, markers: [...new Set([...(item.markers ?? []), ...printedMarkers])] };
-    });
+    .map(({ item, sourceLineIndex }) =>
+      addPrintedMarkers(item, sourceLineIndex, evidenceLines, markerDefinitions),
+    );
+}
 
-  const candidates = buildCategoryCandidates({
-    documentType: extracted.documentType,
-    categoryName: extracted.categoryName,
-    shopName: extracted.shopName || undefined,
-    payeeName: extracted.payeeName || undefined,
-    paymentPurpose: extracted.paymentPurpose || undefined,
-    categories,
-  });
-  const categoryId = resolveCategoryIdFromCandidates(extracted.categoryName, candidates);
+/** レシート合計が分かるときだけ税解釈の入力を組み立てる。 */
+function buildReceiptTaxInput(
+  extracted: ExtractReceiptFieldsResult,
+  effectiveItems: ExtractedItem[],
+  taxSummaries: ExtractedTaxSummary[],
+  markerDefinitions: ReceiptMarkerDefinition[],
+  rawObservationLines: ReceiptRawObservationLine[],
+  receiptLineClassifications: ReceiptLineClassification[],
+): ReceiptTaxInput | undefined {
+  return extracted.amountYen !== null
+    ? {
+        amountYen: extracted.amountYen,
+        receiptTotalSource: "explicit_label",
+        receiptTotalConfidence: extracted.confidence.amountYen,
+        items: effectiveItems.map(normalizeExtractedItemForTax),
+        taxSummaries,
+        markerDefinitions,
+        rawObservationLines,
+        receiptLineClassifications,
+      }
+    : undefined;
+}
 
-  const taxInput: ReceiptTaxInput | undefined =
-    extracted.amountYen !== null
-      ? {
-          amountYen: extracted.amountYen,
-          receiptTotalSource: "explicit_label",
-          receiptTotalConfidence: extracted.confidence.amountYen,
-          items: effectiveItems.map(normalizeExtractedItemForTax),
-          taxSummaries,
-          markerDefinitions,
-          rawObservationLines,
-          receiptLineClassifications,
-        }
-      : undefined;
-
+/** 税解釈・税判定・合計解決を1回の税入力から導出する。 */
+function resolveTaxArtifacts(
+  taxInput: ReceiptTaxInput | undefined,
+  extracted: ExtractReceiptFieldsResult,
+  taxSummaries: ExtractedTaxSummary[],
+): {
+  interpretation: ReceiptTaxInterpretation | undefined;
+  receiptTaxDecision: ReceiptTaxDecision | undefined;
+  receiptTotalResolution: ReceiptTotalResolution;
+} {
   const interpretation =
     taxInput && taxInput.items.length > 0 ? interpretReceiptTax(taxInput) : undefined;
   const receiptTaxDecision = taxInput
@@ -357,52 +436,76 @@ export function mapExtractionToDraftArgs<TId>(
       confidence: extracted.confidence.amountYen,
       taxSummaries,
     });
+  return { interpretation, receiptTaxDecision, receiptTotalResolution };
+}
 
-  const items = effectiveItems.map((item, index) => {
-    const normalized = interpretation?.items[index];
-    const itemCandidates = buildCategoryCandidates({
-      documentType: extracted.documentType,
-      categoryName: item.categoryName,
-      shopName: item.itemName,
-      categories,
-    });
-    const itemCategoryId = resolveCategoryIdFromCandidates(item.categoryName, itemCandidates);
-    const taxFields = normalized ? interpretedItemToDraftFields(normalized) : undefined;
-
-    return {
-      itemName: item.itemName,
-      lineType: item.lineType,
-      amountYen: normalized?.normalizedAmountYen ?? item.printedAmountYen,
-      printedAmountYen: taxFields?.printedAmountYen ?? item.printedAmountYen,
-      amountBasis: taxFields?.amountBasis ?? item.amountBasis,
-      taxRatePercent:
-        taxFields?.taxResolutionStatus === "unresolved"
-          ? null
-          : taxFields !== undefined
-            ? (taxFields.taxRatePercent ?? null)
-            : item.taxRatePercent,
-      markers: normalized?.markers ?? item.markers,
-      allocatedTaxYen: taxFields?.allocatedTaxYen,
-      taxAllocationStatus: taxFields?.taxAllocationStatus,
-      normalizedAmountYen: taxFields?.normalizedAmountYen,
-      taxResolutionStatus: taxFields?.taxResolutionStatus,
-      taxResolutionSource: taxFields?.taxResolutionSource,
-      taxReviewReasons: taxFields?.taxReviewReasons,
-      quantity: normalized?.quantity ?? item.quantity,
-      unitPriceYen: normalized?.unitPriceYen ?? item.unitPriceYen,
-      categoryName: item.categoryName || undefined,
-      categoryId: itemCategoryId,
-      confidence: {
-        itemName: item.confidence.itemName,
-        amountYen: item.confidence.amountYen,
-        categoryName: item.confidence.categoryName,
-        categoryId: item.confidence.categoryName,
-      },
-      warnings: taxFields?.warnings ?? item.warnings,
-    };
+/** 1件の抽出明細を税解釈とカテゴリ候補を反映したdraft明細へ変換する。 */
+function mapEffectiveItemToDraftItem<TId>(
+  item: ExtractedItem,
+  normalized: ReceiptTaxInterpretation["items"][number] | undefined,
+  documentType: AiExpenseDraftDocumentType,
+  categories: CategoryLike<TId>[],
+): DraftItem<TId> {
+  const itemCandidates = buildCategoryCandidates({
+    documentType,
+    categoryName: item.categoryName,
+    shopName: item.itemName,
+    categories,
   });
+  const itemCategoryId = resolveCategoryIdFromCandidates(item.categoryName, itemCandidates);
+  const taxFields = normalized ? interpretedItemToDraftFields(normalized) : undefined;
 
-  const ambiguousStructuralLines = receiptLineClassifications.filter(
+  return {
+    itemName: item.itemName,
+    lineType: item.lineType,
+    amountYen: normalized?.normalizedAmountYen ?? item.printedAmountYen,
+    printedAmountYen: taxFields?.printedAmountYen ?? item.printedAmountYen,
+    amountBasis: taxFields?.amountBasis ?? item.amountBasis,
+    taxRatePercent:
+      taxFields?.taxResolutionStatus === "unresolved"
+        ? null
+        : taxFields !== undefined
+          ? (taxFields.taxRatePercent ?? null)
+          : item.taxRatePercent,
+    markers: normalized?.markers ?? item.markers,
+    allocatedTaxYen: taxFields?.allocatedTaxYen,
+    taxAllocationStatus: taxFields?.taxAllocationStatus,
+    normalizedAmountYen: taxFields?.normalizedAmountYen,
+    taxResolutionStatus: taxFields?.taxResolutionStatus,
+    taxResolutionSource: taxFields?.taxResolutionSource,
+    taxReviewReasons: taxFields?.taxReviewReasons,
+    quantity: normalized?.quantity ?? item.quantity,
+    unitPriceYen: normalized?.unitPriceYen ?? item.unitPriceYen,
+    categoryName: item.categoryName || undefined,
+    categoryId: itemCategoryId,
+    confidence: {
+      itemName: item.confidence.itemName,
+      amountYen: item.confidence.amountYen,
+      categoryName: item.confidence.categoryName,
+      categoryId: item.confidence.categoryName,
+    },
+    warnings: taxFields?.warnings ?? item.warnings,
+  };
+}
+
+/** 全明細を税解釈と同じ順序のままdraft明細へ変換する。 */
+function mapEffectiveItemsToDraftItems<TId>(
+  effectiveItems: ExtractedItem[],
+  interpretation: ReceiptTaxInterpretation | undefined,
+  documentType: AiExpenseDraftDocumentType,
+  categories: CategoryLike<TId>[],
+): DraftItem<TId>[] {
+  return effectiveItems.map((item, index) =>
+    mapEffectiveItemToDraftItem(item, interpretation?.items[index], documentType, categories),
+  );
+}
+
+/** 金額を持つ曖昧な構造行だけをレビュー警告の対象として拾う。 */
+function findAmbiguousStructuralLines(
+  receiptLineClassifications: ReceiptLineClassification[],
+  rawObservationLines: ReceiptRawObservationLine[],
+): ReceiptLineClassification[] {
+  return receiptLineClassifications.filter(
     (classification) =>
       classification.status === "ambiguous" &&
       rawObservationLines.some(
@@ -410,6 +513,14 @@ export function mapExtractionToDraftArgs<TId>(
           line.sourceLineIndex === classification.sourceLineIndex && line.amountYen !== null,
       ),
   );
+}
+
+/** ユーザー確認が要る明細・構造行の有無からレビュー理由を作る。 */
+function buildReviewReasons(
+  ambiguousStructuralLines: ReceiptLineClassification[],
+  ambiguousExtractedItemIndexes: number[],
+  effectiveItems: ExtractedItem[],
+): AiExpenseDraftReviewReason[] | undefined {
   const reviewReasons = [
     ...(ambiguousStructuralLines.length > 0 ||
     ambiguousExtractedItemIndexes.length > 0 ||
@@ -420,8 +531,75 @@ export function mapExtractionToDraftArgs<TId>(
       ? (["user_confirmation_required"] as const)
       : []),
   ];
+  return reviewReasons.length > 0 ? [...new Set(reviewReasons)] : undefined;
+}
 
-  const mapped = {
+/** 抽出・税解釈・曖昧性の警告を発生順に重複なく連結する。 */
+function buildDraftWarnings(
+  extractedWarnings: string[],
+  interpretation: ReceiptTaxInterpretation | undefined,
+  ambiguousStructuralLines: ReceiptLineClassification[],
+  ambiguousExtractedItemIndexes: number[],
+): string[] {
+  return [
+    ...new Set([
+      ...extractedWarnings,
+      ...(interpretation?.warnings ?? []),
+      ...ambiguousStructuralLines.map(
+        (classification) => `ambiguous_receipt_line:${classification.sourceLineIndex}`,
+      ),
+      ...ambiguousExtractedItemIndexes.map((index) => `ambiguous_extracted_item:${index}`),
+    ]),
+  ];
+}
+
+/** 抽出結果の信頼度をdraft保存形式へ写す。 */
+function buildDraftConfidence(extracted: ExtractReceiptFieldsResult): AiExpenseDraftConfidence {
+  return {
+    documentType: extracted.confidence.documentType,
+    shopName: extracted.confidence.shopName,
+    paymentPlace: extracted.confidence.paymentPlace,
+    payeeName: extracted.confidence.payeeName,
+    paymentPurpose: extracted.confidence.paymentPurpose,
+    date: extracted.confidence.date,
+    amountYen: extracted.confidence.amountYen,
+    categoryId: extracted.confidence.categoryName,
+  };
+}
+
+type DraftAssembly<TId> = {
+  extracted: ExtractReceiptFieldsResult;
+  taxSummaries: ExtractedTaxSummary[];
+  interpretation: ReceiptTaxInterpretation | undefined;
+  receiptTotalResolution: ReceiptTotalResolution;
+  receiptTaxDecision: ReceiptTaxDecision | undefined;
+  receiptLineClassifications: ReceiptLineClassification[];
+  markerDefinitions: ReceiptMarkerDefinition[];
+  categoryId: TId | undefined;
+  imageFileName?: string;
+  ambiguousStructuralLines: ReceiptLineClassification[];
+  ambiguousExtractedItemIndexes: number[];
+  reviewReasons: AiExpenseDraftReviewReason[] | undefined;
+  items: DraftItem<TId>[];
+};
+
+/** 変換済みの各成果物をdraft作成引数へ組み立てる。 */
+function assembleDraftArgs<TId>({
+  extracted,
+  taxSummaries,
+  interpretation,
+  receiptTotalResolution,
+  receiptTaxDecision,
+  receiptLineClassifications,
+  markerDefinitions,
+  categoryId,
+  imageFileName,
+  ambiguousStructuralLines,
+  ambiguousExtractedItemIndexes,
+  reviewReasons,
+  items,
+}: DraftAssembly<TId>): DraftArgs<TId> {
+  return {
     documentType: extracted.documentType,
     shopName: extracted.shopName || undefined,
     paymentPlace: extracted.paymentPlace || undefined,
@@ -438,28 +616,106 @@ export function mapExtractionToDraftArgs<TId>(
     markerDefinitions,
     categoryId,
     imageFileName,
-    confidence: {
-      documentType: extracted.confidence.documentType,
-      shopName: extracted.confidence.shopName,
-      paymentPlace: extracted.confidence.paymentPlace,
-      payeeName: extracted.confidence.payeeName,
-      paymentPurpose: extracted.confidence.paymentPurpose,
-      date: extracted.confidence.date,
-      amountYen: extracted.confidence.amountYen,
-      categoryId: extracted.confidence.categoryName,
-    },
-    warnings: [
-      ...new Set([
-        ...extracted.warnings,
-        ...(interpretation?.warnings ?? []),
-        ...ambiguousStructuralLines.map(
-          (classification) => `ambiguous_receipt_line:${classification.sourceLineIndex}`,
-        ),
-        ...ambiguousExtractedItemIndexes.map((index) => `ambiguous_extracted_item:${index}`),
-      ]),
-    ],
-    reviewReasons: reviewReasons.length > 0 ? [...new Set(reviewReasons)] : undefined,
+    confidence: buildDraftConfidence(extracted),
+    warnings: buildDraftWarnings(
+      extracted.warnings,
+      interpretation,
+      ambiguousStructuralLines,
+      ambiguousExtractedItemIndexes,
+    ),
+    reviewReasons,
     items,
   };
-  return mapped;
+}
+
+/** OCR抽出結果をAI支出draftの作成引数へ変換する。 */
+export function mapExtractionToDraftArgs<TId>(
+  extracted: ExtractReceiptFieldsResult,
+  categories: CategoryLike<TId>[],
+  imageFileName?: string,
+): DraftArgs<TId> {
+  const rawObservationLines = extracted.rawObservations ?? [];
+  const extractedTaxSummaries = (extracted.taxSummaries ?? []) as ExtractedTaxSummary[];
+  const taxSummaries = mergeTaxSummaries(
+    extractedTaxSummaries,
+    rawObservationLines,
+    extracted.amountYen,
+  );
+  const evidence = prepareReceiptItemEvidence(extracted.items ?? [], rawObservationLines);
+  const taxAmountsYen = receiptTaxAmounts(taxSummaries);
+  const receiptLineClassifications = classifyReceiptLines(evidence.lines, {
+    receiptTotalYen: extracted.amountYen,
+    taxAmountsYen,
+  });
+  const selection = selectExtractedItems(evidence, receiptLineClassifications, taxAmountsYen);
+  const recoveredRawItems = recoverRawItems(
+    evidence.lines,
+    receiptLineClassifications,
+    selection.consumedRawLineIndexes,
+  );
+  const markerDefinitions = collectMarkerDefinitions(
+    rawObservationLines,
+    extracted.markerDefinitions,
+  );
+  const effectiveItems = buildEffectiveItems(
+    selection.extractedItems,
+    recoveredRawItems,
+    selection.matchedRawLineIndexByItem,
+    evidence.lines,
+    markerDefinitions,
+  );
+
+  const candidates = buildCategoryCandidates({
+    documentType: extracted.documentType,
+    categoryName: extracted.categoryName,
+    shopName: extracted.shopName || undefined,
+    payeeName: extracted.payeeName || undefined,
+    paymentPurpose: extracted.paymentPurpose || undefined,
+    categories,
+  });
+  const categoryId = resolveCategoryIdFromCandidates(extracted.categoryName, candidates);
+  const taxInput = buildReceiptTaxInput(
+    extracted,
+    effectiveItems,
+    taxSummaries,
+    markerDefinitions,
+    rawObservationLines,
+    receiptLineClassifications,
+  );
+  const { interpretation, receiptTaxDecision, receiptTotalResolution } = resolveTaxArtifacts(
+    taxInput,
+    extracted,
+    taxSummaries,
+  );
+  const items = mapEffectiveItemsToDraftItems(
+    effectiveItems,
+    interpretation,
+    extracted.documentType,
+    categories,
+  );
+  const ambiguousStructuralLines = findAmbiguousStructuralLines(
+    receiptLineClassifications,
+    rawObservationLines,
+  );
+  const reviewReasons = buildReviewReasons(
+    ambiguousStructuralLines,
+    selection.ambiguousExtractedItemIndexes,
+    effectiveItems,
+  );
+
+  return assembleDraftArgs({
+    extracted,
+    taxSummaries,
+    interpretation,
+    receiptTotalResolution,
+    receiptTaxDecision,
+    receiptLineClassifications,
+    markerDefinitions,
+    categoryId,
+    imageFileName,
+    ambiguousStructuralLines,
+    ambiguousExtractedItemIndexes: selection.ambiguousExtractedItemIndexes,
+    reviewReasons,
+    items,
+  });
 }
