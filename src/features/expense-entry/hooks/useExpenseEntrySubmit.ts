@@ -95,6 +95,85 @@ function applyItemValidationFailure({
   setStatus("idle");
 }
 
+/** メモと明細を検証し、保存可能な明細入力だけを返す。 */
+function prepareExpenseSubmission({
+  isMultiMode,
+  items,
+  memo,
+  singleAmountNum,
+  sourceAmount,
+  sourceAmountNum,
+  shopName,
+  setMemoError,
+  setItemErrors,
+  setApiError,
+  setStatus,
+}: {
+  isMultiMode: boolean;
+  items: ExpenseItemState[];
+  memo: string;
+  singleAmountNum: number;
+  sourceAmount: string;
+  sourceAmountNum: number;
+  shopName: string;
+  setMemoError: (error: string) => void;
+  setItemErrors: (errors: ExpenseItemEntryErrors[]) => void;
+  setApiError: (error: string) => void;
+  setStatus: (status: "idle" | "submitting" | "success" | "error") => void;
+}) {
+  // 支出全体のメモは明細とは別のフォーム状態。保存データの形（明細ごとの memo）に
+  // 合わせて先頭明細へ割り当てる。検証失敗時はメモ欄にエラーを出す
+  const memoValidation = validateExpenseMemoEntry(memo);
+  if (!memoValidation.success) {
+    setMemoError(memoValidation.error);
+    setStatus("idle");
+    return null;
+  }
+
+  const itemInputs = buildExpenseItemInputs({
+    isMultiMode,
+    items,
+    memo,
+    singleAmountNum,
+    sourceAmount,
+    shopName,
+  });
+  const validation = validateExpenseItems({
+    sourceAmount: isMultiMode && sourceAmountNum > 0 ? sourceAmountNum : undefined,
+    items: itemInputs,
+  });
+  if (!validation.success) {
+    applyItemValidationFailure({ validation, setItemErrors, setApiError, setStatus });
+    return null;
+  }
+  return validation;
+}
+
+/** Convex mutationへ渡す支出entry作成引数を組み立てる。 */
+function buildCreateExpenseEntriesArgs({
+  date,
+  shopName,
+  sourceAmountNum,
+  validation,
+}: {
+  date: string;
+  shopName: string;
+  sourceAmountNum: number;
+  validation: Extract<ItemValidationResult, { success: true }>;
+}) {
+  return {
+    date,
+    shopName: shopName.trim(),
+    sourceAmountYen: sourceAmountNum > 0 ? sourceAmountNum : undefined,
+    items: validation.data.items.map((item) => ({
+      categoryId: item.categoryId,
+      amountYen: item.amountYen,
+      title: item.title,
+      memo: item.memo,
+    })),
+  };
+}
+
 type UseExpenseEntrySubmitArgs = {
   date: string;
   categories: Array<{ _id: Id<"categories">; name: string; color: string }>;
@@ -145,46 +224,25 @@ export function useExpenseEntrySubmit({
     setStatus("submitting");
     setApiError("");
 
-    // 支出全体のメモは明細とは別のフォーム状態。保存データの形（明細ごとの memo）に
-    // 合わせて先頭明細へ割り当てる。検証失敗時はメモ欄にエラーを出す
-    const memoValidation = validateExpenseMemoEntry(memo);
-    if (!memoValidation.success) {
-      setMemoError(memoValidation.error);
-      setStatus("idle");
-      return;
-    }
-
-    const itemInputs = buildExpenseItemInputs({
+    const validation = prepareExpenseSubmission({
       isMultiMode,
       items,
       memo,
       singleAmountNum,
       sourceAmount,
+      sourceAmountNum,
       shopName,
+      setMemoError,
+      setItemErrors,
+      setApiError,
+      setStatus,
     });
-
-    const validation = validateExpenseItems({
-      sourceAmount: isMultiMode && sourceAmountNum > 0 ? sourceAmountNum : undefined,
-      items: itemInputs,
-    });
-
-    if (!validation.success) {
-      applyItemValidationFailure({ validation, setItemErrors, setApiError, setStatus });
-      return;
-    }
+    if (!validation) return;
 
     try {
-      await createExpenseEntries({
-        date,
-        shopName: shopName.trim(),
-        sourceAmountYen: sourceAmountNum > 0 ? sourceAmountNum : undefined,
-        items: validation.data.items.map((item) => ({
-          categoryId: item.categoryId,
-          amountYen: item.amountYen,
-          title: item.title,
-          memo: item.memo,
-        })),
-      });
+      await createExpenseEntries(
+        buildCreateExpenseEntriesArgs({ date, shopName, sourceAmountNum, validation }),
+      );
 
       // 保存成功 → リセット
       resetAfterSave();
