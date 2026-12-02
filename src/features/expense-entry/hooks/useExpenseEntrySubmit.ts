@@ -192,23 +192,8 @@ type UseExpenseEntrySubmitArgs = {
   resetAfterSave: () => void;
 };
 
-export function useExpenseEntrySubmit({
-  date,
-  categories: _categories,
-  shopName,
-  sourceAmount,
-  isMultiMode,
-  items,
-  memo,
-  difference,
-  singleAmountNum,
-  sourceAmountNum,
-  setShopNameError,
-  setSourceAmountError,
-  setItemErrors,
-  setMemoError,
-  resetAfterSave,
-}: UseExpenseEntrySubmitArgs) {
+/** 支出保存の進行・エラー・確認dialog状態を保持する。 */
+function useExpenseSubmitState() {
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [apiError, setApiError] = useState("");
   const [snackbar, setSnackbar] = useState<{ open: boolean; message: string }>({
@@ -217,23 +202,65 @@ export function useExpenseEntrySubmit({
   });
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [pendingDifference, setPendingDifference] = useState(0);
+  return {
+    apiError,
+    pendingDifference,
+    setApiError,
+    setPendingDifference,
+    setShowConfirmDialog,
+    setSnackbar,
+    setStatus,
+    showConfirmDialog,
+    snackbar,
+    status,
+  };
+}
 
-  const createExpenseEntries = useMutation(api.expenseEntries.mutations.createExpenseEntries);
+type ExpenseSaveInput = Pick<
+  UseExpenseEntrySubmitArgs,
+  | "date"
+  | "isMultiMode"
+  | "items"
+  | "memo"
+  | "shopName"
+  | "singleAmountNum"
+  | "sourceAmount"
+  | "sourceAmountNum"
+  | "resetAfterSave"
+  | "setItemErrors"
+  | "setMemoError"
+>;
 
-  const doSave = async () => {
+/** 検証済みの支出entryをConvexへ保存し、結果を画面状態へ反映する。 */
+function useExpenseEntrySave({
+  createExpenseEntries,
+  input,
+  setApiError,
+  setSnackbar,
+  setStatus,
+}: {
+  createExpenseEntries: (
+    args: ReturnType<typeof buildCreateExpenseEntriesArgs>,
+  ) => Promise<unknown>;
+  input: ExpenseSaveInput;
+  setApiError: (error: string) => void;
+  setSnackbar: React.Dispatch<React.SetStateAction<{ open: boolean; message: string }>>;
+  setStatus: (status: "idle" | "submitting" | "success" | "error") => void;
+}) {
+  return async () => {
     setStatus("submitting");
     setApiError("");
 
     const validation = prepareExpenseSubmission({
-      isMultiMode,
-      items,
-      memo,
-      singleAmountNum,
-      sourceAmount,
-      sourceAmountNum,
-      shopName,
-      setMemoError,
-      setItemErrors,
+      isMultiMode: input.isMultiMode,
+      items: input.items,
+      memo: input.memo,
+      singleAmountNum: input.singleAmountNum,
+      sourceAmount: input.sourceAmount,
+      sourceAmountNum: input.sourceAmountNum,
+      shopName: input.shopName,
+      setMemoError: input.setMemoError,
+      setItemErrors: input.setItemErrors,
       setApiError,
       setStatus,
     });
@@ -241,11 +268,16 @@ export function useExpenseEntrySubmit({
 
     try {
       await createExpenseEntries(
-        buildCreateExpenseEntriesArgs({ date, shopName, sourceAmountNum, validation }),
+        buildCreateExpenseEntriesArgs({
+          date: input.date,
+          shopName: input.shopName,
+          sourceAmountNum: input.sourceAmountNum,
+          validation,
+        }),
       );
 
       // 保存成功 → リセット
-      resetAfterSave();
+      input.resetAfterSave();
       setStatus("idle");
       setSnackbar({ open: true, message: "支出項目を保存しました" });
     } catch (err) {
@@ -255,7 +287,32 @@ export function useExpenseEntrySubmit({
       );
     }
   };
+}
 
+/** submit・差額確認・確認キャンセルの操作を組み立てる。 */
+function useExpenseEntrySubmitActions({
+  difference,
+  doSave,
+  isMultiMode,
+  setPendingDifference,
+  setShowConfirmDialog,
+  setShopNameError,
+  setSourceAmountError,
+  setStatus,
+  shopName,
+  sourceAmount,
+}: {
+  difference: number | null;
+  doSave: () => Promise<void>;
+  isMultiMode: boolean;
+  setPendingDifference: (difference: number) => void;
+  setShowConfirmDialog: (open: boolean) => void;
+  setShopNameError: (error: string) => void;
+  setSourceAmountError: (error: string) => void;
+  setStatus: (status: "idle" | "submitting" | "success" | "error") => void;
+  shopName: string;
+  sourceAmount: string;
+}) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -291,15 +348,67 @@ export function useExpenseEntrySubmit({
     setStatus("idle");
   };
 
+  return { handleCancelConfirm, handleConfirmSave, handleSubmit };
+}
+
+export function useExpenseEntrySubmit({
+  date,
+  categories: _categories,
+  shopName,
+  sourceAmount,
+  isMultiMode,
+  items,
+  memo,
+  difference,
+  singleAmountNum,
+  sourceAmountNum,
+  setShopNameError,
+  setSourceAmountError,
+  setItemErrors,
+  setMemoError,
+  resetAfterSave,
+}: UseExpenseEntrySubmitArgs) {
+  const state = useExpenseSubmitState();
+  const createExpenseEntries = useMutation(api.expenseEntries.mutations.createExpenseEntries);
+  const doSave = useExpenseEntrySave({
+    createExpenseEntries,
+    input: {
+      date,
+      isMultiMode,
+      items,
+      memo,
+      resetAfterSave,
+      setItemErrors,
+      setMemoError,
+      shopName,
+      singleAmountNum,
+      sourceAmount,
+      sourceAmountNum,
+    },
+    setApiError: state.setApiError,
+    setSnackbar: state.setSnackbar,
+    setStatus: state.setStatus,
+  });
+  const actions = useExpenseEntrySubmitActions({
+    difference,
+    doSave,
+    isMultiMode,
+    setPendingDifference: state.setPendingDifference,
+    setShowConfirmDialog: state.setShowConfirmDialog,
+    setShopNameError,
+    setSourceAmountError,
+    setStatus: state.setStatus,
+    shopName,
+    sourceAmount,
+  });
+
   return {
-    status,
-    apiError,
-    snackbar,
-    showConfirmDialog,
-    pendingDifference,
-    handleSubmit,
-    handleConfirmSave,
-    handleCancelConfirm,
-    handleSnackbarClose: () => setSnackbar((prev) => ({ ...prev, open: false })),
+    status: state.status,
+    apiError: state.apiError,
+    snackbar: state.snackbar,
+    showConfirmDialog: state.showConfirmDialog,
+    pendingDifference: state.pendingDifference,
+    ...actions,
+    handleSnackbarClose: () => state.setSnackbar((prev) => ({ ...prev, open: false })),
   };
 }
