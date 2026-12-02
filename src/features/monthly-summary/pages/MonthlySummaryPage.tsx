@@ -2,13 +2,8 @@ import { api } from "../../../../convex/_generated/api";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery_experimental } from "convex/react";
-import { Alert, Box, Button, Snackbar, Stack, Typography } from "@mui/material";
-import { ExpenseEntryDeleteDialog } from "../../summary-shared/components/ExpenseEntryDeleteDialog";
-import { ExpenseEntryEditDialog } from "../../summary-shared/components/ExpenseEntryEditDialog";
+import { Box, Button, Stack, Typography } from "@mui/material";
 import { CategoryBreakdownCard } from "../../summary-shared/components/CategoryBreakdownCard";
-import { IncomeListCard } from "../../summary-shared/components/IncomeListCard";
-import { ReceiptListCard } from "../../summary-shared/components/ReceiptListCard";
-import { incomeItemToReceiptItem } from "../../summary-shared/types/types";
 import { receiptItemToEntryPrefill } from "../../summary-shared/lib/receiptToEntryPrefill";
 import { HistoryNavigation } from "../../app-shell";
 import { SummarySectionErrorBoundary } from "../../summary-shared/components/SummarySectionErrorBoundary";
@@ -22,6 +17,14 @@ import { isDateInMonth } from "../utils/monthlySpendingCalendar";
 import { useMonthlyDateSelection } from "../hooks/useMonthlyDateSelection";
 import { useMonthlyRecordActions } from "../hooks/useMonthlyRecordActions";
 import { useMonthlySummaryData } from "../hooks/useMonthlySummaryData";
+import {
+  MonthlyCategoryLoadError,
+  MonthlyDeleteErrorAlert,
+  MonthlyDetailHeader,
+  MonthlyEntryListCards,
+  MonthlyRecordDialogs,
+  MonthlySaveMessageSnackbar,
+} from "./MonthlySummarySectionParts";
 
 function MonthlySummarySection({
   isCurrentMonth,
@@ -33,45 +36,19 @@ function MonthlySummarySection({
   onRetry: () => void;
 }) {
   const navigate = useNavigate();
-  const { myGroup, categoriesResult, categories, isSummaryLoading, summary } =
-    useMonthlySummaryData(month);
-  const {
-    selectedDate,
-    visibleReceipts,
-    visibleIncomes,
-    dateLabel,
-    detailHeadingRef,
-    handleDateSelect,
-  } = useMonthlyDateSelection({
+  const summaryData = useMonthlySummaryData(month);
+  const { myGroup, categoriesResult, categories, isSummaryLoading, summary } = summaryData;
+  const dateSelection = useMonthlyDateSelection({
     month,
     receipts: summary.receipts,
     incomes: summary.incomes,
   });
-  const {
-    editingReceipt,
-    setEditingReceipt,
-    deletingReceipt,
-    setDeletingReceipt,
-    deleteSaving,
-    deleteError,
-    setDeleteError,
-    saveMessage,
-    setSaveMessage,
-    handleConfirmDelete,
-  } = useMonthlyRecordActions();
+  const recordActions = useMonthlyRecordActions();
+  const { selectedDate, dateLabel, detailHeadingRef, handleDateSelect } = dateSelection;
 
   return (
     <>
-      {categoriesResult.status === "error" && (
-        <Stack spacing={1.5}>
-          <Alert severity="error" variant="outlined">
-            カテゴリを読み込めませんでした。カテゴリの変更はできません。
-          </Alert>
-          <Button onClick={onRetry} sx={{ alignSelf: "flex-start" }} variant="outlined">
-            再試行
-          </Button>
-        </Stack>
-      )}
+      {categoriesResult.status === "error" && <MonthlyCategoryLoadError onRetry={onRetry} />}
       <MonthlySpendingCalendar
         expenses={summary.receipts}
         incomes={summary.incomes}
@@ -81,10 +58,11 @@ function MonthlySummarySection({
         selectedDate={selectedDate}
       />
 
-      {deleteError && (
-        <Alert severity="error" variant="outlined" onClose={() => setDeleteError("")}>
-          {deleteError}
-        </Alert>
+      {recordActions.deleteError && (
+        <MonthlyDeleteErrorAlert
+          error={recordActions.deleteError}
+          onClose={() => recordActions.setDeleteError("")}
+        />
       )}
 
       <MonthlyMetricsPanel
@@ -109,83 +87,26 @@ function MonthlySummarySection({
       />
 
       {selectedDate && dateLabel && (
-        <Stack
-          direction={{ xs: "column", sm: "row" }}
-          spacing={1}
-          sx={{ alignItems: { xs: "stretch", sm: "center" }, justifyContent: "space-between" }}
-        >
-          <Typography component="h2" ref={detailHeadingRef} tabIndex={-1} variant="h6">
-            {dateLabel}の明細
-          </Typography>
-          <Button
-            onClick={() => navigate(`/months/${month}`)}
-            sx={{ alignSelf: { xs: "flex-start", sm: "auto" }, minHeight: 44 }}
-            variant="outlined"
-          >
-            月全体を見る
-          </Button>
-        </Stack>
+        <MonthlyDetailHeader
+          dateLabel={dateLabel}
+          detailHeadingRef={detailHeadingRef}
+          onShowWholeMonth={() => navigate(`/months/${month}`)}
+        />
       )}
 
-      <ReceiptListCard
-        count={visibleReceipts.length}
-        emptyMessage={
-          selectedDate ? "この日の支出はまだありません" : "この月の支出はまだありません"
-        }
-        isLoading={isSummaryLoading}
-        listAriaLabel={dateLabel ? `${dateLabel}の支出一覧` : "月次サマリーの支出一覧"}
+      <MonthlyEntryListCards
+        dateSelection={dateSelection}
+        isSummaryLoading={isSummaryLoading}
         onCopyReceipt={(receipt) =>
           navigate("/weeks/current/input", {
             state: { prefill: receiptItemToEntryPrefill(receipt) },
           })
         }
-        onDeleteReceipt={setDeletingReceipt}
-        onEditReceipt={setEditingReceipt}
-        receipts={visibleReceipts}
+        recordActions={recordActions}
       />
 
-      <IncomeListCard
-        count={visibleIncomes.length}
-        emptyMessage={
-          selectedDate ? "この日の収入はまだありません" : "この月の収入はまだありません"
-        }
-        incomes={visibleIncomes}
-        isLoading={isSummaryLoading}
-        listAriaLabel={dateLabel ? `${dateLabel}の収入一覧` : "月次サマリーの収入一覧"}
-        onDeleteIncome={(income) => setDeletingReceipt(incomeItemToReceiptItem(income))}
-        onEditIncome={(income) => setEditingReceipt(incomeItemToReceiptItem(income))}
-      />
-
-      <ExpenseEntryEditDialog
-        categories={categories}
-        open={editingReceipt !== null}
-        receipt={editingReceipt}
-        onClose={() => setEditingReceipt(null)}
-        onSaved={() => setSaveMessage("変更を保存しました。")}
-      />
-
-      <ExpenseEntryDeleteDialog
-        open={deletingReceipt !== null}
-        saving={deleteSaving}
-        onCancel={() => setDeletingReceipt(null)}
-        onConfirm={() => void handleConfirmDelete()}
-      />
-
-      <Snackbar
-        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-        autoHideDuration={3000}
-        onClose={() => setSaveMessage("")}
-        open={saveMessage.length > 0}
-      >
-        <Alert
-          aria-live="polite"
-          onClose={() => setSaveMessage("")}
-          role="status"
-          severity="success"
-        >
-          {saveMessage}
-        </Alert>
-      </Snackbar>
+      <MonthlyRecordDialogs categories={categories} recordActions={recordActions} />
+      <MonthlySaveMessageSnackbar recordActions={recordActions} />
     </>
   );
 }
