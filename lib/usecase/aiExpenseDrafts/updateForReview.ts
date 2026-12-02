@@ -68,24 +68,23 @@ type UpdateForReviewUsecaseArgs = {
   items?: DraftReviewItemInput[];
 };
 
-/**
- * AI 下書きのレビュー内容を保存する。
- * 税解釈がある場合は再計算を永続化し、registered 済みなら支出エントリへリコンサイルする。
- */
-export async function updateAiExpenseDraftForReview(
+type UpdateForReviewDeps = Pick<
+  AiExpenseDraftDeps,
+  | "drafts"
+  | "draftItems"
+  | "categories"
+  | "taxInterpretation"
+  | "overrideSnapshots"
+  | "itemReplace"
+  | "expenseEntryReconcile"
+>;
+
+/** 下書き・カテゴリ・review ready条件を検証する。 */
+async function validateReviewUpdateRequest(
   ctx: UsecaseGroupContext,
-  deps: Pick<
-    AiExpenseDraftDeps,
-    | "drafts"
-    | "draftItems"
-    | "categories"
-    | "taxInterpretation"
-    | "overrideSnapshots"
-    | "itemReplace"
-    | "expenseEntryReconcile"
-  >,
+  deps: UpdateForReviewDeps,
   args: UpdateForReviewUsecaseArgs,
-): Promise<AiExpenseDraftFields> {
+) {
   const fields = await loadDraftInGroup(deps.drafts, ctx.groupId, args.draftId);
   const draft = AiExpenseDraft.fromPersisted(fields);
   const wasRegistered = draft.isRegistered();
@@ -101,8 +100,25 @@ export async function updateAiExpenseDraftForReview(
   if (!readyCheck.success) {
     throw new ConvexError(getReviewUpdateReadyErrorMessage(readyCheck.error, args.documentType));
   }
+  return { fields, wasRegistered, registrationMode };
+}
 
-  const now = Date.now();
+/** legacy税スナップショットを補い、明細置換後のdraft/itemsを返す。 */
+async function prepareReviewUpdateItems({
+  ctx,
+  deps,
+  args,
+  fields,
+  registrationMode,
+  now,
+}: {
+  ctx: UsecaseGroupContext;
+  deps: UpdateForReviewDeps;
+  args: UpdateForReviewUsecaseArgs;
+  fields: AiExpenseDraftFields;
+  registrationMode: AiExpenseRegistrationMode;
+  now: number;
+}) {
   const originalItems = await deps.draftItems.listByDraftAsc(
     ctx.groupId,
     args.draftId,
@@ -141,7 +157,19 @@ export async function updateAiExpenseDraftForReview(
       originalItems,
     );
   }
+  return { currentDraft, currentItems, shouldReinterpretTax };
+}
 
+/** レビュー入力からconfidenceとreview分類を組み立てる。 */
+function buildReviewClassification({
+  args,
+  fields,
+  registrationMode,
+}: {
+  args: UpdateForReviewUsecaseArgs;
+  fields: AiExpenseDraftFields;
+  registrationMode: AiExpenseRegistrationMode;
+}) {
   const reviewConfidence = buildReviewConfidence(fields.confidence, {
     shopName: args.shopName,
     paymentPlace: args.paymentPlace,
@@ -171,7 +199,25 @@ export async function updateAiExpenseDraftForReview(
           }))
         : undefined,
   });
+  return { reviewConfidence, classification };
+}
 
+/** レビュー入力値をdraftへpatchし、メモリ上のdraftへも反映する。 */
+async function patchReviewFields({
+  deps,
+  args,
+  currentDraft,
+  registrationMode,
+  reviewConfidence,
+  now,
+}: {
+  deps: UpdateForReviewDeps;
+  args: UpdateForReviewUsecaseArgs;
+  currentDraft: AiExpenseDraftFields;
+  registrationMode: AiExpenseRegistrationMode;
+  reviewConfidence: ReturnType<typeof buildReviewConfidence>;
+  now: number;
+}) {
   const reviewFieldsPatch = {
     documentType: args.documentType,
     shopName: trimOptional(args.shopName),
@@ -186,35 +232,140 @@ export async function updateAiExpenseDraftForReview(
     updatedAt: now,
   };
   await deps.drafts.patch(args.draftId, reviewFieldsPatch);
-  currentDraft = applyRecordPatch(
+  return applyRecordPatch(
     currentDraft as unknown as Record<string, unknown>,
     reviewFieldsPatch,
   ) as unknown as AiExpenseDraftFields;
+}
 
-  if (shouldReinterpretTax) {
-    const reinterpreted = await deps.taxInterpretation.persistInterpretation({
-      draftId: args.draftId,
-      groupId: ctx.groupId,
-      draft: currentDraft,
-      items: currentItems,
-      receiptTotalSource: "user_confirmed",
-      preservedNonTaxReasons: nonTaxReviewReasons(classification.reviewReasons),
-    });
-    const updated = await deps.overrideSnapshots.persist({
-      draftId: args.draftId,
-      groupId: ctx.groupId,
-      fields: [
-        ...REVIEW_OVERRIDE_FIELDS,
-        "receiptTotalResolution",
-        ...(args.items === undefined ? [] : ["items"]),
-      ],
-      updatedAt: now,
-      draft: reinterpreted.draft,
-      items: reinterpreted.items,
-    });
-    return await reconcileRegisteredDraft(updated, reinterpreted.items);
+/** registered済みdraftを支出エントリへリコンサイルする。 */
+async function reconcileRegisteredDraftForReview({
+  ctx,
+  deps,
+  args,
+  wasRegistered,
+  updatedDraft,
+  updatedItems,
+  now,
+}: {
+  ctx: UsecaseGroupContext;
+  deps: UpdateForReviewDeps;
+  args: UpdateForReviewUsecaseArgs;
+  wasRegistered: boolean;
+  updatedDraft: AiExpenseDraftFields;
+  updatedItems: AiExpenseDraftItemFields[];
+  now: number;
+}): Promise<AiExpenseDraftFields> {
+  if (!wasRegistered) {
+    return updatedDraft;
   }
+  let registrationItems;
+  try {
+    registrationItems = buildDraftRegistrationItems(updatedDraft, updatedItems);
+  } catch (err) {
+    throw toConvexError(err);
+  }
+  await deps.expenseEntryReconcile.reconcile({
+    draft: updatedDraft,
+    groupId: ctx.groupId,
+    userId: ctx.userId,
+    items: registrationItems,
+    now,
+  });
+  const reconcilePatch = {
+    status: "registered" as const,
+    ...buildRegistrationPatchFields({
+      destination: "expense_entries" as const,
+      registrationMode: resolveRegistrationMode(updatedDraft),
+      amountYen: updatedDraft.amountYen!,
+      date: updatedDraft.date!,
+      categoryIds: [...new Set(registrationItems.map((item) => item.categoryId))],
+      registeredAt: resolveRegisteredAt(updatedDraft, now),
+    }),
+    updatedAt: now,
+  };
+  await deps.drafts.patch(args.draftId, reconcilePatch);
+  return applyRecordPatch(
+    updatedDraft as unknown as Record<string, unknown>,
+    reconcilePatch,
+  ) as unknown as AiExpenseDraftFields;
+}
 
+/** 税解釈を再計算して永続化し、必要なら登録済み支出へ反映する。 */
+async function persistTaxReinterpretedReview({
+  ctx,
+  deps,
+  args,
+  currentDraft,
+  currentItems,
+  classification,
+  wasRegistered,
+  now,
+}: {
+  ctx: UsecaseGroupContext;
+  deps: UpdateForReviewDeps;
+  args: UpdateForReviewUsecaseArgs;
+  currentDraft: AiExpenseDraftFields;
+  currentItems: AiExpenseDraftItemFields[];
+  classification: ReturnType<typeof classifyAiExpenseDraft>;
+  wasRegistered: boolean;
+  now: number;
+}) {
+  const reinterpreted = await deps.taxInterpretation.persistInterpretation({
+    draftId: args.draftId,
+    groupId: ctx.groupId,
+    draft: currentDraft,
+    items: currentItems,
+    receiptTotalSource: "user_confirmed",
+    preservedNonTaxReasons: nonTaxReviewReasons(classification.reviewReasons),
+  });
+  const updated = await deps.overrideSnapshots.persist({
+    draftId: args.draftId,
+    groupId: ctx.groupId,
+    fields: [
+      ...REVIEW_OVERRIDE_FIELDS,
+      "receiptTotalResolution",
+      ...(args.items === undefined ? [] : ["items"]),
+    ],
+    updatedAt: now,
+    draft: reinterpreted.draft,
+    items: reinterpreted.items,
+  });
+  return reconcileRegisteredDraftForReview({
+    ctx,
+    deps,
+    args,
+    wasRegistered,
+    updatedDraft: updated,
+    updatedItems: reinterpreted.items,
+    now,
+  });
+}
+
+/** 税再解釈のないレビュー状態を永続化し、必要なら登録済み支出へ反映する。 */
+async function persistDirectReview({
+  ctx,
+  deps,
+  args,
+  fields,
+  currentDraft,
+  currentItems,
+  classification,
+  reviewConfidence,
+  wasRegistered,
+  now,
+}: {
+  ctx: UsecaseGroupContext;
+  deps: UpdateForReviewDeps;
+  args: UpdateForReviewUsecaseArgs;
+  fields: AiExpenseDraftFields;
+  currentDraft: AiExpenseDraftFields;
+  currentItems: AiExpenseDraftItemFields[];
+  classification: ReturnType<typeof classifyAiExpenseDraft>;
+  reviewConfidence: ReturnType<typeof buildReviewConfidence>;
+  wasRegistered: boolean;
+  now: number;
+}) {
   const receiptTotalResolution = resolveReceiptTotal({
     amountYen: args.amountYen,
     source: "user_confirmed",
@@ -237,7 +388,7 @@ export async function updateAiExpenseDraftForReview(
     updatedAt: now,
   };
   await deps.drafts.patch(args.draftId, statusPatch);
-  currentDraft = applyRecordPatch(
+  const patchedDraft = applyRecordPatch(
     currentDraft as unknown as Record<string, unknown>,
     statusPatch,
   ) as unknown as AiExpenseDraftFields;
@@ -251,47 +402,79 @@ export async function updateAiExpenseDraftForReview(
       ...(args.items === undefined ? [] : ["items"]),
     ],
     updatedAt: now,
-    draft: currentDraft,
+    draft: patchedDraft,
     items: currentItems,
   });
-  return await reconcileRegisteredDraft(updated, currentItems);
+  return reconcileRegisteredDraftForReview({
+    ctx,
+    deps,
+    args,
+    wasRegistered,
+    updatedDraft: updated,
+    updatedItems: currentItems,
+    now,
+  });
+}
 
-  async function reconcileRegisteredDraft(
-    updatedDraft: AiExpenseDraftFields,
-    updatedItems: AiExpenseDraftItemFields[],
-  ): Promise<AiExpenseDraftFields> {
-    if (!wasRegistered) {
-      return updatedDraft;
-    }
-    let registrationItems;
-    try {
-      registrationItems = buildDraftRegistrationItems(updatedDraft, updatedItems);
-    } catch (err) {
-      throw toConvexError(err);
-    }
-    await deps.expenseEntryReconcile.reconcile({
-      draft: updatedDraft,
-      groupId: ctx.groupId,
-      userId: ctx.userId,
-      items: registrationItems,
+/**
+ * AI 下書きのレビュー内容を保存する。
+ * 税解釈がある場合は再計算を永続化し、registered 済みなら支出エントリへリコンサイルする。
+ */
+export async function updateAiExpenseDraftForReview(
+  ctx: UsecaseGroupContext,
+  deps: UpdateForReviewDeps,
+  args: UpdateForReviewUsecaseArgs,
+): Promise<AiExpenseDraftFields> {
+  const { fields, wasRegistered, registrationMode } = await validateReviewUpdateRequest(
+    ctx,
+    deps,
+    args,
+  );
+  const now = Date.now();
+  const { currentDraft, currentItems, shouldReinterpretTax } = await prepareReviewUpdateItems({
+    ctx,
+    deps,
+    args,
+    fields,
+    registrationMode,
+    now,
+  });
+  const { reviewConfidence, classification } = buildReviewClassification({
+    args,
+    fields,
+    registrationMode,
+  });
+  const patchedDraft = await patchReviewFields({
+    deps,
+    args,
+    currentDraft,
+    registrationMode,
+    reviewConfidence,
+    now,
+  });
+
+  if (shouldReinterpretTax) {
+    return persistTaxReinterpretedReview({
+      ctx,
+      deps,
+      args,
+      currentDraft: patchedDraft,
+      currentItems,
+      classification,
+      wasRegistered,
       now,
     });
-    const reconcilePatch = {
-      status: "registered" as const,
-      ...buildRegistrationPatchFields({
-        destination: "expense_entries" as const,
-        registrationMode: resolveRegistrationMode(updatedDraft),
-        amountYen: updatedDraft.amountYen!,
-        date: updatedDraft.date!,
-        categoryIds: [...new Set(registrationItems.map((item) => item.categoryId))],
-        registeredAt: resolveRegisteredAt(updatedDraft, now),
-      }),
-      updatedAt: now,
-    };
-    await deps.drafts.patch(args.draftId, reconcilePatch);
-    return applyRecordPatch(
-      updatedDraft as unknown as Record<string, unknown>,
-      reconcilePatch,
-    ) as unknown as AiExpenseDraftFields;
   }
+  return persistDirectReview({
+    ctx,
+    deps,
+    args,
+    fields,
+    currentDraft: patchedDraft,
+    currentItems,
+    classification,
+    reviewConfidence,
+    wasRegistered,
+    now,
+  });
 }
