@@ -48,6 +48,110 @@ function resolveReviewStatusAlertFlags({
   };
 }
 
+type ReviewStatusCheckFlags = ReturnType<typeof resolveReviewStatusAlertFlags>;
+type ReviewStatusActionProps = {
+  busy: boolean;
+  onJump: (target: string) => void;
+};
+
+/** 金額・税率チェックの警告alertを表示する。 */
+function AmountTaxCheckAlerts({
+  amount,
+  busy,
+  combinedItemCount,
+  combineUncomparable,
+  onJump,
+  sharedBlockerCode,
+  taxModelActive,
+  taxRate,
+}: ReviewStatusCheckFlags &
+  ReviewStatusActionProps & {
+    amount: ReviewChecks["amount"];
+    taxModelActive: boolean;
+    taxRate: ReviewChecks["taxRate"];
+  }) {
+  return (
+    <>
+      {amount.status === "mismatch" && (
+        <AmountMismatchAlert amount={amount} busy={busy} onJump={onJump} />
+      )}
+      {combineUncomparable && (
+        <CombinedTaxWarningAlert
+          amount={amount}
+          taxRate={taxRate}
+          sharedBlockerCode={sharedBlockerCode}
+          combinedItemCount={combinedItemCount}
+          busy={busy}
+          onJump={onJump}
+        />
+      )}
+      {amount.status === "uncomparable" && !combineUncomparable && (
+        <AmountUncomparableAlert amount={amount} busy={busy} onJump={onJump} />
+      )}
+      {taxRate.status === "mismatch" && (
+        <TaxRateMismatchAlert taxRate={taxRate} busy={busy} onJump={onJump} />
+      )}
+      {taxModelActive && taxRate.status === "uncomparable" && !combineUncomparable && (
+        <TaxRateUncomparableAlert taxRate={taxRate} busy={busy} onJump={onJump} />
+      )}
+    </>
+  );
+}
+
+/** 金額一致時の成功表示またはscreen reader向け通知を表示する。 */
+function MatchedAmountNotice({
+  checksAreMatched,
+  issueCount,
+}: {
+  checksAreMatched: boolean;
+  issueCount: number;
+}) {
+  if (!checksAreMatched) return null;
+  if (issueCount === 0) {
+    return <Alert severity="success">金額は一致しています。</Alert>;
+  }
+  return (
+    <Box
+      aria-live="polite"
+      sx={{
+        position: "absolute",
+        width: "1px",
+        height: "1px",
+        padding: 0,
+        margin: "-1px",
+        overflow: "hidden",
+        clip: "rect(0, 0, 0, 0)",
+        whiteSpace: "nowrap",
+        border: 0,
+      }}
+    >
+      金額は一致しています。
+    </Box>
+  );
+}
+
+/** 確認箇所とレシート全体の読取確認を表示する。 */
+function ReviewStatusIssueAlerts({
+  busy,
+  checksAreMatched,
+  issues,
+  onJump,
+  receiptIssues,
+}: ReviewStatusActionProps & {
+  checksAreMatched: boolean;
+  issues: ReviewGuidanceItem[];
+  receiptIssues: ReviewGuidanceItem[];
+}) {
+  return (
+    <>
+      {issues.length > 0 && <ReviewIssueList issues={issues} busy={busy} onJump={onJump} />}
+      {!checksAreMatched && (
+        <ReceiptIssueAlerts issues={receiptIssues} busy={busy} onJump={onJump} />
+      )}
+    </>
+  );
+}
+
 /** レビュー全体の金額・税率・確認項目に対応する案内を組み立てる。 */
 export function ReviewStatusBanner({
   checks,
@@ -82,63 +186,31 @@ export function ReviewStatusBanner({
   if (amountConfirmed) {
     return <ConfirmedAmountBanner amount={amount} itemCount={itemCount} />;
   }
-  const { checksAreMatched, sharedBlockerCode, combineUncomparable, combinedItemCount } =
-    resolveReviewStatusAlertFlags({
-      amount,
-      taxRate,
-      amountTaxResolved,
-      unresolvedTaxItemCount,
-    });
+  const flags = resolveReviewStatusAlertFlags({
+    amount,
+    taxRate,
+    amountTaxResolved,
+    unresolvedTaxItemCount,
+  });
 
   return (
     <Stack spacing={1.5} component="section" aria-label="全体の確認状態">
-      {amount.status === "mismatch" && (
-        <AmountMismatchAlert amount={amount} busy={busy} onJump={onJump} />
-      )}
-      {combineUncomparable && (
-        <CombinedTaxWarningAlert
-          amount={amount}
-          taxRate={taxRate}
-          sharedBlockerCode={sharedBlockerCode}
-          combinedItemCount={combinedItemCount}
-          busy={busy}
-          onJump={onJump}
-        />
-      )}
-      {amount.status === "uncomparable" && !combineUncomparable && (
-        <AmountUncomparableAlert amount={amount} busy={busy} onJump={onJump} />
-      )}
-      {taxRate.status === "mismatch" && (
-        <TaxRateMismatchAlert taxRate={taxRate} busy={busy} onJump={onJump} />
-      )}
-      {taxModelActive && taxRate.status === "uncomparable" && !combineUncomparable && (
-        <TaxRateUncomparableAlert taxRate={taxRate} busy={busy} onJump={onJump} />
-      )}
-      {checksAreMatched && issues.length === 0 && (
-        <Alert severity="success">金額は一致しています。</Alert>
-      )}
-      {checksAreMatched && issues.length > 0 && (
-        <Box
-          aria-live="polite"
-          sx={{
-            position: "absolute",
-            width: "1px",
-            height: "1px",
-            padding: 0,
-            margin: "-1px",
-            overflow: "hidden",
-            clip: "rect(0, 0, 0, 0)",
-            whiteSpace: "nowrap",
-            border: 0,
-          }}
-        >
-          金額は一致しています。
-        </Box>
-      )}
-      {issues.length > 0 && <ReviewIssueList issues={issues} busy={busy} onJump={onJump} />}
-      {!checksAreMatched && (
-        <ReceiptIssueAlerts issues={receiptIssues} busy={busy} onJump={onJump} />
-      )}
+      <AmountTaxCheckAlerts
+        {...flags}
+        amount={amount}
+        busy={busy}
+        onJump={onJump}
+        taxModelActive={taxModelActive}
+        taxRate={taxRate}
+      />
+      <MatchedAmountNotice checksAreMatched={flags.checksAreMatched} issueCount={issues.length} />
+      <ReviewStatusIssueAlerts
+        busy={busy}
+        checksAreMatched={flags.checksAreMatched}
+        issues={issues}
+        onJump={onJump}
+        receiptIssues={receiptIssues}
+      />
     </Stack>
   );
 }

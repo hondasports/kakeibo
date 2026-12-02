@@ -96,11 +96,14 @@ function collectPrintedTaxLines(input: ReceiptTaxInput): PrintedTaxLine[] {
   });
 }
 
-/** 印字された税額行から税額決定と矛盾有無を解決する。 */
-function decidePrintedTaxAmount(
-  printedLines: PrintedTaxLine[],
-  roundingMethod: RoundingMethod,
-): TaxAmountResolution {
+type PrintedTaxLineGroups = {
+  genericDetails: PrintedTaxLine[];
+  grandTotals: PrintedTaxLine[];
+  rateDetails: PrintedTaxLine[];
+};
+
+/** 印字税額行を合計行・税率別行・その他行へ分ける。 */
+function groupPrintedTaxLines(printedLines: PrintedTaxLine[]): PrintedTaxLineGroups {
   const grandTotals = printedLines.filter((line) =>
     /(?:税額?合計|消費税(?:合計|計))/.test(line.normalized),
   );
@@ -112,24 +115,72 @@ function decidePrintedTaxAmount(
   const genericDetails = printedLines.filter(
     (line) => !grandTotals.includes(line) && !rateDetails.includes(line),
   );
+  return { genericDetails, grandTotals, rateDetails };
+}
+
+/** 合計行・税率別行・単一行の優先順で印字税額を選ぶ。 */
+function resolvePrintedTaxYen(
+  { grandTotals, rateDetails }: PrintedTaxLineGroups,
+  printedLines: PrintedTaxLine[],
+) {
   const uniqueGrandTotals = [...new Set(grandTotals.map((line) => line.amountYen))];
   const rateDetailTotal = rateDetails.reduce((sum, line) => sum + line.amountYen, 0);
-  const printedTaxYen =
-    uniqueGrandTotals.length === 1
-      ? uniqueGrandTotals[0]!
-      : rateDetails.length > 0
-        ? rateDetailTotal
-        : printedLines.length === 1
-          ? printedLines[0]!.amountYen
-          : undefined;
-  const conflictingPrintedLines =
+  return {
+    printedTaxYen:
+      uniqueGrandTotals.length === 1
+        ? uniqueGrandTotals[0]!
+        : rateDetails.length > 0
+          ? rateDetailTotal
+          : printedLines.length === 1
+            ? printedLines[0]!.amountYen
+            : undefined,
+    rateDetailTotal,
+    uniqueGrandTotals,
+  };
+}
+
+/** 複数合計・合計と内訳の不一致・税額未決定を矛盾として検出する。 */
+function hasPrintedTaxConflict({
+  genericDetails,
+  printedTaxYen,
+  rateDetailTotal,
+  rateDetails,
+  uniqueGrandTotals,
+}: {
+  genericDetails: PrintedTaxLine[];
+  printedTaxYen: number | undefined;
+  rateDetailTotal: number;
+  rateDetails: PrintedTaxLine[];
+  uniqueGrandTotals: number[];
+}) {
+  return (
     uniqueGrandTotals.length > 1 ||
     (uniqueGrandTotals.length === 1 &&
       rateDetails.length > 0 &&
       uniqueGrandTotals[0] !== rateDetailTotal) ||
     (uniqueGrandTotals.length === 1 &&
       genericDetails.some((line) => line.amountYen !== uniqueGrandTotals[0])) ||
-    printedTaxYen === undefined;
+    printedTaxYen === undefined
+  );
+}
+
+/** 印字された税額行から税額決定と矛盾有無を解決する。 */
+function decidePrintedTaxAmount(
+  printedLines: PrintedTaxLine[],
+  roundingMethod: RoundingMethod,
+): TaxAmountResolution {
+  const groups = groupPrintedTaxLines(printedLines);
+  const { printedTaxYen, rateDetailTotal, uniqueGrandTotals } = resolvePrintedTaxYen(
+    groups,
+    printedLines,
+  );
+  const conflictingPrintedLines = hasPrintedTaxConflict({
+    genericDetails: groups.genericDetails,
+    printedTaxYen,
+    rateDetailTotal,
+    rateDetails: groups.rateDetails,
+    uniqueGrandTotals,
+  });
   return {
     decision: { printedTaxYen, roundingMethod, source: "printed" },
     conflictingPrintedLines,
@@ -176,16 +227,26 @@ function taxAmountDecision(input: ReceiptTaxInput): TaxAmountResolution {
   return estimateTaxAmountDecision(input.taxSummaries, roundingMethod);
 }
 
-/** 各証拠sourceから価格区分・税率構成の候補証拠を集める。 */
-function collectAxisEvidence(input: ReceiptTaxInput) {
-  const explicit = explicitLabelEvidence(input);
-  const marker = markerEvidence(input);
-  const ai = aiAxisEvidence(input);
-  const reconciliation = reconciliationAxisEvidence(input);
-  const arithmetic = arithmeticTreatment(input);
-  const position = positionEvidence(input);
+type CollectedAxisInputs = ReturnType<typeof collectAxisEvidenceInputs>;
 
-  const priceEvidence: AxisEvidence<PriceTaxTreatment>[] = [
+/** 軸証拠の収集に必要なsource別証拠を一度だけ読む。 */
+function collectAxisEvidenceInputs(input: ReceiptTaxInput) {
+  return {
+    explicit: explicitLabelEvidence(input),
+    marker: markerEvidence(input),
+    ai: aiAxisEvidence(input),
+    reconciliation: reconciliationAxisEvidence(input),
+    arithmetic: arithmeticTreatment(input),
+    position: positionEvidence(input),
+  };
+}
+
+/** 価格区分の候補証拠をsource優先順で集める。 */
+function collectPriceAxisEvidence(
+  input: ReceiptTaxInput,
+  { explicit, ai, reconciliation, arithmetic, position }: CollectedAxisInputs,
+): AxisEvidence<PriceTaxTreatment>[] {
+  return [
     ...(input.userOverride?.priceTaxTreatment !== undefined
       ? [
           {
@@ -235,7 +296,14 @@ function collectAxisEvidence(input: ReceiptTaxInput) {
         ]
       : []),
   ];
-  const rateEvidence: AxisEvidence<TaxRateComposition>[] = [
+}
+
+/** 税率構成の候補証拠をsource優先順で集める。 */
+function collectRateAxisEvidence(
+  input: ReceiptTaxInput,
+  { explicit, marker, ai, reconciliation, position }: CollectedAxisInputs,
+): AxisEvidence<TaxRateComposition>[] {
+  return [
     ...(input.userOverride?.taxRateComposition !== undefined
       ? [
           {
@@ -277,8 +345,17 @@ function collectAxisEvidence(input: ReceiptTaxInput) {
       ? [{ value: ai.composition, source: "ai" as const, evidence: ai.evidence }]
       : []),
   ];
+}
 
-  return { priceEvidence, rateEvidence, position, reconciliation };
+/** 各証拠sourceから価格区分・税率構成の候補証拠を集める。 */
+function collectAxisEvidence(input: ReceiptTaxInput) {
+  const inputs = collectAxisEvidenceInputs(input);
+  return {
+    priceEvidence: collectPriceAxisEvidence(input, inputs),
+    rateEvidence: collectRateAxisEvidence(input, inputs),
+    position: inputs.position,
+    reconciliation: inputs.reconciliation,
+  };
 }
 
 function candidate(
@@ -391,6 +468,52 @@ function collectDecisionDiagnosticFlags({
   };
 }
 
+/** 税額矛盾に関する診断理由を並べる。 */
+function buildContradictionDiagnosticReasons({
+  flags,
+  reconciliation,
+  taxAmountResolution,
+}: {
+  flags: DecisionDiagnosticFlags;
+  reconciliation: ReturnType<typeof reconciliationAxisEvidence>;
+  taxAmountResolution: ReturnType<typeof taxAmountDecision>;
+}) {
+  return [
+    ...(flags.summariesContradict ? ["contradictory_tax_summary"] : []),
+    ...(reconciliation.mismatch ? ["receipt_reconciliation_mismatch"] : []),
+    ...(taxAmountResolution.conflictingPrintedLines ? ["conflicting_printed_tax_lines"] : []),
+  ];
+}
+
+/** 軸証拠の競合・不足に関する診断理由を並べる。 */
+function buildAxisDiagnosticReasons(flags: DecisionDiagnosticFlags) {
+  return [
+    ...(flags.selectedPriceConflicts ? ["conflicting_price_evidence"] : []),
+    ...(flags.selectedRateConflicts ? ["conflicting_rate_evidence"] : []),
+    ...(flags.missingAxis ? ["unresolved_tax_axis"] : []),
+    ...(!flags.axesHavePrimaryEvidence ? ["insufficient_primary_evidence"] : []),
+  ];
+}
+
+/** 推定税額の根拠不足に関する診断理由を並べる。 */
+function buildEstimateDiagnosticReasons(flags: DecisionDiagnosticFlags) {
+  return [
+    ...(flags.estimatedWithUnknownRounding ? ["estimated_tax_with_unknown_rounding"] : []),
+    ...(flags.dependsOnUnverifiedSummary ? ["unverified_tax_summary_for_estimate"] : []),
+  ];
+}
+
+/** レシート行の位置・除外に関する診断理由を並べる。 */
+function buildReceiptContextDiagnosticReasons(
+  input: ReceiptTaxInput,
+  position: ReturnType<typeof positionEvidence>,
+) {
+  return [
+    ...(position ? ["tax_line_in_receipt_footer"] : []),
+    ...(hasNonTaxAdjustmentLines(input) ? ["non_tax_adjustment_lines_excluded"] : []),
+  ];
+}
+
 /** 税決定の診断理由を優先順位どおりに並べる。 */
 function buildDecisionDiagnosticReasons({
   flags,
@@ -406,17 +529,10 @@ function buildDecisionDiagnosticReasons({
   taxAmountResolution: ReturnType<typeof taxAmountDecision>;
 }) {
   return [
-    ...(flags.summariesContradict ? ["contradictory_tax_summary"] : []),
-    ...(reconciliation.mismatch ? ["receipt_reconciliation_mismatch"] : []),
-    ...(taxAmountResolution.conflictingPrintedLines ? ["conflicting_printed_tax_lines"] : []),
-    ...(flags.selectedPriceConflicts ? ["conflicting_price_evidence"] : []),
-    ...(flags.selectedRateConflicts ? ["conflicting_rate_evidence"] : []),
-    ...(flags.missingAxis ? ["unresolved_tax_axis"] : []),
-    ...(!flags.axesHavePrimaryEvidence ? ["insufficient_primary_evidence"] : []),
-    ...(flags.estimatedWithUnknownRounding ? ["estimated_tax_with_unknown_rounding"] : []),
-    ...(flags.dependsOnUnverifiedSummary ? ["unverified_tax_summary_for_estimate"] : []),
-    ...(position ? ["tax_line_in_receipt_footer"] : []),
-    ...(hasNonTaxAdjustmentLines(input) ? ["non_tax_adjustment_lines_excluded"] : []),
+    ...buildContradictionDiagnosticReasons({ flags, reconciliation, taxAmountResolution }),
+    ...buildAxisDiagnosticReasons(flags),
+    ...buildEstimateDiagnosticReasons(flags),
+    ...buildReceiptContextDiagnosticReasons(input, position),
   ];
 }
 

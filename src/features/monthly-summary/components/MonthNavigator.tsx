@@ -15,6 +15,105 @@ type MonthNavigatorProps = {
   onMonthChange: (month: string) => void;
 };
 
+/** 月移動buttonのresponsive labelを表示する。 */
+function MonthNavigationButton({
+  ariaLabel,
+  disabled,
+  endIcon,
+  label,
+  minWidth,
+  onClick,
+  startIcon,
+}: {
+  ariaLabel: string;
+  disabled?: boolean;
+  endIcon?: React.ReactNode;
+  label: string;
+  minWidth: { xs: number; sm: number };
+  onClick: () => void;
+  startIcon?: React.ReactNode;
+}) {
+  return (
+    <Button
+      aria-label={ariaLabel}
+      disabled={disabled}
+      endIcon={endIcon}
+      onClick={onClick}
+      startIcon={startIcon}
+      sx={{ minWidth, px: { xs: 1, sm: 2 } }}
+      variant="outlined"
+    >
+      <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
+        {label}
+      </Box>
+    </Button>
+  );
+}
+
+/** 表示月をyear/month pickerで選択する。 */
+function MonthPicker({
+  monthLabel,
+  normalizedCurrentMonth,
+  normalizedMonth,
+  onMonthChange,
+  pickerButtonLabel,
+  pickerView,
+}: {
+  monthLabel: string;
+  normalizedCurrentMonth: string | null;
+  normalizedMonth: string | null;
+  onMonthChange: (month: string) => void;
+  pickerButtonLabel: string;
+  pickerView: React.RefObject<"year" | "month">;
+}) {
+  const handlePickerChange = (value: Dayjs | null) => {
+    if (value === null || !value.isValid() || pickerView.current !== "month") {
+      return;
+    }
+    onMonthChange(value.format("YYYY-MM"));
+  };
+
+  return (
+    <DatePicker
+      format="YYYY年M月"
+      maxDate={normalizedCurrentMonth ? dayjs(`${normalizedCurrentMonth}-01`) : undefined}
+      onChange={handlePickerChange}
+      openTo="month"
+      slotProps={{
+        field: {
+          "aria-label": `${monthLabel}を選択`,
+        },
+        openPickerButton: {
+          "aria-label": pickerButtonLabel,
+        },
+        textField: {
+          sx: {
+            minWidth: { xs: 148, sm: 172 },
+            "& .MuiInputBase-root": {
+              backgroundColor: "background.paper",
+            },
+          },
+        },
+        popper: {
+          sx: {
+            "& .MuiPaper-root": {
+              border: "1px solid",
+              borderColor: "divider",
+            },
+          },
+        },
+      }}
+      value={normalizedMonth ? dayjs(`${normalizedMonth}-01`) : null}
+      views={["year", "month"]}
+      onViewChange={(view) => {
+        if (view === "year" || view === "month") {
+          pickerView.current = view;
+        }
+      }}
+    />
+  );
+}
+
 export function MonthNavigator({
   month,
   currentMonth,
@@ -32,13 +131,6 @@ export function MonthNavigator({
     ? `表示する月を選ぶ（現在: ${monthLabel}）`
     : "表示する月を選ぶ";
 
-  const handlePickerChange = (value: Dayjs | null) => {
-    if (value === null || !value.isValid() || pickerView.current !== "month") {
-      return;
-    }
-    onMonthChange(value.format("YYYY-MM"));
-  };
-
   return (
     <Stack
       className="month-navigator"
@@ -46,80 +138,39 @@ export function MonthNavigator({
       spacing={{ xs: 0.5, sm: 1.5 }}
       sx={{ alignItems: "center", justifyContent: "space-between" }}
     >
-      <Button
-        aria-label="前月へ"
+      <MonthNavigationButton
+        ariaLabel="前月へ"
+        label="前月"
+        minWidth={{ xs: 44, sm: 112 }}
         onClick={onPreviousMonth}
         startIcon={<ChevronLeftIcon />}
-        sx={{ minWidth: { xs: 44, sm: 112 }, px: { xs: 1, sm: 2 } }}
-        variant="outlined"
-      >
-        <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
-          前月
-        </Box>
-      </Button>
-
-      <DatePicker
-        format="YYYY年M月"
-        maxDate={normalizedCurrentMonth ? dayjs(`${normalizedCurrentMonth}-01`) : undefined}
-        onChange={handlePickerChange}
-        openTo="month"
-        slotProps={{
-          field: {
-            "aria-label": `${monthLabel}を選択`,
-          },
-          openPickerButton: {
-            "aria-label": pickerButtonLabel,
-          },
-          textField: {
-            sx: {
-              minWidth: { xs: 148, sm: 172 },
-              "& .MuiInputBase-root": {
-                backgroundColor: "background.paper",
-              },
-            },
-          },
-          popper: {
-            sx: {
-              "& .MuiPaper-root": {
-                border: "1px solid",
-                borderColor: "divider",
-              },
-            },
-          },
-        }}
-        value={normalizedMonth ? dayjs(`${normalizedMonth}-01`) : null}
-        views={["year", "month"]}
-        onViewChange={(view) => {
-          if (view === "year" || view === "month") {
-            pickerView.current = view;
-          }
-        }}
       />
 
-      <Button
-        aria-label="今月へ"
-        disabled={month === currentMonth}
-        onClick={onCurrentMonth}
-        sx={{ minWidth: { xs: 44, sm: 80 }, px: { xs: 1, sm: 2 } }}
-        variant="outlined"
-      >
-        <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
-          今月
-        </Box>
-      </Button>
+      <MonthPicker
+        monthLabel={monthLabel}
+        normalizedCurrentMonth={normalizedCurrentMonth}
+        normalizedMonth={normalizedMonth}
+        onMonthChange={onMonthChange}
+        pickerButtonLabel={pickerButtonLabel}
+        pickerView={pickerView}
+      />
 
-      <Button
-        aria-label="次月へ"
+      <MonthNavigationButton
+        ariaLabel="今月へ"
+        disabled={month === currentMonth}
+        label="今月"
+        minWidth={{ xs: 44, sm: 80 }}
+        onClick={onCurrentMonth}
+      />
+
+      <MonthNavigationButton
+        ariaLabel="次月へ"
         disabled={month === currentMonth}
         endIcon={<ChevronRightIcon />}
+        label="次月"
+        minWidth={{ xs: 44, sm: 112 }}
         onClick={onNextMonth}
-        sx={{ minWidth: { xs: 44, sm: 112 }, px: { xs: 1, sm: 2 } }}
-        variant="outlined"
-      >
-        <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
-          次月
-        </Box>
-      </Button>
+      />
     </Stack>
   );
 }
