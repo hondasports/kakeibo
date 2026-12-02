@@ -1,4 +1,3 @@
-import { useEffect, useMemo, useRef, useState } from "react";
 import CloseIcon from "@mui/icons-material/Close";
 import {
   Alert,
@@ -21,27 +20,15 @@ import type {
 } from "../../../../lib/domain/aiExpenseDrafts/reviewTypes";
 import type { AiExpenseQueueCategory } from "../../../types/aiExpenseQueue";
 import type { AmountBasis } from "../../../../lib/domain/receipt/tax/types";
-import { getReviewSubmitLabel, ReviewDialogActions } from "./ReviewDialogActions";
+import { ReviewDialogActions } from "./ReviewDialogActions";
 import { ReviewDialogBasicsSection } from "./ReviewDialogBasicsSection";
 import { ReviewDialogItemsSection } from "./ReviewDialogItemsSection";
 import { ReviewDialogReferenceSection } from "./ReviewDialogReferenceSection";
 import { ReviewCheckChips } from "./ReviewCheckChips";
 import { ReviewCheckCards } from "./ReviewCheckCards";
 import { ReviewStatusBanner } from "./ReviewStatusBanner";
-import {
-  getReviewGuidance,
-  effectiveReviewMode,
-} from "../../../../lib/domain/aiExpenseDrafts/reviewGuidance";
-import { countActionableUncomparable } from "../../../../lib/domain/aiExpenseDrafts/reviewChecks";
-import { judgeReviewFormAmountAndTax } from "../../../../lib/domain/aiExpenseDrafts/reviewFormJudgment";
-import { isUnrelatedToAmountTaxGuidanceId } from "../../../../lib/domain/aiExpenseDrafts/reviewJudgment";
-import { isDiscountLine } from "../../../../lib/domain/receipt/discountItems";
-import { getReviewSubmitErrorMessage } from "../../../../lib/domain/aiExpenseDrafts/reviewValidation";
-import {
-  buildReviewTaxEvidence,
-  buildReviewTaxPreview,
-} from "../../../../lib/domain/aiExpenseDrafts/reviewItemsTaxPreview";
-import { hasReceiptTaxMetadata } from "../../../../lib/domain/receipt/tax/draftTaxMapping";
+import { useReviewDialogController } from "../hooks/useReviewDialogController";
+import { useReviewDialogDerivedState } from "../hooks/useReviewDialogDerivedState";
 
 type ReviewDialogProps = {
   open: boolean;
@@ -92,148 +79,60 @@ export function ReviewDialog(props: ReviewDialogProps) {
     isReviewDraftLoading,
     isReviewDraftNotFound,
   } = props;
-  const paidTotalYen =
-    form.amountYen.trim() !== "" && Number.isFinite(Number(form.amountYen))
-      ? Number(form.amountYen)
-      : undefined;
-  const preview = useMemo(
-    () =>
-      buildReviewTaxPreview(sourceItems, {
-        ...buildReviewTaxEvidence(sourceDraft),
-        paidTotalYen,
-      }),
-    [sourceItems, paidTotalYen, sourceDraft],
-  );
-  // 税サマリのない応答では、個別修正で確定した登録額を再描画だけで上書きしない。
-  const items = sourceDraft?.taxSummaries?.length ? preview.items : sourceItems;
-  const draft = sourceDraft ? { ...sourceDraft, taxSummaries: preview.taxSummaries } : null;
-  const small = useMediaQuery(useTheme().breakpoints.down("sm"));
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const [taxDetails, setTaxDetails] = useState<Record<string, boolean>>({});
-  const [localError, setLocalError] = useState("");
-  const sections = useRef(new Map<string, HTMLElement>());
-  const pendingJump = useRef<string | null>(null);
-  const dialogKey = `${draft?._id ?? ""}:${open}`;
-  const lastDialogKey = useRef(dialogKey);
-  const [resetDialogKey, setResetDialogKey] = useState(dialogKey);
-  if (resetDialogKey !== dialogKey) {
-    setResetDialogKey(dialogKey);
-    setExpanded({});
-    setTaxDetails({});
-    setLocalError("");
-  }
-  const taxModelActive = draft ? hasReceiptTaxMetadata(draft, items) : false;
-  const guidance = getReviewGuidance(form, items, draft);
-  const required = guidance.filter((issue) => issue.required);
-  const recommendations = guidance.filter((issue) => !issue.required && issue.scope !== "receipt");
-  const receiptGuidance = guidance.filter((issue) => issue.scope === "receipt");
-  const specificGuidance = guidance.filter((issue) => issue.scope !== "receipt");
-  const itemTargets = new Set(items.map((item) => item.id));
-  const totalOnly = effectiveReviewMode(form) === "totalOnly";
-  const judgment = judgeReviewFormAmountAndTax(
-    {
-      ...(sourceDraft ?? { documentType: form.documentType, reviewReasons: [] }),
-      items: props.persistedReviewItems ?? sourceDraft?.items,
-    },
-    form,
-    sourceItems,
-  );
-  const checks = judgment.checks;
-  const matchedButUnresolved =
-    judgment.status === "unresolved" &&
-    checks.amount.status === "matched" &&
-    checks.taxRate.status === "matched";
-  const bannerGuidance = specificGuidance.filter(
-    (issue) =>
-      issue.taxSummaryIndex !== undefined ||
-      (issue.required && issue.target !== "items" && !itemTargets.has(issue.target)) ||
-      (matchedButUnresolved && !isUnrelatedToAmountTaxGuidanceId(issue.id)),
-  );
-  // 金額が一致し登録額も決まっていれば、確認の案内・件数・結果カードを出さず一致の表示だけにする（Issue #1563）。
-  const amountConfirmed =
-    judgment.status === "resolved" && checks.amount.status === "matched" && required.length === 0;
-  const unresolvedTaxItemCount = amountConfirmed ? 0 : judgment.unresolvedTaxItemCount;
-  const evidenceOnly = judgment.status === "resolved";
-  const basisConflictItemCount = evidenceOnly
-    ? 0
-    : new Set([
-        ...(checks.amount.blockerCode === "basis-conflict"
-          ? (checks.amount.affectedItemIds ?? [])
-          : []),
-        ...(checks.taxRate.blockerCode === "basis-conflict"
-          ? (checks.taxRate.affectedItemIds ?? [])
-          : []),
-      ]).size;
-  const printedTaxMismatch = evidenceOnly && checks.taxRate.status === "mismatch";
-  const checkMismatchCount =
-    Number(checks.amount.status === "mismatch") +
-    Number(!printedTaxMismatch && checks.taxRate.status === "mismatch");
-  const checkUncomparableCount = countActionableUncomparable(checks, recommendations);
-  const fixCount = required.length + checkMismatchCount;
-  const recommendationCount = amountConfirmed
-    ? 0
-    : recommendations.length +
-      checkUncomparableCount +
-      Number(
-        printedTaxMismatch && !recommendations.some((issue) => issue.taxSummaryIndex !== undefined),
-      );
-  const busy = props.reviewSubmitting || props.taxUpdatingItemId != null;
-  const unavailable = isReviewDraftLoading || isReviewDraftNotFound || categories.length === 0;
-  const submitLabel = getReviewSubmitLabel({
-    requiredCount: required.length,
-    totalOnly,
+  const {
+    amountConfirmed,
+    bannerGuidance,
+    basisConflictItemCount,
+    busy,
+    categoryNames,
+    checks,
     checkMismatchCount,
+    draft,
+    fixCount,
+    guidance,
+    items,
+    judgment,
+    products,
     recommendationCount,
+    receiptGuidance,
+    required,
+    submitLabel,
+    taxModelActive,
+    totalOnly,
+    unavailable,
+    unresolvedTaxItemCount,
+  } = useReviewDialogDerivedState({
+    selectedReviewDraft: sourceDraft,
+    reviewForm: form,
+    reviewItems: sourceItems,
+    persistedReviewItems: props.persistedReviewItems,
+    categories,
+    reviewSubmitting: props.reviewSubmitting,
+    taxUpdatingItemId: props.taxUpdatingItemId,
+    isReviewDraftLoading,
+    isReviewDraftNotFound,
   });
-  const products = items.filter((item) => !isDiscountLine(item.itemName, item.lineType));
-  const categoryNames = new Map(categories.map((category) => [category._id, category.name]));
 
-  const goTo = (target: string) => {
-    setExpanded((current) => ({
-      ...current,
-      [target]: true,
-    }));
-    pendingJump.current = target;
-  };
-  useEffect(() => {
-    if (lastDialogKey.current !== dialogKey) {
-      lastDialogKey.current = dialogKey;
-      pendingJump.current = null;
-    }
-    const target = pendingJump.current;
-    if (target === null) return;
-    pendingJump.current = null;
-    const section = sections.current.get(target);
-    if (section?.tagName === "DETAILS") section.setAttribute("open", "");
-    section?.scrollIntoView?.({ block: "start", behavior: "instant" });
-    const invalid = section?.querySelector<HTMLElement>(
-      '[role="combobox"][aria-invalid="true"],input[aria-invalid="true"]:not([aria-hidden="true"])',
-    );
-    const field = section?.querySelector<HTMLElement>(
-      'input:not([aria-hidden="true"]),[role="combobox"]',
-    );
-    (invalid ?? field ?? section)?.focus();
+  const small = useMediaQuery(useTheme().breakpoints.down("sm"));
+  const dialogKey = `${draft?._id ?? ""}:${open}`;
+  const {
+    expanded,
+    goTo,
+    localError,
+    openExpanded,
+    register,
+    save,
+    taxDetails,
+    toggleDocument,
+    toggleExpanded,
+    toggleTaxDetail,
+  } = useReviewDialogController({
+    dialogKey,
+    form,
+    items,
+    required,
+    onSubmit,
   });
-  const register = (target: string) => (node: HTMLElement | null) => {
-    if (node) sections.current.set(target, node);
-    else sections.current.delete(target);
-  };
-  const toggleExpanded = (key: string) =>
-    setExpanded((current) => ({ ...current, [key]: !current[key] }));
-  const openExpanded = (key: string) => setExpanded((current) => ({ ...current, [key]: true }));
-  const save = () => {
-    const validation = getReviewSubmitErrorMessage(
-      { ...form, registrationMode: effectiveReviewMode(form) },
-      items,
-    );
-    if (validation) {
-      setLocalError(validation);
-      goTo(required[0]?.target ?? "basics");
-      return;
-    }
-    setLocalError("");
-    onSubmit(false, effectiveReviewMode(form));
-  };
   return (
     <Dialog
       open={open}
@@ -382,12 +281,7 @@ export function ReviewDialog(props: ReviewDialogProps) {
                   documentOpen={expanded.document ?? form.documentType === "unknown"}
                   busy={busy}
                   register={register}
-                  onToggleDocument={() =>
-                    setExpanded((current) => ({
-                      ...current,
-                      document: !(current.document ?? form.documentType === "unknown"),
-                    }))
-                  }
+                  onToggleDocument={() => toggleDocument(form.documentType === "unknown")}
                   onFieldChange={onFieldChange}
                 />
                 {!amountConfirmed && (
@@ -434,12 +328,7 @@ export function ReviewDialog(props: ReviewDialogProps) {
                   register={register}
                   onToggleItem={toggleExpanded}
                   onOpenItem={openExpanded}
-                  onToggleTaxDetail={(itemId) =>
-                    setTaxDetails((current) => ({
-                      ...current,
-                      [itemId]: !current[itemId],
-                    }))
-                  }
+                  onToggleTaxDetail={toggleTaxDetail}
                   onCategorySplitChange={props.onCategorySplitChange}
                   onAddItem={props.onAddItem}
                   onRemoveItem={props.onRemoveItem}
