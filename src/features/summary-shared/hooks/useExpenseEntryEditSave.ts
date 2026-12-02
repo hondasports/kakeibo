@@ -99,6 +99,15 @@ export function useExpenseEntryEditSave({
   const [amountError, setAmountError] = useState("");
   const [titleError, setTitleError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [prevReceipt, setPrevReceipt] = useState<ReceiptItem | null>(null);
+  if (prevReceipt !== receipt) {
+    setPrevReceipt(receipt);
+    if (receipt) {
+      setError("");
+      setAmountError("");
+      setTitleError("");
+    }
+  }
   const { date, categoryId, memo, registrationMode, draftItems, draftItemsLoading } = form;
 
   /** expenseEntryレコードを種別に応じて更新する。 */
