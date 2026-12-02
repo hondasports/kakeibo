@@ -383,11 +383,13 @@ export async function recomputeReceiptAnalysisBatchProgress(
   });
 }
 
-export async function recoverStaleReceiptAnalysisJobs(
-  deps: { store: ReceiptAnalysisStore; scheduler: ReceiptAnalysisScheduler },
-  now = Date.now(),
-): Promise<{ recoveredCount: number }> {
-  const cutoff = now - RECEIPT_ANALYSIS_STALE_JOB_MS;
+type RecoverStaleReceiptAnalysisDeps = {
+  store: ReceiptAnalysisStore;
+  scheduler: ReceiptAnalysisScheduler;
+};
+
+/** 回収対象の古い running / queued jobを重複なく時系列順で返す。 */
+async function listStaleReceiptAnalysisJobs(deps: RecoverStaleReceiptAnalysisDeps, cutoff: number) {
   const jobsById = new Map<string, ReceiptAnalysisJobRecord>();
   for (const status of ["running", "queued"] as const) {
     for (const job of await deps.store.listJobsByStatusUpdatedBefore(
@@ -398,50 +400,96 @@ export async function recoverStaleReceiptAnalysisJobs(
       jobsById.set(job.id, job);
     }
   }
-  const staleJobs = [...jobsById.values()]
+  return [...jobsById.values()]
     .sort((a, b) => a.updatedAt - b.updatedAt)
     .slice(0, RECEIPT_ANALYSIS_STALE_RECOVERY_BATCH_SIZE);
-  let recoveredCount = 0;
-  const recoveredBatchIds = new Set<string>();
-  for (const job of staleJobs) {
-    if ((job.status !== "running" && job.status !== "queued") || job.updatedAt >= cutoff) continue;
-    // 通常の解析失敗と同じ最終状態にする。初回解析（draftId なし）は失敗 draft を作って
-    // job に紐づけ、再解析（draftId あり）は既存 draft をそのまま維持する
-    let newDraftId: string | undefined;
-    if (job.draftId === undefined) {
-      const batch = await deps.store.getBatch(job.batchId);
-      newDraftId = await deps.store.insertFailedAnalysisDraft({
-        groupId: job.groupId,
-        ...(batch?.createdByUserId === undefined ? {} : { createdByUserId: batch.createdByUserId }),
-        imageFileName: job.fileName,
-        warning: RECEIPT_ANALYSIS_STALE_JOB_ERROR,
-      });
+}
+
+/** 初回解析の古いjobに紐づける失敗draftを作成する。 */
+async function insertStaleJobFailureDraft(
+  deps: RecoverStaleReceiptAnalysisDeps,
+  job: ReceiptAnalysisJobRecord,
+) {
+  if (job.draftId !== undefined) return undefined;
+  const batch = await deps.store.getBatch(job.batchId);
+  return deps.store.insertFailedAnalysisDraft({
+    groupId: job.groupId,
+    ...(batch?.createdByUserId === undefined ? {} : { createdByUserId: batch.createdByUserId }),
+    imageFileName: job.fileName,
+    warning: RECEIPT_ANALYSIS_STALE_JOB_ERROR,
+  });
+}
+
+/** 古いjobを通常の解析失敗と同じ終端へ遷移させる。 */
+async function failStaleReceiptAnalysisJob(
+  deps: RecoverStaleReceiptAnalysisDeps,
+  job: ReceiptAnalysisJobRecord,
+  newDraftId: string | undefined,
+  now: number,
+) {
+  return updateReceiptAnalysisJobStatus(
+    deps,
+    {
+      jobId: job.id,
+      status: "failed",
+      error: RECEIPT_ANALYSIS_STALE_JOB_ERROR,
+      ...(newDraftId === undefined ? {} : { draftId: newDraftId }),
+      expectedDraftId: job.draftId ?? null,
+    },
+    now,
+  );
+}
+
+/** 古いjob1件を失敗終端へ回収できたか返す。 */
+async function recoverStaleReceiptAnalysisJob(
+  deps: RecoverStaleReceiptAnalysisDeps,
+  job: ReceiptAnalysisJobRecord,
+  cutoff: number,
+  now: number,
+) {
+  if ((job.status !== "running" && job.status !== "queued") || job.updatedAt >= cutoff)
+    return false;
+  // 通常の解析失敗と同じ最終状態にする。初回解析（draftId なし）は失敗 draft を作って
+  // job に紐づけ、再解析（draftId あり）は既存 draft をそのまま維持する
+  const newDraftId = await insertStaleJobFailureDraft(deps, job);
+  const result = await failStaleReceiptAnalysisJob(deps, job, newDraftId, now);
+  if (!result.applied) {
+    if (newDraftId !== undefined) {
+      await deps.store.deleteDraftAndItems(newDraftId, job.groupId);
     }
-    const result = await updateReceiptAnalysisJobStatus(
-      deps,
-      {
-        jobId: job.id,
-        status: "failed",
-        error: RECEIPT_ANALYSIS_STALE_JOB_ERROR,
-        ...(newDraftId === undefined ? {} : { draftId: newDraftId }),
-        expectedDraftId: job.draftId ?? null,
-      },
-      now,
-    );
-    if (!result.applied) {
-      if (newDraftId !== undefined) {
-        await deps.store.deleteDraftAndItems(newDraftId, job.groupId);
-      }
-      continue;
-    }
-    recoveredCount += 1;
-    recoveredBatchIds.add(job.batchId);
+    return false;
   }
+  return true;
+}
+
+/** 回収済みjobを含むbatchの進捗を1回ずつ再計算する。 */
+async function recomputeRecoveredBatchProgress(
+  deps: RecoverStaleReceiptAnalysisDeps,
+  recoveredBatchIds: Set<string>,
+  now: number,
+) {
   // 回復で終端が適用されたバッチを、同じ mutation の中でバッチごと1回だけ再計算する。
   // 上限拒否や cancel と混在するバッチが running に残らないようにする。
   for (const batchId of recoveredBatchIds) {
     await recomputeReceiptAnalysisBatchProgress(deps.store, batchId, now);
   }
+}
+
+/** 停止した画像解析jobを失敗終端へ回収する。 */
+export async function recoverStaleReceiptAnalysisJobs(
+  deps: RecoverStaleReceiptAnalysisDeps,
+  now = Date.now(),
+): Promise<{ recoveredCount: number }> {
+  const cutoff = now - RECEIPT_ANALYSIS_STALE_JOB_MS;
+  const staleJobs = await listStaleReceiptAnalysisJobs(deps, cutoff);
+  let recoveredCount = 0;
+  const recoveredBatchIds = new Set<string>();
+  for (const job of staleJobs) {
+    if (!(await recoverStaleReceiptAnalysisJob(deps, job, cutoff, now))) continue;
+    recoveredCount += 1;
+    recoveredBatchIds.add(job.batchId);
+  }
+  await recomputeRecoveredBatchProgress(deps, recoveredBatchIds, now);
   return { recoveredCount };
 }
 
