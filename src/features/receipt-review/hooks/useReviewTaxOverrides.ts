@@ -16,6 +16,44 @@ import {
   type TaxOverrideValues,
 } from "../utils/reviewTaxOverrideModel";
 
+/** 最新requestだけを反映する税mutationを実行する。 */
+async function runGuardedTaxMutation<T>({
+  applyResult,
+  beginLoading,
+  endLoading,
+  mutate,
+  requestId,
+  requestIdRef,
+  setReviewError,
+}: {
+  applyResult: (result: T) => void;
+  beginLoading: () => void;
+  endLoading: () => void;
+  mutate: () => Promise<T>;
+  requestId: number;
+  requestIdRef: { current: number };
+  setReviewError: (error: string) => void;
+}) {
+  beginLoading();
+  setReviewError("");
+  try {
+    const result = await mutate();
+    if (requestId !== requestIdRef.current) {
+      return;
+    }
+    applyResult(result);
+  } catch (error) {
+    if (requestId !== requestIdRef.current) {
+      return;
+    }
+    reportReviewTaxMutationError(error, setReviewError);
+  } finally {
+    if (requestId === requestIdRef.current) {
+      endLoading();
+    }
+  }
+}
+
 /** レビュー明細の税overrideとレシート税設定適用を管理する。 */
 export function useReviewTaxOverrides({
   selectedReviewDraftId,
@@ -43,6 +81,7 @@ export function useReviewTaxOverrides({
     api.aiExpenseDrafts.mutations.applyReceiptTaxSettings,
   );
 
+  /** 明細1件の税overrideを保存して最新応答だけを画面へ反映する。 */
   const applyTaxOverride = async (itemId: string, overrides: TaxOverrideValues) => {
     if (!selectedReviewDraftId) {
       return;
@@ -50,66 +89,53 @@ export function useReviewTaxOverrides({
     const itemAtRequest = reviewItems.find((item) => item.id === itemId);
     const rateConfirmations = buildTaxRateConfirmation(itemAtRequest, overrides);
     const requestId = ++taxOverrideRequestIdRef.current;
-    setTaxUpdatingItemId(itemId);
-    setReviewError("");
-    try {
-      const result = await updateDraftItemTaxOverrides({
-        draftId: selectedReviewDraftId as Id<"aiExpenseDrafts">,
-        itemId: itemId as Id<"aiExpenseDraftItems">,
-        ...overrides,
-      });
-      if (requestId !== taxOverrideRequestIdRef.current) {
-        return;
-      }
-      applyTaxMutationResultToReview({
-        result,
-        rateConfirmations,
-        setReviewItems,
-        setReviewDraftOverride,
-      });
-    } catch (error) {
-      if (requestId !== taxOverrideRequestIdRef.current) {
-        return;
-      }
-      reportReviewTaxMutationError(error, setReviewError);
-    } finally {
-      if (requestId === taxOverrideRequestIdRef.current) {
-        setTaxUpdatingItemId(null);
-      }
-    }
+    await runGuardedTaxMutation({
+      applyResult: (result: Awaited<ReturnType<typeof updateDraftItemTaxOverrides>>) =>
+        applyTaxMutationResultToReview({
+          result,
+          rateConfirmations,
+          setReviewItems,
+          setReviewDraftOverride,
+        }),
+      beginLoading: () => setTaxUpdatingItemId(itemId),
+      endLoading: () => setTaxUpdatingItemId(null),
+      mutate: () =>
+        updateDraftItemTaxOverrides({
+          draftId: selectedReviewDraftId as Id<"aiExpenseDrafts">,
+          itemId: itemId as Id<"aiExpenseDraftItems">,
+          ...overrides,
+        }),
+      requestId,
+      requestIdRef: taxOverrideRequestIdRef,
+      setReviewError,
+    });
   };
 
+  /** レシート全体の税設定を適用して最新応答だけを画面へ反映する。 */
   const handleApplyReceiptTaxSettings = async () => {
     if (!selectedReviewDraftId) {
       return;
     }
     const requestId = ++taxOverrideRequestIdRef.current;
     const itemsAtRequest = reviewItems;
-    setIsApplyingReceiptTax(true);
-    setReviewError("");
-    try {
-      const result = await applyReceiptTaxSettings({
-        draftId: selectedReviewDraftId as Id<"aiExpenseDrafts">,
-      });
-      if (requestId !== taxOverrideRequestIdRef.current) {
-        return;
-      }
-      applyTaxMutationResultToReview({
-        result,
-        rateConfirmations: buildReceiptTaxConfirmations(itemsAtRequest, result.items),
-        setReviewItems,
-        setReviewDraftOverride,
-      });
-    } catch (error) {
-      if (requestId !== taxOverrideRequestIdRef.current) {
-        return;
-      }
-      reportReviewTaxMutationError(error, setReviewError);
-    } finally {
-      if (requestId === taxOverrideRequestIdRef.current) {
-        setIsApplyingReceiptTax(false);
-      }
-    }
+    await runGuardedTaxMutation({
+      applyResult: (result: Awaited<ReturnType<typeof applyReceiptTaxSettings>>) =>
+        applyTaxMutationResultToReview({
+          result,
+          rateConfirmations: buildReceiptTaxConfirmations(itemsAtRequest, result.items),
+          setReviewItems,
+          setReviewDraftOverride,
+        }),
+      beginLoading: () => setIsApplyingReceiptTax(true),
+      endLoading: () => setIsApplyingReceiptTax(false),
+      mutate: () =>
+        applyReceiptTaxSettings({
+          draftId: selectedReviewDraftId as Id<"aiExpenseDrafts">,
+        }),
+      requestId,
+      requestIdRef: taxOverrideRequestIdRef,
+      setReviewError,
+    });
   };
 
   return {
