@@ -87,76 +87,139 @@ function readReplyToken(event: Record<string, unknown>): string | undefined {
   return readOptionalString(event.replyToken, MAX_REPLY_TOKEN_LENGTH);
 }
 
+type LineWebhookEventBase = {
+  webhookEventId: string;
+  eventTimestamp?: number;
+};
+
+/** LINEイベント共通の識別子と発生時刻を読み取る。 */
+function readEventBase(event: Record<string, unknown>): LineWebhookEventBase {
+  return {
+    webhookEventId: readRequiredString(event.webhookEventId, MAX_EVENT_ID_LENGTH),
+    eventTimestamp: readOptionalTimestamp(event.timestamp),
+  };
+}
+
+/** テキストメッセージイベントを読み取る。 */
+function parseTextMessageEvent({
+  base,
+  event,
+  lineUserId,
+  messageId,
+  replyToken,
+}: {
+  base: LineWebhookEventBase;
+  event: Record<string, unknown> & { message: Record<string, unknown> };
+  lineUserId: string;
+  messageId: string;
+  replyToken: string | undefined;
+}): LineWebhookEventInput {
+  const messageText = readRequiredString(event.message.text, MAX_MESSAGE_TEXT_LENGTH);
+  return {
+    webhookEventId: base.webhookEventId,
+    eventType: "text",
+    lineUserId,
+    ...(replyToken === undefined ? {} : { replyToken }),
+    messageId,
+    messageText,
+    ...(base.eventTimestamp === undefined ? {} : { eventTimestamp: base.eventTimestamp }),
+  };
+}
+
+/** 画像メッセージイベントを読み取る。 */
+function parseImageMessageEvent({
+  base,
+  lineUserId,
+  messageId,
+  replyToken,
+}: {
+  base: LineWebhookEventBase;
+  lineUserId: string;
+  messageId: string;
+  replyToken: string | undefined;
+}): LineWebhookEventInput {
+  return {
+    webhookEventId: base.webhookEventId,
+    eventType: "image",
+    lineUserId,
+    ...(replyToken === undefined ? {} : { replyToken }),
+    messageId,
+    ...(base.eventTimestamp === undefined ? {} : { eventTimestamp: base.eventTimestamp }),
+  };
+}
+
+/** メッセージイベントを種別に応じて読み取る。 */
+function parseMessageEvent(
+  event: Record<string, unknown>,
+  base: LineWebhookEventBase,
+): LineWebhookEventInput | null {
+  const lineUserId = readSourceUserId(event);
+  if (lineUserId === null) return null;
+  if (!isRecord(event.message)) throw new LineWebhookPayloadError();
+  const messageType = readRequiredString(event.message.type, 32);
+  const messageId = readRequiredString(event.message.id, MAX_LINE_MESSAGE_ID_LENGTH);
+  const replyToken = readReplyToken(event);
+  const messageEvent = event as Record<string, unknown> & { message: Record<string, unknown> };
+
+  if (messageType === "text") {
+    return parseTextMessageEvent({ base, event: messageEvent, lineUserId, messageId, replyToken });
+  }
+  if (messageType === "image") {
+    return parseImageMessageEvent({ base, lineUserId, messageId, replyToken });
+  }
+
+  // video/audio/file/locationなど、今回のスコープ外のmessageは安全に無視する。
+  return null;
+}
+
+/** postbackイベントを読み取る。 */
+function parsePostbackEvent(
+  event: Record<string, unknown>,
+  base: LineWebhookEventBase,
+): LineWebhookEventInput | null {
+  const lineUserId = readSourceUserId(event);
+  if (lineUserId === null) return null;
+  if (!isRecord(event.postback)) throw new LineWebhookPayloadError();
+  const replyToken = readReplyToken(event);
+  const postbackData = readRequiredString(event.postback.data, MAX_POSTBACK_DATA_LENGTH);
+  return {
+    webhookEventId: base.webhookEventId,
+    eventType: "postback",
+    lineUserId,
+    ...(replyToken === undefined ? {} : { replyToken }),
+    postbackData,
+    ...(base.eventTimestamp === undefined ? {} : { eventTimestamp: base.eventTimestamp }),
+  };
+}
+
+/** follow / unfollowイベントを読み取る。 */
+function parseFollowEvent(
+  event: Record<string, unknown>,
+  base: LineWebhookEventBase,
+  eventType: "follow" | "unfollow",
+): LineWebhookEventInput | null {
+  const lineUserId = readSourceUserId(event);
+  if (lineUserId === null) return null;
+  const replyToken = readReplyToken(event);
+  return {
+    webhookEventId: base.webhookEventId,
+    eventType,
+    lineUserId,
+    ...(replyToken === undefined ? {} : { replyToken }),
+    ...(base.eventTimestamp === undefined ? {} : { eventTimestamp: base.eventTimestamp }),
+  };
+}
+
+/** LINEイベント1件を種別に応じて読み取る。 */
 function parseEvent(event: unknown): LineWebhookEventInput | null {
   if (!isRecord(event)) throw new LineWebhookPayloadError();
-
-  const webhookEventId = readRequiredString(event.webhookEventId, MAX_EVENT_ID_LENGTH);
+  const base = readEventBase(event);
   const eventType = readRequiredString(event.type, 64);
-  const eventTimestamp = readOptionalTimestamp(event.timestamp);
 
-  if (eventType === "message") {
-    const lineUserId = readSourceUserId(event);
-    if (lineUserId === null) return null;
-    if (!isRecord(event.message)) throw new LineWebhookPayloadError();
-    const messageType = readRequiredString(event.message.type, 32);
-    const messageId = readRequiredString(event.message.id, MAX_LINE_MESSAGE_ID_LENGTH);
-    const replyToken = readReplyToken(event);
-
-    if (messageType === "text") {
-      const messageText = readRequiredString(event.message.text, MAX_MESSAGE_TEXT_LENGTH);
-      return {
-        webhookEventId,
-        eventType: "text",
-        lineUserId,
-        ...(replyToken === undefined ? {} : { replyToken }),
-        messageId,
-        messageText,
-        ...(eventTimestamp === undefined ? {} : { eventTimestamp }),
-      };
-    }
-
-    if (messageType === "image") {
-      return {
-        webhookEventId,
-        eventType: "image",
-        lineUserId,
-        ...(replyToken === undefined ? {} : { replyToken }),
-        messageId,
-        ...(eventTimestamp === undefined ? {} : { eventTimestamp }),
-      };
-    }
-
-    // video/audio/file/locationなど、今回のスコープ外のmessageは安全に無視する。
-    return null;
-  }
-
-  if (eventType === "postback") {
-    const lineUserId = readSourceUserId(event);
-    if (lineUserId === null) return null;
-    if (!isRecord(event.postback)) throw new LineWebhookPayloadError();
-    const replyToken = readReplyToken(event);
-    const postbackData = readRequiredString(event.postback.data, MAX_POSTBACK_DATA_LENGTH);
-    return {
-      webhookEventId,
-      eventType: "postback",
-      lineUserId,
-      ...(replyToken === undefined ? {} : { replyToken }),
-      postbackData,
-      ...(eventTimestamp === undefined ? {} : { eventTimestamp }),
-    };
-  }
-
+  if (eventType === "message") return parseMessageEvent(event, base);
+  if (eventType === "postback") return parsePostbackEvent(event, base);
   if (eventType === "follow" || eventType === "unfollow") {
-    const lineUserId = readSourceUserId(event);
-    if (lineUserId === null) return null;
-    const replyToken = readReplyToken(event);
-    return {
-      webhookEventId,
-      eventType,
-      lineUserId,
-      ...(replyToken === undefined ? {} : { replyToken }),
-      ...(eventTimestamp === undefined ? {} : { eventTimestamp }),
-    };
+    return parseFollowEvent(event, base, eventType);
   }
 
   // join/leave/unsendなど、後続Issueの対象外イベントはackだけして無視する。
