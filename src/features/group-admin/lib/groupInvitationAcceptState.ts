@@ -58,7 +58,7 @@ export const initialGroupInvitationAcceptState: GroupInvitationAcceptState = {
 };
 
 /** Clerk 認証フェーズと招待確認・受諾フェーズの両方から届く出来事。 */
-type GroupInvitationAcceptEvent =
+export type GroupInvitationAcceptEvent =
   | { type: "invitationContextReset" }
   | { type: "previewStarted" }
   | { type: "previewLoaded"; preview: GroupInvitationPreviewResult }
