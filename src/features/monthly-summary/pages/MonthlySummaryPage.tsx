@@ -1,37 +1,27 @@
 import { api } from "../../../../convex/_generated/api";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { useMutation, useQuery, useQuery_experimental } from "convex/react";
+import { useQuery_experimental } from "convex/react";
 import { Alert, Box, Button, Snackbar, Stack, Typography } from "@mui/material";
-import type { Id } from "../../../../convex/_generated/dataModel";
 import { ExpenseEntryDeleteDialog } from "../../summary-shared/components/ExpenseEntryDeleteDialog";
 import { ExpenseEntryEditDialog } from "../../summary-shared/components/ExpenseEntryEditDialog";
 import { CategoryBreakdownCard } from "../../summary-shared/components/CategoryBreakdownCard";
 import { IncomeListCard } from "../../summary-shared/components/IncomeListCard";
 import { ReceiptListCard } from "../../summary-shared/components/ReceiptListCard";
-import { incomeItemToReceiptItem, type ReceiptItem } from "../../summary-shared/types/types";
+import { incomeItemToReceiptItem } from "../../summary-shared/types/types";
 import { receiptItemToEntryPrefill } from "../../summary-shared/lib/receiptToEntryPrefill";
 import { HistoryNavigation } from "../../app-shell";
 import { SummarySectionErrorBoundary } from "../../summary-shared/components/SummarySectionErrorBoundary";
 import { getCurrentWeekStartDate } from "../../week";
-import { formatJapaneseDate } from "../../../utils/date";
 import { MonthlySpendingCalendar } from "../components/MonthlySpendingCalendar";
 import { MonthNavigator } from "../components/MonthNavigator";
 import { MonthlyMetricsPanel } from "../../summary-shared/components/MonthlyMetricsPanel";
 import { formatYearLabel } from "../../../../lib/domain/common/year";
 import { addMonths, getCurrentMonth, isFutureMonth, normalizeMonth } from "../lib/monthNavigation";
 import { isDateInMonth } from "../utils/monthlySpendingCalendar";
-
-function scrollToDetailHeading(heading: HTMLElement) {
-  const prefersReducedMotion =
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  heading.scrollIntoView?.({
-    behavior: prefersReducedMotion ? "auto" : "smooth",
-    block: "start",
-  });
-  heading.focus({ preventScroll: true });
-}
+import { useMonthlyDateSelection } from "../hooks/useMonthlyDateSelection";
+import { useMonthlyRecordActions } from "../hooks/useMonthlyRecordActions";
+import { useMonthlySummaryData } from "../hooks/useMonthlySummaryData";
 
 function MonthlySummarySection({
   isCurrentMonth,
@@ -43,89 +33,32 @@ function MonthlySummarySection({
   onRetry: () => void;
 }) {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  // 利用者が日付を選んだ直後だけ true にする。?date= 付きの初回表示や戻る/進むではスクロールしない
-  const pendingDetailFocusRef = useRef(false);
-  const detailHeadingRef = useRef<HTMLHeadingElement>(null);
-  const [editingReceipt, setEditingReceipt] = useState<ReceiptItem | null>(null);
-  const [deletingReceipt, setDeletingReceipt] = useState<ReceiptItem | null>(null);
-  const [deleteSaving, setDeleteSaving] = useState(false);
-  const [deleteError, setDeleteError] = useState("");
-  const [saveMessage, setSaveMessage] = useState("");
-
-  const deleteExpenseEntry = useMutation(api.expenseEntries.mutations.deleteExpenseEntry);
-  const deleteReceipt = useMutation(api.receipts.crud.deleteReceipt);
-  const monthlySummary = useQuery(api.receipts.summaries.getMonthSummaryWithCategories, { month });
-  const myGroup = useQuery(api.groups.queries.getMyGroup);
-  const categoriesResult = useQuery_experimental({
-    query: api.categories.queries.listActive,
-    args: {},
+  const { myGroup, categoriesResult, categories, isSummaryLoading, summary } =
+    useMonthlySummaryData(month);
+  const {
+    selectedDate,
+    visibleReceipts,
+    visibleIncomes,
+    dateLabel,
+    detailHeadingRef,
+    handleDateSelect,
+  } = useMonthlyDateSelection({
+    month,
+    receipts: summary.receipts,
+    incomes: summary.incomes,
   });
-  const categories =
-    categoriesResult.status === "success" && Array.isArray(categoriesResult.data)
-      ? categoriesResult.data
-      : [];
-  const isSummaryLoading = monthlySummary === undefined;
-  const summary = monthlySummary ?? {
-    byCategory: [],
-    count: 0,
-    incomeCount: 0,
-    incomes: [],
-    netAmountYen: 0,
-    receipts: [],
-    totalAmountYen: 0,
-    totalIncomeYen: 0,
-  };
-  const dateQuery = searchParams.get("date");
-  const selectedDate = dateQuery !== null && isDateInMonth(dateQuery, month) ? dateQuery : null;
-  const visibleReceipts = selectedDate
-    ? summary.receipts.filter((receipt) => receipt.date === selectedDate)
-    : summary.receipts;
-  const visibleIncomes = selectedDate
-    ? summary.incomes.filter((income) => income.date === selectedDate)
-    : summary.incomes;
-  const dateLabel = selectedDate ? formatJapaneseDate(selectedDate) : null;
-
-  useEffect(() => {
-    if (dateQuery !== null && selectedDate === null) {
-      navigate(`/months/${month}`, { replace: true });
-    }
-  }, [dateQuery, month, navigate, selectedDate]);
-
-  useEffect(() => {
-    const heading = detailHeadingRef.current;
-    if (!pendingDetailFocusRef.current || !heading) {
-      return;
-    }
-    pendingDetailFocusRef.current = false;
-    scrollToDetailHeading(heading);
-  }, [selectedDate]);
-
-  const handleConfirmDelete = async () => {
-    if (!deletingReceipt) {
-      return;
-    }
-
-    setDeleteSaving(true);
-    setDeleteError("");
-    try {
-      if (deletingReceipt.recordType === "expenseEntry") {
-        await deleteExpenseEntry({
-          expenseEntryId: deletingReceipt._id as Id<"expenseEntries">,
-        });
-      } else {
-        await deleteReceipt({
-          receiptId: deletingReceipt._id as Id<"receipts">,
-        });
-      }
-      setDeletingReceipt(null);
-      setSaveMessage("記録を削除しました。");
-    } catch {
-      setDeleteError("削除に失敗しました。時間をおいて再度お試しください。");
-    } finally {
-      setDeleteSaving(false);
-    }
-  };
+  const {
+    editingReceipt,
+    setEditingReceipt,
+    deletingReceipt,
+    setDeletingReceipt,
+    deleteSaving,
+    deleteError,
+    setDeleteError,
+    saveMessage,
+    setSaveMessage,
+    handleConfirmDelete,
+  } = useMonthlyRecordActions();
 
   return (
     <>
@@ -144,15 +77,7 @@ function MonthlySummarySection({
         incomes={summary.incomes}
         isLoading={isSummaryLoading}
         month={month}
-        onDateSelect={(date) => {
-          if (date === selectedDate && detailHeadingRef.current) {
-            // 同じ日を選び直した場合は URL が変わらず effect も走らないので、その場で移す
-            scrollToDetailHeading(detailHeadingRef.current);
-          } else {
-            pendingDetailFocusRef.current = true;
-          }
-          navigate(`/months/${month}?date=${date}`);
-        }}
+        onDateSelect={handleDateSelect}
         selectedDate={selectedDate}
       />
 
