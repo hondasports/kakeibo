@@ -184,87 +184,111 @@ export async function updateReceiptAnalysisJobStatus(
   return { applied: true };
 }
 
-export async function finalizeReceiptAnalysisAttempt(
-  deps: { store: ReceiptAnalysisStore; scheduler: ReceiptAnalysisScheduler },
-  args: {
-    jobId: string;
-    groupId?: string;
-    expectedDraftId: string | null;
-    expectedDraftUpdatedAt?: number;
-    newDraftId: string;
-    status: DraftResultImageJobStatus;
-    error?: string;
-  },
-  now = Date.now(),
-): Promise<{ applied: boolean; reason?: "draft_changed" }> {
-  const job = await deps.store.getJob(args.jobId);
-  if (!job) {
-    if (
-      args.groupId !== undefined &&
-      args.newDraftId !== args.expectedDraftId &&
-      !(await deps.store.findJobByDraftId(args.newDraftId))
-    ) {
-      await deps.store.deleteDraftAndItems(args.newDraftId, args.groupId);
-    }
-    return { applied: false };
+type FinalizeReceiptAnalysisDeps = {
+  store: ReceiptAnalysisStore;
+  scheduler: ReceiptAnalysisScheduler;
+};
+
+type FinalizeReceiptAnalysisArgs = {
+  jobId: string;
+  groupId?: string;
+  expectedDraftId: string | null;
+  expectedDraftUpdatedAt?: number;
+  newDraftId: string;
+  status: DraftResultImageJobStatus;
+  error?: string;
+};
+
+/** job消失時に、他jobへリンクされていない新規draftだけを片付ける。 */
+async function cleanupFinalizationWithoutJob(
+  deps: FinalizeReceiptAnalysisDeps,
+  args: FinalizeReceiptAnalysisArgs,
+) {
+  if (
+    args.groupId !== undefined &&
+    args.newDraftId !== args.expectedDraftId &&
+    !(await deps.store.findJobByDraftId(args.newDraftId))
+  ) {
+    await deps.store.deleteDraftAndItems(args.newDraftId, args.groupId);
   }
-  if (args.groupId !== undefined && job.groupId !== args.groupId)
-    throw new ReceiptAnalysisJobDomainError("Job not found");
-  // job の group と異なる group に保存された draft は採用せず、実際の保存先 group で削除する
-  const newDraft = await deps.store.getDraft(args.newDraftId);
-  const draftGroupMismatch = newDraft !== null && newDraft.groupId !== job.groupId;
-  if (draftGroupMismatch) {
-    await deps.store.deleteDraftAndItems(args.newDraftId, newDraft.groupId);
-  }
-  const isStale = (job.draftId ?? null) !== args.expectedDraftId;
-  // 完了の書き込みを受理するのは実行中の attempt のみ。回復で failed に確定した job や、
-  // cancel・別 attempt で既に終端へ進んだ job への遅着は、届いた新規 draft を破棄して
-  // 現在の状態を維持する
-  if (job.status !== "running" || isStale) {
-    if (job.draftId !== args.newDraftId && !draftGroupMismatch)
-      await deps.store.deleteDraftAndItems(args.newDraftId, job.groupId);
-    return { applied: false };
-  }
-  if (args.expectedDraftId !== null && args.expectedDraftUpdatedAt !== undefined) {
-    const currentDraft = await deps.store.getDraft(args.expectedDraftId);
-    if (!currentDraft || currentDraft.updatedAt !== args.expectedDraftUpdatedAt) {
-      if (!draftGroupMismatch) await deps.store.deleteDraftAndItems(args.newDraftId, job.groupId);
-      if (!currentDraft) {
-        await deps.store.clearJobFields(args.jobId, {
-          status: "cancelled",
-          clearDraftId: true,
-          clearError: true,
-          updatedAt: now,
-        });
-        return { applied: false, reason: "draft_changed" };
-      }
-      const restoredStatus: ReceiptAnalysisJobStatus =
-        currentDraft.status === "ready" ||
-        currentDraft.status === "needs_review" ||
-        currentDraft.status === "failed"
-          ? currentDraft.status
-          : "cancelled";
-      await deps.store.clearJobFields(args.jobId, {
-        status: restoredStatus,
-        ...(restoredStatus === "cancelled"
-          ? { clearDraftId: true }
-          : { draftId: args.expectedDraftId }),
-        clearError: true,
-        updatedAt: now,
-      });
-      await scheduleAiReviewNotificationIfNeeded(deps, job.batchId, restoredStatus);
-      return { applied: false, reason: "draft_changed" };
-    }
-  }
-  if (draftGroupMismatch) {
+  return { applied: false };
+}
+
+/** 実行中でないjobへの遅着を拒否し、採用しない新規draftを破棄する。 */
+async function rejectInactiveFinalization(
+  deps: FinalizeReceiptAnalysisDeps,
+  args: FinalizeReceiptAnalysisArgs,
+  job: ReceiptAnalysisJobRecord,
+  draftGroupMismatch: boolean,
+) {
+  if (job.draftId !== args.newDraftId && !draftGroupMismatch)
+    await deps.store.deleteDraftAndItems(args.newDraftId, job.groupId);
+  return { applied: false };
+}
+
+/** 期待したdraftが変更済みならjobを現在のdraft状態へ復元する。 */
+async function resolveChangedExpectedDraft(
+  deps: FinalizeReceiptAnalysisDeps,
+  args: FinalizeReceiptAnalysisArgs,
+  job: ReceiptAnalysisJobRecord,
+  draftGroupMismatch: boolean,
+  now: number,
+): Promise<{ applied: boolean; reason?: "draft_changed" } | null> {
+  if (args.expectedDraftId === null || args.expectedDraftUpdatedAt === undefined) return null;
+  const currentDraft = await deps.store.getDraft(args.expectedDraftId);
+  if (currentDraft && currentDraft.updatedAt === args.expectedDraftUpdatedAt) return null;
+
+  if (!draftGroupMismatch) await deps.store.deleteDraftAndItems(args.newDraftId, job.groupId);
+  if (!currentDraft) {
     await deps.store.clearJobFields(args.jobId, {
-      status: "failed",
-      error: RECEIPT_ANALYSIS_GROUP_SCOPE_ERROR,
+      status: "cancelled",
+      clearDraftId: true,
+      clearError: true,
       updatedAt: now,
     });
-    await scheduleAiReviewNotificationIfNeeded(deps, job.batchId, "failed", now);
-    return { applied: true };
+    return { applied: false, reason: "draft_changed" };
   }
+  const restoredStatus: ReceiptAnalysisJobStatus =
+    currentDraft.status === "ready" ||
+    currentDraft.status === "needs_review" ||
+    currentDraft.status === "failed"
+      ? currentDraft.status
+      : "cancelled";
+  await deps.store.clearJobFields(args.jobId, {
+    status: restoredStatus,
+    ...(restoredStatus === "cancelled"
+      ? { clearDraftId: true }
+      : { draftId: args.expectedDraftId }),
+    clearError: true,
+    updatedAt: now,
+  });
+  await scheduleAiReviewNotificationIfNeeded(deps, job.batchId, restoredStatus);
+  return { applied: false, reason: "draft_changed" };
+}
+
+/** group境界を越えたdraftを採用せず、jobを境界エラーで失敗させる。 */
+async function failGroupMismatchedFinalization(
+  deps: FinalizeReceiptAnalysisDeps,
+  args: FinalizeReceiptAnalysisArgs,
+  job: ReceiptAnalysisJobRecord,
+  now: number,
+) {
+  await deps.store.clearJobFields(args.jobId, {
+    status: "failed",
+    error: RECEIPT_ANALYSIS_GROUP_SCOPE_ERROR,
+    updatedAt: now,
+  });
+  await scheduleAiReviewNotificationIfNeeded(deps, job.batchId, "failed", now);
+  return { applied: true };
+}
+
+/** 受理した解析結果をjobへ反映し、置き換わった旧draftを削除する。 */
+async function applyFinalAnalysisStatus(
+  deps: FinalizeReceiptAnalysisDeps,
+  args: FinalizeReceiptAnalysisArgs,
+  job: ReceiptAnalysisJobRecord,
+  now: number,
+) {
   if (args.status === "failed" && args.expectedDraftId !== null) {
     await deps.store.deleteDraftAndItems(args.newDraftId, job.groupId);
     await deps.store.clearJobFields(args.jobId, {
@@ -289,6 +313,44 @@ export async function finalizeReceiptAnalysisAttempt(
   }
   await scheduleAiReviewNotificationIfNeeded(deps, job.batchId, args.status);
   return { applied: true };
+}
+
+/** 実行中jobへ遅れて届いた解析結果を、現在状態とgroup境界を確認して確定する。 */
+export async function finalizeReceiptAnalysisAttempt(
+  deps: FinalizeReceiptAnalysisDeps,
+  args: FinalizeReceiptAnalysisArgs,
+  now = Date.now(),
+): Promise<{ applied: boolean; reason?: "draft_changed" }> {
+  const job = await deps.store.getJob(args.jobId);
+  if (!job) return cleanupFinalizationWithoutJob(deps, args);
+  if (args.groupId !== undefined && job.groupId !== args.groupId)
+    throw new ReceiptAnalysisJobDomainError("Job not found");
+
+  // job の group と異なる group に保存された draft は採用せず、実際の保存先 group で削除する
+  const newDraft = await deps.store.getDraft(args.newDraftId);
+  const draftGroupMismatch = newDraft !== null && newDraft.groupId !== job.groupId;
+  if (draftGroupMismatch) {
+    await deps.store.deleteDraftAndItems(args.newDraftId, newDraft.groupId);
+  }
+
+  const isStale = (job.draftId ?? null) !== args.expectedDraftId;
+  // 完了の書き込みを受理するのは実行中の attempt のみ。回復で failed に確定した job や、
+  // cancel・別 attempt で既に終端へ進んだ job への遅着は、届いた新規 draft を破棄して
+  // 現在の状態を維持する
+  if (job.status !== "running" || isStale) {
+    return rejectInactiveFinalization(deps, args, job, draftGroupMismatch);
+  }
+
+  const changedDraftResult = await resolveChangedExpectedDraft(
+    deps,
+    args,
+    job,
+    draftGroupMismatch,
+    now,
+  );
+  if (changedDraftResult) return changedDraftResult;
+  if (draftGroupMismatch) return failGroupMismatchedFinalization(deps, args, job, now);
+  return applyFinalAnalysisStatus(deps, args, job, now);
 }
 
 /**
