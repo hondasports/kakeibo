@@ -28,6 +28,139 @@ import {
 } from "../../../../lib/domain/aiExpenseDrafts/reviewItemsTaxPreview";
 import { reconcileNegativeLineWarnings } from "../utils/negativeLineWarnings";
 
+type EditableReviewItemField = keyof Pick<
+  ReviewItemValues,
+  "itemName" | "amountYen" | "categoryId" | "lineType"
+>;
+
+/** 選択した下書きからレビュー画面の初期状態を組み立てる。 */
+function buildInitialReviewState({
+  selectedReviewDraft,
+  localReviewItems,
+  selectedReviewDraftDetails,
+}: {
+  selectedReviewDraft: AiExpenseDraft;
+  localReviewItems: AiExpenseDraftItem[] | undefined;
+  selectedReviewDraftDetails: AiExpenseDraftWithItems | null | undefined;
+}) {
+  const mappedForm = mapDraftToReviewForm(selectedReviewDraft);
+  const mappedItems = localReviewItems
+    ? mapDraftItemsToReviewItems(localReviewItems)
+    : selectedReviewDraftDetails
+      ? mapDraftItemsToReviewItems(selectedReviewDraftDetails.items)
+      : [];
+  const categoryState = initializeReviewCategoryState(mappedItems, mappedForm.categoryId);
+  return {
+    form: { ...mappedForm, categoryId: categoryState.receiptCategoryId },
+    items: applyReviewItemsTaxPreview(categoryState.items, {
+      ...buildReviewTaxEvidence(selectedReviewDraft),
+      paidTotalYen: Number(mappedForm.amountYen),
+    }),
+    isCategorySplit: categoryState.isCategorySplit,
+  };
+}
+
+/** 金額入力の変更を明細の税計算用フィールドへ反映する。 */
+function updateItemAmount(item: ReviewItemValues, value: string): ReviewItemValues {
+  if (value.trim() === "") return { ...item, amountYen: value };
+  const amountNum = Number(value);
+  if (!Number.isFinite(amountNum)) return { ...item, amountYen: value };
+  const warnings = reconcileNegativeLineWarnings(item.warnings, item.lineType, amountNum);
+  if (item.taxResolutionStatus === "resolved" && item.amountBasis === "tax_included") {
+    return {
+      ...item,
+      amountYen: value,
+      printedAmountYen: amountNum,
+      normalizedAmountYen: amountNum,
+      warnings,
+    };
+  }
+  return { ...item, amountYen: value, printedAmountYen: amountNum, warnings };
+}
+
+/** 商品名変更に伴う割引明細のカテゴリ状態を調整する。 */
+function updateItemName(
+  item: ReviewItemValues,
+  value: string,
+  receiptCategoryId: string,
+): ReviewItemValues {
+  const wasDiscount = isDiscountItemName(item.itemName);
+  const isDiscount = isDiscountItemName(value);
+  if (!wasDiscount && isDiscount) {
+    return {
+      ...item,
+      itemName: value,
+      categoryId: "",
+      usesReceiptCategory: false,
+      discountTargetItemId: undefined,
+    };
+  }
+  if (wasDiscount && !isDiscount) {
+    return {
+      ...item,
+      itemName: value,
+      categoryId: receiptCategoryId,
+      usesReceiptCategory: true,
+      discountTargetItemId: undefined,
+    };
+  }
+  return { ...item, itemName: value };
+}
+
+/** 明細1件へ編集値を反映する。 */
+function updateReviewItem(
+  item: ReviewItemValues,
+  field: EditableReviewItemField,
+  value: string,
+  receiptCategoryId: string,
+): ReviewItemValues {
+  if (field === "categoryId") {
+    return { ...item, categoryId: value, discountTargetItemId: undefined };
+  }
+  if (field === "amountYen") return updateItemAmount(item, value);
+  if (field === "lineType") {
+    return {
+      ...item,
+      lineType: value as ReviewItemValues["lineType"],
+      discountTargetItemId: undefined,
+      warnings: reconcileNegativeLineWarnings(
+        item.warnings,
+        value as ReviewItemValues["lineType"],
+        Number(item.amountYen),
+      ),
+    };
+  }
+  if (field !== "itemName") return { ...item, [field]: value };
+  return updateItemName(item, value, receiptCategoryId);
+}
+
+/** 商品種別の変化に追従して割引参照と税確定状態を更新する。 */
+function reconcileEditedDiscountAndTax(
+  items: ReviewItemValues[],
+  itemId: string,
+  targetItem: ReviewItemValues | undefined,
+) {
+  let updated = items;
+  const edited = updated.find((item) => item.id === itemId);
+  if (
+    targetItem &&
+    edited &&
+    !isDiscountLine(targetItem.itemName, targetItem.lineType) &&
+    isDiscountLine(edited.itemName, edited.lineType)
+  ) {
+    updated = clearDiscountTargetsForItem(updated, itemId);
+  }
+  return updated.map((item) => {
+    if (item.id !== itemId || !targetItem || !hasReceiptTaxMetadata({}, [item])) return item;
+    const changed =
+      item.itemName.trim() !== targetItem.itemName.trim() ||
+      (item.lineType ?? "item") !== (targetItem.lineType ?? "item");
+    return changed
+      ? { ...invalidateItemTaxRateConfirmation(item), confirmedTaxRatePercent: undefined }
+      : item;
+  });
+}
+
 export function useReviewFormState({
   selectedReviewDraftId,
   selectedReviewDraft,
@@ -49,21 +182,14 @@ export function useReviewFormState({
     selectedReviewDraft._id === selectedReviewDraftId &&
     initializedReviewDraftId !== selectedReviewDraft._id
   ) {
-    const mappedForm = mapDraftToReviewForm(selectedReviewDraft);
-    const mappedItems = localReviewItems
-      ? mapDraftItemsToReviewItems(localReviewItems)
-      : selectedReviewDraftDetails
-        ? mapDraftItemsToReviewItems(selectedReviewDraftDetails.items)
-        : [];
-    const categoryState = initializeReviewCategoryState(mappedItems, mappedForm.categoryId);
-    setReviewForm({ ...mappedForm, categoryId: categoryState.receiptCategoryId });
-    setReviewItems(
-      applyReviewItemsTaxPreview(categoryState.items, {
-        ...buildReviewTaxEvidence(selectedReviewDraft),
-        paidTotalYen: Number(mappedForm.amountYen),
-      }),
-    );
-    setIsCategorySplit(categoryState.isCategorySplit);
+    const initialState = buildInitialReviewState({
+      selectedReviewDraft,
+      localReviewItems,
+      selectedReviewDraftDetails,
+    });
+    setReviewForm(initialState.form);
+    setReviewItems(initialState.items);
+    setIsCategorySplit(initialState.isCategorySplit);
     setInitializedReviewDraftId(selectedReviewDraft._id);
   }
 
@@ -108,7 +234,7 @@ export function useReviewFormState({
 
   const handleReviewItemChange = (
     itemId: string,
-    field: keyof Pick<ReviewItemValues, "itemName" | "amountYen" | "categoryId" | "lineType">,
+    field: EditableReviewItemField,
     value: string,
   ) => {
     setReviewItems((current) => {
@@ -120,98 +246,12 @@ export function useReviewFormState({
       ) {
         return assignCategoryToItems(current, [itemId], value);
       }
-      let updated = current.map((item) => {
-        if (item.id !== itemId) {
-          return item;
-        }
-        if (field === "categoryId") {
-          return {
-            ...item,
-            categoryId: value,
-            discountTargetItemId: undefined,
-          };
-        }
-        if (field === "amountYen") {
-          if (value.trim() === "") {
-            return { ...item, amountYen: value };
-          }
-          const amountNum = Number(value);
-          if (!Number.isFinite(amountNum)) {
-            return { ...item, amountYen: value };
-          }
-          if (item.taxResolutionStatus === "resolved" && item.amountBasis === "tax_included") {
-            return {
-              ...item,
-              amountYen: value,
-              printedAmountYen: amountNum,
-              normalizedAmountYen: amountNum,
-              warnings: reconcileNegativeLineWarnings(item.warnings, item.lineType, amountNum),
-            };
-          }
-          return {
-            ...item,
-            amountYen: value,
-            printedAmountYen: amountNum,
-            warnings: reconcileNegativeLineWarnings(item.warnings, item.lineType, amountNum),
-          };
-        }
-        if (field === "lineType") {
-          return {
-            ...item,
-            lineType: value as ReviewItemValues["lineType"],
-            discountTargetItemId: undefined,
-            warnings: reconcileNegativeLineWarnings(
-              item.warnings,
-              value as ReviewItemValues["lineType"],
-              Number(item.amountYen),
-            ),
-          };
-        }
-        if (field !== "itemName") {
-          return { ...item, [field]: value };
-        }
-        const wasDiscount = isDiscountItemName(item.itemName);
-        const isDiscount = isDiscountItemName(value);
-        if (!wasDiscount && isDiscount) {
-          return {
-            ...item,
-            itemName: value,
-            categoryId: "",
-            usesReceiptCategory: false,
-            discountTargetItemId: undefined,
-          };
-        }
-        if (wasDiscount && !isDiscount) {
-          return {
-            ...item,
-            itemName: value,
-            categoryId: reviewForm.categoryId,
-            usesReceiptCategory: true,
-            discountTargetItemId: undefined,
-          };
-        }
-        return { ...item, itemName: value };
-      });
+      let updated = current.map((item) =>
+        item.id === itemId ? updateReviewItem(item, field, value, reviewForm.categoryId) : item,
+      );
 
       if (field === "itemName" || field === "lineType") {
-        const edited = updated.find((item) => item.id === itemId);
-        if (
-          targetItem &&
-          edited &&
-          !isDiscountLine(targetItem.itemName, targetItem.lineType) &&
-          isDiscountLine(edited.itemName, edited.lineType)
-        ) {
-          updated = clearDiscountTargetsForItem(updated, itemId);
-        }
-        updated = updated.map((item) => {
-          if (item.id !== itemId || !targetItem || !hasReceiptTaxMetadata({}, [item])) return item;
-          const changed =
-            item.itemName.trim() !== targetItem.itemName.trim() ||
-            (item.lineType ?? "item") !== (targetItem.lineType ?? "item");
-          return changed
-            ? { ...invalidateItemTaxRateConfirmation(item), confirmedTaxRatePercent: undefined }
-            : item;
-        });
+        updated = reconcileEditedDiscountAndTax(updated, itemId, targetItem);
       }
 
       const editedItem = updated.find((item) => item.id === itemId);
