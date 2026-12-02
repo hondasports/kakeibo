@@ -41,24 +41,86 @@ function buildProfileUpdateParams(
   };
 }
 
-/** Clerkが要求する姓名入力とsign-up完了処理を管理する。 */
-export function useInvitationProfileDetails({
-  signUp,
-  missingProfileFields,
-  fallbackUrl,
-  dispatch,
-}: {
-  signUp: ClerkSignUp | undefined;
-  missingProfileFields: string[];
-  fallbackUrl: string;
-  dispatch: Dispatch<GroupInvitationAcceptEvent>;
-}) {
+/** 姓名入力と項目errorの状態を保持する。 */
+function useInvitationProfileNameState() {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [firstNameError, setFirstNameError] = useState("");
   const [lastNameError, setLastNameError] = useState("");
+  return {
+    firstName,
+    firstNameError,
+    lastName,
+    lastNameError,
+    setFirstName,
+    setFirstNameError,
+    setLastName,
+    setLastNameError,
+  };
+}
 
-  const handleProfileDetailsSubmit = async (event: FormEvent<HTMLFormElement>) => {
+type InvitationProfileNameState = ReturnType<typeof useInvitationProfileNameState>;
+
+/** 入力中の項目errorを消すsetterを組み立てる。 */
+function createProfileNameChangeHandlers({
+  setFirstName,
+  setFirstNameError,
+  setLastName,
+  setLastNameError,
+}: InvitationProfileNameState) {
+  return {
+    setFirstName: (value: string) => {
+      setFirstName(value);
+      setFirstNameError("");
+    },
+    setLastName: (value: string) => {
+      setLastName(value);
+      setLastNameError("");
+    },
+  };
+}
+
+/** Clerk返却の姓名errorを各入力項目へ反映し、対象errorならtrueを返す。 */
+function applyClerkProfileFieldErrors({
+  error,
+  setFirstNameError,
+  setLastNameError,
+}: {
+  error: NonNullable<ClerkSignUpResult["error"]>;
+  setFirstNameError: (error: string) => void;
+  setLastNameError: (error: string) => void;
+}) {
+  // first_name / last_name のエラーは各入力項目の下に出す（全体Alertには載せない）。
+  const fieldErrors = extractProfileFieldErrors(error);
+  if (fieldErrors.firstName === undefined && fieldErrors.lastName === undefined) {
+    return false;
+  }
+  if (fieldErrors.firstName !== undefined) setFirstNameError(fieldErrors.firstName);
+  if (fieldErrors.lastName !== undefined) setLastNameError(fieldErrors.lastName);
+  return true;
+}
+
+/** 姓名入力submit時のClerk更新・sign-up完了・状態遷移を実行するhandlerを作る。 */
+function createProfileDetailsSubmit({
+  dispatch,
+  fallbackUrl,
+  firstName,
+  lastName,
+  missingProfileFields,
+  setFirstNameError,
+  setLastNameError,
+  signUp,
+}: {
+  dispatch: Dispatch<GroupInvitationAcceptEvent>;
+  fallbackUrl: string;
+  firstName: string;
+  lastName: string;
+  missingProfileFields: string[];
+  setFirstNameError: (error: string) => void;
+  setLastNameError: (error: string) => void;
+  signUp: ClerkSignUp | undefined;
+}) {
+  return async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!signUp) {
       return;
@@ -77,11 +139,13 @@ export function useInvitationProfileDetails({
         buildProfileUpdateParams(missingProfileFields, firstName, lastName),
       );
       if (updateResult.error) {
-        // first_name / last_name のエラーは各入力項目の下に出す（全体Alertには載せない）。
-        const fieldErrors = extractProfileFieldErrors(updateResult.error);
-        if (fieldErrors.firstName !== undefined || fieldErrors.lastName !== undefined) {
-          if (fieldErrors.firstName !== undefined) setFirstNameError(fieldErrors.firstName);
-          if (fieldErrors.lastName !== undefined) setLastNameError(fieldErrors.lastName);
+        if (
+          applyClerkProfileFieldErrors({
+            error: updateResult.error,
+            setFirstNameError,
+            setLastNameError,
+          })
+        ) {
           dispatch({ type: "processingFinished" });
           return;
         }
@@ -102,20 +166,39 @@ export function useInvitationProfileDetails({
       dispatch({ type: "processingFinished" });
     }
   };
+}
+
+/** Clerkが要求する姓名入力とsign-up完了処理を管理する。 */
+export function useInvitationProfileDetails({
+  signUp,
+  missingProfileFields,
+  fallbackUrl,
+  dispatch,
+}: {
+  signUp: ClerkSignUp | undefined;
+  missingProfileFields: string[];
+  fallbackUrl: string;
+  dispatch: Dispatch<GroupInvitationAcceptEvent>;
+}) {
+  const state = useInvitationProfileNameState();
+  const changeHandlers = createProfileNameChangeHandlers(state);
+  const handleProfileDetailsSubmit = createProfileDetailsSubmit({
+    dispatch,
+    fallbackUrl,
+    firstName: state.firstName,
+    lastName: state.lastName,
+    missingProfileFields,
+    setFirstNameError: state.setFirstNameError,
+    setLastNameError: state.setLastNameError,
+    signUp,
+  });
 
   return {
-    firstName,
-    firstNameError,
+    firstName: state.firstName,
+    firstNameError: state.firstNameError,
     handleProfileDetailsSubmit,
-    lastName,
-    lastNameError,
-    setFirstName: (value: string) => {
-      setFirstName(value);
-      setFirstNameError("");
-    },
-    setLastName: (value: string) => {
-      setLastName(value);
-      setLastNameError("");
-    },
+    lastName: state.lastName,
+    lastNameError: state.lastNameError,
+    ...changeHandlers,
   };
 }
