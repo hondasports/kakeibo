@@ -46,11 +46,8 @@ function allocateSignedTax(
   )?.map((amount) => (amount === 0 ? 0 : sign * amount));
 }
 
-export function calculateReceiptRegistrationItems(
-  items: InterpretedReceiptItem[],
-  paidTotal: number,
-  links: readonly DraftItemTaxLink[],
-): InterpretedReceiptItem[] | undefined {
+/** 登録可能な明細を税率・税込/税抜のbucketへ集計する。 */
+function collectTaxBuckets(items: InterpretedReceiptItem[]): Map<string, TaxBucket> | undefined {
   const buckets = new Map<string, TaxBucket>();
   for (const [index, item] of items.entries()) {
     const context = item.taxContext;
@@ -74,11 +71,15 @@ export function calculateReceiptRegistrationItems(
     bucket.printedTotal += amount;
     buckets.set(key, bucket);
   }
+  return buckets;
+}
 
-  const externalBuckets = [...buckets.values()].filter(
-    ({ external, rate }) => external && rate > 0,
-  );
-  const printedTotal = items.reduce((sum, item) => sum + item.printedAmountYen, 0);
+/** 支払合計との差分から税率ごとの外税額を一意に決める。 */
+function resolveExternalTax(
+  externalBuckets: TaxBucket[],
+  paidTotal: number,
+  printedTotal: number,
+): Map<TaxRatePercent, number> | undefined {
   const externalTax = new Map<TaxRatePercent, number>();
   if (externalBuckets.length === 0 && paidTotal !== printedTotal) return undefined;
   if (externalBuckets.length > 0) {
@@ -89,7 +90,14 @@ export function calculateReceiptRegistrationItems(
     if (combinations.length !== 1) return undefined;
     externalBuckets.forEach(({ rate }, index) => externalTax.set(rate, combinations[0][index]));
   }
+  return externalTax;
+}
 
+/** 割引明細と対象商品のindex対応を集める。 */
+function collectDiscountTargets(
+  items: InterpretedReceiptItem[],
+  links: readonly DraftItemTaxLink[],
+): Map<number, number> {
   const productIndexes = new Map<string, number>();
   for (const [index, item] of items.entries()) {
     const id = links[index]?.id;
@@ -109,41 +117,78 @@ export function calculateReceiptRegistrationItems(
     const targetIndex = productIndexes.get(targetId);
     if (targetIndex !== undefined) discountTargets.set(index, targetIndex);
   }
+  return discountTargets;
+}
 
+/** 1つの税率bucketへ税額を割引単位で按分して結果へ書き込む。 */
+function allocateBucketTax({
+  items,
+  bucket,
+  externalTax,
+  discountTargets,
+  result,
+}: {
+  items: InterpretedReceiptItem[];
+  bucket: TaxBucket;
+  externalTax: Map<TaxRatePercent, number>;
+  discountTargets: Map<number, number>;
+  result: InterpretedReceiptItem[];
+}): boolean {
+  const { rate, external, printedTotal, indexes } = bucket;
+  const sign = printedTotal < 0 ? -1 : 1;
+  const tax = external
+    ? (externalTax.get(rate) ?? 0)
+    : sign * Math.round((Math.abs(printedTotal) * rate) / (100 + rate));
+  // 丸め済みの合計税額を按分比率にすると、商品と割引の相殺時に明細の税率から外れる。
+  const rateForAdjustments = indexes.some((index) => items[index].printedAmountYen < 0)
+    ? { numerator: BigInt(rate), denominator: BigInt(external ? 100 : 100 + rate) }
+    : undefined;
+  const groups = groupLinkedDiscounts(indexes, discountTargets);
+  const groupAmounts = groups.map((group) =>
+    group.reduce((sum, index) => sum + items[index].printedAmountYen, 0),
+  );
+  const groupTaxes = allocateSignedTax(tax, groupAmounts, rateForAdjustments);
+  if (!groupTaxes) return false;
+  for (const [groupIndex, group] of groups.entries()) {
+    const amounts = group.map((index) => items[index].printedAmountYen);
+    const allocations =
+      group.length === 1
+        ? [groupTaxes[groupIndex]]
+        : allocateSignedTax(groupTaxes[groupIndex], amounts, rateForAdjustments);
+    if (!allocations) return false;
+    for (const [index, itemIndex] of group.entries()) {
+      const allocatedTaxYen = allocations[index];
+      const amountYen = amounts[index] + (external ? allocatedTaxYen : 0);
+      if (Math.abs(amountYen) > EXPENSE_ENTRY_AMOUNT_MAX) return false;
+      result[itemIndex] = {
+        ...items[itemIndex],
+        allocatedTaxYen,
+        normalizedAmountYen: amountYen,
+        taxAllocationStatus: "allocated",
+      };
+    }
+  }
+  return true;
+}
+
+export function calculateReceiptRegistrationItems(
+  items: InterpretedReceiptItem[],
+  paidTotal: number,
+  links: readonly DraftItemTaxLink[],
+): InterpretedReceiptItem[] | undefined {
+  const buckets = collectTaxBuckets(items);
+  if (!buckets) return undefined;
+  const externalBuckets = [...buckets.values()].filter(
+    ({ external, rate }) => external && rate > 0,
+  );
+  const printedTotal = items.reduce((sum, item) => sum + item.printedAmountYen, 0);
+  const externalTax = resolveExternalTax(externalBuckets, paidTotal, printedTotal);
+  if (!externalTax) return undefined;
+  const discountTargets = collectDiscountTargets(items, links);
   const result = [...items];
-  for (const { rate, external, printedTotal, indexes } of buckets.values()) {
-    const sign = printedTotal < 0 ? -1 : 1;
-    const tax = external
-      ? (externalTax.get(rate) ?? 0)
-      : sign * Math.round((Math.abs(printedTotal) * rate) / (100 + rate));
-    // 丸め済みの合計税額を按分比率にすると、商品と割引の相殺時に明細の税率から外れる。
-    const rateForAdjustments = indexes.some((index) => items[index].printedAmountYen < 0)
-      ? { numerator: BigInt(rate), denominator: BigInt(external ? 100 : 100 + rate) }
-      : undefined;
-    const groups = groupLinkedDiscounts(indexes, discountTargets);
-    const groupAmounts = groups.map((group) =>
-      group.reduce((sum, index) => sum + items[index].printedAmountYen, 0),
-    );
-    const groupTaxes = allocateSignedTax(tax, groupAmounts, rateForAdjustments);
-    if (!groupTaxes) return undefined;
-    for (const [groupIndex, group] of groups.entries()) {
-      const amounts = group.map((index) => items[index].printedAmountYen);
-      const allocations =
-        group.length === 1
-          ? [groupTaxes[groupIndex]]
-          : allocateSignedTax(groupTaxes[groupIndex], amounts, rateForAdjustments);
-      if (!allocations) return undefined;
-      for (const [index, itemIndex] of group.entries()) {
-        const allocatedTaxYen = allocations[index];
-        const amountYen = amounts[index] + (external ? allocatedTaxYen : 0);
-        if (Math.abs(amountYen) > EXPENSE_ENTRY_AMOUNT_MAX) return undefined;
-        result[itemIndex] = {
-          ...items[itemIndex],
-          allocatedTaxYen,
-          normalizedAmountYen: amountYen,
-          taxAllocationStatus: "allocated",
-        };
-      }
+  for (const bucket of buckets.values()) {
+    if (!allocateBucketTax({ items, bucket, externalTax, discountTargets, result })) {
+      return undefined;
     }
   }
   return result;
