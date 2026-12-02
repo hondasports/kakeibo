@@ -5,6 +5,15 @@ import type { AiExpenseQueueItem } from "../../../../types/aiExpenseQueue";
 import type { AiExpenseQueueBatchSummary } from "../../types/types";
 import { formatYen } from "../../../../../lib/domain/common/currency";
 import { BulkRegisterConfirmDialog } from "../BulkRegisterConfirmDialog";
+import {
+  canRegisterReadyBatch,
+  countSelectedReadyItems,
+  isReadyRegisterDisabled,
+  resolveReadyRegisterDisabledReason,
+  resolveRegistrationIds,
+  selectBatchReadyIds,
+  sumSelectedReadyAmount,
+} from "./queueReadyRegisterModel";
 
 type QueueReadyRegisterPanelProps = {
   readyItems: AiExpenseQueueItem[];
@@ -25,49 +34,41 @@ export function QueueReadyRegisterPanel({
   const [confirmInFlight, setConfirmInFlight] = useState(false);
 
   const readyItemIds = readyItems.map((item) => item.id);
-  const selectedBatchReadyIds = readyItemIds.filter((id) => selectedReadyIds.includes(id));
-  const registrationIds = batchSummary ? readyItemIds : selectedReadyIds;
-  const canRegisterBatch =
-    !batchSummary ||
-    (batchSummary.isAllReady &&
-      readyItemIds.length > 0 &&
-      selectedBatchReadyIds.length === readyItemIds.length);
-  const selectedCount = batchSummary ? selectedBatchReadyIds.length : selectedReadyIds.length;
-  const selectedTotalAmountYen = readyItems
-    .filter((item) =>
-      batchSummary ? selectedBatchReadyIds.includes(item.id) : selectedReadyIds.includes(item.id),
-    )
-    .reduce((total, item) => total + (item.amountYen ?? 0), 0);
-  const isRegisterDisabled =
-    !canRegisterBatch ||
-    (!batchSummary && selectedReadyIds.length === 0) ||
-    registeringIds.length > 0;
-  const disabledReason = (() => {
-    if (!isRegisterDisabled) {
-      return null;
-    }
-    if (batchSummary) {
-      if (!batchSummary.isAllReady) {
-        if (batchSummary.processingCount > 0) {
-          return "解析が終わるまで登録できません";
-        }
-        const unresolvedCount =
-          batchSummary.needsReviewCount + batchSummary.failedCount + batchSummary.missingCount;
-        if (unresolvedCount > 0) {
-          return "すべての下書きが登録できる状態になると登録できます";
-        }
-        return "登録済みの下書きを含むため、この追加分はまとめて登録できません";
-      }
-      if (selectedBatchReadyIds.length !== readyItemIds.length) {
-        return selectedBatchReadyIds.length === 0
-          ? "登録する下書きにチェックを入れてください"
-          : "すべての下書きを選択すると登録できます";
-      }
-    } else if (selectedReadyIds.length === 0) {
-      return "登録する下書きにチェックを入れてください";
-    }
-    return "登録処理中です";
-  })();
+  const selectedBatchReadyIds = selectBatchReadyIds(readyItemIds, selectedReadyIds);
+  const registrationIds = resolveRegistrationIds({
+    readyItemIds,
+    selectedReadyIds,
+    batchSummary,
+  });
+  const canRegisterBatch = canRegisterReadyBatch({
+    batchSummary,
+    readyItemIds,
+    selectedBatchReadyIds,
+  });
+  const selectedCount = countSelectedReadyItems({
+    batchSummary,
+    selectedBatchReadyIds,
+    selectedReadyIds,
+  });
+  const selectedTotalAmountYen = sumSelectedReadyAmount({
+    readyItems,
+    selectedReadyIds,
+    selectedBatchReadyIds,
+    batchSummary,
+  });
+  const isRegisterDisabled = isReadyRegisterDisabled({
+    canRegisterBatch,
+    batchSummary,
+    selectedReadyIds,
+    registeringIds,
+  });
+  const disabledReason = resolveReadyRegisterDisabledReason({
+    isRegisterDisabled,
+    batchSummary,
+    readyItemIds,
+    selectedBatchReadyIds,
+    selectedReadyIds,
+  });
   const disabledReasonId = `queue-register-disabled-reason-${batchSummary?.batchId ?? "default"}`;
 
   const handleConfirmRegister = async () => {
