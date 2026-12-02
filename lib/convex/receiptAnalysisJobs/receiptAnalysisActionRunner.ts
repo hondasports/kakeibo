@@ -18,7 +18,39 @@ import type { ReceiptAnalysisActionRunner } from "../../domain/receiptAnalysisJo
 import { toJobRecord } from "./convexReceiptAnalysisStore";
 import type { DraftResultImageJobStatus } from "../../domain/receiptAnalysisJobs/status";
 
-export function createReceiptAnalysisActionRunner(ctx: ActionCtx): ReceiptAnalysisActionRunner {
+type ReanalysisBundle = NonNullable<Awaited<ReturnType<typeof loadDraftForReanalysis>>>;
+type PreservedOverrideDraft = ReanalysisBundle["draft"];
+
+/** reanalysis用のdraftと明細bundleを読む。 */
+async function loadDraftForReanalysis(ctx: ActionCtx, draftId: string, groupId: string) {
+  return ctx.runQuery(internal.aiExpenseDrafts.internal.getForReanalysis, {
+    draftId: draftId as Id<"aiExpenseDrafts">,
+    groupId: groupId as Id<"groups">,
+  });
+}
+
+/** 明示保存済みまたは金額確定済みのユーザー上書きsnapshotを復元する。 */
+function resolvePreservedUserOverride(
+  draft: PreservedOverrideDraft,
+  items: Parameters<typeof snapshotReceiptDraftValues>[1],
+) {
+  const value: ReceiptUserOverrideSnapshot<Id<"categories">> | undefined =
+    draft.receiptUserOverride ??
+    (draft.receiptTotalResolution?.candidates.some(
+      (candidate) => candidate.source === "user_confirmed",
+    )
+      ? {
+          source: "user",
+          updatedAt: draft.updatedAt,
+          fields: ["amountYen", "receiptTotalResolution"],
+          values: snapshotReceiptDraftValues(draft, items),
+        }
+      : undefined);
+  return { draftUpdatedAt: draft.updatedAt, value };
+}
+
+/** 解析jobの権限・状態・attempt操作をConvex adapterへ写す。 */
+function createReceiptAnalysisJobAccess(ctx: ActionCtx) {
   return {
     async assertConsent() {
       assertReceiptImageConsent(await readReceiptImageConsent(ctx));
@@ -30,13 +62,13 @@ export function createReceiptAnalysisActionRunner(ctx: ActionCtx): ReceiptAnalys
       );
       return group === null ? null : { id: group._id };
     },
-    async getJob(jobId) {
+    async getJob(jobId: string) {
       const job = await ctx.runQuery(internal.receiptAnalysisJobs.internal.getJobById, {
         jobId: jobId as Id<"receiptAnalysisImageJobs">,
       });
       return toJobRecord(job);
     },
-    startAttempt: (jobId, expectedDraftId) =>
+    startAttempt: (jobId: string, expectedDraftId: string | null) =>
       ctx.runMutation(internal.receiptAnalysisJobs.internal.updateJobStatus, {
         jobId: jobId as Id<"receiptAnalysisImageJobs">,
         status: "running",
@@ -47,31 +79,22 @@ export function createReceiptAnalysisActionRunner(ctx: ActionCtx): ReceiptAnalys
         await new Promise((resolve) => setTimeout(resolve, 500));
       }
     },
-    async loadPreservedUserOverride(draftId, groupId) {
-      const bundle = await ctx.runQuery(internal.aiExpenseDrafts.internal.getForReanalysis, {
-        draftId: draftId as Id<"aiExpenseDrafts">,
-        groupId: groupId as Id<"groups">,
-      });
+  };
+}
+
+/** 画像解析と失敗draft作成をConvex adapterへ写す。 */
+function createReceiptAnalysisDraftOperations(ctx: ActionCtx) {
+  return {
+    async loadPreservedUserOverride(draftId: string, groupId: string) {
+      const bundle = await loadDraftForReanalysis(ctx, draftId, groupId);
       if ((bundle?.items.length ?? 0) > DRAFT_JUDGMENT_ITEM_LIMIT) {
         throw new ConvexError(getReviewItemReplaceErrorMessage("existing_items_exceed_window"));
       }
       const draft = bundle?.draft ?? null;
       if (!draft) return null;
-      const value: ReceiptUserOverrideSnapshot<Id<"categories">> | undefined =
-        draft.receiptUserOverride ??
-        (draft.receiptTotalResolution?.candidates.some(
-          (candidate) => candidate.source === "user_confirmed",
-        )
-          ? {
-              source: "user",
-              updatedAt: draft.updatedAt,
-              fields: ["amountYen", "receiptTotalResolution"],
-              values: snapshotReceiptDraftValues(draft, bundle?.items ?? []),
-            }
-          : undefined);
-      return { draftUpdatedAt: draft.updatedAt, value };
+      return resolvePreservedUserOverride(draft, bundle?.items ?? []);
     },
-    async analyzeImage(args) {
+    async analyzeImage(args: Parameters<ReceiptAnalysisActionRunner["analyzeImage"]>[0]) {
       const draft = await analyzeReceiptImageToDraftCore(ctx, {
         groupId: args.groupId as Id<"groups">,
         imageDataUrl: args.imageDataUrl,
@@ -88,7 +111,12 @@ export function createReceiptAnalysisActionRunner(ctx: ActionCtx): ReceiptAnalys
         ...(draft.warnings === undefined ? {} : { warnings: draft.warnings }),
       };
     },
-    async createFailureDraft(telemetryId, imageFileName, error, groupId) {
+    async createFailureDraft(
+      telemetryId: string,
+      imageFileName: string,
+      error: unknown,
+      groupId: string,
+    ) {
       const draft = await measureReceiptExtractionSave(telemetryId, "failure_draft", () =>
         ctx.runMutation(internal.aiExpenseDrafts.internal.createFailedDraftFromImageAnalysis, {
           groupId: groupId as Id<"groups">,
@@ -103,7 +131,7 @@ export function createReceiptAnalysisActionRunner(ctx: ActionCtx): ReceiptAnalys
         ...(draft.warnings === undefined ? {} : { warnings: draft.warnings }),
       };
     },
-    finalizeAttempt: (args) =>
+    finalizeAttempt: (args: Parameters<ReceiptAnalysisActionRunner["finalizeAttempt"]>[0]) =>
       ctx.runMutation(internal.receiptAnalysisJobs.internal.finalizeAnalysisAttempt, {
         jobId: args.jobId as Id<"receiptAnalysisImageJobs">,
         groupId: args.groupId as Id<"groups">,
@@ -115,12 +143,18 @@ export function createReceiptAnalysisActionRunner(ctx: ActionCtx): ReceiptAnalys
         status: args.status,
         ...(args.error === undefined ? {} : { error: args.error }),
       }),
-    async recomputeBatchProgress(batchId) {
+  };
+}
+
+/** batch進捗とレビュー通知をConvex adapterへ写す。 */
+function createReceiptAnalysisBatchOperations(ctx: ActionCtx) {
+  return {
+    async recomputeBatchProgress(batchId: string) {
       await ctx.runMutation(internal.receiptAnalysisJobs.internal.recomputeBatchProgress, {
         batchId: batchId as Id<"receiptAnalysisBatches">,
       });
     },
-    async getBatch(batchId) {
+    async getBatch(batchId: string) {
       const batch = await ctx.runQuery(internal.receiptAnalysisJobs.internal.getBatchById, {
         batchId: batchId as Id<"receiptAnalysisBatches">,
       });
@@ -130,11 +164,19 @@ export function createReceiptAnalysisActionRunner(ctx: ActionCtx): ReceiptAnalys
           ? {}
           : { createdByUserId: batch.createdByUserId };
     },
-    async enqueueAiReviewRequiredNotifications(args) {
+    async enqueueAiReviewRequiredNotifications(args: { batchId: string; userId: string }) {
       await ctx.runMutation(internal.notifications.internal.enqueueAiReviewNotifications, {
         batchId: args.batchId as Id<"receiptAnalysisBatches">,
         userId: args.userId,
       });
     },
+  };
+}
+
+export function createReceiptAnalysisActionRunner(ctx: ActionCtx): ReceiptAnalysisActionRunner {
+  return {
+    ...createReceiptAnalysisJobAccess(ctx),
+    ...createReceiptAnalysisDraftOperations(ctx),
+    ...createReceiptAnalysisBatchOperations(ctx),
   };
 }
