@@ -1,10 +1,10 @@
-import { useState } from "react";
 import { Button, Stack, Typography } from "@mui/material";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import type { AiExpenseQueueItem } from "../../../../types/aiExpenseQueue";
 import type { AiExpenseQueueBatchSummary } from "../../types/types";
 import { formatYen } from "../../../../../lib/domain/common/currency";
 import { BulkRegisterConfirmDialog } from "../BulkRegisterConfirmDialog";
+import { useQueueReadyRegisterConfirmation } from "./useQueueReadyRegisterConfirmation";
 import {
   canRegisterReadyBatch,
   countSelectedReadyItems,
@@ -23,16 +23,29 @@ type QueueReadyRegisterPanelProps = {
   batchSummary?: AiExpenseQueueBatchSummary;
 };
 
-export function QueueReadyRegisterPanel({
-  readyItems,
-  selectedReadyIds,
-  registeringIds,
-  onRegisterReady,
-  batchSummary,
-}: QueueReadyRegisterPanelProps) {
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [confirmInFlight, setConfirmInFlight] = useState(false);
+type ReadyRegisterState = {
+  canRegisterBatch: boolean;
+  disabledReason: string | null;
+  disabledReasonId: string;
+  isRegisterDisabled: boolean;
+  registrationIds: string[] | undefined;
+  selectedBatchReadyIds: string[];
+  selectedCount: number;
+  selectedTotalAmountYen: number;
+};
 
+/** 一括登録ボタンの対象件数・合計・不可理由を導出する。 */
+function deriveReadyRegisterState({
+  batchSummary,
+  readyItems,
+  registeringIds,
+  selectedReadyIds,
+}: {
+  batchSummary?: AiExpenseQueueBatchSummary;
+  readyItems: AiExpenseQueueItem[];
+  registeringIds: string[];
+  selectedReadyIds: string[];
+}): ReadyRegisterState {
   const readyItemIds = readyItems.map((item) => item.id);
   const selectedBatchReadyIds = selectBatchReadyIds(readyItemIds, selectedReadyIds);
   const registrationIds = resolveRegistrationIds({
@@ -69,20 +82,86 @@ export function QueueReadyRegisterPanel({
     selectedBatchReadyIds,
     selectedReadyIds,
   });
-  const disabledReasonId = `queue-register-disabled-reason-${batchSummary?.batchId ?? "default"}`;
-
-  const handleConfirmRegister = async () => {
-    if (confirmInFlight) {
-      return;
-    }
-    setConfirmInFlight(true);
-    try {
-      await onRegisterReady(registrationIds);
-      setConfirmOpen(false);
-    } finally {
-      setConfirmInFlight(false);
-    }
+  return {
+    canRegisterBatch,
+    disabledReason,
+    disabledReasonId: `queue-register-disabled-reason-${batchSummary?.batchId ?? "default"}`,
+    isRegisterDisabled,
+    registrationIds,
+    selectedBatchReadyIds,
+    selectedCount,
+    selectedTotalAmountYen,
   };
+}
+
+/** batch内の解析状況サマリ文言を表示する。 */
+function QueueReadyBatchStatusText({ batchSummary }: { batchSummary: AiExpenseQueueBatchSummary }) {
+  return (
+    <>
+      <Typography variant="body2">
+        今回の追加 {batchSummary.readyCount}/{batchSummary.totalCount}件が登録できます
+      </Typography>
+      <Typography color="text.secondary" variant="body2">
+        {[
+          batchSummary.queuedCount > 0 && `解析待ち ${batchSummary.queuedCount}件`,
+          batchSummary.analyzingCount > 0 && `解析中 ${batchSummary.analyzingCount}件`,
+          batchSummary.needsReviewCount > 0 && `確認待ち ${batchSummary.needsReviewCount}件`,
+          batchSummary.failedCount > 0 && `読み取り失敗 ${batchSummary.failedCount}件`,
+          batchSummary.missingCount > 0 && `読み取り結果待ち ${batchSummary.missingCount}件`,
+        ]
+          .filter(Boolean)
+          .join(" ・ ") || "すべて確認できます"}
+      </Typography>
+    </>
+  );
+}
+
+/** 登録対象件数の説明を表示する。 */
+function QueueReadyRegisterDescription({
+  batchSummary,
+  readyItems,
+  selectedReadyIds,
+  selectedTotalAmountYen,
+}: {
+  batchSummary?: AiExpenseQueueBatchSummary;
+  readyItems: AiExpenseQueueItem[];
+  selectedReadyIds: string[];
+  selectedTotalAmountYen: number;
+}) {
+  if (batchSummary) {
+    return <QueueReadyBatchStatusText batchSummary={batchSummary} />;
+  }
+  return (
+    <Typography variant="body2">
+      登録できる下書きが{readyItems.length}件あります
+      {selectedReadyIds.length > 0 &&
+        `（選択中 ${selectedReadyIds.length}件 / 合計 ${formatYen(selectedTotalAmountYen)}）`}
+    </Typography>
+  );
+}
+
+export function QueueReadyRegisterPanel({
+  readyItems,
+  selectedReadyIds,
+  registeringIds,
+  onRegisterReady,
+  batchSummary,
+}: QueueReadyRegisterPanelProps) {
+  const {
+    disabledReason,
+    disabledReasonId,
+    isRegisterDisabled,
+    registrationIds,
+    selectedCount,
+    selectedTotalAmountYen,
+  } = deriveReadyRegisterState({
+    batchSummary,
+    readyItems,
+    registeringIds,
+    selectedReadyIds,
+  });
+  const { confirmInFlight, confirmOpen, handleConfirmRegister, setConfirmOpen } =
+    useQueueReadyRegisterConfirmation({ onRegisterReady, registrationIds });
 
   if (readyItems.length === 0 && !batchSummary) {
     return null;
@@ -90,30 +169,12 @@ export function QueueReadyRegisterPanel({
 
   return (
     <Stack spacing={1}>
-      {batchSummary ? (
-        <>
-          <Typography variant="body2">
-            今回の追加 {batchSummary.readyCount}/{batchSummary.totalCount}件が登録できます
-          </Typography>
-          <Typography color="text.secondary" variant="body2">
-            {[
-              batchSummary.queuedCount > 0 && `解析待ち ${batchSummary.queuedCount}件`,
-              batchSummary.analyzingCount > 0 && `解析中 ${batchSummary.analyzingCount}件`,
-              batchSummary.needsReviewCount > 0 && `確認待ち ${batchSummary.needsReviewCount}件`,
-              batchSummary.failedCount > 0 && `読み取り失敗 ${batchSummary.failedCount}件`,
-              batchSummary.missingCount > 0 && `読み取り結果待ち ${batchSummary.missingCount}件`,
-            ]
-              .filter(Boolean)
-              .join(" ・ ") || "すべて確認できます"}
-          </Typography>
-        </>
-      ) : (
-        <Typography variant="body2">
-          登録できる下書きが{readyItems.length}件あります
-          {selectedReadyIds.length > 0 &&
-            `（選択中 ${selectedReadyIds.length}件 / 合計 ${formatYen(selectedTotalAmountYen)}）`}
-        </Typography>
-      )}
+      <QueueReadyRegisterDescription
+        batchSummary={batchSummary}
+        readyItems={readyItems}
+        selectedReadyIds={selectedReadyIds}
+        selectedTotalAmountYen={selectedTotalAmountYen}
+      />
       <Button
         aria-describedby={disabledReason ? disabledReasonId : undefined}
         color="primary"
