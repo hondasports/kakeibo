@@ -2,12 +2,10 @@ import CloseIcon from "@mui/icons-material/Close";
 import {
   Alert,
   Box,
-  Button,
   Dialog,
   DialogContent,
   DialogTitle,
   IconButton,
-  Skeleton,
   Stack,
   Typography,
   useMediaQuery,
@@ -29,6 +27,13 @@ import { ReviewCheckCards } from "./ReviewCheckCards";
 import { ReviewStatusBanner } from "./ReviewStatusBanner";
 import { useReviewDialogController } from "../hooks/useReviewDialogController";
 import { useReviewDialogDerivedState } from "../hooks/useReviewDialogDerivedState";
+import {
+  ReviewDialogLoadingState,
+  ReviewDialogNotFound,
+  ReviewDialogSaveStateText,
+  ReviewReceiptImageAside,
+  ReviewReceiptImageCollapsible,
+} from "./ReviewDialogStateSections";
 
 type ReviewDialogProps = {
   open: boolean;
@@ -66,19 +71,27 @@ type ReviewDialogProps = {
   onAmountBasisChange?: (itemId: string, amountBasis: AmountBasis) => void;
 };
 
-export function ReviewDialog(props: ReviewDialogProps) {
+type DerivedState = ReturnType<typeof useReviewDialogDerivedState>;
+type Controller = ReturnType<typeof useReviewDialogController>;
+
+/** 下書き確認の画像・入力・判定セクションを組み立てる。 */
+function ReviewDialogWorkspace({
+  dialogProps,
+  derived,
+  controller,
+}: {
+  dialogProps: ReviewDialogProps;
+  derived: DerivedState;
+  controller: Controller;
+}) {
   const {
-    open,
     categories,
-    selectedReviewDraft: sourceDraft,
     reviewForm: form,
-    reviewItems: sourceItems,
-    onFieldChange,
-    onSubmit,
     reviewError,
-    isReviewDraftLoading,
-    isReviewDraftNotFound,
-  } = props;
+    imageDataUrl,
+    onFieldChange,
+    selectedReviewDraft: sourceDraft,
+  } = dialogProps;
   const {
     amountConfirmed,
     bannerGuidance,
@@ -86,7 +99,6 @@ export function ReviewDialog(props: ReviewDialogProps) {
     busy,
     categoryNames,
     checks,
-    checkMismatchCount,
     draft,
     fixCount,
     guidance,
@@ -99,9 +111,138 @@ export function ReviewDialog(props: ReviewDialogProps) {
     submitLabel,
     taxModelActive,
     totalOnly,
-    unavailable,
     unresolvedTaxItemCount,
-  } = useReviewDialogDerivedState({
+  } = derived;
+  const {
+    expanded,
+    goTo,
+    openExpanded,
+    register,
+    taxDetails,
+    toggleDocument,
+    toggleExpanded,
+    toggleTaxDetail,
+  } = controller;
+  return (
+    <>
+      {!categories.length && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          カテゴリを読み込めていません。カテゴリ設定と接続状態を確認してください。
+        </Alert>
+      )}
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: imageDataUrl
+            ? { xs: "minmax(0,1fr)", md: "minmax(220px,0.7fr) minmax(0,1.3fr)" }
+            : "minmax(0,1fr)",
+          gap: 3,
+          alignItems: "start",
+        }}
+      >
+        {imageDataUrl && <ReviewReceiptImageAside imageDataUrl={imageDataUrl} />}
+        <Stack spacing={2.5} sx={{ minWidth: 0 }}>
+          {imageDataUrl && <ReviewReceiptImageCollapsible imageDataUrl={imageDataUrl} />}
+          <ReviewDialogSaveStateText
+            busy={busy}
+            reviewError={reviewError}
+            requiredCount={required.length}
+            submitLabel={submitLabel}
+          />
+          <Typography variant="caption" color="text.secondary">
+            閉じると未保存の入力は失われます。
+          </Typography>
+          <ReviewDialogBasicsSection
+            form={form}
+            categories={categories}
+            documentOpen={expanded.document ?? form.documentType === "unknown"}
+            busy={busy}
+            register={register}
+            onToggleDocument={() => toggleDocument(form.documentType === "unknown")}
+            onFieldChange={onFieldChange}
+          />
+          {!amountConfirmed && (
+            <ReviewCheckChips
+              fixCount={fixCount}
+              recommendationCount={recommendationCount}
+              basisConflictItemCount={basisConflictItemCount}
+              unresolvedTaxItemCount={unresolvedTaxItemCount}
+            />
+          )}
+          <ReviewStatusBanner
+            checks={checks}
+            amountTaxResolved={judgment.status !== "unresolved"}
+            amountConfirmed={amountConfirmed}
+            itemCount={items.length}
+            issues={amountConfirmed ? [] : bannerGuidance}
+            unresolvedTaxItemCount={unresolvedTaxItemCount}
+            taxModelActive={taxModelActive}
+            receiptIssues={amountConfirmed ? [] : receiptGuidance}
+            busy={busy}
+            onJump={goTo}
+          />
+          {!amountConfirmed && (
+            <ReviewCheckCards
+              amount={checks.amount}
+              taxRate={checks.taxRate}
+              evidence={sourceDraft?.receiptTaxDecision?.evidence}
+            />
+          )}
+          <ReviewDialogItemsSection
+            items={items}
+            products={products}
+            guidance={amountConfirmed ? [] : guidance}
+            expanded={expanded}
+            taxDetails={taxDetails}
+            busy={busy}
+            categories={categories}
+            categoryNames={categoryNames}
+            isCategorySplit={dialogProps.isCategorySplit}
+            draft={draft}
+            totalOnly={totalOnly}
+            taxModelActive={taxModelActive}
+            taxUpdatingItemId={dialogProps.taxUpdatingItemId}
+            register={register}
+            onToggleItem={toggleExpanded}
+            onOpenItem={openExpanded}
+            onToggleTaxDetail={toggleTaxDetail}
+            onCategorySplitChange={dialogProps.onCategorySplitChange}
+            onAddItem={dialogProps.onAddItem}
+            onRemoveItem={dialogProps.onRemoveItem}
+            onItemChange={dialogProps.onItemChange}
+            onAssignCategoryToItems={dialogProps.onAssignCategoryToItems}
+            onDiscountTargetChange={dialogProps.onDiscountTargetChange}
+            onTaxRateChange={dialogProps.onTaxRateChange}
+            onConfirmItemTax={dialogProps.onConfirmItemTax}
+            onAmountBasisChange={dialogProps.onAmountBasisChange}
+          />
+          <ReviewDialogReferenceSection
+            draft={draft}
+            open={expanded.reference ?? false}
+            busy={busy}
+            register={register}
+            onToggle={() => toggleExpanded("reference")}
+            onResetToAiInterpretation={dialogProps.onResetToAiInterpretation}
+          />
+        </Stack>
+      </Box>
+    </>
+  );
+}
+
+export function ReviewDialog(props: ReviewDialogProps) {
+  const {
+    open,
+    categories,
+    selectedReviewDraft: sourceDraft,
+    reviewForm: form,
+    reviewItems: sourceItems,
+    onSubmit,
+    reviewError,
+    isReviewDraftLoading,
+    isReviewDraftNotFound,
+  } = props;
+  const derived = useReviewDialogDerivedState({
     selectedReviewDraft: sourceDraft,
     reviewForm: form,
     reviewItems: sourceItems,
@@ -112,27 +253,29 @@ export function ReviewDialog(props: ReviewDialogProps) {
     isReviewDraftLoading,
     isReviewDraftNotFound,
   });
+  const {
+    amountConfirmed,
+    basisConflictItemCount,
+    busy,
+    checkMismatchCount,
+    draft,
+    recommendationCount,
+    required,
+    totalOnly,
+    unavailable,
+    unresolvedTaxItemCount,
+  } = derived;
 
   const small = useMediaQuery(useTheme().breakpoints.down("sm"));
   const dialogKey = `${draft?._id ?? ""}:${open}`;
-  const {
-    expanded,
-    goTo,
-    localError,
-    openExpanded,
-    register,
-    save,
-    taxDetails,
-    toggleDocument,
-    toggleExpanded,
-    toggleTaxDetail,
-  } = useReviewDialogController({
+  const controller = useReviewDialogController({
     dialogKey,
     form,
-    items,
+    items: derived.items,
     required,
     onSubmit,
   });
+  const { goTo, localError, save } = controller;
   return (
     <Dialog
       open={open}
@@ -160,196 +303,11 @@ export function ReviewDialog(props: ReviewDialogProps) {
       </DialogTitle>
       <DialogContent dividers sx={{ p: { xs: 2, sm: 3 } }}>
         {isReviewDraftLoading ? (
-          <Stack aria-label="下書きを読み込んでいます" role="status" spacing={2}>
-            <Skeleton height={20} width="70%" />
-            <Skeleton height={44} variant="rounded" />
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-              <Skeleton height={44} variant="rounded" />
-              <Skeleton height={44} variant="rounded" />
-              <Skeleton height={44} variant="rounded" />
-            </Stack>
-            <Skeleton height={44} variant="rounded" />
-            <Stack spacing={1}>
-              <Skeleton height={64} variant="rounded" />
-              <Skeleton height={64} variant="rounded" />
-              <Skeleton height={64} variant="rounded" />
-            </Stack>
-          </Stack>
+          <ReviewDialogLoadingState />
         ) : isReviewDraftNotFound ? (
-          <Alert
-            severity="error"
-            action={
-              <Button color="inherit" onClick={props.onClose} size="small" type="button">
-                閉じる
-              </Button>
-            }
-          >
-            下書きが見つかりません。閉じて一覧を更新し、もう一度確認してください。
-          </Alert>
+          <ReviewDialogNotFound onClose={props.onClose} />
         ) : (
-          <>
-            {!categories.length && (
-              <Alert severity="warning" sx={{ mb: 2 }}>
-                カテゴリを読み込めていません。カテゴリ設定と接続状態を確認してください。
-              </Alert>
-            )}
-            <Box
-              sx={{
-                display: "grid",
-                gridTemplateColumns: props.imageDataUrl
-                  ? { xs: "minmax(0,1fr)", md: "minmax(220px,0.7fr) minmax(0,1.3fr)" }
-                  : "minmax(0,1fr)",
-                gap: 3,
-                alignItems: "start",
-              }}
-            >
-              {props.imageDataUrl && (
-                <Box
-                  component="aside"
-                  aria-label="レシート画像"
-                  sx={{
-                    display: { xs: "none", md: "block" },
-                    position: { md: "sticky" },
-                    top: 0,
-                    minWidth: 0,
-                  }}
-                >
-                  <Typography variant="subtitle2" sx={{ mb: 1 }}>
-                    読み取り元のレシート
-                  </Typography>
-                  <Box
-                    component="img"
-                    src={props.imageDataUrl}
-                    alt="読み取り元のレシート"
-                    sx={{
-                      width: "100%",
-                      maxHeight: "70dvh",
-                      objectFit: "contain",
-                      objectPosition: "top",
-                    }}
-                  />
-                </Box>
-              )}
-              <Stack spacing={2.5} sx={{ minWidth: 0 }}>
-                {props.imageDataUrl && (
-                  <Box
-                    component="details"
-                    sx={{ display: { xs: "block", md: "none" }, minWidth: 0 }}
-                  >
-                    <Typography
-                      component="summary"
-                      variant="body2"
-                      color="text.secondary"
-                      sx={{ cursor: "pointer" }}
-                    >
-                      レシート画像を表示
-                    </Typography>
-                    <Box
-                      component="img"
-                      src={props.imageDataUrl}
-                      alt="読み取り元のレシート"
-                      sx={{
-                        width: "100%",
-                        maxHeight: "50dvh",
-                        objectFit: "contain",
-                        objectPosition: "top",
-                        mt: 1,
-                      }}
-                    />
-                  </Box>
-                )}
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  aria-label="保存状態"
-                  aria-live="polite"
-                >
-                  {busy
-                    ? "変更を保存しています…"
-                    : reviewError
-                      ? "変更を保存できませんでした。内容を確認して再試行してください。"
-                      : required.length > 0
-                        ? "修正が必要な項目を直すと下書きに保存できます。登録は一覧の「登録する」から行います。"
-                        : `入力した内容は「${submitLabel}」で下書きに保存されます。登録は一覧の「登録する」から行います。`}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  閉じると未保存の入力は失われます。
-                </Typography>
-                <ReviewDialogBasicsSection
-                  form={form}
-                  categories={categories}
-                  documentOpen={expanded.document ?? form.documentType === "unknown"}
-                  busy={busy}
-                  register={register}
-                  onToggleDocument={() => toggleDocument(form.documentType === "unknown")}
-                  onFieldChange={onFieldChange}
-                />
-                {!amountConfirmed && (
-                  <ReviewCheckChips
-                    fixCount={fixCount}
-                    recommendationCount={recommendationCount}
-                    basisConflictItemCount={basisConflictItemCount}
-                    unresolvedTaxItemCount={unresolvedTaxItemCount}
-                  />
-                )}
-                <ReviewStatusBanner
-                  checks={checks}
-                  amountTaxResolved={judgment.status !== "unresolved"}
-                  amountConfirmed={amountConfirmed}
-                  itemCount={items.length}
-                  issues={amountConfirmed ? [] : bannerGuidance}
-                  unresolvedTaxItemCount={unresolvedTaxItemCount}
-                  taxModelActive={taxModelActive}
-                  receiptIssues={amountConfirmed ? [] : receiptGuidance}
-                  busy={busy}
-                  onJump={goTo}
-                />
-                {!amountConfirmed && (
-                  <ReviewCheckCards
-                    amount={checks.amount}
-                    taxRate={checks.taxRate}
-                    evidence={sourceDraft?.receiptTaxDecision?.evidence}
-                  />
-                )}
-                <ReviewDialogItemsSection
-                  items={items}
-                  products={products}
-                  guidance={amountConfirmed ? [] : guidance}
-                  expanded={expanded}
-                  taxDetails={taxDetails}
-                  busy={busy}
-                  categories={categories}
-                  categoryNames={categoryNames}
-                  isCategorySplit={props.isCategorySplit}
-                  draft={draft}
-                  totalOnly={totalOnly}
-                  taxModelActive={taxModelActive}
-                  taxUpdatingItemId={props.taxUpdatingItemId}
-                  register={register}
-                  onToggleItem={toggleExpanded}
-                  onOpenItem={openExpanded}
-                  onToggleTaxDetail={toggleTaxDetail}
-                  onCategorySplitChange={props.onCategorySplitChange}
-                  onAddItem={props.onAddItem}
-                  onRemoveItem={props.onRemoveItem}
-                  onItemChange={props.onItemChange}
-                  onAssignCategoryToItems={props.onAssignCategoryToItems}
-                  onDiscountTargetChange={props.onDiscountTargetChange}
-                  onTaxRateChange={props.onTaxRateChange}
-                  onConfirmItemTax={props.onConfirmItemTax}
-                  onAmountBasisChange={props.onAmountBasisChange}
-                />
-                <ReviewDialogReferenceSection
-                  draft={draft}
-                  open={expanded.reference ?? false}
-                  busy={busy}
-                  register={register}
-                  onToggle={() => toggleExpanded("reference")}
-                  onResetToAiInterpretation={props.onResetToAiInterpretation}
-                />
-              </Stack>
-            </Box>
-          </>
+          <ReviewDialogWorkspace dialogProps={props} derived={derived} controller={controller} />
         )}
       </DialogContent>
       <ReviewDialogActions
