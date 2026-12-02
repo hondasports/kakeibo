@@ -110,10 +110,8 @@ export function sortProductUpdates<T extends { version: string }>(updates: T[]):
   return [...updates].sort((a, b) => compareVersionStrings(a.version, b.version));
 }
 
-export function validateProductUpdateDraft(
-  draft: ProductUpdateDraft,
-  existingIds?: Set<string>,
-): void {
+/** 更新draftの必須項目とID重複を検証する。 */
+function validateProductUpdateDraftIdentity(draft: ProductUpdateDraft, existingIds?: Set<string>) {
   if (!draft.id || draft.id.trim() === "") {
     throw new ProductUpdateValidationError("ProductUpdate id is required");
   }
@@ -129,19 +127,29 @@ export function validateProductUpdateDraft(
   if (!draft.summary || draft.summary.trim() === "") {
     throw new ProductUpdateValidationError("ProductUpdate summary is required");
   }
+}
 
-  if (draft.items) {
-    if (draft.items.length === 0) {
-      throw new ProductUpdateValidationError("ProductUpdate items must not be empty when provided");
-    }
-
-    for (const item of draft.items) {
-      if (!item || item.trim() === "") {
-        throw new ProductUpdateValidationError("ProductUpdate item must not be empty");
-      }
-    }
+/** 更新draftの箇条書き項目を検証する。 */
+function validateProductUpdateDraftItems(draft: ProductUpdateDraft) {
+  if (!draft.items) return;
+  if (draft.items.length === 0) {
+    throw new ProductUpdateValidationError("ProductUpdate items must not be empty when provided");
   }
 
+  for (const item of draft.items) {
+    if (!item || item.trim() === "") {
+      throw new ProductUpdateValidationError("ProductUpdate item must not be empty");
+    }
+  }
+}
+
+/** 更新draftの内容と分類を検証する。 */
+export function validateProductUpdateDraft(
+  draft: ProductUpdateDraft,
+  existingIds?: Set<string>,
+): void {
+  validateProductUpdateDraftIdentity(draft, existingIds);
+  validateProductUpdateDraftItems(draft);
   if (draft.category !== undefined && !PRODUCT_UPDATE_CATEGORIES.includes(draft.category)) {
     throw new ProductUpdateValidationError(`Invalid ProductUpdate category: ${draft.category}`);
   }
