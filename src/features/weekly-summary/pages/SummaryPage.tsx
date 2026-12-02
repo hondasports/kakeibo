@@ -3,21 +3,24 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery_experimental } from "convex/react";
-import { Alert, Box, Button, Snackbar, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Stack, Typography } from "@mui/material";
 import { formatYearLabel } from "../../../../lib/domain/common/year";
 import { WeekNavigator } from "../../week";
 import { HistoryNavigation } from "../../app-shell";
 import { SummarySectionErrorBoundary } from "../../summary-shared/components/SummarySectionErrorBoundary";
 import { WeeklySummaryPanel } from "../components/WeeklySummaryPanel";
 import { receiptItemToEntryPrefill } from "../../summary-shared/lib/receiptToEntryPrefill";
-import { ExpenseBulkCategoryDialog } from "../../summary-shared/components/ExpenseBulkCategoryDialog";
-import { ExpenseBulkDeleteDialog } from "../../summary-shared/components/ExpenseBulkDeleteDialog";
-import { ExpenseEntryDeleteDialog } from "../../summary-shared/components/ExpenseEntryDeleteDialog";
-import { ExpenseEntryEditDialog } from "../../summary-shared/components/ExpenseEntryEditDialog";
 import { useWeeklyBulkSelection } from "../hooks/useWeeklyBulkSelection";
 import { SuzumemoLoadingState } from "../../ui";
 import { useWeeklyRecordActions } from "../hooks/useWeeklyRecordActions";
 import { useWeeklySummaryData } from "../hooks/useWeeklySummaryData";
+import {
+  WeeklyBulkRecordDialogs,
+  WeeklyCategoryLoadError,
+  WeeklyDeleteErrorAlert,
+  WeeklyEntryRecordDialogs,
+  WeeklySaveMessageSnackbar,
+} from "./WeeklySummarySectionParts";
 import {
   addWeeks,
   getCurrentWeekStartDate,
@@ -38,6 +41,7 @@ function WeeklySummarySection({
   onRetry,
 }: WeeklySummarySectionProps) {
   const navigate = useNavigate();
+  const summaryData = useWeeklySummaryData({ weekStartDate, currentWeekStartDate });
   const {
     weeklySummary,
     categoriesResult,
@@ -45,29 +49,9 @@ function WeeklySummarySection({
     fourWeeksResult,
     weeklyExpenseTrend,
     receipts,
-  } = useWeeklySummaryData({ weekStartDate, currentWeekStartDate });
+  } = summaryData;
   const bulkSelection = useWeeklyBulkSelection(receipts, weekStartDate);
-  const {
-    editingReceipt,
-    setEditingReceipt,
-    deletingReceipt,
-    setDeletingReceipt,
-    deleteSaving,
-    deleteError,
-    setDeleteError,
-    saveMessage,
-    setSaveMessage,
-    bulkCategoryOpen,
-    setBulkCategoryOpen,
-    bulkDeleteOpen,
-    setBulkDeleteOpen,
-    bulkSaving,
-    previewCategory,
-    setPreviewCategory,
-    handleConfirmDelete,
-    handleBulkChangeCategory,
-    handleBulkDelete,
-  } = useWeeklyRecordActions({ bulkSelection });
+  const recordActions = useWeeklyRecordActions({ bulkSelection });
 
   if (weeklySummary === undefined) {
     return (
@@ -89,20 +73,12 @@ function WeeklySummarySection({
 
   return (
     <>
-      {categoriesResult.status === "error" && (
-        <Stack spacing={1.5}>
-          <Alert severity="error" variant="outlined">
-            カテゴリを読み込めませんでした。カテゴリの変更はできません。
-          </Alert>
-          <Button onClick={onRetry} sx={{ alignSelf: "flex-start" }} variant="outlined">
-            再試行
-          </Button>
-        </Stack>
-      )}
-      {deleteError && (
-        <Alert severity="error" variant="outlined" onClose={() => setDeleteError("")}>
-          {deleteError}
-        </Alert>
+      {categoriesResult.status === "error" && <WeeklyCategoryLoadError onRetry={onRetry} />}
+      {recordActions.deleteError && (
+        <WeeklyDeleteErrorAlert
+          error={recordActions.deleteError}
+          onClose={() => recordActions.setDeleteError("")}
+        />
       )}
 
       <WeeklySummaryPanel
@@ -124,65 +100,29 @@ function WeeklySummarySection({
             state: { prefill: receiptItemToEntryPrefill(receipt) },
           })
         }
-        onDeleteReceipt={setDeletingReceipt}
-        onEditReceipt={setEditingReceipt}
+        onDeleteReceipt={recordActions.setDeletingReceipt}
+        onEditReceipt={recordActions.setEditingReceipt}
         isSelected={bulkSelection.isSelected}
         limitMessage={bulkSelection.limitMessage}
-        previewCategory={previewCategory}
-        saving={bulkSaving}
+        previewCategory={recordActions.previewCategory}
+        saving={recordActions.bulkSaving}
         selectedCount={bulkSelection.selectedCount}
         selectionEnabled
-        onBulkChangeCategory={() => setBulkCategoryOpen(true)}
-        onBulkDelete={() => setBulkDeleteOpen(true)}
+        onBulkChangeCategory={() => recordActions.setBulkCategoryOpen(true)}
+        onBulkDelete={() => recordActions.setBulkDeleteOpen(true)}
         onClearSelection={bulkSelection.clearSelection}
         onDeselectVisible={bulkSelection.deselectVisible}
         onSelectVisible={bulkSelection.selectVisible}
-        onToggleSelection={bulkSaving ? undefined : bulkSelection.toggleReceipt}
+        onToggleSelection={recordActions.bulkSaving ? undefined : bulkSelection.toggleReceipt}
       />
 
-      <ExpenseEntryEditDialog
+      <WeeklyEntryRecordDialogs categories={categories} recordActions={recordActions} />
+      <WeeklyBulkRecordDialogs
+        bulkSelection={bulkSelection}
         categories={categories}
-        open={editingReceipt !== null}
-        receipt={editingReceipt}
-        onClose={() => setEditingReceipt(null)}
-        onSaved={() => setSaveMessage("変更を保存しました。")}
+        recordActions={recordActions}
       />
-
-      <ExpenseEntryDeleteDialog
-        open={deletingReceipt !== null}
-        saving={deleteSaving}
-        onCancel={() => setDeletingReceipt(null)}
-        onConfirm={() => void handleConfirmDelete()}
-      />
-
-      <ExpenseBulkCategoryDialog
-        categories={categories}
-        open={bulkCategoryOpen}
-        saving={bulkSaving}
-        selectedReceipts={bulkSelection.selectedReceipts}
-        onCancel={() => {
-          setBulkCategoryOpen(false);
-          setPreviewCategory(null);
-        }}
-        onConfirm={(categoryId) => void handleBulkChangeCategory(categoryId)}
-        onPreviewCategory={setPreviewCategory}
-      />
-
-      <ExpenseBulkDeleteDialog
-        open={bulkDeleteOpen}
-        saving={bulkSaving}
-        selectedCount={bulkSelection.selectedCount}
-        onCancel={() => setBulkDeleteOpen(false)}
-        onConfirm={() => void handleBulkDelete()}
-      />
-
-      <Snackbar
-        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-        autoHideDuration={3000}
-        message={saveMessage}
-        onClose={() => setSaveMessage("")}
-        open={saveMessage.length > 0}
-      />
+      <WeeklySaveMessageSnackbar recordActions={recordActions} />
     </>
   );
 }
