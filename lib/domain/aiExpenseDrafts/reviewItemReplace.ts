@@ -63,6 +63,121 @@ export function validateReviewItemIds(
   return { success: true };
 }
 
+type ReplacementValidationInput = {
+  itemName: string | undefined;
+  amountYen: number;
+  lineType: DraftReviewItemInput["lineType"] | undefined;
+};
+
+/** 置換明細に必須の名前と符号条件を満たす金額があるか検証する。 */
+function validateReplacementItemBasics({
+  itemName,
+  amountYen,
+  lineType,
+}: ReplacementValidationInput): boolean {
+  return itemName !== undefined && isValidSignedLineItemAmount(itemName, amountYen, lineType);
+}
+
+/** 商品名または行種別が変わり、税率確認を無効化すべきか判定する。 */
+function replacementIdentityChanged(
+  itemName: string,
+  lineType: AiExpenseDraftItemFields["lineType"] | undefined,
+  previous: AiExpenseDraftItemFields | undefined,
+): boolean {
+  return (
+    previous !== undefined &&
+    (itemName !== previous.itemName.trim() ||
+      (lineType ?? "item") !== (previous.lineType ?? "item"))
+  );
+}
+
+/** 既存明細の税状態を引き継ぎ、identity変更とユーザー確認を反映する。 */
+function resolveReplacementTaxItem(
+  previous: AiExpenseDraftItemFields | undefined,
+  item: DraftReviewItemInput,
+  itemName: string,
+  lineType: AiExpenseDraftItemFields["lineType"] | undefined,
+): AiExpenseDraftItemFields | undefined {
+  let taxItem = previous;
+  if (
+    taxItem &&
+    replacementIdentityChanged(itemName, lineType, previous) &&
+    hasReceiptTaxMetadata({}, [taxItem])
+  ) {
+    taxItem = invalidateItemTaxRateConfirmation(taxItem);
+  }
+  if (taxItem && item.confirmedTaxRatePercent !== undefined) {
+    taxItem = confirmItemTaxRate(taxItem, item.confirmedTaxRatePercent);
+  }
+  return taxItem;
+}
+
+/** 新旧形式の税率マーカーを保存形式へ正規化する。 */
+function resolveReplacementMarkers(
+  taxItem: AiExpenseDraftItemFields | undefined,
+): AiExpenseDraftItemFields["markers"] {
+  if (taxItem?.markers?.length) return taxItem.markers;
+  if (taxItem?.taxMarker) return [taxItem.taxMarker];
+  return taxItem?.markers;
+}
+
+/** 金額解決結果に正規化額が無ければ既存値を保持する。 */
+function resolveReplacementNormalizedAmount(
+  amounts: ReturnType<typeof resolveReviewItemAmountsForReplace>,
+  previous: AiExpenseDraftItemFields | undefined,
+): number | undefined {
+  return "normalizedAmountYen" in amounts
+    ? amounts.normalizedAmountYen
+    : previous?.normalizedAmountYen;
+}
+
+/** 置換入力・既存明細・税状態から保存用フィールドを組み立てる。 */
+function assembleReplacementDraftItemFields(args: {
+  groupId: string;
+  draftId: string;
+  item: DraftReviewItemInput;
+  itemName: string;
+  lineType: AiExpenseDraftItemFields["lineType"] | undefined;
+  previous: AiExpenseDraftItemFields | undefined;
+  taxItem: AiExpenseDraftItemFields | undefined;
+  amounts: ReturnType<typeof resolveReviewItemAmountsForReplace>;
+  now: number;
+}): AiExpenseDraftItemFields {
+  const { groupId, draftId, item, itemName, lineType, previous, taxItem, amounts, now } = args;
+  return {
+    groupId,
+    draftId,
+    itemName,
+    lineType,
+    discountTargetItemId: previous?.discountTargetItemId,
+    amountYen: amounts.amountYen,
+    printedAmountYen: amounts.printedAmountYen,
+    categoryId: item.categoryId,
+    amountBasis: taxItem?.amountBasis,
+    taxRatePercent: taxItem?.taxRatePercent,
+    markers: resolveReplacementMarkers(taxItem),
+    allocatedTaxYen: taxItem?.allocatedTaxYen,
+    taxAllocationStatus:
+      previous && hasReceiptTaxMetadata({}, [previous]) ? "unallocated" : undefined,
+    normalizedAmountYen: resolveReplacementNormalizedAmount(amounts, previous),
+    taxResolutionStatus: taxItem?.taxResolutionStatus,
+    taxResolutionSource: taxItem?.taxResolutionSource,
+    taxReviewReasons: taxItem?.taxReviewReasons,
+    taxConfirmedFields: taxItem?.taxConfirmedFields,
+    quantity: previous?.quantity,
+    unitPriceYen: previous?.unitPriceYen,
+    categoryName: previous?.categoryName,
+    confidence: item.confidence ?? {
+      itemName: 1,
+      amountYen: 1,
+      categoryId: 1,
+    },
+    warnings: item.warnings ?? previous?.warnings,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
 /**
  * 置換後の明細フィールドを構築する。
  * previous があれば税関連フィールドを継承し、金額は resolveReviewItemAmountsForReplace で解決する。
@@ -79,61 +194,26 @@ export function buildReplacementDraftItemFields(args: {
   const { groupId, draftId, item, previous, now } = args;
   const itemName = trimOptional(item.itemName);
   const lineType = item.lineType ?? previous?.lineType;
-  if (!itemName || !isValidSignedLineItemAmount(itemName, item.amountYen, lineType)) {
+  if (
+    !itemName ||
+    !validateReplacementItemBasics({ itemName, amountYen: item.amountYen, lineType })
+  ) {
     return { success: false, error: "name_or_amount_required" };
   }
-  const identityChanged =
-    previous &&
-    (itemName !== previous.itemName.trim() ||
-      (lineType ?? "item") !== (previous.lineType ?? "item"));
-  let taxItem = previous;
-  if (taxItem && identityChanged && hasReceiptTaxMetadata({}, [taxItem])) {
-    taxItem = invalidateItemTaxRateConfirmation(taxItem);
-  }
-  if (taxItem && item.confirmedTaxRatePercent !== undefined) {
-    taxItem = confirmItemTaxRate(taxItem, item.confirmedTaxRatePercent);
-  }
+  const taxItem = resolveReplacementTaxItem(previous, item, itemName, lineType);
   const amounts = resolveReviewItemAmountsForReplace(item.amountYen, previous);
   return {
     success: true,
-    fields: {
+    fields: assembleReplacementDraftItemFields({
       groupId,
       draftId,
+      item,
       itemName,
       lineType,
-      discountTargetItemId: previous?.discountTargetItemId,
-      amountYen: amounts.amountYen,
-      printedAmountYen: amounts.printedAmountYen,
-      categoryId: item.categoryId,
-      amountBasis: taxItem?.amountBasis,
-      taxRatePercent: taxItem?.taxRatePercent,
-      markers: taxItem?.markers?.length
-        ? taxItem.markers
-        : taxItem?.taxMarker
-          ? [taxItem.taxMarker]
-          : taxItem?.markers,
-      allocatedTaxYen: taxItem?.allocatedTaxYen,
-      taxAllocationStatus:
-        previous && hasReceiptTaxMetadata({}, [previous]) ? "unallocated" : undefined,
-      normalizedAmountYen:
-        "normalizedAmountYen" in amounts
-          ? amounts.normalizedAmountYen
-          : previous?.normalizedAmountYen,
-      taxResolutionStatus: taxItem?.taxResolutionStatus,
-      taxResolutionSource: taxItem?.taxResolutionSource,
-      taxReviewReasons: taxItem?.taxReviewReasons,
-      taxConfirmedFields: taxItem?.taxConfirmedFields,
-      quantity: previous?.quantity,
-      unitPriceYen: previous?.unitPriceYen,
-      categoryName: previous?.categoryName,
-      confidence: item.confidence ?? {
-        itemName: 1,
-        amountYen: 1,
-        categoryId: 1,
-      },
-      warnings: item.warnings ?? previous?.warnings,
-      createdAt: now,
-      updatedAt: now,
-    },
+      previous,
+      taxItem,
+      amounts,
+      now,
+    }),
   };
 }

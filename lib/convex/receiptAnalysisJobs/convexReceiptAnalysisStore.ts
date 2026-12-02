@@ -144,27 +144,55 @@ async function listJobsByStatusUpdatedBefore(
   return docs.map(toJobRecord);
 }
 
-export function createReceiptAnalysisStore(ctx: Pick<MutationCtx, "db">): ReceiptAnalysisStore {
+/** batch documentをdomain recordへ変換して読み込む。 */
+async function readBatchRecord(ctx: Pick<QueryCtx, "db">, id: string) {
+  const doc = await ctx.db.get(id as Id<"receiptAnalysisBatches">);
+  return doc === null ? null : toBatchRecord(doc);
+}
+
+/** job documentをdomain recordへ変換して読み込む。 */
+async function readJobRecord(ctx: Pick<QueryCtx, "db">, id: string) {
+  const doc = await ctx.db.get(id as Id<"receiptAnalysisImageJobs">);
+  return doc === null ? null : toJobRecord(doc);
+}
+
+/** batchに属するjobを作成順で読み込む。 */
+async function readJobsByBatch(ctx: Pick<QueryCtx, "db">, batchId: string, limit?: number) {
+  const query = ctx.db
+    .query("receiptAnalysisImageJobs")
+    .withIndex("by_batch_id", (q) => q.eq("batchId", batchId as Id<"receiptAnalysisBatches">))
+    .order("asc");
+  const docs = limit === undefined ? await query.collect() : await query.take(limit);
+  return docs.map(toJobRecord);
+}
+
+/** draftIdを持つjobを1件読み込む。 */
+async function readJobByDraftId(ctx: Pick<QueryCtx, "db">, draftId: string) {
+  const doc = await ctx.db
+    .query("receiptAnalysisImageJobs")
+    .withIndex("by_draft_id", (q) => q.eq("draftId", draftId as Id<"aiExpenseDrafts">))
+    .unique();
+  return doc === null ? null : toJobRecord(doc);
+}
+
+/** batch集約の書き込み操作をConvex DBへ適用するstoreを作る。 */
+function createReceiptAnalysisBatchStore(ctx: Pick<MutationCtx, "db">) {
   return {
-    async getBatch(id) {
-      const doc = await ctx.db.get(id as Id<"receiptAnalysisBatches">);
-      return doc === null ? null : toBatchRecord(doc);
-    },
-    async insertBatch(fields) {
+    async insertBatch(fields: Parameters<ReceiptAnalysisStore["insertBatch"]>[0]) {
       const { groupId, ...rest } = fields;
       return await ctx.db.insert("receiptAnalysisBatches", {
         ...rest,
         groupId: groupId as Id<"groups">,
       });
     },
-    async patchBatch(id, fields) {
+    async patchBatch(id: string, fields: Parameters<ReceiptAnalysisStore["patchBatch"]>[1]) {
       const { groupId, ...rest } = fields;
       await ctx.db.patch(id as Id<"receiptAnalysisBatches">, {
         ...rest,
         ...(groupId === undefined ? {} : { groupId: groupId as Id<"groups"> }),
       });
     },
-    async takeBatchesByGroupAndUser(groupId, userId, limit) {
+    async takeBatchesByGroupAndUser(groupId: string, userId: string, limit: number) {
       const docs = await ctx.db
         .query("receiptAnalysisBatches")
         .withIndex("by_group_id_and_created_by_user_id", (q) =>
@@ -174,14 +202,16 @@ export function createReceiptAnalysisStore(ctx: Pick<MutationCtx, "db">): Receip
         .take(limit);
       return docs.map(toBatchRecord);
     },
-    async deleteBatch(id) {
+    async deleteBatch(id: string) {
       await ctx.db.delete(id as Id<"receiptAnalysisBatches">);
     },
-    async getJob(id) {
-      const doc = await ctx.db.get(id as Id<"receiptAnalysisImageJobs">);
-      return doc === null ? null : toJobRecord(doc);
-    },
-    async insertJob(fields) {
+  };
+}
+
+/** job集約の書き込み操作をConvex DBへ適用するstoreを作る。 */
+function createReceiptAnalysisJobStore(ctx: Pick<MutationCtx, "db">) {
+  return {
+    async insertJob(fields: Parameters<ReceiptAnalysisStore["insertJob"]>[0]) {
       const { batchId, groupId, draftId, ...rest } = fields;
       return await ctx.db.insert("receiptAnalysisImageJobs", {
         ...rest,
@@ -190,14 +220,17 @@ export function createReceiptAnalysisStore(ctx: Pick<MutationCtx, "db">): Receip
         ...(draftId === undefined ? {} : { draftId: draftId as Id<"aiExpenseDrafts"> }),
       });
     },
-    async patchJob(id, fields) {
+    async patchJob(id: string, fields: Parameters<ReceiptAnalysisStore["patchJob"]>[1]) {
       const { draftId, ...rest } = fields;
       await ctx.db.patch(id as Id<"receiptAnalysisImageJobs">, {
         ...rest,
         ...(draftId === undefined ? {} : { draftId: draftId as Id<"aiExpenseDrafts"> }),
       });
     },
-    async clearJobFields(id, fields) {
+    async clearJobFields(
+      id: string,
+      fields: Parameters<ReceiptAnalysisStore["clearJobFields"]>[1],
+    ) {
       const { clearDraftId, clearError, draftId, ...rest } = fields;
       await ctx.db.patch(id as Id<"receiptAnalysisImageJobs">, {
         ...rest,
@@ -209,30 +242,16 @@ export function createReceiptAnalysisStore(ctx: Pick<MutationCtx, "db">): Receip
         ...(clearError ? { error: undefined } : {}),
       });
     },
-    async listJobsByBatch(batchId, limit) {
-      const query = ctx.db
-        .query("receiptAnalysisImageJobs")
-        .withIndex("by_batch_id", (q) => q.eq("batchId", batchId as Id<"receiptAnalysisBatches">))
-        .order("asc");
-      const docs = limit === undefined ? await query.collect() : await query.take(limit);
-      return docs.map(toJobRecord);
-    },
-    listActiveJobsByGroup: (groupId, limit) => listActiveJobsByGroup(ctx, groupId, limit),
-    listJobsByStatusUpdatedBefore: (status, updatedBefore, limit) =>
-      listJobsByStatusUpdatedBefore(ctx, status, updatedBefore, limit),
-    async findJobByDraftId(draftId) {
-      const doc = await ctx.db
-        .query("receiptAnalysisImageJobs")
-        .withIndex("by_draft_id", (q) => q.eq("draftId", draftId as Id<"aiExpenseDrafts">))
-        .unique();
-      return doc === null ? null : toJobRecord(doc);
-    },
-    async deleteJob(id) {
+    async deleteJob(id: string) {
       await ctx.db.delete(id as Id<"receiptAnalysisImageJobs">);
     },
-    countNeedsReviewDraftsByBatch: (batchId, limit) =>
-      countNeedsReviewDraftsByBatch(ctx, batchId, limit),
-    async getDraft(id) {
+  };
+}
+
+/** 解析結果draftの読み書きをConvex DBへ適用するstoreを作る。 */
+function createReceiptAnalysisDraftStore(ctx: Pick<MutationCtx, "db">) {
+  return {
+    async getDraft(id: string) {
       const doc = await ctx.db.get(id as Id<"aiExpenseDrafts">);
       return doc === null
         ? null
@@ -244,10 +263,15 @@ export function createReceiptAnalysisStore(ctx: Pick<MutationCtx, "db">): Receip
             warnings: doc.warnings,
           };
     },
-    async setDraftWarnings(id, warnings) {
+    async setDraftWarnings(id: string, warnings: string[]) {
       await ctx.db.patch(id as Id<"aiExpenseDrafts">, { warnings });
     },
-    async insertFailedAnalysisDraft({ groupId, createdByUserId, imageFileName, warning }) {
+    async insertFailedAnalysisDraft({
+      groupId,
+      createdByUserId,
+      imageFileName,
+      warning,
+    }: Parameters<ReceiptAnalysisStore["insertFailedAnalysisDraft"]>[0]) {
       const draft = await persistFailedDraft(
         ctx,
         {
@@ -264,7 +288,7 @@ export function createReceiptAnalysisStore(ctx: Pick<MutationCtx, "db">): Receip
       );
       return draft._id;
     },
-    deleteDraftAndItems: (draftId, groupId) =>
+    deleteDraftAndItems: (draftId: string, groupId: string) =>
       deleteDraftAndItems(
         ctx as MutationCtx,
         draftId as Id<"aiExpenseDrafts">,
@@ -273,33 +297,36 @@ export function createReceiptAnalysisStore(ctx: Pick<MutationCtx, "db">): Receip
   };
 }
 
-export function createReceiptAnalysisReader(ctx: Pick<QueryCtx, "db">): ReceiptAnalysisReader {
+/** receipt analysis用の読み込み操作を束ねる。 */
+function createReceiptAnalysisReadStore(ctx: Pick<QueryCtx, "db">) {
   return {
-    async getBatch(id) {
-      const doc = await ctx.db.get(id as Id<"receiptAnalysisBatches">);
-      return doc === null ? null : toBatchRecord(doc);
-    },
-    async getJob(id) {
-      const doc = await ctx.db.get(id as Id<"receiptAnalysisImageJobs">);
-      return doc === null ? null : toJobRecord(doc);
-    },
-    async listJobsByBatch(batchId, limit) {
-      const query = ctx.db
-        .query("receiptAnalysisImageJobs")
-        .withIndex("by_batch_id", (q) => q.eq("batchId", batchId as Id<"receiptAnalysisBatches">))
-        .order("asc");
-      const docs = limit === undefined ? await query.collect() : await query.take(limit);
-      return docs.map(toJobRecord);
-    },
-    listActiveJobsByGroup: (groupId, limit) => listActiveJobsByGroup(ctx, groupId, limit),
-    listJobsByStatusUpdatedBefore: (status, updatedBefore, limit) =>
-      listJobsByStatusUpdatedBefore(ctx, status, updatedBefore, limit),
-    async findJobByDraftId(draftId) {
-      const doc = await ctx.db
-        .query("receiptAnalysisImageJobs")
-        .withIndex("by_draft_id", (q) => q.eq("draftId", draftId as Id<"aiExpenseDrafts">))
-        .unique();
-      return doc === null ? null : toJobRecord(doc);
-    },
+    getBatch: (id: string) => readBatchRecord(ctx, id),
+    getJob: (id: string) => readJobRecord(ctx, id),
+    listJobsByBatch: (batchId: string, limit?: number) => readJobsByBatch(ctx, batchId, limit),
+    listActiveJobsByGroup: (groupId: string, limit: number) =>
+      listActiveJobsByGroup(ctx, groupId, limit),
+    listJobsByStatusUpdatedBefore: (
+      status: ReceiptAnalysisJobStatus,
+      updatedBefore: number,
+      limit: number,
+    ) => listJobsByStatusUpdatedBefore(ctx, status, updatedBefore, limit),
+    findJobByDraftId: (draftId: string) => readJobByDraftId(ctx, draftId),
   };
+}
+
+/** Convex DBのreceipt analysis storeを組み立てる。 */
+export function createReceiptAnalysisStore(ctx: Pick<MutationCtx, "db">): ReceiptAnalysisStore {
+  return {
+    ...createReceiptAnalysisReadStore(ctx),
+    ...createReceiptAnalysisBatchStore(ctx),
+    ...createReceiptAnalysisJobStore(ctx),
+    ...createReceiptAnalysisDraftStore(ctx),
+    countNeedsReviewDraftsByBatch: (batchId, limit) =>
+      countNeedsReviewDraftsByBatch(ctx, batchId, limit),
+  };
+}
+
+/** Convex DBのreceipt analysis readerを組み立てる。 */
+export function createReceiptAnalysisReader(ctx: Pick<QueryCtx, "db">): ReceiptAnalysisReader {
+  return createReceiptAnalysisReadStore(ctx);
 }

@@ -109,16 +109,12 @@ export function validateDraftCategoryOwnership(
   return { success: true };
 }
 
-/**
- * 抽出結果を分類し、ユーザー上書きを適用した上で下書きの insert フィールドを構築する。
- * `aiValues` は receiptInterpretation として保持し、`values` を下書き本体へ反映する。
- */
-export function buildExtractedDraftFields<TCategoryId extends string, TGroupId extends string>(
-  actor: DraftActor<TGroupId>,
+/** 抽出結果の金額・税・明細から作成時のレビュー分類を計算する。 */
+function classifyExtractedDraft<TCategoryId extends string>(
   args: ExtractedDraftInput<TCategoryId>,
   now: number,
 ) {
-  const classification = classifyCreatedDraft({
+  return classifyCreatedDraft({
     ...args,
     reviewReasons: mergeReviewReasons(
       args.reviewReasons ?? [],
@@ -133,7 +129,14 @@ export function buildExtractedDraftFields<TCategoryId extends string, TGroupId e
     ),
     items: args.items?.map((item) => ({ ...item, lineType: item.lineType })),
   });
-  const aiValues: ReceiptDraftValueSnapshot<TCategoryId> = {
+}
+
+/** AIが抽出した値をreceiptInterpretationスナップショット形式へ組み立てる。 */
+function buildAiDraftValueSnapshot<TCategoryId extends string>(
+  args: ExtractedDraftInput<TCategoryId>,
+  classification: ReturnType<typeof classifyCreatedDraft>,
+): ReceiptDraftValueSnapshot<TCategoryId> {
+  return {
     status: classification.status,
     documentType: args.documentType,
     shopName: args.shopName,
@@ -153,41 +156,64 @@ export function buildExtractedDraftFields<TCategoryId extends string, TGroupId e
     reviewReasons: classification.reviewReasons,
     items: args.items ?? [],
   };
-  const values = applyReceiptUserOverride(aiValues, args.preservedUserOverride);
+}
 
+/** ユーザー上書き適用後の値から下書きのinsertフィールドを組み立てる。 */
+function buildDraftInsertFields<TCategoryId extends string, TGroupId extends string>(
+  actor: DraftActor<TGroupId>,
+  args: ExtractedDraftInput<TCategoryId>,
+  values: ReceiptDraftValueSnapshot<TCategoryId>,
+  aiValues: ReceiptDraftValueSnapshot<TCategoryId>,
+  now: number,
+) {
+  return {
+    groupId: actor.groupId,
+    createdByUserId: actor.userId,
+    sourceType: "image_upload" as const,
+    status: values.status,
+    documentType: values.documentType,
+    imageFileName: args.imageFileName,
+    shopName: values.shopName,
+    paymentPlace: values.paymentPlace,
+    payeeName: values.payeeName,
+    paymentPurpose: values.paymentPurpose,
+    date: values.date,
+    amountYen: values.amountYen,
+    taxSummaries: values.taxSummaries,
+    receiptTotalResolution: values.receiptTotalResolution,
+    receiptTaxDecision: values.receiptTaxDecision,
+    receiptDataContractVersion: RECEIPT_DATA_CONTRACT_VERSION,
+    markerDefinitions: values.markerDefinitions,
+    categoryId: values.categoryId,
+    confidence: values.confidence,
+    warnings: values.warnings,
+    reviewReasons: values.reviewReasons,
+    rawObservation:
+      args.rawObservationLines === undefined
+        ? undefined
+        : { source: "ai_ocr" as const, observedAt: now, lines: args.rawObservationLines },
+    receiptInterpretation: { source: "ai" as const, interpretedAt: now, values: aiValues },
+    receiptUserOverride: args.preservedUserOverride,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+/**
+ * 抽出結果を分類し、ユーザー上書きを適用した上で下書きの insert フィールドを構築する。
+ * `aiValues` は receiptInterpretation として保持し、`values` を下書き本体へ反映する。
+ */
+export function buildExtractedDraftFields<TCategoryId extends string, TGroupId extends string>(
+  actor: DraftActor<TGroupId>,
+  args: ExtractedDraftInput<TCategoryId>,
+  now: number,
+) {
+  const classification = classifyExtractedDraft(args, now);
+  const aiValues = buildAiDraftValueSnapshot(args, classification);
+  const values = applyReceiptUserOverride(aiValues, args.preservedUserOverride);
   return {
     values,
-    draft: {
-      groupId: actor.groupId,
-      createdByUserId: actor.userId,
-      sourceType: "image_upload" as const,
-      status: values.status,
-      documentType: values.documentType,
-      imageFileName: args.imageFileName,
-      shopName: values.shopName,
-      paymentPlace: values.paymentPlace,
-      payeeName: values.payeeName,
-      paymentPurpose: values.paymentPurpose,
-      date: values.date,
-      amountYen: values.amountYen,
-      taxSummaries: values.taxSummaries,
-      receiptTotalResolution: values.receiptTotalResolution,
-      receiptTaxDecision: values.receiptTaxDecision,
-      receiptDataContractVersion: RECEIPT_DATA_CONTRACT_VERSION,
-      markerDefinitions: values.markerDefinitions,
-      categoryId: values.categoryId,
-      confidence: values.confidence,
-      warnings: values.warnings,
-      reviewReasons: values.reviewReasons,
-      rawObservation:
-        args.rawObservationLines === undefined
-          ? undefined
-          : { source: "ai_ocr" as const, observedAt: now, lines: args.rawObservationLines },
-      receiptInterpretation: { source: "ai" as const, interpretedAt: now, values: aiValues },
-      receiptUserOverride: args.preservedUserOverride,
-      createdAt: now,
-      updatedAt: now,
-    },
+    draft: buildDraftInsertFields(actor, args, values, aiValues, now),
   };
 }
 

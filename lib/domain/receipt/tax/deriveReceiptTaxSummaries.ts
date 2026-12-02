@@ -491,30 +491,11 @@ type RateBucketSummaryInput = RateBucketSummaryContext & {
   resolvedExternal: Map<TaxRatePercent, number>;
 };
 
-/** 税率バケットを税サマリ形式へ変換し、矛盾・不足警告を付ける。 */
-function summarizeRateBucket({
-  bucket,
-  rates,
-  taxableRates,
-  lines,
-  amountYen,
-  items,
-  unidentifiedEvidence,
-  totalConflict,
-  hasPrintedSummaryEvidence,
-  allowEstimates,
-  paidTotalConfirmed,
-  resolvedExternal,
-}: RateBucketSummaryInput): { summary: ExtractedTaxSummary; usedEstimatedTax: boolean } {
-  const roundingMethod = "unknown" as const;
-  const paidTax = amountYen - items.reduce((sum, item) => sum + item.printedAmountYen, 0);
-  const reconciledExternalTax = hasReconciledExternalTax({
-    bucket,
-    taxableRates,
-    paidTax,
-    lines,
-    amountYen,
-  });
+/** 税率バケットの税額と税込・税抜金額を解決する。 */
+function resolveRateBucketAmounts(
+  bucket: RateBucket,
+  resolvedExternal: Map<TaxRatePercent, number>,
+): { tax: number; included: number; excluded: number; usedEstimatedTax: boolean } {
   const estimatedTax = resolvedExternal.get(bucket.rate) ?? Math.round(bucket.exactTax);
   const tax =
     bucket.rate === 0
@@ -523,25 +504,62 @@ function summarizeRateBucket({
   const usedEstimatedTax =
     bucket.rate !== 0 && bucket.correctedTax === undefined && bucket.taxes.length === 0;
   const included = bucket.target + (bucket.basis === "tax_excluded" ? tax : 0);
-  const excluded = included - tax;
+  return { tax, included, excluded: included - tax, usedEstimatedTax };
+}
+
+/** 税率バケットの証拠状態に対応する警告を返す。 */
+function resolveRateBucketWarnings(args: {
+  input: RateBucketSummaryInput;
+  tax: number;
+  included: number;
+  excluded: number;
+  reconciledExternalTax: boolean;
+}): string[] {
+  const { input, tax, included, excluded, reconciledExternalTax } = args;
   const conflict = rateBucketHasConflict({
-    bucket,
-    rates,
+    bucket: input.bucket,
+    rates: input.rates,
     tax,
     included,
     excluded,
-    unidentifiedEvidence,
-    totalConflict,
+    unidentifiedEvidence: input.unidentifiedEvidence,
+    totalConflict: input.totalConflict,
   });
+  if (conflict) return [TAX_EVIDENCE_CONFLICT];
   const missing = rateBucketMissesEvidence({
-    bucket,
-    hasPrintedSummaryEvidence,
-    allowEstimates,
-    paidTotalConfirmed,
+    bucket: input.bucket,
+    hasPrintedSummaryEvidence: input.hasPrintedSummaryEvidence,
+    allowEstimates: input.allowEstimates,
+    paidTotalConfirmed: input.paidTotalConfirmed,
     hasReconciledExternalTax: reconciledExternalTax,
-    resolvedExternal,
+    resolvedExternal: input.resolvedExternal,
+    lines: input.lines,
+    amountYen: input.amountYen,
+  });
+  return missing ? [TAX_EVIDENCE_MISSING] : [];
+}
+
+/** 税率バケットを税サマリ形式へ変換し、矛盾・不足警告を付ける。 */
+function summarizeRateBucket(input: RateBucketSummaryInput): {
+  summary: ExtractedTaxSummary;
+  usedEstimatedTax: boolean;
+} {
+  const { bucket, taxableRates, lines, amountYen, items, resolvedExternal } = input;
+  const paidTax = amountYen - items.reduce((sum, item) => sum + item.printedAmountYen, 0);
+  const reconciledExternalTax = hasReconciledExternalTax({
+    bucket,
+    taxableRates,
+    paidTax,
     lines,
     amountYen,
+  });
+  const { tax, included, usedEstimatedTax } = resolveRateBucketAmounts(bucket, resolvedExternal);
+  const warnings = resolveRateBucketWarnings({
+    input,
+    tax,
+    included,
+    excluded: included - tax,
+    reconciledExternalTax,
   });
 
   return {
@@ -552,11 +570,11 @@ function summarizeRateBucket({
       taxableAmountBasis: bucket.basis,
       taxYen: tax,
       taxIncludedAmountYen: included,
-      roundingMethod,
+      roundingMethod: "unknown",
       ...(bucket.correctedTax === undefined ? {} : { userEditedFields: ["taxYen" as const] }),
       valueOrigin: { source: "items" },
       confidence: {},
-      warnings: conflict ? [TAX_EVIDENCE_CONFLICT] : missing ? [TAX_EVIDENCE_MISSING] : [],
+      warnings,
     },
     usedEstimatedTax,
   };
@@ -696,13 +714,9 @@ function applyAggregateTaxWarnings(
   );
 }
 
-/** 明細・印字行・支払合計から税率別の税サマリと証拠矛盾を解析する。 */
-export function analyzeReceiptTaxSummaries(args: DeriveReceiptTaxSummariesArgs) {
+/** 税率別サマリを導出するための行証拠・バケット・推定税額を準備する。 */
+function prepareReceiptTaxSummaryEvidence(args: DeriveReceiptTaxSummariesArgs) {
   const { items } = args;
-  if (hasUnresolvedItemTaxInput(items)) {
-    return emptyTaxSummaryAnalysis();
-  }
-
   const rates = [...new Set(items.map((item) => item.taxRatePercent!))];
   const taxableRates = rates.filter((rate) => rate !== 0);
   const lines = filterTaxEvidenceLines(args.lines, args.classifications, rates);
@@ -727,30 +741,62 @@ export function analyzeReceiptTaxSummaries(args: DeriveReceiptTaxSummariesArgs) 
     args.amountYen,
     items,
   );
-  const { summaries: derived, estimatedRates } = summarizeRateBuckets(
+  return {
+    rates,
+    taxableRates,
+    lines,
+    hasPrintedSummaryEvidence,
+    unidentifiedEvidence,
     buckets,
+    conflictingTotalLines,
+    totalConflict,
+    resolvedExternal,
+    ambiguousEstimatedTax,
+  };
+}
+
+type PreparedReceiptTaxSummaryEvidence = ReturnType<typeof prepareReceiptTaxSummaryEvidence>;
+
+/** 準備した税率バケットから税サマリを導出する。 */
+function deriveReceiptTaxSummariesFromEvidence(
+  args: DeriveReceiptTaxSummariesArgs,
+  evidence: PreparedReceiptTaxSummaryEvidence,
+) {
+  return summarizeRateBuckets(
+    evidence.buckets,
     {
-      rates,
-      taxableRates,
-      lines,
+      rates: evidence.rates,
+      taxableRates: evidence.taxableRates,
+      lines: evidence.lines,
       amountYen: args.amountYen,
-      items,
-      unidentifiedEvidence,
-      totalConflict,
-      hasPrintedSummaryEvidence,
+      items: args.items,
+      unidentifiedEvidence: evidence.unidentifiedEvidence,
+      totalConflict: evidence.totalConflict,
+      hasPrintedSummaryEvidence: evidence.hasPrintedSummaryEvidence,
       allowEstimates: args.allowEstimates,
       paidTotalConfirmed: args.paidTotalConfirmed,
     },
-    resolvedExternal,
+    evidence.resolvedExternal,
   );
+}
 
+/** 集計行と推定税額の矛盾を解析し、該当サマリへ警告を反映する。 */
+function applyReceiptTaxAggregateConflicts(args: {
+  amountYen: number;
+  items: ExtractedReceiptItem[];
+  lines: ReceiptRawObservationLine[];
+  derived: ExtractedTaxSummary[];
+  ambiguousEstimatedTax: boolean;
+  estimatedRates: Set<TaxRatePercent>;
+}): ExtractedTaxSummary[] {
+  const { amountYen, items, lines, derived, ambiguousEstimatedTax, estimatedRates } = args;
   const aggregateAmounts = buildAggregateAmounts(items, derived);
   const combinedTargetConflict = hasCombinedTargetConflict(lines, derived);
   const subtotalConflict = hasSubtotalConflict(lines, aggregateAmounts);
   const aggregateTaxConflict = hasAggregateTaxConflict(lines, derived);
   const estimatedTotalConflict =
-    derived.reduce((sum, summary) => sum + summary.taxIncludedAmountYen!, 0) !== args.amountYen;
-  const taxSummaries = applyAggregateTaxWarnings(derived, {
+    derived.reduce((sum, summary) => sum + summary.taxIncludedAmountYen!, 0) !== amountYen;
+  return applyAggregateTaxWarnings(derived, {
     combinedTargetConflict,
     subtotalConflict,
     aggregateTaxConflict,
@@ -758,13 +804,34 @@ export function analyzeReceiptTaxSummaries(args: DeriveReceiptTaxSummariesArgs) 
     estimatedTotalConflict,
     estimatedRates,
   });
+}
+
+/** 明細・印字行・支払合計から税率別の税サマリと証拠矛盾を解析する。 */
+export function analyzeReceiptTaxSummaries(args: DeriveReceiptTaxSummariesArgs) {
+  if (hasUnresolvedItemTaxInput(args.items)) {
+    return emptyTaxSummaryAnalysis();
+  }
+
+  const evidence = prepareReceiptTaxSummaryEvidence(args);
+  const { summaries: derived, estimatedRates } = deriveReceiptTaxSummariesFromEvidence(
+    args,
+    evidence,
+  );
+  const taxSummaries = applyReceiptTaxAggregateConflicts({
+    amountYen: args.amountYen,
+    items: args.items,
+    lines: evidence.lines,
+    derived,
+    ambiguousEstimatedTax: evidence.ambiguousEstimatedTax,
+    estimatedRates,
+  });
 
   return {
     taxSummaries,
-    printedPaymentTotalConflict: conflictingTotalLines.some((line) =>
+    printedPaymentTotalConflict: evidence.conflictingTotalLines.some((line) =>
       Number.isSafeInteger(line.amountYen),
     ),
-    printedTaxesByRate: new Map(buckets.map(({ rate, taxes }) => [rate, taxes])),
+    printedTaxesByRate: new Map(evidence.buckets.map(({ rate, taxes }) => [rate, taxes])),
   };
 }
 

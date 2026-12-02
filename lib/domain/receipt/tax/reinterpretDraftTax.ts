@@ -516,7 +516,8 @@ function buildReinterpretedItemFields({
   });
 }
 
-export function reinterpretDraftTax(input: ReinterpretDraftTaxInput): ReinterpretDraftTaxResult {
+/** override・source summary・明細basis照合を済ませた再解釈入力を準備する。 */
+function prepareDraftTaxReinterpretation(input: ReinterpretDraftTaxInput) {
   const rawObservationLines = splitCombinedSummaryLines(
     resolveObservationAmounts(input.rawObservationLines),
   );
@@ -529,49 +530,79 @@ export function reinterpretDraftTax(input: ReinterpretDraftTaxInput): Reinterpre
     input,
     rawObservationLines,
   );
-
   const confirmedFields = resolveConfirmedFields(input, items, needsRateConfirmation);
   // 「不明」の選択は自動補完を止めるために記録するが、税額の確定には使わない。
   const itemTaxWasConfirmed = (index: number): boolean =>
     confirmedFields[index].length === 2 && items[index].amountBasis !== "unknown";
-  const { taxSummaries, printedPaymentTotalConflict, printedTaxesByRate } =
-    analyzeReceiptTaxSummaries({
-      paidTotalConfirmed: input.receiptTotalSource === "user_confirmed",
-      amountYen: input.amountYen,
-      items,
-      allowEstimates: items.every(
-        (item, index) =>
-          item.amountBasis !== "unknown" &&
-          item.taxRatePercent !== null &&
-          itemTaxWasConfirmed(index),
-      ),
-      correctedSummaries: input.correctedTaxSummaries,
-      lines: rawObservationLines,
-      classifications: input.receiptLineClassifications,
-    });
+  return {
+    rawObservationLines,
+    needsRateConfirmation,
+    normalizedSources,
+    items,
+    confirmedFields,
+    itemTaxWasConfirmed,
+  };
+}
 
-  const interpretation = interpretReceiptTax({
+type PreparedDraftTaxReinterpretation = ReturnType<typeof prepareDraftTaxReinterpretation>;
+
+/** 照合済み明細から税率別サマリと印字税額の矛盾を解析する。 */
+function analyzeReinterpretedReceiptTax(
+  input: ReinterpretDraftTaxInput,
+  prepared: PreparedDraftTaxReinterpretation,
+) {
+  return analyzeReceiptTaxSummaries({
+    paidTotalConfirmed: input.receiptTotalSource === "user_confirmed",
+    amountYen: input.amountYen,
+    items: prepared.items,
+    allowEstimates: prepared.items.every(
+      (item, index) =>
+        item.amountBasis !== "unknown" &&
+        item.taxRatePercent !== null &&
+        prepared.itemTaxWasConfirmed(index),
+    ),
+    correctedSummaries: input.correctedTaxSummaries,
+    lines: prepared.rawObservationLines,
+    classifications: input.receiptLineClassifications,
+  });
+}
+
+/** 税サマリを使ってレシート全体と明細の税解釈を実行する。 */
+function interpretReinterpretedReceiptTax(
+  input: ReinterpretDraftTaxInput,
+  prepared: PreparedDraftTaxReinterpretation,
+  taxSummaries: ReturnType<typeof analyzeReceiptTaxSummaries>["taxSummaries"],
+) {
+  return interpretReceiptTax({
     amountYen: input.amountYen,
     receiptTotalSource: input.receiptTotalSource,
     receiptTotalConfidence: input.receiptTotalConfidence,
     receiptTotalSupportingCandidates: input.receiptTotalSupportingCandidates,
-    items,
+    items: prepared.items,
     taxSummaries,
     markerDefinitions: input.markerDefinitions,
-    rawObservationLines,
+    rawObservationLines: prepared.rawObservationLines,
     receiptLineClassifications: input.receiptLineClassifications,
   });
+}
+
+/** ユーザー入力・税解釈・登録金額を組み合わせて最終的な再解釈結果を組み立てる。 */
+export function reinterpretDraftTax(input: ReinterpretDraftTaxInput): ReinterpretDraftTaxResult {
+  const prepared = prepareDraftTaxReinterpretation(input);
+  const { taxSummaries, printedPaymentTotalConflict, printedTaxesByRate } =
+    analyzeReinterpretedReceiptTax(input, prepared);
+  const interpretation = interpretReinterpretedReceiptTax(input, prepared, taxSummaries);
   const interpretedItems = restoreIdentityChangedItems(
     interpretation.items,
     input,
-    needsRateConfirmation,
+    prepared.needsRateConfirmation,
   );
   const unresolvedSettings = resolveUnresolvedSettings(
     input,
     interpretedItems,
     interpretation,
-    rawObservationLines,
-    itemTaxWasConfirmed,
+    prepared.rawObservationLines,
+    prepared.itemTaxWasConfirmed,
   );
   const { effectiveItems, registrationItems } = resolveRegistrationAmounts({
     input,
@@ -584,9 +615,9 @@ export function reinterpretDraftTax(input: ReinterpretDraftTaxInput): Reinterpre
   const resolvedInterpretation = buildResolvedInterpretation({
     interpretation,
     effectiveItems,
-    normalizedSources,
+    normalizedSources: prepared.normalizedSources,
     input,
-    rawObservationLines,
+    rawObservationLines: prepared.rawObservationLines,
     allocatedExternalTaxByRate,
     printedTaxesByRate,
     taxSummaries,
@@ -598,9 +629,9 @@ export function reinterpretDraftTax(input: ReinterpretDraftTaxInput): Reinterpre
     itemFields: buildReinterpretedItemFields({
       input,
       effectiveItems,
-      confirmedFields,
+      confirmedFields: prepared.confirmedFields,
       unresolvedSettings,
-      itemTaxWasConfirmed,
+      itemTaxWasConfirmed: prepared.itemTaxWasConfirmed,
     }),
   };
 }

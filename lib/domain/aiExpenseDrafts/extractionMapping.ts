@@ -439,6 +439,92 @@ function resolveTaxArtifacts(
   return { interpretation, receiptTaxDecision, receiptTotalResolution };
 }
 
+type InterpretedDraftTaxFields = ReturnType<typeof interpretedItemToDraftFields> | undefined;
+
+/** 税解釈の確定状態に応じてdraft明細へ保存する税率を選ぶ。 */
+function resolveDraftItemTaxRatePercent(
+  item: ExtractedItem,
+  taxFields: InterpretedDraftTaxFields,
+): TaxRatePercent | null | undefined {
+  if (taxFields?.taxResolutionStatus === "unresolved") return null;
+  if (taxFields !== undefined) return taxFields.taxRatePercent ?? null;
+  return item.taxRatePercent;
+}
+
+/** 抽出明細の信頼度をdraft明細の保存形式へ写す。 */
+function buildDraftItemConfidence(item: ExtractedItem): DraftItem<never>["confidence"] {
+  return {
+    itemName: item.confidence.itemName,
+    amountYen: item.confidence.amountYen,
+    categoryName: item.confidence.categoryName,
+    categoryId: item.confidence.categoryName,
+  };
+}
+
+/** 明細に対応する税解釈結果をdraft保存用の税フィールドへ変換する。 */
+function resolveDraftItemTaxFields(
+  normalized: ReceiptTaxInterpretation["items"][number] | undefined,
+): InterpretedDraftTaxFields {
+  return normalized ? interpretedItemToDraftFields(normalized) : undefined;
+}
+
+/** 抽出明細のカテゴリ候補から保存先categoryIdを解決する。 */
+function resolveDraftItemCategoryId<TId>(
+  item: ExtractedItem,
+  documentType: AiExpenseDraftDocumentType,
+  categories: CategoryLike<TId>[],
+): TId | undefined {
+  const itemCandidates = buildCategoryCandidates({
+    documentType,
+    categoryName: item.categoryName,
+    shopName: item.itemName,
+    categories,
+  });
+  return resolveCategoryIdFromCandidates(item.categoryName, itemCandidates);
+}
+
+/** 税解釈を優先してdraft明細の金額フィールドを解決する。 */
+function resolveDraftItemAmountFields(
+  item: ExtractedItem,
+  normalized: ReceiptTaxInterpretation["items"][number] | undefined,
+  taxFields: InterpretedDraftTaxFields,
+) {
+  return {
+    amountYen: normalized?.normalizedAmountYen ?? item.printedAmountYen,
+    printedAmountYen: taxFields?.printedAmountYen ?? item.printedAmountYen,
+    normalizedAmountYen: taxFields?.normalizedAmountYen,
+  };
+}
+
+/** 税解釈を優先してdraft明細の税率・配分・判定状態を解決する。 */
+function resolveDraftItemTaxStateFields(
+  item: ExtractedItem,
+  normalized: ReceiptTaxInterpretation["items"][number] | undefined,
+  taxFields: InterpretedDraftTaxFields,
+) {
+  return {
+    amountBasis: taxFields?.amountBasis ?? item.amountBasis,
+    taxRatePercent: resolveDraftItemTaxRatePercent(item, taxFields),
+    markers: normalized?.markers ?? item.markers,
+    allocatedTaxYen: taxFields?.allocatedTaxYen,
+    taxAllocationStatus: taxFields?.taxAllocationStatus,
+    taxResolutionStatus: taxFields?.taxResolutionStatus,
+    taxResolutionSource: taxFields?.taxResolutionSource,
+    taxReviewReasons: taxFields?.taxReviewReasons,
+  };
+}
+
+/** 税解釈で補正された数量と単価をdraft明細へ反映する。 */
+function resolveDraftItemQuantityFields(
+  item: ExtractedItem,
+  normalized: ReceiptTaxInterpretation["items"][number] | undefined,
+) {
+  return {
+    quantity: normalized?.quantity ?? item.quantity,
+    unitPriceYen: normalized?.unitPriceYen ?? item.unitPriceYen,
+  };
+}
+
 /** 1件の抽出明細を税解釈とカテゴリ候補を反映したdraft明細へ変換する。 */
 function mapEffectiveItemToDraftItem<TId>(
   item: ExtractedItem,
@@ -446,44 +532,18 @@ function mapEffectiveItemToDraftItem<TId>(
   documentType: AiExpenseDraftDocumentType,
   categories: CategoryLike<TId>[],
 ): DraftItem<TId> {
-  const itemCandidates = buildCategoryCandidates({
-    documentType,
-    categoryName: item.categoryName,
-    shopName: item.itemName,
-    categories,
-  });
-  const itemCategoryId = resolveCategoryIdFromCandidates(item.categoryName, itemCandidates);
-  const taxFields = normalized ? interpretedItemToDraftFields(normalized) : undefined;
+  const itemCategoryId = resolveDraftItemCategoryId(item, documentType, categories);
+  const taxFields = resolveDraftItemTaxFields(normalized);
 
   return {
     itemName: item.itemName,
     lineType: item.lineType,
-    amountYen: normalized?.normalizedAmountYen ?? item.printedAmountYen,
-    printedAmountYen: taxFields?.printedAmountYen ?? item.printedAmountYen,
-    amountBasis: taxFields?.amountBasis ?? item.amountBasis,
-    taxRatePercent:
-      taxFields?.taxResolutionStatus === "unresolved"
-        ? null
-        : taxFields !== undefined
-          ? (taxFields.taxRatePercent ?? null)
-          : item.taxRatePercent,
-    markers: normalized?.markers ?? item.markers,
-    allocatedTaxYen: taxFields?.allocatedTaxYen,
-    taxAllocationStatus: taxFields?.taxAllocationStatus,
-    normalizedAmountYen: taxFields?.normalizedAmountYen,
-    taxResolutionStatus: taxFields?.taxResolutionStatus,
-    taxResolutionSource: taxFields?.taxResolutionSource,
-    taxReviewReasons: taxFields?.taxReviewReasons,
-    quantity: normalized?.quantity ?? item.quantity,
-    unitPriceYen: normalized?.unitPriceYen ?? item.unitPriceYen,
+    ...resolveDraftItemAmountFields(item, normalized, taxFields),
+    ...resolveDraftItemTaxStateFields(item, normalized, taxFields),
+    ...resolveDraftItemQuantityFields(item, normalized),
     categoryName: item.categoryName || undefined,
     categoryId: itemCategoryId,
-    confidence: {
-      itemName: item.confidence.itemName,
-      amountYen: item.confidence.amountYen,
-      categoryName: item.confidence.categoryName,
-      categoryId: item.confidence.categoryName,
-    },
+    confidence: buildDraftItemConfidence(item),
     warnings: taxFields?.warnings ?? item.warnings,
   };
 }
@@ -628,12 +688,8 @@ function assembleDraftArgs<TId>({
   };
 }
 
-/** OCR抽出結果をAI支出draftの作成引数へ変換する。 */
-export function mapExtractionToDraftArgs<TId>(
-  extracted: ExtractReceiptFieldsResult,
-  categories: CategoryLike<TId>[],
-  imageFileName?: string,
-): DraftArgs<TId> {
+/** OCR抽出結果から行分類・明細選択・税証拠を準備する。 */
+function prepareExtractionMappingEvidence(extracted: ExtractReceiptFieldsResult) {
   const rawObservationLines = extracted.rawObservations ?? [];
   const extractedTaxSummaries = (extracted.taxSummaries ?? []) as ExtractedTaxSummary[];
   const taxSummaries = mergeTaxSummaries(
@@ -664,7 +720,21 @@ export function mapExtractionToDraftArgs<TId>(
     evidence.lines,
     markerDefinitions,
   );
+  return {
+    rawObservationLines,
+    taxSummaries,
+    receiptLineClassifications,
+    selection,
+    markerDefinitions,
+    effectiveItems,
+  };
+}
 
+/** レシート全体のカテゴリ候補から保存先categoryIdを解決する。 */
+function resolveReceiptCategoryId<TId>(
+  extracted: ExtractReceiptFieldsResult,
+  categories: CategoryLike<TId>[],
+): TId | undefined {
   const candidates = buildCategoryCandidates({
     documentType: extracted.documentType,
     categoryName: extracted.categoryName,
@@ -673,49 +743,77 @@ export function mapExtractionToDraftArgs<TId>(
     paymentPurpose: extracted.paymentPurpose || undefined,
     categories,
   });
-  const categoryId = resolveCategoryIdFromCandidates(extracted.categoryName, candidates);
+  return resolveCategoryIdFromCandidates(extracted.categoryName, candidates);
+}
+
+type ExtractionMappingEvidence = ReturnType<typeof prepareExtractionMappingEvidence>;
+
+/** 準備した証拠から税解釈・draft明細・レビュー理由を導出する。 */
+function resolveExtractionMappingArtifacts<TId>(
+  extracted: ExtractReceiptFieldsResult,
+  categories: CategoryLike<TId>[],
+  evidence: ExtractionMappingEvidence,
+) {
   const taxInput = buildReceiptTaxInput(
     extracted,
-    effectiveItems,
-    taxSummaries,
-    markerDefinitions,
-    rawObservationLines,
-    receiptLineClassifications,
+    evidence.effectiveItems,
+    evidence.taxSummaries,
+    evidence.markerDefinitions,
+    evidence.rawObservationLines,
+    evidence.receiptLineClassifications,
   );
   const { interpretation, receiptTaxDecision, receiptTotalResolution } = resolveTaxArtifacts(
     taxInput,
     extracted,
-    taxSummaries,
+    evidence.taxSummaries,
   );
   const items = mapEffectiveItemsToDraftItems(
-    effectiveItems,
+    evidence.effectiveItems,
     interpretation,
     extracted.documentType,
     categories,
   );
   const ambiguousStructuralLines = findAmbiguousStructuralLines(
-    receiptLineClassifications,
-    rawObservationLines,
+    evidence.receiptLineClassifications,
+    evidence.rawObservationLines,
   );
   const reviewReasons = buildReviewReasons(
     ambiguousStructuralLines,
-    selection.ambiguousExtractedItemIndexes,
-    effectiveItems,
+    evidence.selection.ambiguousExtractedItemIndexes,
+    evidence.effectiveItems,
   );
+  return {
+    interpretation,
+    receiptTaxDecision,
+    receiptTotalResolution,
+    items,
+    ambiguousStructuralLines,
+    reviewReasons,
+  };
+}
+
+/** OCR抽出結果をAI支出draftの作成引数へ変換する。 */
+export function mapExtractionToDraftArgs<TId>(
+  extracted: ExtractReceiptFieldsResult,
+  categories: CategoryLike<TId>[],
+  imageFileName?: string,
+): DraftArgs<TId> {
+  const evidence = prepareExtractionMappingEvidence(extracted);
+  const artifacts = resolveExtractionMappingArtifacts(extracted, categories, evidence);
 
   return assembleDraftArgs({
     extracted,
-    taxSummaries,
-    interpretation,
-    receiptTotalResolution,
-    receiptTaxDecision,
-    receiptLineClassifications,
-    markerDefinitions,
-    categoryId,
+    taxSummaries: evidence.taxSummaries,
+    interpretation: artifacts.interpretation,
+    receiptTotalResolution: artifacts.receiptTotalResolution,
+    receiptTaxDecision: artifacts.receiptTaxDecision,
+    receiptLineClassifications: evidence.receiptLineClassifications,
+    markerDefinitions: evidence.markerDefinitions,
+    categoryId: resolveReceiptCategoryId(extracted, categories),
     imageFileName,
-    ambiguousStructuralLines,
-    ambiguousExtractedItemIndexes: selection.ambiguousExtractedItemIndexes,
-    reviewReasons,
-    items,
+    ambiguousStructuralLines: artifacts.ambiguousStructuralLines,
+    ambiguousExtractedItemIndexes: evidence.selection.ambiguousExtractedItemIndexes,
+    reviewReasons: artifacts.reviewReasons,
+    items: artifacts.items,
   });
 }
