@@ -128,6 +128,97 @@ function submittedLineType(item: UpdateForReviewItem, existingItemsById: Existin
   return item.lineType ?? (item.itemId ? existingItemsById.get(item.itemId)?.lineType : undefined);
 }
 
+type DiscountTarget = NonNullable<UpdateForReviewItem["discountTarget"]>;
+
+/** 明示指定がない割引対象を既存明細の保存値から復元する。 */
+function resolveRequestedDiscountTarget(
+  item: UpdateForReviewItem,
+  previous: Doc<"aiExpenseDraftItems"> | undefined,
+) {
+  return item.discountTarget === undefined
+    ? previous?.discountTargetItemId
+      ? { itemId: previous.discountTargetItemId }
+      : null
+    : item.discountTarget;
+}
+
+/** itemIdまたは入力index指定を、置換入力内のindexへ変換する。 */
+function resolveDiscountTargetIndex(
+  target: DiscountTarget,
+  items: NonNullable<UpdateForReviewArgs["items"]>,
+) {
+  return "itemId" in target
+    ? items.findIndex((candidate) => candidate.itemId === target.itemId)
+    : target.itemIndex;
+}
+
+/** 明細が割引行として扱われるか判定する。 */
+function isSubmittedDiscountLine(
+  item: UpdateForReviewItem,
+  previous: Doc<"aiExpenseDraftItems"> | undefined,
+) {
+  return isDiscountLine(item.itemName, item.lineType ?? previous?.lineType);
+}
+
+/** 割引対象に選ばれた明細自体が割引行か判定する。 */
+function isDiscountTargetLine(
+  items: NonNullable<UpdateForReviewArgs["items"]>,
+  targetIndex: number,
+  existingItemsById: ExistingDraftItemsById,
+) {
+  return isDiscountLine(
+    items[targetIndex].itemName,
+    submittedLineType(items[targetIndex], existingItemsById),
+  );
+}
+
+/** 明示指定のない保存済み割引対象を、無効なら引き継がないか判定する。 */
+function shouldDropInheritedDiscountTarget({
+  existingItemsById,
+  item,
+  items,
+  previous,
+  targetIndex,
+}: {
+  existingItemsById: ExistingDraftItemsById;
+  item: UpdateForReviewItem;
+  items: NonNullable<UpdateForReviewArgs["items"]>;
+  previous: Doc<"aiExpenseDraftItems"> | undefined;
+  targetIndex: number;
+}) {
+  return (
+    item.discountTarget === undefined &&
+    (targetIndex === -1 ||
+      !isSubmittedDiscountLine(item, previous) ||
+      isDiscountTargetLine(items, targetIndex, existingItemsById))
+  );
+}
+
+/** 明示された割引対象indexが有効な非割引行を指すことを検証する。 */
+function assertValidDiscountTarget({
+  existingItemsById,
+  item,
+  items,
+  previous,
+  targetIndex,
+}: {
+  existingItemsById: ExistingDraftItemsById;
+  item: UpdateForReviewItem;
+  items: NonNullable<UpdateForReviewArgs["items"]>;
+  previous: Doc<"aiExpenseDraftItems"> | undefined;
+  targetIndex: number;
+}) {
+  if (
+    !Number.isInteger(targetIndex) ||
+    targetIndex < 0 ||
+    targetIndex >= items.length ||
+    !isSubmittedDiscountLine(item, previous) ||
+    isDiscountTargetLine(items, targetIndex, existingItemsById)
+  ) {
+    throw new ConvexError("Invalid discount target");
+  }
+}
+
 /** 各割引行が参照する対象明細の入力indexを解決する。 */
 function resolveDiscountTargetIndexes(
   items: NonNullable<UpdateForReviewArgs["items"]>,
@@ -135,39 +226,15 @@ function resolveDiscountTargetIndexes(
 ) {
   return items.map((item) => {
     const previous = item.itemId === undefined ? undefined : existingItemsById.get(item.itemId);
-    const target =
-      item.discountTarget === undefined
-        ? previous?.discountTargetItemId
-          ? { itemId: previous.discountTargetItemId }
-          : null
-        : item.discountTarget;
+    const target = resolveRequestedDiscountTarget(item, previous);
     if (target === null) return undefined;
-    const targetIndex =
-      "itemId" in target
-        ? items.findIndex((candidate) => candidate.itemId === target.itemId)
-        : target.itemIndex;
+    const targetIndex = resolveDiscountTargetIndex(target, items);
     if (
-      item.discountTarget === undefined &&
-      (targetIndex === -1 ||
-        !isDiscountLine(item.itemName, item.lineType ?? previous?.lineType) ||
-        isDiscountLine(
-          items[targetIndex].itemName,
-          submittedLineType(items[targetIndex], existingItemsById),
-        ))
-    )
-      return undefined;
-    if (
-      !Number.isInteger(targetIndex) ||
-      targetIndex < 0 ||
-      targetIndex >= items.length ||
-      !isDiscountLine(item.itemName, item.lineType ?? previous?.lineType) ||
-      isDiscountLine(
-        items[targetIndex].itemName,
-        submittedLineType(items[targetIndex], existingItemsById),
-      )
+      shouldDropInheritedDiscountTarget({ existingItemsById, item, items, previous, targetIndex })
     ) {
-      throw new ConvexError("Invalid discount target");
+      return undefined;
     }
+    assertValidDiscountTarget({ existingItemsById, item, items, previous, targetIndex });
     return targetIndex;
   });
 }
@@ -183,6 +250,95 @@ async function deleteRemovedDraftItems(
       await ctx.db.delete(existing._id);
     }
   }
+}
+
+type SubmittedDraftItem = NonNullable<UpdateForReviewArgs["items"]>[number];
+type DraftItemTargetFields = Omit<Doc<"aiExpenseDraftItems">, "_id" | "_creationTime">;
+
+/** 入力明細を検証し、書き込み対象の既存行と永続化fieldを解決する。 */
+async function resolveSubmittedDraftItemTarget({
+  ctx,
+  draftId,
+  groupId,
+  item,
+  existingItemsById,
+  now,
+}: {
+  ctx: Pick<MutationCtx, "db">;
+  draftId: Id<"aiExpenseDrafts">;
+  groupId: Id<"groups">;
+  item: SubmittedDraftItem;
+  existingItemsById: ExistingDraftItemsById;
+  now: number;
+}) {
+  const previous = item.itemId === undefined ? undefined : existingItemsById.get(item.itemId);
+  const built = buildReplacementDraftItemFields({
+    groupId,
+    draftId,
+    item,
+    previous: previous === undefined ? undefined : draftItemDocToFields(previous),
+    now,
+  });
+  if (!built.success) {
+    throw new ConvexError(getReviewItemReplaceErrorMessage(built.error));
+  }
+  await assertActiveCategoryBelongsToGroup(ctx, item.categoryId, groupId);
+  const {
+    _id: _ignoredId,
+    _creationTime: _ignoredCreationTime,
+    ...targetFields
+  } = draftItemFieldsToDoc(built.fields);
+  return { previous, targetFields };
+}
+
+/** 新規明細をinsertし、メモリ上のDocとして返す。 */
+async function insertSubmittedDraftItem(
+  ctx: Pick<MutationCtx, "db">,
+  targetFields: DraftItemTargetFields,
+  now: number,
+) {
+  const newId = await ctx.db.insert("aiExpenseDraftItems", targetFields);
+  return { _id: newId, _creationTime: now, ...targetFields };
+}
+
+/** 既存明細に対して、削除された任意fieldも含む完全なpatchを作る。 */
+function buildExistingDraftItemPatch(
+  previous: Doc<"aiExpenseDraftItems">,
+  targetFields: DraftItemTargetFields,
+) {
+  // previous にあって built.fields に無いキーはフィールド削除として扱う。
+  const patch: Record<string, unknown> = { ...targetFields };
+  for (const key of Object.keys(previous)) {
+    if (key !== "_id" && key !== "_creationTime" && !(key in targetFields)) {
+      patch[key] = undefined;
+    }
+  }
+  return patch;
+}
+
+/** 既存明細を内容差があるときだけpatchし、最新Docを返す。 */
+async function upsertExistingSubmittedDraftItem({
+  ctx,
+  previous,
+  targetFields,
+}: {
+  ctx: Pick<MutationCtx, "db">;
+  previous: Doc<"aiExpenseDraftItems">;
+  targetFields: DraftItemTargetFields;
+}) {
+  const patch = buildExistingDraftItemPatch(previous, targetFields);
+  const diff = diffRecordPatch(previous as unknown as Record<string, unknown>, patch, [
+    "createdAt",
+    "updatedAt",
+  ]);
+  if (diff === null) {
+    return previous;
+  }
+  await ctx.db.patch(previous._id, diff);
+  return applyRecordPatch(
+    previous as unknown as Record<string, unknown>,
+    patch,
+  ) as unknown as Doc<"aiExpenseDraftItems">;
 }
 
 /** 入力明細を既存IDに応じてinsertまたはpatchする。 */
@@ -205,53 +361,23 @@ async function upsertSubmittedDraftItems({
   const insertedDocs: Doc<"aiExpenseDraftItems">[] = [];
   const submittedDocs: Doc<"aiExpenseDraftItems">[] = [];
   for (const item of items) {
-    const previous = item.itemId === undefined ? undefined : existingItemsById.get(item.itemId);
-    const built = buildReplacementDraftItemFields({
-      groupId,
+    const { previous, targetFields } = await resolveSubmittedDraftItemTarget({
+      ctx,
       draftId,
+      groupId,
       item,
-      previous: previous === undefined ? undefined : draftItemDocToFields(previous),
+      existingItemsById,
       now,
     });
-    if (!built.success) {
-      throw new ConvexError(getReviewItemReplaceErrorMessage(built.error));
-    }
-    await assertActiveCategoryBelongsToGroup(ctx, item.categoryId, groupId);
-    const {
-      _id: _ignoredId,
-      _creationTime: _ignoredCreationTime,
-      ...targetFields
-    } = draftItemFieldsToDoc(built.fields);
     if (previous === undefined) {
-      const newId = await ctx.db.insert("aiExpenseDraftItems", targetFields);
-      const doc = { _id: newId, _creationTime: now, ...targetFields };
+      const doc = await insertSubmittedDraftItem(ctx, targetFields, now);
       insertedDocs.push(doc);
       submittedDocs.push(doc);
       continue;
     }
-    // previous にあって built.fields に無いキーはフィールド削除として扱う。
-    const patch: Record<string, unknown> = { ...targetFields };
-    for (const key of Object.keys(previous)) {
-      if (key !== "_id" && key !== "_creationTime" && !(key in targetFields)) {
-        patch[key] = undefined;
-      }
-    }
-    const diff = diffRecordPatch(previous as unknown as Record<string, unknown>, patch, [
-      "createdAt",
-      "updatedAt",
-    ]);
-    if (diff === null) {
-      keptById.set(previous._id, previous);
-      submittedDocs.push(previous);
-      continue;
-    }
-    await ctx.db.patch(previous._id, diff);
-    const updated = applyRecordPatch(
-      previous as unknown as Record<string, unknown>,
-      patch,
-    ) as unknown as Doc<"aiExpenseDraftItems">;
-    keptById.set(previous._id, updated);
-    submittedDocs.push(updated);
+    const doc = await upsertExistingSubmittedDraftItem({ ctx, previous, targetFields });
+    keptById.set(previous._id, doc);
+    submittedDocs.push(doc);
   }
   return { keptById, insertedDocs, submittedDocs };
 }
