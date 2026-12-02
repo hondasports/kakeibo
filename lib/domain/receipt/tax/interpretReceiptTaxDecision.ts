@@ -176,16 +176,26 @@ function taxAmountDecision(input: ReceiptTaxInput): TaxAmountResolution {
   return estimateTaxAmountDecision(input.taxSummaries, roundingMethod);
 }
 
-/** 各証拠sourceから価格区分・税率構成の候補証拠を集める。 */
-function collectAxisEvidence(input: ReceiptTaxInput) {
-  const explicit = explicitLabelEvidence(input);
-  const marker = markerEvidence(input);
-  const ai = aiAxisEvidence(input);
-  const reconciliation = reconciliationAxisEvidence(input);
-  const arithmetic = arithmeticTreatment(input);
-  const position = positionEvidence(input);
+type CollectedAxisInputs = ReturnType<typeof collectAxisEvidenceInputs>;
 
-  const priceEvidence: AxisEvidence<PriceTaxTreatment>[] = [
+/** 軸証拠の収集に必要なsource別証拠を一度だけ読む。 */
+function collectAxisEvidenceInputs(input: ReceiptTaxInput) {
+  return {
+    explicit: explicitLabelEvidence(input),
+    marker: markerEvidence(input),
+    ai: aiAxisEvidence(input),
+    reconciliation: reconciliationAxisEvidence(input),
+    arithmetic: arithmeticTreatment(input),
+    position: positionEvidence(input),
+  };
+}
+
+/** 価格区分の候補証拠をsource優先順で集める。 */
+function collectPriceAxisEvidence(
+  input: ReceiptTaxInput,
+  { explicit, ai, reconciliation, arithmetic, position }: CollectedAxisInputs,
+): AxisEvidence<PriceTaxTreatment>[] {
+  return [
     ...(input.userOverride?.priceTaxTreatment !== undefined
       ? [
           {
@@ -235,7 +245,14 @@ function collectAxisEvidence(input: ReceiptTaxInput) {
         ]
       : []),
   ];
-  const rateEvidence: AxisEvidence<TaxRateComposition>[] = [
+}
+
+/** 税率構成の候補証拠をsource優先順で集める。 */
+function collectRateAxisEvidence(
+  input: ReceiptTaxInput,
+  { explicit, marker, ai, reconciliation, position }: CollectedAxisInputs,
+): AxisEvidence<TaxRateComposition>[] {
+  return [
     ...(input.userOverride?.taxRateComposition !== undefined
       ? [
           {
@@ -277,8 +294,17 @@ function collectAxisEvidence(input: ReceiptTaxInput) {
       ? [{ value: ai.composition, source: "ai" as const, evidence: ai.evidence }]
       : []),
   ];
+}
 
-  return { priceEvidence, rateEvidence, position, reconciliation };
+/** 各証拠sourceから価格区分・税率構成の候補証拠を集める。 */
+function collectAxisEvidence(input: ReceiptTaxInput) {
+  const inputs = collectAxisEvidenceInputs(input);
+  return {
+    priceEvidence: collectPriceAxisEvidence(input, inputs),
+    rateEvidence: collectRateAxisEvidence(input, inputs),
+    position: inputs.position,
+    reconciliation: inputs.reconciliation,
+  };
 }
 
 function candidate(
