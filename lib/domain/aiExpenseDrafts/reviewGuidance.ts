@@ -181,45 +181,53 @@ function itemValidationGuidance(
     });
 }
 
-/** 税額未確定・税コンテキスト未解決の明細警告をguidanceへ変換する。 */
-function itemTaxGuidance({
+/** 税額未確定の明細警告をguidanceへ変換する。 */
+function itemAllocationGuidance({
   item,
-  taxModelActive,
   allocationAlreadyAdded,
   hasSummaryGuidance,
 }: {
   item: ReviewItemValues;
-  taxModelActive: boolean;
   allocationAlreadyAdded: boolean;
   hasSummaryGuidance: boolean;
 }): ReviewGuidanceItem[] {
-  const guidance: ReviewGuidanceItem[] = [];
-  const name = item.itemName || "名称未設定";
   if (
-    !allocationAlreadyAdded &&
-    !hasSummaryGuidance &&
-    item.taxAllocationStatus === "unallocated" &&
-    buildTaxContextFromReviewItem(item).status === "resolved"
+    allocationAlreadyAdded ||
+    hasSummaryGuidance ||
+    item.taxAllocationStatus !== "unallocated" ||
+    buildTaxContextFromReviewItem(item).status !== "resolved"
   ) {
-    guidance.push({
+    return [];
+  }
+  return [
+    {
       id: "allocation",
       message:
         "「" +
-        name +
+        (item.itemName || "名称未設定") +
         "」：税額は未確定です。商品の金額・税率・税込／税抜と割引対象を、読み取り原文と照合してください。",
       target: "items",
       required: false,
-    });
+    },
+  ];
+}
+
+/** 税コンテキスト未解決の明細警告をguidanceへ変換する。 */
+function unresolvedTaxGuidance(
+  item: ReviewItemValues,
+  taxModelActive: boolean,
+): ReviewGuidanceItem[] {
+  if (!taxModelActive || buildTaxContextFromReviewItem(item).status !== "unresolved") {
+    return [];
   }
-  if (taxModelActive && buildTaxContextFromReviewItem(item).status === "unresolved") {
-    guidance.push({
+  return [
+    {
       id: `tax-${item.id}`,
       message: `「${item.itemName || "名称未設定"}」：${getReviewItemTaxConfirmation(item).message}`,
       target: item.id,
       required: false,
-    });
-  }
-  return guidance;
+    },
+  ];
 }
 
 /** 明細ごとの割引・validation・税確認をguidanceへ変換する。 */
@@ -240,14 +248,14 @@ function itemGuidance({
   for (const [itemIndex, item] of items.entries()) {
     guidance.push(...discountTaxGuidance(item, items));
     guidance.push(
-      ...itemTaxGuidance({
+      ...itemAllocationGuidance({
         item,
-        taxModelActive,
         allocationAlreadyAdded: guidance.some((issue) => issue.id === "allocation"),
         hasSummaryGuidance: hasSummaryGuidanceForItem(item, summaryGuidance, draft),
       }),
     );
     guidance.push(...itemValidationGuidance(item, itemIndex, validation));
+    guidance.push(...unresolvedTaxGuidance(item, taxModelActive));
   }
   return guidance;
 }
