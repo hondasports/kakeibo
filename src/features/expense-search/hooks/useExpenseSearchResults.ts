@@ -14,6 +14,102 @@ import { mergeSearchPage } from "../lib/expenseSearchItems";
 
 const PAGE_SIZE = 100;
 
+type QueryArgsResult = ReturnType<typeof toExpenseSearchQueryArgs>;
+type ValidQueryArgs = Extract<QueryArgsResult, { ok: true }>["args"];
+
+/** 履歴検索のConvexクエリ引数を組み立てる。 */
+function buildSearchQueryArgs(args: ValidQueryArgs, activeCursor: string | null) {
+  return {
+    paginationOpts: { numItems: PAGE_SIZE, cursor: activeCursor },
+    ...(args.entryType !== undefined ? { entryType: args.entryType } : {}),
+    ...(args.sortOrder !== undefined ? { sortOrder: args.sortOrder } : {}),
+    ...(args.shopQuery !== undefined ? { shopQuery: args.shopQuery } : {}),
+    ...(args.categoryId !== undefined ? { categoryId: args.categoryId } : {}),
+    ...(args.minAmountYen !== undefined ? { minAmountYen: args.minAmountYen } : {}),
+    ...(args.maxAmountYen !== undefined ? { maxAmountYen: args.maxAmountYen } : {}),
+    ...(args.startDate !== undefined ? { startDate: args.startDate } : {}),
+    ...(args.endDate !== undefined ? { endDate: args.endDate } : {}),
+  };
+}
+
+/** 届いた検索ページを読み込み済み一覧へ反映してよいか判定する。 */
+function shouldAcceptSearchResult({
+  searchResult,
+  loadedKey,
+  appliedKey,
+  activeCursor,
+  hasLoadedPage,
+  loadedCursor,
+}: {
+  searchResult: ExpenseSearchResult | undefined;
+  loadedKey: string;
+  appliedKey: string;
+  activeCursor: string | null;
+  hasLoadedPage: boolean;
+  loadedCursor: string | null;
+}) {
+  if (searchResult === undefined || loadedKey !== appliedKey) {
+    return false;
+  }
+  if (activeCursor === null) {
+    return !hasLoadedPage;
+  }
+  return loadedCursor !== activeCursor && searchResult.continueCursor !== activeCursor;
+}
+
+/** 追加読み込み中も初回ページの比較情報を表示用結果へ残す。 */
+function resolveDisplayResult({
+  loadedKey,
+  appliedKey,
+  activeCursor,
+  searchResult,
+  lastSearchResult,
+  initialSearchResult,
+}: {
+  loadedKey: string;
+  appliedKey: string;
+  activeCursor: string | null;
+  searchResult: ExpenseSearchResult | undefined;
+  lastSearchResult: ExpenseSearchResult | null;
+  initialSearchResult: ExpenseSearchResult | null;
+}): ExpenseSearchResult | null {
+  const currentDisplayResult = searchResult ?? lastSearchResult;
+  if (loadedKey !== appliedKey || currentDisplayResult === null) {
+    return null;
+  }
+  if (activeCursor !== null && initialSearchResult !== null) {
+    return {
+      ...currentDisplayResult,
+      comparison: initialSearchResult.comparison,
+      comparisonTruncated: initialSearchResult.comparisonTruncated,
+    };
+  }
+  return currentDisplayResult;
+}
+
+/** 追加ページの読み込み中かどうかを判定する。 */
+function resolveIsLoadingMore({
+  loadedKey,
+  appliedKey,
+  paginationCursor,
+  loadedCursor,
+  searchError,
+}: {
+  loadedKey: string;
+  appliedKey: string;
+  paginationCursor: string | null;
+  loadedCursor: string | null;
+  searchError: Error | null;
+}) {
+  return (
+    loadedKey === appliedKey &&
+    paginationCursor !== null &&
+    paginationCursor !== loadedCursor &&
+    searchError === null
+  );
+}
+
+/** 履歴検索の問い合わせ・追加読み込み・結果再取得を管理する。 */
 export function useExpenseSearchResults(applied: ExpenseSearchFormState, appliedKey: string) {
   const [loadedKey, setLoadedKey] = useState(appliedKey);
   const [paginationCursor, setPaginationCursor] = useState<string | null>(null);
@@ -39,17 +135,7 @@ export function useExpenseSearchResults(applied: ExpenseSearchFormState, applied
     if (!queryArgs.ok) {
       return null;
     }
-    return {
-      paginationOpts: { numItems: PAGE_SIZE, cursor: activeCursor },
-      ...(searchEntryType !== undefined ? { entryType: searchEntryType } : {}),
-      ...(searchSortOrder !== undefined ? { sortOrder: searchSortOrder } : {}),
-      ...(searchShopQuery !== undefined ? { shopQuery: searchShopQuery } : {}),
-      ...(searchCategoryId !== undefined ? { categoryId: searchCategoryId } : {}),
-      ...(searchMinAmountYen !== undefined ? { minAmountYen: searchMinAmountYen } : {}),
-      ...(searchMaxAmountYen !== undefined ? { maxAmountYen: searchMaxAmountYen } : {}),
-      ...(searchStartDate !== undefined ? { startDate: searchStartDate } : {}),
-      ...(searchEndDate !== undefined ? { endDate: searchEndDate } : {}),
-    };
+    return buildSearchQueryArgs(queryArgs.args, activeCursor);
   }, [
     activeCursor,
     queryArgs.ok,
@@ -94,12 +180,14 @@ export function useExpenseSearchResults(applied: ExpenseSearchFormState, applied
 
   if (
     searchResult !== undefined &&
-    loadedKey === appliedKey &&
-    !(activeCursor === null && hasLoadedPage) &&
-    !(
-      activeCursor !== null &&
-      (loadedCursor === activeCursor || searchResult.continueCursor === activeCursor)
-    )
+    shouldAcceptSearchResult({
+      searchResult,
+      loadedKey,
+      appliedKey,
+      activeCursor,
+      hasLoadedPage,
+      loadedCursor,
+    })
   ) {
     setHasLoadedPage(true);
     setLoadedItems((current) =>
@@ -112,22 +200,21 @@ export function useExpenseSearchResults(applied: ExpenseSearchFormState, applied
     }
   }
 
-  const currentDisplayResult = searchResult ?? lastSearchResult;
-  const displayResult =
-    loadedKey !== appliedKey || currentDisplayResult === null
-      ? null
-      : activeCursor !== null && initialSearchResult !== null
-        ? {
-            ...currentDisplayResult,
-            comparison: initialSearchResult.comparison,
-            comparisonTruncated: initialSearchResult.comparisonTruncated,
-          }
-        : currentDisplayResult;
-  const isLoadingMore =
-    loadedKey === appliedKey &&
-    paginationCursor !== null &&
-    paginationCursor !== loadedCursor &&
-    searchError === null;
+  const displayResult = resolveDisplayResult({
+    loadedKey,
+    appliedKey,
+    activeCursor,
+    searchResult,
+    lastSearchResult,
+    initialSearchResult,
+  });
+  const isLoadingMore = resolveIsLoadingMore({
+    loadedKey,
+    appliedKey,
+    paginationCursor,
+    loadedCursor,
+    searchError,
+  });
   const isAdditionalSearchError = searchError !== null && activeCursor !== null;
 
   return {
