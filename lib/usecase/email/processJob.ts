@@ -1,4 +1,6 @@
 import type { EmailJobActionRunner, EmailSender } from "../../domain/email/runner";
+import type { EmailProviderError } from "../../email/model";
+import type { TransactionalEmailJobRecord } from "../../domain/email/records";
 import { isTerminalEmailJobStatus, planSendFailure } from "../../domain/email/rules";
 import type { EmailJobScheduler } from "../../domain/email/store";
 import { buildTransactionalEmail } from "../../email/templateFactory";
@@ -10,85 +12,104 @@ export type ProcessEmailJobDeps = {
   now?: () => number;
 };
 
-export async function processEmailJob(
+type EmailJob = TransactionalEmailJobRecord;
+
+/** 抑制対象のジョブを終了状態へ記録する。 */
+async function markJobSuppressed(
   deps: ProcessEmailJobDeps,
-  { jobId }: { jobId: string },
-): Promise<void> {
-  const now = deps.now ?? Date.now;
+  args: { jobId: string; updatedAt: number; reason?: string },
+) {
+  await deps.runner.markJobTerminal({
+    jobId: args.jobId,
+    status: "suppressed",
+    ...(args.reason === undefined
+      ? {}
+      : { errorMessage: args.reason, errorCode: "notification_disabled" }),
+    updatedAt: args.updatedAt,
+  });
+}
 
-  const job = await deps.runner.getJob(jobId);
-  if (!job) {
-    return;
-  }
-
-  if (isTerminalEmailJobStatus(job.status)) {
-    return;
-  }
-
-  const suppression = await deps.runner.findSuppression(job.normalizedRecipientEmail);
-  if (suppression) {
+/** 通知可否判定の失敗を終了または再試行へ記録する。 */
+async function handleDeliveryDecisionFailure({
+  deps,
+  failedAt,
+  job,
+  jobId,
+}: {
+  deps: ProcessEmailJobDeps;
+  failedAt: number;
+  job: EmailJob;
+  jobId: string;
+}) {
+  const plan = planSendFailure(
+    {
+      retryable: true,
+      message: "Notification delivery decision unavailable",
+      code: "unknown",
+    },
+    job.attemptCount + 1,
+    failedAt,
+  );
+  if (plan.kind === "failed") {
     await deps.runner.markJobTerminal({
       jobId,
-      status: "suppressed",
-      updatedAt: now(),
+      status: "failed",
+      errorMessage: "Notification delivery decision unavailable",
+      errorCode: "notification_decision_unavailable",
+      updatedAt: failedAt,
     });
     return;
   }
+  await deps.runner.markJobRetrying({
+    jobId,
+    status: "retrying",
+    attemptCount: job.attemptCount + 1,
+    nextRetryAt: plan.nextRetryAt,
+    errorMessage: "Notification delivery decision unavailable",
+    errorCode: "notification_decision_unavailable",
+    updatedAt: failedAt,
+  });
+  await deps.scheduler.scheduleProcessJob(plan.delayMs, jobId);
+}
 
-  let deliveryDecision: { enabled: boolean; reason?: string };
+/** 通知可否を取得し、取得失敗時の状態遷移まで行う。 */
+async function resolveNotificationDeliveryDecision({
+  deps,
+  job,
+  jobId,
+  now,
+}: {
+  deps: ProcessEmailJobDeps;
+  job: EmailJob;
+  jobId: string;
+  now: () => number;
+}) {
   try {
-    deliveryDecision = await deps.runner.getNotificationDeliveryDecision({
+    return await deps.runner.getNotificationDeliveryDecision({
       type: job.templateType,
       channel: "email",
       ...(job.recipientUserId === undefined ? {} : { userId: job.recipientUserId }),
     });
   } catch {
-    const failedAt = now();
-    const plan = planSendFailure(
-      {
-        retryable: true,
-        message: "Notification delivery decision unavailable",
-        code: "unknown",
-      },
-      job.attemptCount + 1,
-      failedAt,
-    );
-    if (plan.kind === "failed") {
-      await deps.runner.markJobTerminal({
-        jobId,
-        status: "failed",
-        errorMessage: "Notification delivery decision unavailable",
-        errorCode: "notification_decision_unavailable",
-        updatedAt: failedAt,
-      });
-      return;
-    }
-    await deps.runner.markJobRetrying({
-      jobId,
-      status: "retrying",
-      attemptCount: job.attemptCount + 1,
-      nextRetryAt: plan.nextRetryAt,
-      errorMessage: "Notification delivery decision unavailable",
-      errorCode: "notification_decision_unavailable",
-      updatedAt: failedAt,
-    });
-    await deps.scheduler.scheduleProcessJob(plan.delayMs, jobId);
-    return;
+    await handleDeliveryDecisionFailure({ deps, failedAt: now(), job, jobId });
+    return null;
   }
-  if (!deliveryDecision.enabled) {
-    await deps.runner.markJobTerminal({
-      jobId,
-      status: "suppressed",
-      errorMessage: deliveryDecision.reason ?? "notification_disabled",
-      errorCode: "notification_disabled",
-      updatedAt: now(),
-    });
-    return;
-  }
+}
 
-  let payload: unknown;
+/** ジョブpayloadを解析し、不正JSONを失敗として記録する。 */
+async function parseJobPayload({
+  deps,
+  job,
+  jobId,
+  now,
+}: {
+  deps: ProcessEmailJobDeps;
+  job: EmailJob;
+  jobId: string;
+  now: () => number;
+}): Promise<{ ok: true; payload: unknown } | { ok: false }> {
   try {
-    payload = JSON.parse(job.payloadJson);
+    return { ok: true, payload: JSON.parse(job.payloadJson) };
   } catch {
     await deps.runner.markJobTerminal({
       jobId,
@@ -97,11 +118,23 @@ export async function processEmailJob(
       errorCode: "invalid_request",
       updatedAt: now(),
     });
-    return;
+    return { ok: false };
   }
+}
 
+/** テンプレートを組み立ててメール送信を実行する。 */
+async function sendTransactionalEmail({
+  deps,
+  job,
+  jobId,
+  payload,
+}: {
+  deps: ProcessEmailJobDeps;
+  job: EmailJob;
+  jobId: string;
+  payload: unknown;
+}) {
   const built = await buildTransactionalEmail(job.templateType, payload as never);
-
   const result = await deps.sender.send({
     to: job.recipientEmail,
     subject: built.subject,
@@ -109,22 +142,47 @@ export async function processEmailJob(
     text: built.text,
     idempotencyKey: jobId,
   });
+  return { built, result };
+}
 
-  const sentAt = now();
+/** 送信成功をジョブへ記録する。 */
+async function markSuccessfulSend({
+  built,
+  deps,
+  jobId,
+  providerMessageId,
+  sentAt,
+}: {
+  built: { html: string; text: string };
+  deps: ProcessEmailJobDeps;
+  jobId: string;
+  providerMessageId: string;
+  sentAt: number;
+}) {
+  await deps.runner.markJobSent({
+    jobId,
+    providerMessageId,
+    status: "sent",
+    html: built.html,
+    text: built.text,
+    updatedAt: sentAt,
+  });
+}
 
-  if (result.ok) {
-    await deps.runner.markJobSent({
-      jobId,
-      providerMessageId: result.providerMessageId,
-      status: "sent",
-      html: built.html,
-      text: built.text,
-      updatedAt: sentAt,
-    });
-    return;
-  }
-
-  const error = result.error;
+/** 送信失敗を終了または再試行として記録する。 */
+async function recordSendFailure({
+  deps,
+  error,
+  job,
+  jobId,
+  sentAt,
+}: {
+  deps: ProcessEmailJobDeps;
+  error: EmailProviderError;
+  job: EmailJob;
+  jobId: string;
+  sentAt: number;
+}) {
   const nextAttempt = job.attemptCount + 1;
   const plan = planSendFailure(error, nextAttempt, sentAt);
 
@@ -150,4 +208,53 @@ export async function processEmailJob(
   });
 
   await deps.scheduler.scheduleProcessJob(plan.delayMs, jobId);
+}
+
+/** メールジョブを1回処理し、送信結果に応じて状態遷移する。 */
+export async function processEmailJob(
+  deps: ProcessEmailJobDeps,
+  { jobId }: { jobId: string },
+): Promise<void> {
+  const now = deps.now ?? Date.now;
+  const job = await deps.runner.getJob(jobId);
+  if (!job || isTerminalEmailJobStatus(job.status)) return;
+
+  const suppression = await deps.runner.findSuppression(job.normalizedRecipientEmail);
+  if (suppression) {
+    await markJobSuppressed(deps, { jobId, updatedAt: now() });
+    return;
+  }
+
+  const deliveryDecision = await resolveNotificationDeliveryDecision({ deps, job, jobId, now });
+  if (!deliveryDecision) return;
+  if (!deliveryDecision.enabled) {
+    await markJobSuppressed(deps, {
+      jobId,
+      reason: deliveryDecision.reason ?? "notification_disabled",
+      updatedAt: now(),
+    });
+    return;
+  }
+
+  const parsed = await parseJobPayload({ deps, job, jobId, now });
+  if (!parsed.ok) return;
+
+  const { built, result } = await sendTransactionalEmail({
+    deps,
+    job,
+    jobId,
+    payload: parsed.payload,
+  });
+  const sentAt = now();
+  if (result.ok) {
+    await markSuccessfulSend({
+      built,
+      deps,
+      jobId,
+      providerMessageId: result.providerMessageId,
+      sentAt,
+    });
+    return;
+  }
+  await recordSendFailure({ deps, error: result.error, job, jobId, sentAt });
 }
