@@ -13,6 +13,93 @@ import type { useExpenseEntryEditFormState } from "./useExpenseEntryEditFormStat
 
 type EditFormState = ReturnType<typeof useExpenseEntryEditFormState>;
 
+type SaveErrorState = {
+  amountError: string;
+  error: string;
+  saving: boolean;
+  setAmountError: (error: string) => void;
+  setError: (error: string) => void;
+  setSaving: (saving: boolean) => void;
+  setTitleError: (error: string) => void;
+  titleError: string;
+};
+
+/** 編集対象が変わったときだけ保存エラー状態を初期化する。 */
+function useExpenseEntryEditSaveState(receipt: ReceiptItem | null): SaveErrorState {
+  const [error, setError] = useState("");
+  const [amountError, setAmountError] = useState("");
+  const [titleError, setTitleError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [prevReceipt, setPrevReceipt] = useState<ReceiptItem | null>(null);
+  if (prevReceipt !== receipt) {
+    setPrevReceipt(receipt);
+    if (receipt) {
+      setError("");
+      setAmountError("");
+      setTitleError("");
+    }
+  }
+  return {
+    amountError,
+    error,
+    saving,
+    setAmountError,
+    setError,
+    setSaving,
+    setTitleError,
+    titleError,
+  };
+}
+
+/** 保存前validationを行い、保存用の金額・件名・明細を返す。 */
+function prepareExpenseEntryEditSave({
+  form,
+  receipt,
+  setAmountError,
+  setError,
+  setTitleError,
+}: {
+  form: EditFormState;
+  receipt: ReceiptItem;
+  setAmountError: (error: string) => void;
+  setError: (error: string) => void;
+  setTitleError: (error: string) => void;
+}) {
+  const { date, registrationMode, draftItems, draftItemsLoading } = form;
+  if (receipt.aiExpenseDraftId && registrationMode === "detailed" && draftItemsLoading) {
+    return null;
+  }
+  const header = validateExpenseEditHeader({
+    amountYen: form.amountYen,
+    title: form.title,
+    setError,
+    setAmountError,
+    setTitleError,
+  });
+  if (!header) {
+    return null;
+  }
+  const parsedAmount = header.amountYen;
+  if (!date.trim()) {
+    setError("日付を入力してください。");
+    return null;
+  }
+  const submittedItems = buildSubmittedDraftItems(draftItems);
+  if (
+    hasInvalidDetailedDraftItems({
+      receipt,
+      registrationMode,
+      parsedAmount,
+      draftItems,
+      submittedItems,
+    })
+  ) {
+    setError("明細名、明細金額、カテゴリを確認してください。");
+    return null;
+  }
+  return { parsedAmount, submittedItems, title: header.title };
+}
+
 /** 支出・レシート編集の保存操作とエラー状態を管理する。 */
 export function useExpenseEntryEditSave({
   receipt,
@@ -30,57 +117,26 @@ export function useExpenseEntryEditSave({
     updateReceipt: useMutation(api.receipts.crud.updateReceipt),
     updateRegisteredDraft: useMutation(api.aiExpenseDrafts.mutations.updateRegisteredDraft),
   };
-  const [error, setError] = useState("");
-  const [amountError, setAmountError] = useState("");
-  const [titleError, setTitleError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [prevReceipt, setPrevReceipt] = useState<ReceiptItem | null>(null);
-  if (prevReceipt !== receipt) {
-    setPrevReceipt(receipt);
-    if (receipt) {
-      setError("");
-      setAmountError("");
-      setTitleError("");
-    }
-  }
-  const { date, registrationMode, draftItems, draftItemsLoading } = form;
+  const saveState = useExpenseEntryEditSaveState(receipt);
+  const {
+    amountError,
+    error,
+    saving,
+    setAmountError,
+    setError,
+    setSaving,
+    setTitleError,
+    titleError,
+  } = saveState;
+  const { registrationMode, draftItemsLoading } = form;
 
-  const handleSave = async () => {
-    if (!receipt) {
-      return;
-    }
-    if (receipt.aiExpenseDraftId && registrationMode === "detailed" && draftItemsLoading) {
-      return;
-    }
-    const header = validateExpenseEditHeader({
-      amountYen: form.amountYen,
-      title: form.title,
-      setError,
-      setAmountError,
-      setTitleError,
-    });
-    if (!header) {
-      return;
-    }
-    const parsedAmount = header.amountYen;
-    if (!date.trim()) {
-      setError("日付を入力してください。");
-      return;
-    }
-    const submittedItems = buildSubmittedDraftItems(draftItems);
-    if (
-      hasInvalidDetailedDraftItems({
-        receipt,
-        registrationMode,
-        parsedAmount,
-        draftItems,
-        submittedItems,
-      })
-    ) {
-      setError("明細名、明細金額、カテゴリを確認してください。");
-      return;
-    }
-
+  /** validation済みの編集内容を保存して画面を閉じる。 */
+  const savePreparedEdit = async ({
+    parsedAmount,
+    submittedItems,
+    title,
+  }: NonNullable<ReturnType<typeof prepareExpenseEntryEditSave>>) => {
+    if (!receipt) return;
     setSaving(true);
     setError("");
     try {
@@ -89,7 +145,7 @@ export function useExpenseEntryEditSave({
         form,
         receipt,
         parsedAmount,
-        title: header.title,
+        title,
         submittedItems,
       });
       onSaved();
@@ -102,6 +158,22 @@ export function useExpenseEntryEditSave({
     } finally {
       setSaving(false);
     }
+  };
+
+  /** 編集内容をvalidationして保存する。 */
+  const handleSave = async () => {
+    if (!receipt) {
+      return;
+    }
+    const prepared = prepareExpenseEntryEditSave({
+      form,
+      receipt,
+      setAmountError,
+      setError,
+      setTitleError,
+    });
+    if (!prepared) return;
+    await savePreparedEdit(prepared);
   };
 
   const isDraftItemsLoading = Boolean(
