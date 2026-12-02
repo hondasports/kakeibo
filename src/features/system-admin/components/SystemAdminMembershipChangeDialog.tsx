@@ -1,24 +1,11 @@
-import { useState } from "react";
-import {
-  Button,
-  CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Stack,
-  TextField,
-  Typography,
-} from "@mui/material";
-import {
-  getNormalizeReasonErrorMessage,
-  MAX_REASON_LENGTH,
-  normalizeSystemAdminReason,
-} from "../../../../lib/domain/systemAdmin/reason";
+import { Dialog, DialogTitle } from "@mui/material";
 import type { GroupRole } from "../../../../lib/domain/groups/role";
 import type { MembershipOperation } from "../../../../lib/domain/systemAdmin/membershipOperation";
-import { SystemAdminEnvironmentNotice } from "./SystemAdminEnvironmentNotice";
-import { displayLabel, groupRoleLabels } from "../lib/displayLabels";
+import { useMembershipChangeReason } from "./useMembershipChangeReason";
+import {
+  MembershipChangeActions,
+  MembershipChangeDialogContent,
+} from "./SystemAdminMembershipChangeDialogSections";
 
 export type SystemAdminRoleOperation = MembershipOperation | "role_change" | "owner_transfer";
 
@@ -55,6 +42,13 @@ const labels: Record<SystemAdminRoleOperation, string> = {
   owner_transfer: "owner付替え",
 };
 
+/** 操作種別に対応する実行ボタンのラベルを返す。 */
+function getMembershipActionLabel(operation: SystemAdminRoleOperation, newRole?: GroupRole) {
+  if (operation !== "role_change") return labels[operation];
+  return newRole === "owner" ? "ownerへ昇格" : "memberへ変更";
+}
+
+/** system adminの所属変更内容と理由を確認するダイアログを表示する。 */
 export function SystemAdminMembershipChangeDialog({
   open,
   operation,
@@ -70,28 +64,12 @@ export function SystemAdminMembershipChangeDialog({
   newRole,
   sourceUser,
 }: Props) {
-  const [reason, setReason] = useState("");
   const contextKey = `${open}:${operation}:${target?.id ?? ""}:${sourceGroup?.id ?? ""}:${targetGroup?.id ?? ""}`;
-  const [prevContextKey, setPrevContextKey] = useState(contextKey);
-  if (prevContextKey !== contextKey) {
-    setPrevContextKey(contextKey);
-    if (open) setReason("");
-  }
-
-  const normalizedReason = reason.trim();
-  const reasonResult = normalizeSystemAdminReason(reason);
-  const reasonError = reasonResult.success
-    ? ""
-    : getNormalizeReasonErrorMessage(reasonResult.error);
+  const reasonState = useMembershipChangeReason(contextKey, open);
   const titleId = "system-admin-membership-dialog-title";
   const descriptionId = "system-admin-membership-dialog-description";
   const helperId = "system-admin-membership-reason-helper";
-  const actionLabel =
-    operation === "role_change"
-      ? newRole === "owner"
-        ? "ownerへ昇格"
-        : "memberへ変更"
-      : labels[operation];
+  const actionLabel = getMembershipActionLabel(operation, newRole);
   const subject = target
     ? `${target.displayName}（${target.email ?? "email未登録"}）`
     : "対象ユーザー";
@@ -106,77 +84,31 @@ export function SystemAdminMembershipChangeDialog({
       open={open}
     >
       <DialogTitle id={titleId}>{actionLabel}を確認</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2}>
-          <SystemAdminEnvironmentNotice environment={environment} />
-          <Typography id={descriptionId} variant="body2">
-            {subject}（user document: {target?.id ?? "不明"}）に対して「{actionLabel}
-            」を実行します。
-            <br />
-            {operation === "remove" && sourceGroup
-              ? `対象グループ: ${sourceGroup.name}（${sourceGroup.id}）`
-              : null}
-            {operation === "add" && targetGroup
-              ? `追加先: ${targetGroup.name}（${targetGroup.id}）`
-              : null}
-            {operation === "transfer" && sourceGroup
-              ? `移動元: ${sourceGroup.name}（${sourceGroup.id}）`
-              : null}
-            {operation === "transfer" && targetGroup
-              ? ` 移動先: ${targetGroup.name}（${targetGroup.id}）`
-              : null}
-            {operation === "set_active" && targetGroup
-              ? `対象: ${targetGroup.name}（${targetGroup.id}）`
-              : null}
-            {operation === "role_change"
-              ? `対象グループ: ${sourceGroup?.name ?? "-"}（${sourceGroup?.id ?? "-"}） / role: ${currentRole ? displayLabel(groupRoleLabels, currentRole) : "-"} → ${newRole ? displayLabel(groupRoleLabels, newRole) : "-"}`
-              : null}
-            {operation === "owner_transfer" && sourceUser
-              ? `付替え元: ${sourceUser.displayName}（${sourceUser.id}） → 付替え先: ${subject}`
-              : null}
-            <br />
-            所属だけを変更し、家計データは移動しません。
-          </Typography>
-          <TextField
-            autoFocus
-            disabled={confirming}
-            error={Boolean(reasonError)}
-            fullWidth
-            helperText={reasonError || "監査目的の理由を入力してください"}
-            slotProps={{
-              formHelperText: { id: helperId },
-              htmlInput: { "aria-describedby": `${descriptionId} ${helperId}` },
-            }}
-            label="操作理由"
-            onChange={(event) => setReason(event.target.value)}
-            value={reason}
-          />
-          <Typography aria-live="polite" color="text.secondary" variant="caption">
-            {normalizedReason.length}/{MAX_REASON_LENGTH}文字
-          </Typography>
-          {error ? (
-            <Typography color="error" role="alert" variant="body2">
-              {error}
-            </Typography>
-          ) : null}
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button disabled={confirming} onClick={onCancel}>
-          戻る
-        </Button>
-        <Button
-          color={operation === "remove" ? "error" : "primary"}
-          disabled={confirming || Boolean(reasonError) || !target}
-          onClick={() => {
-            if (reasonResult.success) onConfirm(reasonResult.reason);
-          }}
-          startIcon={confirming ? <CircularProgress color="inherit" size={16} /> : undefined}
-          variant="contained"
-        >
-          実行する
-        </Button>
-      </DialogActions>
+      <MembershipChangeDialogContent
+        actionLabel={actionLabel}
+        confirming={confirming}
+        currentRole={currentRole}
+        descriptionId={descriptionId}
+        environment={environment}
+        error={error}
+        helperId={helperId}
+        newRole={newRole}
+        operation={operation}
+        reasonState={reasonState}
+        sourceGroup={sourceGroup}
+        sourceUser={sourceUser}
+        subject={subject}
+        target={target}
+        targetGroup={targetGroup}
+      />
+      <MembershipChangeActions
+        confirming={confirming}
+        onCancel={onCancel}
+        onConfirm={onConfirm}
+        operation={operation}
+        reasonState={reasonState}
+        target={target}
+      />
     </Dialog>
   );
 }
