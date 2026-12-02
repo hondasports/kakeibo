@@ -9,12 +9,8 @@ import {
 } from "@mui/material";
 import type { SystemAdminAuditItem } from "../types";
 import { formatDateTimeWithSecondsInJapanTime } from "../../../utils/date";
-import {
-  auditResultLabels,
-  displayLabel,
-  membershipStatusLabels,
-  systemAdminStatusLabels,
-} from "../lib/displayLabels";
+import { auditResultLabels, displayLabel } from "../lib/displayLabels";
+import { AuditLogConditionalDetailRows } from "./AuditLogDetailRows";
 
 type AuditLogDetailDialogProps = {
   selected: SystemAdminAuditItem | null;
@@ -45,71 +41,7 @@ export function AuditLogDetailDialog({
               対象:{" "}
               {selected.targetDisplayName ?? selected.targetUserId ?? selected.targetId ?? "-"}
             </Typography>
-            {selected.sourceUserId ? (
-              <Typography sx={{ overflowWrap: "anywhere" }}>
-                移動元ユーザー: {selected.sourceUserDisplayName ?? selected.sourceUserId}
-              </Typography>
-            ) : null}
-            {selected.previousStatus || selected.newStatus ? (
-              <Typography>
-                管理者権限:{" "}
-                {selected.previousStatus
-                  ? displayLabel(systemAdminStatusLabels, selected.previousStatus)
-                  : "-"}{" "}
-                →{" "}
-                {selected.newStatus
-                  ? displayLabel(systemAdminStatusLabels, selected.newStatus)
-                  : "-"}
-              </Typography>
-            ) : null}
-            {selected.sourceGroupId || selected.targetGroupId ? (
-              <Typography sx={{ overflowWrap: "anywhere" }}>
-                グループ（移動元 → 移動先）:{" "}
-                {selected.sourceGroupNameSnapshot ?? selected.sourceGroupId ?? "-"} →{" "}
-                {selected.targetGroupNameSnapshot ?? selected.targetGroupId ?? "-"}
-              </Typography>
-            ) : null}
-            {selected.beforeActiveGroupId !== undefined ||
-            selected.afterActiveGroupId !== undefined ? (
-              <Typography sx={{ overflowWrap: "anywhere" }}>
-                activeグループ: {selected.beforeActiveGroupId ?? "未選択"} →{" "}
-                {selected.afterActiveGroupId ?? "未選択"}
-              </Typography>
-            ) : null}
-            {selected.beforeMembershipStatus !== undefined ||
-            selected.afterMembershipStatus !== undefined ? (
-              <Typography>
-                所属状態:{" "}
-                {selected.beforeMembershipStatus
-                  ? displayLabel(membershipStatusLabels, selected.beforeMembershipStatus)
-                  : "未所属"}{" "}
-                →{" "}
-                {selected.afterMembershipStatus
-                  ? displayLabel(membershipStatusLabels, selected.afterMembershipStatus)
-                  : "未所属"}
-              </Typography>
-            ) : null}
-            {selected.beforeOwnerCount !== undefined || selected.afterOwnerCount !== undefined ? (
-              <Typography>
-                owner数: {selected.beforeOwnerCount ?? "-"} → {selected.afterOwnerCount ?? "-"}
-              </Typography>
-            ) : null}
-            {selected.beforeNotificationEnabled !== undefined ||
-            selected.afterNotificationEnabled !== undefined ? (
-              <Typography>
-                通知設定: {selected.beforeNotificationEnabled ? "ON" : "OFF"} →{" "}
-                {selected.afterNotificationEnabled ? "ON" : "OFF"}
-              </Typography>
-            ) : null}
-            {selected.resultCount !== undefined ? (
-              <Typography>検索結果の件数: {selected.resultCount}</Typography>
-            ) : null}
-            {selected.reason ? (
-              <Typography sx={{ overflowWrap: "anywhere" }}>理由: {selected.reason}</Typography>
-            ) : null}
-            <Typography color="text.secondary" variant="caption">
-              検索語の中身・token・secret・家計データは表示しません。
-            </Typography>
+            <AuditLogConditionalDetailRows selected={selected} />
           </Stack>
         ) : null}
       </DialogContent>
