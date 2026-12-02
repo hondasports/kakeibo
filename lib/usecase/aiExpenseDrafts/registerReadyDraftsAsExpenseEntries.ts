@@ -22,28 +22,31 @@ type RegisterReadyDraftsAsExpenseEntriesResult = {
   alreadyRegisteredDraftIds: string[];
 };
 
-/** ready 状態の下書きを支出エントリへ登録する。 */
-export async function registerReadyDraftsAsExpenseEntries(
-  ctx: UsecaseGroupContext,
-  deps: Pick<AiExpenseDraftDeps, "drafts" | "draftItems" | "expenseEntryReconcile">,
-  args: { draftIds: string[] },
-): Promise<RegisterReadyDraftsAsExpenseEntriesResult> {
-  const uniqueDraftIds = dedupeDraftIds(args.draftIds);
-  if (uniqueDraftIds.length === 0) {
-    return {
-      registeredDraftIds: [],
-      createdExpenseEntryIds: [],
-      alreadyRegisteredDraftIds: [],
-    };
-  }
+/** 登録対象がないときの空結果を返す。 */
+function emptyRegistrationResult(): RegisterReadyDraftsAsExpenseEntriesResult {
+  return {
+    registeredDraftIds: [],
+    createdExpenseEntryIds: [],
+    alreadyRegisteredDraftIds: [],
+  };
+}
 
-  const drafts = await Promise.all(
-    uniqueDraftIds.map(async (draftId) => {
+/** 指定idの下書きをgroup境界つきで読み込む。 */
+async function loadRegistrationDrafts(
+  ctx: UsecaseGroupContext,
+  deps: Pick<AiExpenseDraftDeps, "drafts">,
+  draftIds: string[],
+) {
+  return Promise.all(
+    draftIds.map(async (draftId) => {
       const fields = await loadDraftInGroup(deps.drafts, ctx.groupId, draftId);
       return fields;
     }),
   );
+}
 
+/** 登録済み下書きを除き、ready条件を満たす登録対象だけへ分ける。 */
+function partitionDraftsForRegistration(drafts: AiExpenseDraftFields[]) {
   const draftsToRegister: AiExpenseDraftFields[] = [];
   const alreadyRegisteredDraftIds: string[] = [];
 
@@ -58,7 +61,15 @@ export async function registerReadyDraftsAsExpenseEntries(
     }
     draftsToRegister.push(fields);
   }
+  return { alreadyRegisteredDraftIds, draftsToRegister };
+}
 
+/** 下書きごとの明細を支出エントリへ照合登録する。 */
+async function reconcileDraftsToExpenseEntries(
+  ctx: UsecaseGroupContext,
+  deps: Pick<AiExpenseDraftDeps, "draftItems" | "expenseEntryReconcile">,
+  draftsToRegister: AiExpenseDraftFields[],
+) {
   const createdExpenseEntryIds: string[] = [];
   const registeredCategoryIds = new Map<string, string[]>();
 
@@ -84,7 +95,15 @@ export async function registerReadyDraftsAsExpenseEntries(
     });
     createdExpenseEntryIds.push(...entryIds);
   }
+  return { createdExpenseEntryIds, registeredCategoryIds };
+}
 
+/** 登録済み下書きへ登録結果metadataを保存する。 */
+async function markDraftsAsRegistered(
+  deps: Pick<AiExpenseDraftDeps, "drafts">,
+  draftsToRegister: AiExpenseDraftFields[],
+  registeredCategoryIds: Map<string, string[]>,
+) {
   const now = Date.now();
   await Promise.all(
     draftsToRegister.map((draft) =>
@@ -102,6 +121,27 @@ export async function registerReadyDraftsAsExpenseEntries(
       }),
     ),
   );
+}
+
+/** ready 状態の下書きを支出エントリへ登録する。 */
+export async function registerReadyDraftsAsExpenseEntries(
+  ctx: UsecaseGroupContext,
+  deps: Pick<AiExpenseDraftDeps, "drafts" | "draftItems" | "expenseEntryReconcile">,
+  args: { draftIds: string[] },
+): Promise<RegisterReadyDraftsAsExpenseEntriesResult> {
+  const uniqueDraftIds = dedupeDraftIds(args.draftIds);
+  if (uniqueDraftIds.length === 0) {
+    return emptyRegistrationResult();
+  }
+
+  const drafts = await loadRegistrationDrafts(ctx, deps, uniqueDraftIds);
+  const { alreadyRegisteredDraftIds, draftsToRegister } = partitionDraftsForRegistration(drafts);
+  const { createdExpenseEntryIds, registeredCategoryIds } = await reconcileDraftsToExpenseEntries(
+    ctx,
+    deps,
+    draftsToRegister,
+  );
+  await markDraftsAsRegistered(deps, draftsToRegister, registeredCategoryIds);
 
   return {
     registeredDraftIds: draftsToRegister.map((draft) => draft.id!),
