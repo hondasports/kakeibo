@@ -10,6 +10,91 @@ import {
 } from "../validation/expenseItems";
 import type { ExpenseItemState } from "./useExpenseEntryMode";
 
+type ItemValidationResult = ReturnType<typeof validateExpenseItems>;
+
+/** 保存用の明細入力を現在の入力モードから組み立てる。 */
+function buildExpenseItemInputs({
+  isMultiMode,
+  items,
+  memo,
+  singleAmountNum,
+  sourceAmount,
+  shopName,
+}: {
+  isMultiMode: boolean;
+  items: ExpenseItemState[];
+  memo: string;
+  singleAmountNum: number;
+  sourceAmount: string;
+  shopName: string;
+}): ExpenseItemEntryInput[] {
+  return isMultiMode
+    ? items.map((item, index) => ({
+        categoryId: item.categoryId,
+        amountYen: item.amountYen,
+        title: item.title,
+        memo: (index === 0 ? memo : item.memo) || undefined,
+      }))
+    : [
+        {
+          categoryId: items[0]?.categoryId ?? "",
+          amountYen: singleAmountNum > 0 ? String(singleAmountNum) : sourceAmount,
+          title: shopName,
+          memo: memo || undefined,
+        },
+      ];
+}
+
+/** 単一入力モードの必須項目を検証してエラー表示へ反映する。 */
+function validateSingleModeEntry({
+  shopName,
+  sourceAmount,
+  setShopNameError,
+  setSourceAmountError,
+}: {
+  shopName: string;
+  sourceAmount: string;
+  setShopNameError: (error: string) => void;
+  setSourceAmountError: (error: string) => void;
+}) {
+  let hasError = false;
+  if (!shopName.trim()) {
+    setShopNameError("店舗名 / 支払先は必須です");
+    hasError = true;
+  }
+  if (!sourceAmount || parseInt(sourceAmount, 10) <= 0) {
+    setSourceAmountError("金額は必須です");
+    hasError = true;
+  }
+  return !hasError;
+}
+
+/** 明細validation失敗を入力エラーまたは全体エラーへ反映する。 */
+function applyItemValidationFailure({
+  validation,
+  setItemErrors,
+  setApiError,
+  setStatus,
+}: {
+  validation: Extract<ItemValidationResult, { success: false }>;
+  setItemErrors: (errors: ExpenseItemEntryErrors[]) => void;
+  setApiError: (error: string) => void;
+  setStatus: (status: "idle" | "submitting" | "success" | "error") => void;
+}) {
+  if (validation.reason === "item_errors") {
+    setItemErrors(validation.itemErrors);
+    setStatus("idle");
+    return;
+  }
+  if (validation.reason === "no_items") {
+    setApiError("支出項目を1件以上入力してください");
+    setStatus("error");
+    return;
+  }
+  // amount_exceeded: 保存禁止（UIで既にブロック済み）
+  setStatus("idle");
+}
+
 type UseExpenseEntrySubmitArgs = {
   date: string;
   categories: Array<{ _id: Id<"categories">; name: string; color: string }>;
@@ -69,21 +154,14 @@ export function useExpenseEntrySubmit({
       return;
     }
 
-    const itemInputs: ExpenseItemEntryInput[] = isMultiMode
-      ? items.map((item, index) => ({
-          categoryId: item.categoryId,
-          amountYen: item.amountYen,
-          title: item.title,
-          memo: (index === 0 ? memo : item.memo) || undefined,
-        }))
-      : [
-          {
-            categoryId: items[0]?.categoryId ?? "",
-            amountYen: singleAmountNum > 0 ? String(singleAmountNum) : sourceAmount,
-            title: shopName,
-            memo: memo || undefined,
-          },
-        ];
+    const itemInputs = buildExpenseItemInputs({
+      isMultiMode,
+      items,
+      memo,
+      singleAmountNum,
+      sourceAmount,
+      shopName,
+    });
 
     const validation = validateExpenseItems({
       sourceAmount: isMultiMode && sourceAmountNum > 0 ? sourceAmountNum : undefined,
@@ -91,18 +169,7 @@ export function useExpenseEntrySubmit({
     });
 
     if (!validation.success) {
-      if (validation.reason === "item_errors") {
-        setItemErrors(validation.itemErrors);
-        setStatus("idle");
-        return;
-      }
-      if (validation.reason === "no_items") {
-        setApiError("支出項目を1件以上入力してください");
-        setStatus("error");
-        return;
-      }
-      // amount_exceeded: 保存禁止（UIで既にブロック済み）
-      setStatus("idle");
+      applyItemValidationFailure({ validation, setItemErrors, setApiError, setStatus });
       return;
     }
 
@@ -134,18 +201,16 @@ export function useExpenseEntrySubmit({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // 単一モードのバリデーション
-    if (!isMultiMode) {
-      let hasError = false;
-      if (!shopName.trim()) {
-        setShopNameError("店舗名 / 支払先は必須です");
-        hasError = true;
-      }
-      if (!sourceAmount || parseInt(sourceAmount, 10) <= 0) {
-        setSourceAmountError("金額は必須です");
-        hasError = true;
-      }
-      if (hasError) return;
+    if (
+      !isMultiMode &&
+      !validateSingleModeEntry({
+        shopName,
+        sourceAmount,
+        setShopNameError,
+        setSourceAmountError,
+      })
+    ) {
+      return;
     }
 
     // 複数モード: 差額プラスなら確認ダイアログ
