@@ -332,11 +332,14 @@ function addPaymentChangeVerification(
   }
 }
 
-function resolveCompetingTotalCandidates(
+type TotalCandidateGroupEntry = { index: number; position: number; specificity: number };
+
+/** 同じ金額を示すtotalCandidate候補を金額ごとに集める。 */
+function collectTotalCandidateGroups(
   lines: ReceiptRawObservationLine[],
   results: ReceiptLineClassification[],
 ) {
-  const groups = new Map<number, Array<{ index: number; position: number; specificity: number }>>();
+  const groups = new Map<number, TotalCandidateGroupEntry[]>();
   results.forEach((result, index) => {
     if (result.candidates[0]?.role !== "totalCandidate") return;
     const line = lines[index];
@@ -349,44 +352,74 @@ function resolveCompetingTotalCandidates(
     group.push({ index, position, specificity });
     groups.set(line.amountYen, group);
   });
+  return groups;
+}
 
-  for (const group of groups.values()) {
-    if (group.length < 2) continue;
-    group.sort(
-      (left, right) => right.specificity - left.specificity || right.position - left.position,
-    );
-    const best = group[0]!;
-    const runnerUp = group[1]!;
-    const hasClearWinner =
-      best.specificity > runnerUp.specificity || best.position - runnerUp.position >= 0.05;
+/** 競合するtotalCandidateに曖昧さを表すunknown候補を補う。 */
+function ensureCompetingUnknownCandidate(result: ReceiptLineClassification) {
+  if (result.candidates.some((value) => value.role === "unknown")) return;
+  result.candidates.push({
+    role: "unknown",
+    score: 0.4,
+    evidence: ["competing_total_candidate"],
+  });
+}
 
-    group.forEach((entry, rank) => {
-      const result = results[entry.index]!;
-      const candidate = result.candidates.find((value) => value.role === "totalCandidate")!;
-      candidate.evidence.push(`cross_line_rank:${rank + 1}`);
-      if (rank > 0) {
-        candidate.score = Number(
-          Math.min(candidate.score, Math.max(0, 0.94 - rank * 0.04)).toFixed(2),
-        );
-        result.status = "ambiguous";
-        if (!result.candidates.some((value) => value.role === "unknown")) {
-          result.candidates.push({
-            role: "unknown",
-            score: 0.4,
-            evidence: ["competing_total_candidate"],
-          });
-        }
-      } else if (!hasClearWinner) {
-        result.status = "ambiguous";
-        if (!result.candidates.some((value) => value.role === "unknown")) {
-          result.candidates.push({
-            role: "unknown",
-            score: 0.4,
-            evidence: ["competing_total_candidate"],
-          });
-        }
-      }
+/** 競合順位に応じてtotalCandidate候補の信頼度と状態を調整する。 */
+function applyCompetingTotalRank({
+  hasClearWinner,
+  rank,
+  result,
+}: {
+  hasClearWinner: boolean;
+  rank: number;
+  result: ReceiptLineClassification;
+}) {
+  const candidate = result.candidates.find((value) => value.role === "totalCandidate")!;
+  candidate.evidence.push(`cross_line_rank:${rank + 1}`);
+  if (rank > 0) {
+    candidate.score = Number(Math.min(candidate.score, Math.max(0, 0.94 - rank * 0.04)).toFixed(2));
+    result.status = "ambiguous";
+    ensureCompetingUnknownCandidate(result);
+    return;
+  }
+  if (!hasClearWinner) {
+    result.status = "ambiguous";
+    ensureCompetingUnknownCandidate(result);
+  }
+}
+
+/** 同額の競合するtotalCandidate候補群へ順位づけを反映する。 */
+function applyCompetingTotalGroup(
+  group: TotalCandidateGroupEntry[],
+  results: ReceiptLineClassification[],
+) {
+  if (group.length < 2) return;
+  group.sort(
+    (left, right) => right.specificity - left.specificity || right.position - left.position,
+  );
+  const best = group[0]!;
+  const runnerUp = group[1]!;
+  const hasClearWinner =
+    best.specificity > runnerUp.specificity || best.position - runnerUp.position >= 0.05;
+
+  group.forEach((entry, rank) => {
+    applyCompetingTotalRank({
+      hasClearWinner,
+      rank,
+      result: results[entry.index]!,
     });
+  });
+}
+
+/** 同額の競合するtotalCandidate候補を曖昧さ付きで順位づける。 */
+function resolveCompetingTotalCandidates(
+  lines: ReceiptRawObservationLine[],
+  results: ReceiptLineClassification[],
+) {
+  const groups = collectTotalCandidateGroups(lines, results);
+  for (const group of groups.values()) {
+    applyCompetingTotalGroup(group, results);
   }
 }
 
