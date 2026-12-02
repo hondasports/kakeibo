@@ -4,6 +4,12 @@ import { getTodayDateStringInJapan } from "../../../../lib/domain/common/date";
 import { getWeekEndDate } from "../../week";
 import type { ExpenseItemEntryErrors } from "../validation/expenseItems";
 import type { ExpenseEntryPrefill } from "../types/prefill";
+import {
+  createEmptyExpenseItem,
+  resolveEntryCategoryId,
+  type EntryCategory,
+} from "./expenseEntryModeModel";
+import { useExpenseEntryMultiMode } from "./useExpenseEntryMultiMode";
 
 export type ExpenseItemState = {
   categoryId: Id<"categories"> | "";
@@ -11,8 +17,6 @@ export type ExpenseItemState = {
   title: string;
   memo: string;
 };
-
-type EntryCategory = { _id: Id<"categories">; name: string; color: string };
 
 type UseExpenseEntryModeArgs = {
   weekStartDate: string;
@@ -30,20 +34,6 @@ export function resolveEntryDefaultDate(weekStartDate: string, todayDate?: strin
   return weekStartDate <= today && today <= weekEndDate ? today : weekStartDate;
 }
 
-/**
- * カテゴリの初期値を返す。引き継ぎたいカテゴリが一覧にあればそれを、
- * 無ければ先頭カテゴリを返す（docs/ui-ux-design.md §6.4・§6.6）。
- */
-function resolveEntryCategoryId(
-  preferred: Id<"categories"> | "" | undefined,
-  categories: EntryCategory[],
-): Id<"categories"> | "" {
-  if (preferred && categories.some((category) => category._id === preferred)) {
-    return preferred;
-  }
-  return categories[0]?._id ?? "";
-}
-
 export function useExpenseEntryMode({
   weekStartDate,
   categories,
@@ -56,15 +46,12 @@ export function useExpenseEntryMode({
   const [date, setDate] = useState(() => resolveEntryDefaultDate(weekStartDate));
   const [isMultiMode, setIsMultiMode] = useState(false);
   const [items, setItems] = useState<ExpenseItemState[]>([
-    {
-      categoryId: resolveEntryCategoryId(
+    createEmptyExpenseItem(
+      resolveEntryCategoryId(
         initialPrefill?.categoryId as Id<"categories"> | "" | undefined,
         categories,
       ),
-      amountYen: "",
-      title: "",
-      memo: "",
-    },
+    ),
   ]);
 
   const [shopNameError, setShopNameError] = useState("");
@@ -109,29 +96,6 @@ export function useExpenseEntryMode({
   }, 0);
   const difference = isMultiMode && sourceAmountNum > 0 ? sourceAmountNum - totalItemAmount : null;
 
-  const handleEnterMultiMode = () => {
-    if (!shopName.trim()) {
-      setShopNameError("店舗名 / 支払先は必須です");
-      return;
-    }
-    if (!sourceAmount || parseInt(sourceAmount, 10) <= 0) {
-      setSourceAmountError("金額は必須です");
-      return;
-    }
-    setIsMultiMode(true);
-    // 既存の入力内容を最初の項目として引き継ぐ（カテゴリは単一モードの選択を維持。
-    // メモは支出全体のフォーム状態に保持されるため明細には入れない）
-    setItems([
-      {
-        categoryId: resolveEntryCategoryId(items[0]?.categoryId, categories),
-        amountYen: "",
-        title: shopName,
-        memo: "",
-      },
-    ]);
-    setItemErrors([{}]);
-  };
-
   // 履歴の複写・お気に入りを単一モードのフォームへ適用する
   const applyEntryPrefill = (prefill: ExpenseEntryPrefill) => {
     setShopNameState(prefill.title);
@@ -153,10 +117,7 @@ export function useExpenseEntryMode({
   };
 
   const handleAddItem = () => {
-    setItems((prev) => [
-      ...prev,
-      { categoryId: categories[0]?._id ?? "", amountYen: "", title: "", memo: "" },
-    ]);
+    setItems((prev) => [...prev, createEmptyExpenseItem(categories[0]?._id ?? "")]);
     setItemErrors((prev) => [...prev, {}]);
   };
 
@@ -179,54 +140,29 @@ export function useExpenseEntryMode({
     setSourceAmountState("");
     setMemoState("");
     setMemoError("");
-    setItems([{ categoryId: carriedCategoryId, amountYen: "", title: "", memo: "" }]);
+    setItems([createEmptyExpenseItem(carriedCategoryId)]);
     setItemErrors([{}]);
     setIsMultiMode(false);
   };
 
-  // 複数項目モード → 単一モードへ戻る。店名・日付・メモは引き継ぎ、
-  // 金額は明細合計を入れる（明細が未入力なら既存の合計金額を保持）
-  const [showExitMultiConfirm, setShowExitMultiConfirm] = useState(false);
-
-  const hasItemInput = (item: ExpenseItemState) =>
-    item.amountYen.trim() !== "" || item.title.trim() !== "" || item.memo.trim() !== "";
-
-  const exitMultiMode = () => {
-    const totalAmount = items.reduce(
-      (sum, item) => sum + (parseInt(item.amountYen || "0", 10) || 0),
-      0,
-    );
-    const firstItem = items[0];
-    setSourceAmountState(totalAmount > 0 ? String(totalAmount) : sourceAmount);
-    setItems([
-      {
-        categoryId: resolveEntryCategoryId(firstItem?.categoryId, categories),
-        amountYen: "",
-        title: "",
-        memo: "",
-      },
-    ]);
-    setItemErrors([{}]);
-    setIsMultiMode(false);
-  };
-
-  const handleExitMultiMode = () => {
-    // 入力済みの明細が2件以上あるときだけ、内訳が破棄されることを確認する
-    if (items.filter(hasItemInput).length >= 2) {
-      setShowExitMultiConfirm(true);
-      return;
-    }
-    exitMultiMode();
-  };
-
-  const handleConfirmExitMultiMode = () => {
-    setShowExitMultiConfirm(false);
-    exitMultiMode();
-  };
-
-  const handleCancelExitMultiMode = () => {
-    setShowExitMultiConfirm(false);
-  };
+  const {
+    handleCancelExitMultiMode,
+    handleConfirmExitMultiMode,
+    handleEnterMultiMode,
+    handleExitMultiMode,
+    showExitMultiConfirm,
+  } = useExpenseEntryMultiMode({
+    categories,
+    items,
+    shopName,
+    sourceAmount,
+    setShopNameError,
+    setSourceAmountError,
+    setIsMultiMode,
+    setItems,
+    setItemErrors,
+    setSourceAmount: setSourceAmountState,
+  });
 
   return {
     shopName,
