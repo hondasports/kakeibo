@@ -65,18 +65,23 @@ function resolveRoundingMethod(summaries: ExtractedTaxSummary[]): RoundingMethod
   return methods.size === 1 ? [...methods][0]! : "unknown";
 }
 
-function taxAmountDecision(input: ReceiptTaxInput): {
+type TaxAmountResolution = {
   decision: ReceiptTaxAmountDecision;
   conflictingPrintedLines: boolean;
   dependsOnUnverifiedSummary: boolean;
-} {
+};
+
+type PrintedTaxLine = { amountYen: number; normalized: string };
+
+/** 生レシート行から税額らしい印字行だけを抽出する。 */
+function collectPrintedTaxLines(input: ReceiptTaxInput): PrintedTaxLine[] {
   const classificationByIndex = new Map(
     (input.receiptLineClassifications ?? []).map((classification) => [
       classification.sourceLineIndex,
       classification,
     ]),
   );
-  const printedLines = (input.rawObservationLines ?? []).flatMap((line) => {
+  return (input.rawObservationLines ?? []).flatMap((line) => {
     const classification = classificationByIndex.get(line.sourceLineIndex);
     const normalized = line.rawText.normalize("NFKC");
     const classifiedRole = classification?.candidates[0]?.role;
@@ -89,52 +94,61 @@ function taxAmountDecision(input: ReceiptTaxInput): {
       ? [{ amountYen: line.amountYen, normalized }]
       : [];
   });
-  const roundingMethod = resolveRoundingMethod(input.taxSummaries);
-  if (printedLines.length > 0) {
-    const grandTotals = printedLines.filter((line) =>
-      /(?:税額?合計|消費税(?:合計|計))/.test(line.normalized),
-    );
-    const rateDetails = printedLines.filter(
-      (line) =>
-        !grandTotals.includes(line) &&
-        /(?:^|\D)(?:8|10)\s*%|軽減(?:税率|税)|標準(?:税率|税)/.test(line.normalized),
-    );
-    const genericDetails = printedLines.filter(
-      (line) => !grandTotals.includes(line) && !rateDetails.includes(line),
-    );
-    const uniqueGrandTotals = [...new Set(grandTotals.map((line) => line.amountYen))];
-    const rateDetailTotal = rateDetails.reduce((sum, line) => sum + line.amountYen, 0);
-    const printedTaxYen =
-      uniqueGrandTotals.length === 1
-        ? uniqueGrandTotals[0]!
-        : rateDetails.length > 0
-          ? rateDetailTotal
-          : printedLines.length === 1
-            ? printedLines[0]!.amountYen
-            : undefined;
-    const conflictingPrintedLines =
-      uniqueGrandTotals.length > 1 ||
-      (uniqueGrandTotals.length === 1 &&
-        rateDetails.length > 0 &&
-        uniqueGrandTotals[0] !== rateDetailTotal) ||
-      (uniqueGrandTotals.length === 1 &&
-        genericDetails.some((line) => line.amountYen !== uniqueGrandTotals[0])) ||
-      printedTaxYen === undefined;
-    return {
-      decision: { printedTaxYen, roundingMethod, source: "printed" },
-      conflictingPrintedLines,
-      dependsOnUnverifiedSummary: false,
-    };
-  }
-  const dependsOnUnverifiedSummary = input.taxSummaries.some(
+}
+
+/** 印字された税額行から税額決定と矛盾有無を解決する。 */
+function decidePrintedTaxAmount(
+  printedLines: PrintedTaxLine[],
+  roundingMethod: RoundingMethod,
+): TaxAmountResolution {
+  const grandTotals = printedLines.filter((line) =>
+    /(?:税額?合計|消費税(?:合計|計))/.test(line.normalized),
+  );
+  const rateDetails = printedLines.filter(
+    (line) =>
+      !grandTotals.includes(line) &&
+      /(?:^|\D)(?:8|10)\s*%|軽減(?:税率|税)|標準(?:税率|税)/.test(line.normalized),
+  );
+  const genericDetails = printedLines.filter(
+    (line) => !grandTotals.includes(line) && !rateDetails.includes(line),
+  );
+  const uniqueGrandTotals = [...new Set(grandTotals.map((line) => line.amountYen))];
+  const rateDetailTotal = rateDetails.reduce((sum, line) => sum + line.amountYen, 0);
+  const printedTaxYen =
+    uniqueGrandTotals.length === 1
+      ? uniqueGrandTotals[0]!
+      : rateDetails.length > 0
+        ? rateDetailTotal
+        : printedLines.length === 1
+          ? printedLines[0]!.amountYen
+          : undefined;
+  const conflictingPrintedLines =
+    uniqueGrandTotals.length > 1 ||
+    (uniqueGrandTotals.length === 1 &&
+      rateDetails.length > 0 &&
+      uniqueGrandTotals[0] !== rateDetailTotal) ||
+    (uniqueGrandTotals.length === 1 &&
+      genericDetails.some((line) => line.amountYen !== uniqueGrandTotals[0])) ||
+    printedTaxYen === undefined;
+  return {
+    decision: { printedTaxYen, roundingMethod, source: "printed" },
+    conflictingPrintedLines,
+    dependsOnUnverifiedSummary: false,
+  };
+}
+
+/** verifiedな税サマリだけから推定税額決定を作る。 */
+function estimateTaxAmountDecision(
+  summaries: ExtractedTaxSummary[],
+  roundingMethod: RoundingMethod,
+): TaxAmountResolution {
+  const dependsOnUnverifiedSummary = summaries.some(
     (summary) =>
       canonicalTaxSummaryStatus(summary.status) !== "verified" &&
       estimateTax(summary) !== undefined,
   );
   const estimates = distinctTaxSummaryAmounts(
-    input.taxSummaries.filter(
-      (summary) => canonicalTaxSummaryStatus(summary.status) === "verified",
-    ),
+    summaries.filter((summary) => canonicalTaxSummaryStatus(summary.status) === "verified"),
   )
     .map(estimateTax)
     .filter((value): value is number => value !== undefined);
@@ -152,25 +166,18 @@ function taxAmountDecision(input: ReceiptTaxInput): {
   };
 }
 
-function candidate(
-  priceTaxTreatment: PriceTaxTreatment,
-  taxRateComposition: TaxRateComposition,
-  source: ReceiptTaxDecisionSource,
-  evidence: string[],
-  status: ReceiptTaxDecisionCandidate["resolutionStatus"],
-  reasons: string[],
-): ReceiptTaxDecisionCandidate {
-  return {
-    priceTaxTreatment,
-    taxRateComposition,
-    resolutionStatus: status,
-    resolutionSource: source,
-    evidence,
-    reasons,
-  };
+/** 印字行を優先し、なければ税サマリから全体税額決定を作る。 */
+function taxAmountDecision(input: ReceiptTaxInput): TaxAmountResolution {
+  const printedLines = collectPrintedTaxLines(input);
+  const roundingMethod = resolveRoundingMethod(input.taxSummaries);
+  if (printedLines.length > 0) {
+    return decidePrintedTaxAmount(printedLines, roundingMethod);
+  }
+  return estimateTaxAmountDecision(input.taxSummaries, roundingMethod);
 }
 
-export function interpretReceiptTaxDecision(input: ReceiptTaxInput): ReceiptTaxDecision {
+/** 各証拠sourceから価格区分・税率構成の候補証拠を集める。 */
+function collectAxisEvidence(input: ReceiptTaxInput) {
   const explicit = explicitLabelEvidence(input);
   const marker = markerEvidence(input);
   const ai = aiAxisEvidence(input);
@@ -271,30 +278,81 @@ export function interpretReceiptTaxDecision(input: ReceiptTaxInput): ReceiptTaxD
       : []),
   ];
 
-  const selectedPrice = chooseAxis(priceEvidence, "unknown");
-  const selectedRate = chooseAxis(rateEvidence, "unknown");
-  const source =
-    sourceRank(selectedPrice.source) >= sourceRank(selectedRate.source)
-      ? selectedPrice.source
-      : selectedRate.source;
-  const taxAmountResolution = taxAmountDecision(input);
-  const taxAmount = taxAmountResolution.decision;
-  const selectedPriceConflicts =
-    selectedPrice.source !== "user" &&
-    priceEvidence.some(
+  return { priceEvidence, rateEvidence, position, reconciliation };
+}
+
+function candidate(
+  priceTaxTreatment: PriceTaxTreatment,
+  taxRateComposition: TaxRateComposition,
+  source: ReceiptTaxDecisionSource,
+  evidence: string[],
+  status: ReceiptTaxDecisionCandidate["resolutionStatus"],
+  reasons: string[],
+): ReceiptTaxDecisionCandidate {
+  return {
+    priceTaxTreatment,
+    taxRateComposition,
+    resolutionStatus: status,
+    resolutionSource: source,
+    evidence,
+    reasons,
+  };
+}
+
+/** 同位または上位sourceに選択値と異なる既知値があるか判定する。 */
+function hasAxisConflict<TValue extends string>(
+  selected: AxisEvidence<TValue>,
+  evidence: AxisEvidence<TValue>[],
+  unknown: TValue,
+) {
+  return (
+    selected.source !== "user" &&
+    evidence.some(
       (entry) =>
-        entry.value !== selectedPrice.value &&
-        entry.value !== "unknown" &&
-        sourceRank(entry.source) <= sourceRank(selectedPrice.source),
-    );
-  const selectedRateConflicts =
-    selectedRate.source !== "user" &&
-    rateEvidence.some(
-      (entry) =>
-        entry.value !== selectedRate.value &&
-        entry.value !== "unknown" &&
-        sourceRank(entry.source) <= sourceRank(selectedRate.source),
-    );
+        entry.value !== selected.value &&
+        entry.value !== unknown &&
+        sourceRank(entry.source) <= sourceRank(selected.source),
+    )
+  );
+}
+
+/** 非税調整行の除外があったか判定する。 */
+function hasNonTaxAdjustmentLines(input: ReceiptTaxInput) {
+  return (
+    (input.receiptLineClassifications ?? []).some(hasExcludedClassificationRole) ||
+    (input.rawObservationLines ?? []).some((line) =>
+      isNonTaxEvidenceLine(
+        line,
+        (input.receiptLineClassifications ?? []).find(
+          (classification) => classification.sourceLineIndex === line.sourceLineIndex,
+        ),
+      ),
+    )
+  );
+}
+
+/** 選択済み税証拠の矛盾・不足からstatusと理由を決める。 */
+function resolveDecisionDiagnostics({
+  input,
+  selectedPrice,
+  selectedRate,
+  priceEvidence,
+  rateEvidence,
+  reconciliation,
+  position,
+  taxAmountResolution,
+}: {
+  input: ReceiptTaxInput;
+  selectedPrice: AxisEvidence<PriceTaxTreatment>;
+  selectedRate: AxisEvidence<TaxRateComposition>;
+  priceEvidence: AxisEvidence<PriceTaxTreatment>[];
+  rateEvidence: AxisEvidence<TaxRateComposition>[];
+  reconciliation: ReturnType<typeof reconciliationAxisEvidence>;
+  position: ReturnType<typeof positionEvidence>;
+  taxAmountResolution: ReturnType<typeof taxAmountDecision>;
+}) {
+  const selectedPriceConflicts = hasAxisConflict(selectedPrice, priceEvidence, "unknown");
+  const selectedRateConflicts = hasAxisConflict(selectedRate, rateEvidence, "unknown");
   const summariesContradict =
     input.taxSummaries.some(
       (summary) => canonicalTaxSummaryStatus(summary.status) === "contradictory",
@@ -311,6 +369,7 @@ export function interpretReceiptTaxDecision(input: ReceiptTaxInput): ReceiptTaxD
   const axesHavePrimaryEvidence =
     strongSources.includes(selectedPrice.source) && strongSources.includes(selectedRate.source);
   const missingAxis = selectedPrice.value === "unknown" || selectedRate.value === "unknown";
+  const taxAmount = taxAmountResolution.decision;
   const estimatedWithUnknownRounding =
     taxAmount.source === "estimated" && taxAmount.roundingMethod === "unknown";
   const reasons = [
@@ -326,19 +385,9 @@ export function interpretReceiptTaxDecision(input: ReceiptTaxInput): ReceiptTaxD
       ? ["unverified_tax_summary_for_estimate"]
       : []),
     ...(position ? ["tax_line_in_receipt_footer"] : []),
-    ...((input.receiptLineClassifications ?? []).some(hasExcludedClassificationRole) ||
-    (input.rawObservationLines ?? []).some((line) =>
-      isNonTaxEvidenceLine(
-        line,
-        (input.receiptLineClassifications ?? []).find(
-          (classification) => classification.sourceLineIndex === line.sourceLineIndex,
-        ),
-      ),
-    )
-      ? ["non_tax_adjustment_lines_excluded"]
-      : []),
+    ...(hasNonTaxAdjustmentLines(input) ? ["non_tax_adjustment_lines_excluded"] : []),
   ];
-  const status = summariesContradict
+  const status: ReceiptTaxDecisionCandidate["resolutionStatus"] = summariesContradict
     ? "contradictory"
     : missingAxis ||
         !axesHavePrimaryEvidence ||
@@ -348,8 +397,28 @@ export function interpretReceiptTaxDecision(input: ReceiptTaxInput): ReceiptTaxD
         selectedRateConflicts
       ? "ambiguous"
       : "verified";
+  return { reasons, status };
+}
 
-  const candidates = [
+/** 選択候補と下位代替候補を組み立てる。 */
+function buildDecisionCandidates({
+  selectedPrice,
+  selectedRate,
+  source,
+  status,
+  reasons,
+  priceEvidence,
+  rateEvidence,
+}: {
+  selectedPrice: AxisEvidence<PriceTaxTreatment>;
+  selectedRate: AxisEvidence<TaxRateComposition>;
+  source: ReceiptTaxDecisionSource;
+  status: ReceiptTaxDecisionCandidate["resolutionStatus"];
+  reasons: string[];
+  priceEvidence: AxisEvidence<PriceTaxTreatment>[];
+  rateEvidence: AxisEvidence<TaxRateComposition>[];
+}) {
+  return [
     candidate(
       selectedPrice.value,
       selectedRate.value,
@@ -375,6 +444,38 @@ export function interpretReceiptTaxDecision(input: ReceiptTaxInput): ReceiptTaxD
         ]),
       ),
   ];
+}
+
+export function interpretReceiptTaxDecision(input: ReceiptTaxInput): ReceiptTaxDecision {
+  const { priceEvidence, rateEvidence, position, reconciliation } = collectAxisEvidence(input);
+
+  const selectedPrice = chooseAxis(priceEvidence, "unknown");
+  const selectedRate = chooseAxis(rateEvidence, "unknown");
+  const source =
+    sourceRank(selectedPrice.source) >= sourceRank(selectedRate.source)
+      ? selectedPrice.source
+      : selectedRate.source;
+  const taxAmountResolution = taxAmountDecision(input);
+  const taxAmount = taxAmountResolution.decision;
+  const { reasons, status } = resolveDecisionDiagnostics({
+    input,
+    selectedPrice,
+    selectedRate,
+    priceEvidence,
+    rateEvidence,
+    reconciliation,
+    position,
+    taxAmountResolution,
+  });
+  const candidates = buildDecisionCandidates({
+    selectedPrice,
+    selectedRate,
+    source,
+    status,
+    reasons,
+    priceEvidence,
+    rateEvidence,
+  });
 
   return {
     ...candidates[0]!,
