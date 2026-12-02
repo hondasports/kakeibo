@@ -53,6 +53,52 @@ function buildMutationSubmittedItems(submittedItems: PreparedReviewItems) {
   }));
 }
 
+/** 登録モードoverrideをフォーム状態と保存payloadへ反映する。 */
+function resolveSubmittedReviewForm({
+  registrationModeOverride,
+  reviewForm,
+  setReviewForm,
+}: {
+  registrationModeOverride?: ReviewFormValues["registrationMode"];
+  reviewForm: ReviewFormValues;
+  setReviewForm: Dispatch<SetStateAction<ReviewFormValues>>;
+}) {
+  if (registrationModeOverride !== undefined) {
+    setReviewForm((current) => ({ ...current, registrationMode: registrationModeOverride }));
+  }
+  return registrationModeOverride
+    ? { ...reviewForm, registrationMode: registrationModeOverride }
+    : reviewForm;
+}
+
+/** 保存成功通知を組み立てて表示する。 */
+function notifyReviewSaveSuccess({
+  amountYen,
+  categoryName,
+  reviewReasons,
+  setReviewSaveFeedback,
+  status,
+  submittedForm,
+}: {
+  amountYen: number;
+  categoryName?: string;
+  reviewReasons: Parameters<typeof formatReviewSaveMessage>[0]["reviewReasons"];
+  setReviewSaveFeedback: ReviewSubmitStateActions["setReviewSaveFeedback"];
+  status: string;
+  submittedForm: ReviewFormValues;
+}) {
+  setReviewSaveFeedback({
+    message: formatReviewSaveMessage({
+      amountYen,
+      categoryName,
+      reviewReasons,
+      shopName: submittedForm.shopName,
+      status: status === "needs_review" ? "needs_review" : "ready",
+    }),
+    severity: "success",
+  });
+}
+
 /** レビュー保存を実行し、必要なら登録まで進める。 */
 export function useReviewSubmitHandler({
   selectedReviewDraftId,
@@ -83,6 +129,117 @@ export function useReviewSubmitHandler({
     api.aiExpenseDrafts.mutations.registerReadyDraftsAsExpenseEntries,
   );
 
+  /** callback経由でレビューを保存する。 */
+  const submitReviewThroughCallback = async ({
+    amountYen,
+    registerAfterUpdate,
+    submittedForm,
+    submittedItems,
+  }: {
+    amountYen: number;
+    registerAfterUpdate: boolean;
+    submittedForm: ReviewFormValues;
+    submittedItems: PreparedReviewItems;
+  }) => {
+    const submitCallback = onReviewSubmit;
+    if (!submitCallback) return;
+    const updated = await submitCallback(
+      selectedReviewDraftId!,
+      {
+        documentType: submittedForm.documentType,
+        shopName: submittedForm.shopName,
+        date: submittedForm.date,
+        amountYen,
+        categoryId: submittedForm.categoryId,
+        registrationMode: submittedForm.registrationMode,
+        items: buildCallbackSubmittedItems(submittedItems),
+      },
+      registerAfterUpdate,
+    );
+    notifyReviewSaveSuccess({
+      amountYen,
+      categoryName,
+      reviewReasons: updated.reviewReasons,
+      setReviewSaveFeedback,
+      status: updated.status,
+      submittedForm,
+    });
+    clearSelection();
+    resetForm();
+  };
+
+  /** Convex mutationでレビュー保存と必要時の登録を行う。 */
+  const submitReviewThroughMutation = async ({
+    amountYen,
+    registerAfterUpdate,
+    submittedForm,
+    submittedItems,
+  }: {
+    amountYen: number;
+    registerAfterUpdate: boolean;
+    submittedForm: ReviewFormValues;
+    submittedItems: PreparedReviewItems;
+  }) => {
+    const updated = await updateForReview({
+      draftId: selectedReviewDraftId as Id<"aiExpenseDrafts">,
+      documentType: submittedForm.documentType,
+      shopName: submittedForm.shopName,
+      date: submittedForm.date,
+      amountYen,
+      categoryId: submittedForm.categoryId as Id<"categories">,
+      registrationMode: submittedForm.registrationMode,
+      items: buildMutationSubmittedItems(submittedItems),
+    });
+
+    if (registerAfterUpdate) {
+      onRegister?.(selectedReviewDraftId!);
+      await registerReadyDraftsAsExpenseEntries({
+        draftIds: [selectedReviewDraftId as Id<"aiExpenseDrafts">],
+      });
+    }
+
+    notifyReviewSaveSuccess({
+      amountYen,
+      categoryName,
+      reviewReasons: updated.reviewReasons ?? [],
+      setReviewSaveFeedback,
+      status: updated.status,
+      submittedForm,
+    });
+    clearSelection();
+    resetForm();
+  };
+
+  /** 検証済みレビューを選択された保存経路で保存する。 */
+  const submitValidatedReview = async ({
+    amountYen,
+    registerAfterUpdate,
+    submittedForm,
+    submittedItems,
+  }: {
+    amountYen: number;
+    registerAfterUpdate: boolean;
+    submittedForm: ReviewFormValues;
+    submittedItems: PreparedReviewItems;
+  }) => {
+    if (onReviewSubmit) {
+      await submitReviewThroughCallback({
+        amountYen,
+        registerAfterUpdate,
+        submittedForm,
+        submittedItems,
+      });
+      return;
+    }
+    await submitReviewThroughMutation({
+      amountYen,
+      registerAfterUpdate,
+      submittedForm,
+      submittedItems,
+    });
+  };
+
+  /** レビュー内容を検証し、保存失敗を画面状態へ記録する。 */
   const handleSubmitReview = async (
     registerAfterUpdate: boolean,
     registrationModeOverride?: ReviewFormValues["registrationMode"],
@@ -90,13 +247,11 @@ export function useReviewSubmitHandler({
     if (!selectedReviewDraftId) {
       return;
     }
-    const effectiveRegistrationMode = registrationModeOverride;
-    const submittedForm = effectiveRegistrationMode
-      ? { ...reviewForm, registrationMode: effectiveRegistrationMode }
-      : reviewForm;
-    if (effectiveRegistrationMode !== undefined) {
-      setReviewForm((current) => ({ ...current, registrationMode: effectiveRegistrationMode }));
-    }
+    const submittedForm = resolveSubmittedReviewForm({
+      registrationModeOverride,
+      reviewForm,
+      setReviewForm,
+    });
     const validationError = getReviewSubmitErrorMessage(submittedForm, reviewItems);
     if (validationError) {
       setReviewError(validationError);
@@ -108,65 +263,12 @@ export function useReviewSubmitHandler({
     setReviewSubmitting(true);
     setReviewError("");
     try {
-      if (onReviewSubmit) {
-        const updated = await onReviewSubmit(
-          selectedReviewDraftId,
-          {
-            documentType: submittedForm.documentType,
-            shopName: submittedForm.shopName,
-            date: submittedForm.date,
-            amountYen,
-            categoryId: submittedForm.categoryId,
-            registrationMode: submittedForm.registrationMode,
-            items: buildCallbackSubmittedItems(submittedItems),
-          },
-          registerAfterUpdate,
-        );
-        setReviewSaveFeedback({
-          message: formatReviewSaveMessage({
-            amountYen,
-            categoryName,
-            reviewReasons: updated.reviewReasons,
-            shopName: submittedForm.shopName,
-            status: updated.status === "needs_review" ? "needs_review" : "ready",
-          }),
-          severity: "success",
-        });
-        clearSelection();
-        resetForm();
-      } else {
-        const updated = await updateForReview({
-          draftId: selectedReviewDraftId as Id<"aiExpenseDrafts">,
-          documentType: submittedForm.documentType,
-          shopName: submittedForm.shopName,
-          date: submittedForm.date,
-          amountYen,
-          categoryId: submittedForm.categoryId as Id<"categories">,
-          registrationMode: submittedForm.registrationMode,
-          items: buildMutationSubmittedItems(submittedItems),
-        });
-
-        if (registerAfterUpdate) {
-          onRegister?.(selectedReviewDraftId);
-          await registerReadyDraftsAsExpenseEntries({
-            draftIds: [selectedReviewDraftId as Id<"aiExpenseDrafts">],
-          });
-        }
-
-        setReviewSaveFeedback({
-          message: formatReviewSaveMessage({
-            amountYen,
-            categoryName,
-            reviewReasons: updated.reviewReasons ?? [],
-            shopName: submittedForm.shopName,
-            status: updated.status === "needs_review" ? "needs_review" : "ready",
-          }),
-          severity: "success",
-        });
-
-        clearSelection();
-        resetForm();
-      }
+      await submitValidatedReview({
+        amountYen,
+        registerAfterUpdate,
+        submittedForm,
+        submittedItems,
+      });
     } catch (error) {
       recordReviewSubmitFailure(
         error,
