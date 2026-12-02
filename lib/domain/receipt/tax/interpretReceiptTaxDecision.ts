@@ -331,17 +331,7 @@ function hasNonTaxAdjustmentLines(input: ReceiptTaxInput) {
   );
 }
 
-/** 選択済み税証拠の矛盾・不足からstatusと理由を決める。 */
-function resolveDecisionDiagnostics({
-  input,
-  selectedPrice,
-  selectedRate,
-  priceEvidence,
-  rateEvidence,
-  reconciliation,
-  position,
-  taxAmountResolution,
-}: {
+type DecisionDiagnosticInput = {
   input: ReceiptTaxInput;
   selectedPrice: AxisEvidence<PriceTaxTreatment>;
   selectedRate: AxisEvidence<TaxRateComposition>;
@@ -350,7 +340,28 @@ function resolveDecisionDiagnostics({
   reconciliation: ReturnType<typeof reconciliationAxisEvidence>;
   position: ReturnType<typeof positionEvidence>;
   taxAmountResolution: ReturnType<typeof taxAmountDecision>;
-}) {
+};
+
+type DecisionDiagnosticFlags = {
+  axesHavePrimaryEvidence: boolean;
+  dependsOnUnverifiedSummary: boolean;
+  estimatedWithUnknownRounding: boolean;
+  missingAxis: boolean;
+  selectedPriceConflicts: boolean;
+  selectedRateConflicts: boolean;
+  summariesContradict: boolean;
+};
+
+/** 税決定statusに影響する矛盾・不足フラグを集める。 */
+function collectDecisionDiagnosticFlags({
+  input,
+  selectedPrice,
+  selectedRate,
+  priceEvidence,
+  rateEvidence,
+  reconciliation,
+  taxAmountResolution,
+}: DecisionDiagnosticInput): DecisionDiagnosticFlags {
   const selectedPriceConflicts = hasAxisConflict(selectedPrice, priceEvidence, "unknown");
   const selectedRateConflicts = hasAxisConflict(selectedRate, rateEvidence, "unknown");
   const summariesContradict =
@@ -366,37 +377,76 @@ function resolveDecisionDiagnostics({
     "position",
     "reconciliation",
   ];
-  const axesHavePrimaryEvidence =
-    strongSources.includes(selectedPrice.source) && strongSources.includes(selectedRate.source);
-  const missingAxis = selectedPrice.value === "unknown" || selectedRate.value === "unknown";
   const taxAmount = taxAmountResolution.decision;
-  const estimatedWithUnknownRounding =
-    taxAmount.source === "estimated" && taxAmount.roundingMethod === "unknown";
-  const reasons = [
-    ...(summariesContradict ? ["contradictory_tax_summary"] : []),
+  return {
+    axesHavePrimaryEvidence:
+      strongSources.includes(selectedPrice.source) && strongSources.includes(selectedRate.source),
+    dependsOnUnverifiedSummary: taxAmountResolution.dependsOnUnverifiedSummary,
+    estimatedWithUnknownRounding:
+      taxAmount.source === "estimated" && taxAmount.roundingMethod === "unknown",
+    missingAxis: selectedPrice.value === "unknown" || selectedRate.value === "unknown",
+    selectedPriceConflicts,
+    selectedRateConflicts,
+    summariesContradict,
+  };
+}
+
+/** 税決定の診断理由を優先順位どおりに並べる。 */
+function buildDecisionDiagnosticReasons({
+  flags,
+  input,
+  position,
+  reconciliation,
+  taxAmountResolution,
+}: {
+  flags: DecisionDiagnosticFlags;
+  input: ReceiptTaxInput;
+  position: ReturnType<typeof positionEvidence>;
+  reconciliation: ReturnType<typeof reconciliationAxisEvidence>;
+  taxAmountResolution: ReturnType<typeof taxAmountDecision>;
+}) {
+  return [
+    ...(flags.summariesContradict ? ["contradictory_tax_summary"] : []),
     ...(reconciliation.mismatch ? ["receipt_reconciliation_mismatch"] : []),
     ...(taxAmountResolution.conflictingPrintedLines ? ["conflicting_printed_tax_lines"] : []),
-    ...(selectedPriceConflicts ? ["conflicting_price_evidence"] : []),
-    ...(selectedRateConflicts ? ["conflicting_rate_evidence"] : []),
-    ...(missingAxis ? ["unresolved_tax_axis"] : []),
-    ...(!axesHavePrimaryEvidence ? ["insufficient_primary_evidence"] : []),
-    ...(estimatedWithUnknownRounding ? ["estimated_tax_with_unknown_rounding"] : []),
-    ...(taxAmountResolution.dependsOnUnverifiedSummary
-      ? ["unverified_tax_summary_for_estimate"]
-      : []),
+    ...(flags.selectedPriceConflicts ? ["conflicting_price_evidence"] : []),
+    ...(flags.selectedRateConflicts ? ["conflicting_rate_evidence"] : []),
+    ...(flags.missingAxis ? ["unresolved_tax_axis"] : []),
+    ...(!flags.axesHavePrimaryEvidence ? ["insufficient_primary_evidence"] : []),
+    ...(flags.estimatedWithUnknownRounding ? ["estimated_tax_with_unknown_rounding"] : []),
+    ...(flags.dependsOnUnverifiedSummary ? ["unverified_tax_summary_for_estimate"] : []),
     ...(position ? ["tax_line_in_receipt_footer"] : []),
     ...(hasNonTaxAdjustmentLines(input) ? ["non_tax_adjustment_lines_excluded"] : []),
   ];
-  const status: ReceiptTaxDecisionCandidate["resolutionStatus"] = summariesContradict
+}
+
+/** 矛盾・不足フラグから税決定の解決statusを返す。 */
+function resolveDecisionDiagnosticStatus(
+  flags: DecisionDiagnosticFlags,
+): ReceiptTaxDecisionCandidate["resolutionStatus"] {
+  return flags.summariesContradict
     ? "contradictory"
-    : missingAxis ||
-        !axesHavePrimaryEvidence ||
-        estimatedWithUnknownRounding ||
-        taxAmountResolution.dependsOnUnverifiedSummary ||
-        selectedPriceConflicts ||
-        selectedRateConflicts
+    : flags.missingAxis ||
+        !flags.axesHavePrimaryEvidence ||
+        flags.estimatedWithUnknownRounding ||
+        flags.dependsOnUnverifiedSummary ||
+        flags.selectedPriceConflicts ||
+        flags.selectedRateConflicts
       ? "ambiguous"
       : "verified";
+}
+
+/** 選択済み税証拠の矛盾・不足からstatusと理由を決める。 */
+function resolveDecisionDiagnostics(args: DecisionDiagnosticInput) {
+  const flags = collectDecisionDiagnosticFlags(args);
+  const reasons = buildDecisionDiagnosticReasons({
+    flags,
+    input: args.input,
+    position: args.position,
+    reconciliation: args.reconciliation,
+    taxAmountResolution: args.taxAmountResolution,
+  });
+  const status = resolveDecisionDiagnosticStatus(flags);
   return { reasons, status };
 }
 
