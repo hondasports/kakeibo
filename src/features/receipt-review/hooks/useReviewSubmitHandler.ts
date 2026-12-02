@@ -100,30 +100,25 @@ function notifyReviewSaveSuccess({
 }
 
 /** レビュー保存を実行し、必要なら登録まで進める。 */
-export function useReviewSubmitHandler({
-  selectedReviewDraftId,
-  reviewForm,
-  reviewItems,
-  categoryName,
-  onReviewSubmit,
-  onRegister,
-  clearSelection,
-  resetForm,
-  setReviewForm,
-  setReviewSubmitting,
-  setReviewError,
-  setReviewSaveFeedback,
-}: {
+type ReviewSubmitExecutorDeps = {
   selectedReviewDraftId: string | null;
-  reviewForm: ReviewFormValues;
-  reviewItems: ReviewItemValues[];
   categoryName?: string;
   onReviewSubmit?: AiExpenseQueuePanelProps["onReviewSubmit"];
   onRegister?: (draftId: string) => void;
   clearSelection: () => void;
   resetForm: () => void;
-  setReviewForm: Dispatch<SetStateAction<ReviewFormValues>>;
-} & ReviewSubmitStateActions) {
+} & Pick<ReviewSubmitStateActions, "setReviewSaveFeedback">;
+
+/** 検証済みレビューをcallbackまたはConvex mutationの保存経路で実行する。 */
+function useValidatedReviewSubmit({
+  selectedReviewDraftId,
+  categoryName,
+  onReviewSubmit,
+  onRegister,
+  clearSelection,
+  resetForm,
+  setReviewSaveFeedback,
+}: ReviewSubmitExecutorDeps) {
   const updateForReview = useMutation(api.aiExpenseDrafts.mutations.updateForReview);
   const registerReadyDraftsAsExpenseEntries = useMutation(
     api.aiExpenseDrafts.mutations.registerReadyDraftsAsExpenseEntries,
@@ -238,6 +233,43 @@ export function useReviewSubmitHandler({
       submittedItems,
     });
   };
+
+  return { submitValidatedReview };
+}
+
+export function useReviewSubmitHandler({
+  selectedReviewDraftId,
+  reviewForm,
+  reviewItems,
+  categoryName,
+  onReviewSubmit,
+  onRegister,
+  clearSelection,
+  resetForm,
+  setReviewForm,
+  setReviewSubmitting,
+  setReviewError,
+  setReviewSaveFeedback,
+}: {
+  selectedReviewDraftId: string | null;
+  reviewForm: ReviewFormValues;
+  reviewItems: ReviewItemValues[];
+  categoryName?: string;
+  onReviewSubmit?: AiExpenseQueuePanelProps["onReviewSubmit"];
+  onRegister?: (draftId: string) => void;
+  clearSelection: () => void;
+  resetForm: () => void;
+  setReviewForm: Dispatch<SetStateAction<ReviewFormValues>>;
+} & ReviewSubmitStateActions) {
+  const { submitValidatedReview } = useValidatedReviewSubmit({
+    selectedReviewDraftId,
+    categoryName,
+    onReviewSubmit,
+    onRegister,
+    clearSelection,
+    resetForm,
+    setReviewSaveFeedback,
+  });
 
   /** レビュー内容を検証し、保存失敗を画面状態へ記録する。 */
   const handleSubmitReview = async (
