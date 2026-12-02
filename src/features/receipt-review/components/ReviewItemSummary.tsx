@@ -1,11 +1,15 @@
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import { Box, Stack, Typography } from "@mui/material";
+import { Box, Stack } from "@mui/material";
 import type { ReviewItemValues } from "../../../../lib/domain/aiExpenseDrafts/reviewTypes";
-import {
-  formatTaxRateLabel,
-  getAmountBasisLabel,
-} from "../../../../lib/domain/aiExpenseDrafts/receiptTaxLabels";
 import { reviewItemAmountLabel } from "./reviewItemRowModel";
+import {
+  ReviewItemAmountLabel,
+  ReviewItemDesktopSupplementary,
+  ReviewItemExpandIndicator,
+  ReviewItemIndexLabel,
+  ReviewItemMobileSupplementary,
+  ReviewItemNameLabel,
+  ReviewItemTaxSummary,
+} from "./ReviewItemSummaryParts";
 
 /** 明細行の番号・名称・金額・税状態・開閉表示を示す。 */
 export function ReviewItemSummary({
@@ -55,108 +59,23 @@ export function ReviewItemSummary({
           flexWrap: { xs: "wrap", sm: "nowrap" },
         }}
       >
-        <Typography
-          variant="body2"
-          color="text.secondary"
-          sx={{ width: "1.5em", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}
-        >
-          {index + 1}
-        </Typography>
-        <Box sx={{ flex: 1, minWidth: 0, order: { xs: 0, sm: 0 } }}>
-          <Typography
-            variant="body2"
-            sx={{
-              fontWeight: 600,
-              display: "-webkit-box",
-              WebkitLineClamp: { xs: 3, sm: 2 },
-              WebkitBoxOrient: "vertical",
-              overflow: "hidden",
-              overflowWrap: "anywhere",
-            }}
-          >
-            {item.itemName || `明細 ${index + 1}`}
-          </Typography>
-        </Box>
-        <Typography
-          variant="body2"
-          sx={{
-            fontVariantNumeric: "tabular-nums",
-            whiteSpace: "nowrap",
-            flexShrink: 0,
-            fontWeight: 600,
-          }}
-        >
-          {reviewItemAmountLabel(item)}
-        </Typography>
-        <Box
-          sx={{
-            display: { xs: "none", sm: "block" },
-            width: 88,
-            flexShrink: 0,
-            textAlign: "right",
-          }}
-        >
-          <Typography variant="body2" sx={{ whiteSpace: "nowrap" }}>
-            {formatTaxRateLabel(item.taxRatePercent)}
-          </Typography>
-          <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-            {getAmountBasisLabel(item.amountBasis ?? "unknown")}
-          </Typography>
-          {confirmationStatusLabel && (
-            <Typography variant="caption" color="warning.main" sx={{ display: "block" }}>
-              {confirmationStatusLabel}
-            </Typography>
-          )}
-        </Box>
-        <Box
-          aria-hidden="true"
-          sx={{
-            width: 88,
-            flexShrink: 0,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "flex-end",
-            gap: 0.5,
-            color: "text.secondary",
-            opacity: busy ? 0.5 : 1,
-          }}
-        >
-          <Typography variant="caption">{open ? "閉じる" : "詳細"}</Typography>
-          <ExpandMoreIcon
-            fontSize="small"
-            sx={{
-              transform: open ? "rotate(180deg)" : "rotate(0deg)",
-              transition: (theme) => theme.transitions.create("transform"),
-            }}
-          />
-        </Box>
+        <ReviewItemIndexLabel index={index} />
+        <ReviewItemNameLabel index={index} itemName={item.itemName} />
+        <ReviewItemAmountLabel label={reviewItemAmountLabel(item)} />
+        <ReviewItemTaxSummary confirmationStatusLabel={confirmationStatusLabel} item={item} />
+        <ReviewItemExpandIndicator busy={busy} open={open} />
       </Stack>
-      <Typography
-        variant="caption"
-        color="text.secondary"
-        sx={{ display: { xs: "block", sm: "none" }, mt: 0.5, overflowWrap: "anywhere" }}
-      >
-        {issueLabel && (
-          <Box component="span" sx={{ color: hasRequired ? "error.main" : "warning.main" }}>
-            {issueLabel} ・{" "}
-          </Box>
-        )}
-        {supplementary}
-      </Typography>
-      {(issueLabel || discount) && (
-        <Typography
-          variant="caption"
-          sx={{ display: { xs: "none", sm: "block" }, mt: 0.5, overflowWrap: "anywhere" }}
-          color="text.secondary"
-        >
-          {issueLabel && (
-            <Box component="span" sx={{ color: hasRequired ? "error.main" : "warning.main" }}>
-              {issueLabel} ・{" "}
-            </Box>
-          )}
-          {discount ? `割引対象：${targetName ?? "未確定"}` : ""}
-        </Typography>
-      )}
+      <ReviewItemMobileSupplementary
+        hasRequired={hasRequired}
+        issueLabel={issueLabel}
+        supplementary={supplementary}
+      />
+      <ReviewItemDesktopSupplementary
+        discount={discount}
+        hasRequired={hasRequired}
+        issueLabel={issueLabel}
+        targetName={targetName}
+      />
     </Box>
   );
 }
