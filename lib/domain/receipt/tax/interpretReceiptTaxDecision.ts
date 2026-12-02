@@ -96,11 +96,14 @@ function collectPrintedTaxLines(input: ReceiptTaxInput): PrintedTaxLine[] {
   });
 }
 
-/** 印字された税額行から税額決定と矛盾有無を解決する。 */
-function decidePrintedTaxAmount(
-  printedLines: PrintedTaxLine[],
-  roundingMethod: RoundingMethod,
-): TaxAmountResolution {
+type PrintedTaxLineGroups = {
+  genericDetails: PrintedTaxLine[];
+  grandTotals: PrintedTaxLine[];
+  rateDetails: PrintedTaxLine[];
+};
+
+/** 印字税額行を合計行・税率別行・その他行へ分ける。 */
+function groupPrintedTaxLines(printedLines: PrintedTaxLine[]): PrintedTaxLineGroups {
   const grandTotals = printedLines.filter((line) =>
     /(?:税額?合計|消費税(?:合計|計))/.test(line.normalized),
   );
@@ -112,24 +115,72 @@ function decidePrintedTaxAmount(
   const genericDetails = printedLines.filter(
     (line) => !grandTotals.includes(line) && !rateDetails.includes(line),
   );
+  return { genericDetails, grandTotals, rateDetails };
+}
+
+/** 合計行・税率別行・単一行の優先順で印字税額を選ぶ。 */
+function resolvePrintedTaxYen(
+  { grandTotals, rateDetails }: PrintedTaxLineGroups,
+  printedLines: PrintedTaxLine[],
+) {
   const uniqueGrandTotals = [...new Set(grandTotals.map((line) => line.amountYen))];
   const rateDetailTotal = rateDetails.reduce((sum, line) => sum + line.amountYen, 0);
-  const printedTaxYen =
-    uniqueGrandTotals.length === 1
-      ? uniqueGrandTotals[0]!
-      : rateDetails.length > 0
-        ? rateDetailTotal
-        : printedLines.length === 1
-          ? printedLines[0]!.amountYen
-          : undefined;
-  const conflictingPrintedLines =
+  return {
+    printedTaxYen:
+      uniqueGrandTotals.length === 1
+        ? uniqueGrandTotals[0]!
+        : rateDetails.length > 0
+          ? rateDetailTotal
+          : printedLines.length === 1
+            ? printedLines[0]!.amountYen
+            : undefined,
+    rateDetailTotal,
+    uniqueGrandTotals,
+  };
+}
+
+/** 複数合計・合計と内訳の不一致・税額未決定を矛盾として検出する。 */
+function hasPrintedTaxConflict({
+  genericDetails,
+  printedTaxYen,
+  rateDetailTotal,
+  rateDetails,
+  uniqueGrandTotals,
+}: {
+  genericDetails: PrintedTaxLine[];
+  printedTaxYen: number | undefined;
+  rateDetailTotal: number;
+  rateDetails: PrintedTaxLine[];
+  uniqueGrandTotals: number[];
+}) {
+  return (
     uniqueGrandTotals.length > 1 ||
     (uniqueGrandTotals.length === 1 &&
       rateDetails.length > 0 &&
       uniqueGrandTotals[0] !== rateDetailTotal) ||
     (uniqueGrandTotals.length === 1 &&
       genericDetails.some((line) => line.amountYen !== uniqueGrandTotals[0])) ||
-    printedTaxYen === undefined;
+    printedTaxYen === undefined
+  );
+}
+
+/** 印字された税額行から税額決定と矛盾有無を解決する。 */
+function decidePrintedTaxAmount(
+  printedLines: PrintedTaxLine[],
+  roundingMethod: RoundingMethod,
+): TaxAmountResolution {
+  const groups = groupPrintedTaxLines(printedLines);
+  const { printedTaxYen, rateDetailTotal, uniqueGrandTotals } = resolvePrintedTaxYen(
+    groups,
+    printedLines,
+  );
+  const conflictingPrintedLines = hasPrintedTaxConflict({
+    genericDetails: groups.genericDetails,
+    printedTaxYen,
+    rateDetailTotal,
+    rateDetails: groups.rateDetails,
+    uniqueGrandTotals,
+  });
   return {
     decision: { printedTaxYen, roundingMethod, source: "printed" },
     conflictingPrintedLines,
