@@ -1,23 +1,22 @@
-import { getDraftItemWindowErrorMessage } from "../utils/draftItemWindowError";
 import { api } from "../../../../convex/_generated/api";
-import {
-  applyReviewItemsTaxPreview,
-  buildReviewTaxEvidence,
-} from "../../../../lib/domain/aiExpenseDrafts/reviewItemsTaxPreview";
 import type { Dispatch, SetStateAction } from "react";
-import { mergeReviewTaxItems } from "../utils/reviewTaxItemMerge";
 import { useMutation } from "convex/react";
 import { useRef, useState } from "react";
 import type { Id } from "../../../../convex/_generated/dataModel";
-import { mapConvexDraftToAiExpenseDraft } from "../utils/mappers";
-import { mapDraftItemsToReviewItems } from "../../../../lib/domain/aiExpenseDrafts/reviewDraftMapping";
 import type { AmountBasis } from "../../../../lib/domain/receipt/tax/types";
 import type {
   ReviewItemValues,
   AiExpenseDraft,
 } from "../../../../lib/domain/aiExpenseDrafts/reviewTypes";
-import { getAiExpenseQueueReviewErrorMessage } from "../../../../lib/domain/aiExpenseDrafts/userFacingErrors";
+import {
+  applyTaxMutationResultToReview,
+  buildReceiptTaxConfirmations,
+  buildTaxRateConfirmation,
+  reportReviewTaxMutationError,
+  type TaxOverrideValues,
+} from "../utils/reviewTaxOverrideModel";
 
+/** レビュー明細の税overrideとレシート税設定適用を管理する。 */
 export function useReviewTaxOverrides({
   selectedReviewDraftId,
   reviewItems,
@@ -44,21 +43,12 @@ export function useReviewTaxOverrides({
     api.aiExpenseDrafts.mutations.applyReceiptTaxSettings,
   );
 
-  const applyTaxOverride = async (
-    itemId: string,
-    overrides: {
-      taxRatePercent?: 0 | 8 | 10 | null;
-      amountBasis?: AmountBasis;
-    },
-  ) => {
+  const applyTaxOverride = async (itemId: string, overrides: TaxOverrideValues) => {
     if (!selectedReviewDraftId) {
       return;
     }
     const itemAtRequest = reviewItems.find((item) => item.id === itemId);
-    const rateConfirmation =
-      itemAtRequest && overrides.taxRatePercent !== undefined
-        ? { ...itemAtRequest, taxRatePercent: overrides.taxRatePercent }
-        : undefined;
+    const rateConfirmations = buildTaxRateConfirmation(itemAtRequest, overrides);
     const requestId = ++taxOverrideRequestIdRef.current;
     setTaxUpdatingItemId(itemId);
     setReviewError("");
@@ -71,31 +61,17 @@ export function useReviewTaxOverrides({
       if (requestId !== taxOverrideRequestIdRef.current) {
         return;
       }
-      const draft = mapConvexDraftToAiExpenseDraft(result.draft);
-      if (draft !== null) {
-        setReviewDraftOverride(draft, result.items);
-      }
-      setReviewItems((current) =>
-        applyReviewItemsTaxPreview(
-          mergeReviewTaxItems(
-            current,
-            mapDraftItemsToReviewItems(result.items),
-            rateConfirmation ? [rateConfirmation] : undefined,
-          ),
-          {
-            ...buildReviewTaxEvidence(result.draft),
-            paidTotalYen: result.draft.amountYen,
-          },
-        ),
-      );
+      applyTaxMutationResultToReview({
+        result,
+        rateConfirmations,
+        setReviewItems,
+        setReviewDraftOverride,
+      });
     } catch (error) {
       if (requestId !== taxOverrideRequestIdRef.current) {
         return;
       }
-      console.error("AI expense queue review failed", error);
-      setReviewError(
-        getDraftItemWindowErrorMessage(error) ?? getAiExpenseQueueReviewErrorMessage(),
-      );
+      reportReviewTaxMutationError(error, setReviewError);
     } finally {
       if (requestId === taxOverrideRequestIdRef.current) {
         setTaxUpdatingItemId(null);
@@ -118,36 +94,17 @@ export function useReviewTaxOverrides({
       if (requestId !== taxOverrideRequestIdRef.current) {
         return;
       }
-      const draft = mapConvexDraftToAiExpenseDraft(result.draft);
-      if (draft !== null) {
-        setReviewDraftOverride(draft, result.items);
-      }
-      setReviewItems((current) =>
-        applyReviewItemsTaxPreview(
-          mergeReviewTaxItems(
-            current,
-            mapDraftItemsToReviewItems(result.items),
-            itemsAtRequest.flatMap((item) => {
-              const updated = result.items.find((row) => row._id === item.id);
-              return updated?.taxRatePercent != null
-                ? [{ ...item, taxRatePercent: updated.taxRatePercent }]
-                : [];
-            }),
-          ),
-          {
-            ...buildReviewTaxEvidence(result.draft),
-            paidTotalYen: result.draft.amountYen,
-          },
-        ),
-      );
+      applyTaxMutationResultToReview({
+        result,
+        rateConfirmations: buildReceiptTaxConfirmations(itemsAtRequest, result.items),
+        setReviewItems,
+        setReviewDraftOverride,
+      });
     } catch (error) {
       if (requestId !== taxOverrideRequestIdRef.current) {
         return;
       }
-      console.error("AI expense queue review failed", error);
-      setReviewError(
-        getDraftItemWindowErrorMessage(error) ?? getAiExpenseQueueReviewErrorMessage(),
-      );
+      reportReviewTaxMutationError(error, setReviewError);
     } finally {
       if (requestId === taxOverrideRequestIdRef.current) {
         setIsApplyingReceiptTax(false);
