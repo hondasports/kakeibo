@@ -47,16 +47,42 @@ function toForm(rule: Doc<"recurringEntryRules">): RuleForm {
   };
 }
 
-/** 定期定義ダイアログのフォーム状態と保存操作を管理する。 */
-export function useRecurringRuleDialog() {
-  const createRule = useMutation(api.recurringRules.index.createRecurringRule);
-  const updateRule = useMutation(api.recurringRules.index.updateRecurringRule);
+type RecurringRuleMutations = {
+  createRule: ReturnType<typeof useMutation<typeof api.recurringRules.index.createRecurringRule>>;
+  updateRule: ReturnType<typeof useMutation<typeof api.recurringRules.index.updateRecurringRule>>;
+};
+
+/** 定期定義dialogの開閉・編集対象・入力・保存状態を保持する。 */
+function useRecurringRuleDialogState() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<Id<"recurringEntryRules"> | null>(null);
   const [form, setForm] = useState<RuleForm>(emptyForm);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  return {
+    dialogOpen,
+    editingId,
+    error,
+    form,
+    saving,
+    setDialogOpen,
+    setEditingId,
+    setError,
+    setForm,
+    setSaving,
+  };
+}
 
+/** 新規作成用・編集用にdialogを開く操作を組み立てる。 */
+function useRecurringRuleDialogOpeners({
+  setDialogOpen,
+  setEditingId,
+  setError,
+  setForm,
+}: Pick<
+  ReturnType<typeof useRecurringRuleDialogState>,
+  "setDialogOpen" | "setEditingId" | "setError" | "setForm"
+>) {
   const openCreate = () => {
     setEditingId(null);
     setForm(emptyForm);
@@ -69,10 +95,12 @@ export function useRecurringRuleDialog() {
     setError(null);
     setDialogOpen(true);
   };
-  const closeDialog = () => setDialogOpen(false);
+  return { openCreate, openEdit };
+}
 
-  const amountYen = Number(form.amountYen);
-  const formValid = validateRecurringRuleInput({
+/** 現在フォームの定期定義入力を検証する。 */
+function validateRecurringRuleForm(form: RuleForm, amountYen: number) {
+  return validateRecurringRuleInput({
     kind: form.kind,
     title: form.title,
     amountYen,
@@ -81,30 +109,54 @@ export function useRecurringRuleDialog() {
     dayOfWeek: form.frequency === "weekly" ? form.dayOfWeek : undefined,
     dayOfMonth: form.frequency === "monthly" ? form.dayOfMonth : undefined,
   }).success;
+}
 
-  const handleSave = async () => {
+/** フォーム値をConvexの定期定義保存引数へ変換する。 */
+function buildRecurringRuleMutationArgs(form: RuleForm, amountYen: number) {
+  return {
+    kind: form.kind,
+    title: form.title,
+    amountYen,
+    categoryId:
+      form.kind === "expense" && form.categoryId
+        ? (form.categoryId as Id<"categories">)
+        : undefined,
+    shopName: form.shopName.trim() ? form.shopName.trim() : undefined,
+    memo: form.memo.trim() ? form.memo.trim() : undefined,
+    frequency: form.frequency,
+    dayOfWeek: form.frequency === "weekly" ? form.dayOfWeek : undefined,
+    dayOfMonth: form.frequency === "monthly" ? form.dayOfMonth : undefined,
+  };
+}
+
+/** 検証済みの定期定義を作成または更新する。 */
+function useRecurringRuleSave({
+  editingId,
+  form,
+  formValid,
+  mutations,
+  setDialogOpen,
+  setError,
+  setSaving,
+}: {
+  editingId: Id<"recurringEntryRules"> | null;
+  form: RuleForm;
+  formValid: boolean;
+  mutations: RecurringRuleMutations;
+  setDialogOpen: (open: boolean) => void;
+  setError: (error: string | null) => void;
+  setSaving: (saving: boolean) => void;
+}) {
+  return async () => {
     if (!formValid) return;
     setSaving(true);
     setError(null);
-    const args = {
-      kind: form.kind,
-      title: form.title,
-      amountYen,
-      categoryId:
-        form.kind === "expense" && form.categoryId
-          ? (form.categoryId as Id<"categories">)
-          : undefined,
-      shopName: form.shopName.trim() ? form.shopName.trim() : undefined,
-      memo: form.memo.trim() ? form.memo.trim() : undefined,
-      frequency: form.frequency,
-      dayOfWeek: form.frequency === "weekly" ? form.dayOfWeek : undefined,
-      dayOfMonth: form.frequency === "monthly" ? form.dayOfMonth : undefined,
-    };
+    const args = buildRecurringRuleMutationArgs(form, Number(form.amountYen));
     try {
       if (editingId === null) {
-        await createRule(args);
+        await mutations.createRule(args);
       } else {
-        await updateRule({ ruleId: editingId, ...args });
+        await mutations.updateRule({ ruleId: editingId, ...args });
       }
       setDialogOpen(false);
     } catch (cause) {
@@ -113,17 +165,38 @@ export function useRecurringRuleDialog() {
       setSaving(false);
     }
   };
+}
+
+/** 定期定義ダイアログのフォーム状態と保存操作を管理する。 */
+export function useRecurringRuleDialog() {
+  const mutations = {
+    createRule: useMutation(api.recurringRules.index.createRecurringRule),
+    updateRule: useMutation(api.recurringRules.index.updateRecurringRule),
+  };
+  const state = useRecurringRuleDialogState();
+  const openers = useRecurringRuleDialogOpeners(state);
+  const closeDialog = () => state.setDialogOpen(false);
+  const amountYen = Number(state.form.amountYen);
+  const formValid = validateRecurringRuleForm(state.form, amountYen);
+  const handleSave = useRecurringRuleSave({
+    editingId: state.editingId,
+    form: state.form,
+    formValid,
+    mutations,
+    setDialogOpen: state.setDialogOpen,
+    setError: state.setError,
+    setSaving: state.setSaving,
+  });
 
   return {
-    dialogOpen,
-    editingId,
-    form,
-    setForm,
-    error,
-    saving,
+    dialogOpen: state.dialogOpen,
+    editingId: state.editingId,
+    form: state.form,
+    setForm: state.setForm,
+    error: state.error,
+    saving: state.saving,
     formValid,
-    openCreate,
-    openEdit,
+    ...openers,
     closeDialog,
     handleSave,
   };
