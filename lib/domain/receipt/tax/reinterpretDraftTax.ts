@@ -161,11 +161,9 @@ function resolveReconciledItemBases(
     : items;
 }
 
-export function reinterpretDraftTax(input: ReinterpretDraftTaxInput): ReinterpretDraftTaxResult {
-  const rawObservationLines = splitCombinedSummaryLines(
-    resolveObservationAmounts(input.rawObservationLines),
-  );
-  const needsRateConfirmation = input.items.map(
+/** 商品変更により税率の再確認が必要な明細を判定する。 */
+function resolveNeedsRateConfirmation(input: ReinterpretDraftTaxInput) {
+  return input.items.map(
     (item, index) =>
       Boolean(item.taxReviewReasons?.includes(ITEM_IDENTITY_CHANGED)) &&
       !(input.override?.itemIndex === index && input.override.taxRatePercent != null) &&
@@ -174,7 +172,11 @@ export function reinterpretDraftTax(input: ReinterpretDraftTaxInput): Reinterpre
         shouldApplyBulkOverride(item, draftItemToExtractedReceiptItem(item))
       ),
   );
-  const adjustedItems = input.items.map((item, index) => {
+}
+
+/** 個別指定と一括指定を明細の税入力へ適用する。 */
+function applyTaxOverrides(input: ReinterpretDraftTaxInput, needsRateConfirmation: boolean[]) {
+  return input.items.map((item, index) => {
     const extracted = draftItemToExtractedReceiptItem(item);
     // 前回の判定理由は再計算する。OCR由来の一般的な注意は保持する。
     extracted.warnings = extracted.warnings.filter(
@@ -214,19 +216,23 @@ export function reinterpretDraftTax(input: ReinterpretDraftTaxInput): Reinterpre
     }
     return extracted;
   });
+}
 
+/** OCR由来の税サマリを単一税率レシートの前提で正規化する。 */
+function normalizeSourceSummaries(input: ReinterpretDraftTaxInput) {
   const sourceSummaries = input.sourceTaxSummaries ?? [];
-  const normalizedSources = sourceSummaries.map((summary) =>
+  return sourceSummaries.map((summary) =>
     normalizeTaxSummary(summary, sourceSummaries.length === 1 ? input.amountYen : undefined),
   );
-  const items = resolveReconciledItemBases(
-    adjustedItems,
-    normalizedSources,
-    input,
-    rawObservationLines,
-  );
+}
 
-  const confirmedFields = items.map((item, index) => {
+/** ユーザーの明示確認が残る税フィールドを明細ごとに求める。 */
+function resolveConfirmedFields(
+  input: ReinterpretDraftTaxInput,
+  items: ExtractedReceiptItem[],
+  needsRateConfirmation: boolean[],
+) {
+  return items.map((item, index) => {
     const original = input.items[index];
     const confirmed = new Set(getItemTaxConfirmedFields(original));
     const override = input.override?.itemIndex === index ? input.override : undefined;
@@ -239,6 +245,292 @@ export function reinterpretDraftTax(input: ReinterpretDraftTaxInput): Reinterpre
       confirmed.delete("taxRatePercent");
     return (["amountBasis", "taxRatePercent"] as const).filter((field) => confirmed.has(field));
   });
+}
+
+/** 商品変更があった明細を税率未確定の状態へ戻す。 */
+function restoreIdentityChangedItems(
+  interpretedItems: ReceiptTaxInterpretation["items"],
+  input: ReinterpretDraftTaxInput,
+  needsRateConfirmation: boolean[],
+): ReceiptTaxInterpretation["items"] {
+  return interpretedItems.map((item, index) => {
+    if (needsRateConfirmation[index]) {
+      const rate =
+        input.override?.itemIndex === index && input.override.taxRatePercent !== undefined
+          ? input.override.taxRatePercent
+          : (input.items[index].taxRatePercent ?? null);
+      return {
+        ...item,
+        taxRatePercent: rate,
+        allocatedTaxYen: 0,
+        normalizedAmountYen: item.printedAmountYen,
+        taxAllocationStatus: "unallocated" as const,
+        taxContext: {
+          status: "unresolved" as const,
+          taxRatePercent: rate,
+          amountBasis: item.amountBasis,
+          reasons: [ITEM_IDENTITY_CHANGED, "unresolved_tax_rate"],
+        },
+        warnings: [...new Set([...item.warnings, "unresolved_tax_rate"])],
+      };
+    }
+    return item;
+  });
+}
+
+/** 非明示の税設定を未解決として残す明細を判定する。 */
+function resolveUnresolvedSettings(
+  input: ReinterpretDraftTaxInput,
+  interpretedItems: ReceiptTaxInterpretation["items"],
+  interpretation: ReceiptTaxInterpretation,
+  rawObservationLines: ReceiptRawObservationLine[] | undefined,
+  itemTaxWasConfirmed: (index: number) => boolean,
+) {
+  return interpretedItems.map((item, index) => {
+    const original = input.items[index];
+    return (
+      original.taxResolutionSource !== undefined &&
+      original.taxResolutionSource !== "item_explicit" &&
+      (original.taxResolutionStatus === "unresolved" || !rawObservationLines?.length) &&
+      !itemTaxWasConfirmed(index) &&
+      !interpretation.taxSummaries.some(
+        (summary) =>
+          summary.taxRatePercent === item.taxRatePercent && summary.status === "verified",
+      )
+    );
+  });
+}
+
+/** 登録用金額を計算し、未解決時は税未割当の明細へ戻す。 */
+function resolveRegistrationAmounts({
+  input,
+  interpretedItems,
+  interpretation,
+  unresolvedSettings,
+}: {
+  input: ReinterpretDraftTaxInput;
+  interpretedItems: ReceiptTaxInterpretation["items"];
+  interpretation: ReceiptTaxInterpretation;
+  unresolvedSettings: boolean[];
+}) {
+  const registrationItems =
+    !input.useCalculatedRegistrationAmounts || unresolvedSettings.some(Boolean)
+      ? undefined
+      : calculateReceiptRegistrationItems(interpretedItems, input.amountYen, input.itemLinks ?? []);
+  const calculatedItems = input.useCalculatedRegistrationAmounts
+    ? (registrationItems ??
+      interpretedItems.map((item) => ({
+        ...item,
+        allocatedTaxYen: 0,
+        normalizedAmountYen: item.printedAmountYen,
+        taxAllocationStatus: "unallocated" as const,
+      })))
+    : interpretedItems;
+  const amountsResolved =
+    (input.useCalculatedRegistrationAmounts ||
+      (interpretation.taxSummaries.length > 0 &&
+        interpretation.taxSummaries.every((summary) => summary.status === "verified"))) &&
+    calculatedItems.every((item) => item.taxAllocationStatus === "allocated") &&
+    calculatedItems.reduce((sum, item) => sum + item.normalizedAmountYen, 0) === input.amountYen;
+  const effectiveItems = amountsResolved
+    ? calculatedItems.map((item) => ({
+        ...item,
+        warnings: item.warnings.filter((warning) => warning !== "amount_mismatch"),
+      }))
+    : calculatedItems;
+  return { effectiveItems, registrationItems };
+}
+
+/** 支払合計の印字または候補が入力合計と矛盾するか判定する。 */
+function resolveReceiptTotalConflict(
+  input: ReinterpretDraftTaxInput,
+  printedPaymentTotalConflict: boolean,
+) {
+  return (
+    input.useCalculatedRegistrationAmounts === true &&
+    input.receiptTotalSource !== "user_confirmed" &&
+    (printedPaymentTotalConflict ||
+      input.receiptTotalSupportingCandidates?.some(
+        (candidate) =>
+          candidate.source === "explicit_label" && candidate.amountYen !== input.amountYen,
+      ) === true)
+  );
+}
+
+/** 外税明細に配分された税額を税率ごとに集計する。 */
+function collectAllocatedExternalTaxByRate(
+  registrationItems: ReturnType<typeof calculateReceiptRegistrationItems> | undefined,
+) {
+  const includedRates = new Set(
+    registrationItems
+      ?.filter((item) => item.amountBasis === "tax_included")
+      .map((item) => item.taxRatePercent),
+  );
+  const allocatedExternalTaxByRate = new Map<TaxRatePercent, number>();
+  for (const item of registrationItems ?? []) {
+    const rate = item.taxRatePercent;
+    if (rate !== null && !includedRates.has(rate)) {
+      allocatedExternalTaxByRate.set(
+        rate,
+        (allocatedExternalTaxByRate.get(rate) ?? 0) + item.allocatedTaxYen,
+      );
+    }
+  }
+  return allocatedExternalTaxByRate;
+}
+
+/** 税率別サマリへ印字証拠と配分税額の矛盾・根拠を反映する。 */
+function reconcileSummaryEvidence({
+  interpretation,
+  normalizedSources,
+  input,
+  rawObservationLines,
+  allocatedExternalTaxByRate,
+  printedTaxesByRate,
+}: {
+  interpretation: ReceiptTaxInterpretation;
+  normalizedSources: ExtractedTaxSummary[];
+  input: ReinterpretDraftTaxInput;
+  rawObservationLines: ReturnType<typeof resolveObservationAmounts>;
+  allocatedExternalTaxByRate: Map<TaxRatePercent, number>;
+  printedTaxesByRate: Map<TaxRatePercent, number[]>;
+}) {
+  return interpretation.taxSummaries.map((summary) => {
+    const rate = summary.taxRatePercent;
+    const allocatedTax = allocatedExternalTaxByRate.get(rate);
+    if (
+      allocatedTax !== undefined &&
+      printedTaxesByRate.get(rate)?.some((tax) => tax !== allocatedTax)
+    ) {
+      return {
+        ...summary,
+        warnings: [...new Set([...summary.warnings, "contradictory_receipt_tax_evidence"])],
+      };
+    }
+    const matching = normalizedSources.filter(
+      (entry) => entry.taxRatePercent === summary.taxRatePercent,
+    );
+    const source = matching.length === 1 ? matching[0] : undefined;
+    if (
+      summary.status !== "verified" ||
+      source?.status !== "verified" ||
+      source.taxableAmountYen !== summary.taxableAmountYen ||
+      source.taxYen !== summary.taxYen ||
+      source.taxableAmountBasis !== summary.taxableAmountBasis ||
+      !hasPrintedSummaryAmounts(summary, normalizedSources, input, rawObservationLines)
+    )
+      return summary;
+    return {
+      ...summary,
+      reasons: [...new Set([...(summary.reasons ?? []), ...(source.reasons ?? [])])],
+    };
+  });
+}
+
+/** 税額読み取り修正を税額判断へ反映する。 */
+function resolveTaxDecision(
+  interpretation: ReceiptTaxInterpretation,
+  taxSummaries: ExtractedTaxSummary[],
+) {
+  const hasTaxReadingCorrection = taxSummaries.some((summary) =>
+    summary.userEditedFields?.includes("taxYen"),
+  );
+  return hasTaxReadingCorrection
+    ? {
+        ...interpretation.decision,
+        taxAmount: {
+          ...interpretation.decision.taxAmount,
+          userConfirmedTaxYen: taxSummaries.reduce((sum, summary) => sum + summary.taxYen, 0),
+          source: "user" as const,
+        },
+      }
+    : interpretation.decision;
+}
+
+/** 再解釈結果へ明細・税サマリ・税額判断を組み立てる。 */
+function buildResolvedInterpretation({
+  interpretation,
+  effectiveItems,
+  normalizedSources,
+  input,
+  rawObservationLines,
+  allocatedExternalTaxByRate,
+  printedTaxesByRate,
+  taxSummaries,
+}: {
+  interpretation: ReceiptTaxInterpretation;
+  effectiveItems: ReturnType<typeof resolveRegistrationAmounts>["effectiveItems"];
+  normalizedSources: ExtractedTaxSummary[];
+  input: ReinterpretDraftTaxInput;
+  rawObservationLines: ReturnType<typeof resolveObservationAmounts>;
+  allocatedExternalTaxByRate: Map<TaxRatePercent, number>;
+  printedTaxesByRate: Map<TaxRatePercent, number[]>;
+  taxSummaries: ExtractedTaxSummary[];
+}) {
+  return {
+    ...interpretation,
+    taxSummaries: reconcileSummaryEvidence({
+      interpretation,
+      normalizedSources,
+      input,
+      rawObservationLines,
+      allocatedExternalTaxByRate,
+      printedTaxesByRate,
+    }),
+    items: effectiveItems,
+    decision: resolveTaxDecision(interpretation, taxSummaries),
+  };
+}
+
+/** 再解釈した明細をdraft保存用の税フィールドへ変換する。 */
+function buildReinterpretedItemFields({
+  input,
+  effectiveItems,
+  confirmedFields,
+  unresolvedSettings,
+  itemTaxWasConfirmed,
+}: {
+  input: ReinterpretDraftTaxInput;
+  effectiveItems: ReturnType<typeof resolveRegistrationAmounts>["effectiveItems"];
+  confirmedFields: ReturnType<typeof resolveConfirmedFields>;
+  unresolvedSettings: boolean[];
+  itemTaxWasConfirmed: (index: number) => boolean;
+}): ReinterpretDraftTaxResult["itemFields"] {
+  return effectiveItems.map((item, index) => {
+    const fields = {
+      ...interpretedItemToDraftFields(item),
+      taxConfirmedFields: confirmedFields[index],
+    };
+    if (
+      (!input.useCalculatedRegistrationAmounts || unresolvedSettings[index]) &&
+      fields.taxAllocationStatus !== "allocated" &&
+      !itemTaxWasConfirmed(index)
+    ) {
+      return {
+        ...fields,
+        taxResolutionStatus: "unresolved" as const,
+        taxResolutionSource: input.items[index].taxResolutionSource,
+      };
+    }
+    return fields;
+  });
+}
+
+export function reinterpretDraftTax(input: ReinterpretDraftTaxInput): ReinterpretDraftTaxResult {
+  const rawObservationLines = splitCombinedSummaryLines(
+    resolveObservationAmounts(input.rawObservationLines),
+  );
+  const needsRateConfirmation = resolveNeedsRateConfirmation(input);
+  const adjustedItems = applyTaxOverrides(input, needsRateConfirmation);
+  const normalizedSources = normalizeSourceSummaries(input);
+  const items = resolveReconciledItemBases(
+    adjustedItems,
+    normalizedSources,
+    input,
+    rawObservationLines,
+  );
+
+  const confirmedFields = resolveConfirmedFields(input, items, needsRateConfirmation);
   // 「不明」の選択は自動補完を止めるために記録するが、税額の確定には使わない。
   const itemTaxWasConfirmed = (index: number): boolean =>
     confirmedFields[index].length === 2 && items[index].amountBasis !== "unknown";
@@ -269,159 +561,46 @@ export function reinterpretDraftTax(input: ReinterpretDraftTaxInput): Reinterpre
     rawObservationLines,
     receiptLineClassifications: input.receiptLineClassifications,
   });
-  const interpretedItems = interpretation.items.map((item, index) => {
-    if (needsRateConfirmation[index]) {
-      const rate =
-        input.override?.itemIndex === index && input.override.taxRatePercent !== undefined
-          ? input.override.taxRatePercent
-          : (input.items[index].taxRatePercent ?? null);
-      return {
-        ...item,
-        taxRatePercent: rate,
-        allocatedTaxYen: 0,
-        normalizedAmountYen: item.printedAmountYen,
-        taxAllocationStatus: "unallocated" as const,
-        taxContext: {
-          status: "unresolved" as const,
-          taxRatePercent: rate,
-          amountBasis: item.amountBasis,
-          reasons: [ITEM_IDENTITY_CHANGED, "unresolved_tax_rate"],
-        },
-        warnings: [...new Set([...item.warnings, "unresolved_tax_rate"])],
-      };
-    }
-    return item;
-  });
-  const unresolvedSettings = interpretedItems.map((item, index) => {
-    const original = input.items[index];
-    return (
-      original.taxResolutionSource !== undefined &&
-      original.taxResolutionSource !== "item_explicit" &&
-      (original.taxResolutionStatus === "unresolved" || !rawObservationLines?.length) &&
-      !itemTaxWasConfirmed(index) &&
-      !interpretation.taxSummaries.some(
-        (summary) =>
-          summary.taxRatePercent === item.taxRatePercent && summary.status === "verified",
-      )
-    );
-  });
-  const registrationItems =
-    !input.useCalculatedRegistrationAmounts || unresolvedSettings.some(Boolean)
-      ? undefined
-      : calculateReceiptRegistrationItems(interpretedItems, input.amountYen, input.itemLinks ?? []);
-  const calculatedItems = input.useCalculatedRegistrationAmounts
-    ? (registrationItems ??
-      interpretedItems.map((item) => ({
-        ...item,
-        allocatedTaxYen: 0,
-        normalizedAmountYen: item.printedAmountYen,
-        taxAllocationStatus: "unallocated" as const,
-      })))
-    : interpretedItems;
-  const amountsResolved =
-    (input.useCalculatedRegistrationAmounts ||
-      (interpretation.taxSummaries.length > 0 &&
-        interpretation.taxSummaries.every((summary) => summary.status === "verified"))) &&
-    calculatedItems.every((item) => item.taxAllocationStatus === "allocated") &&
-    calculatedItems.reduce((sum, item) => sum + item.normalizedAmountYen, 0) === input.amountYen;
-  const effectiveItems = amountsResolved
-    ? calculatedItems.map((item) => ({
-        ...item,
-        warnings: item.warnings.filter((warning) => warning !== "amount_mismatch"),
-      }))
-    : calculatedItems;
-
-  const receiptTotalConflict =
-    input.useCalculatedRegistrationAmounts === true &&
-    input.receiptTotalSource !== "user_confirmed" &&
-    (printedPaymentTotalConflict ||
-      input.receiptTotalSupportingCandidates?.some(
-        (candidate) =>
-          candidate.source === "explicit_label" && candidate.amountYen !== input.amountYen,
-      ) === true);
-  const includedRates = new Set(
-    registrationItems
-      ?.filter((item) => item.amountBasis === "tax_included")
-      .map((item) => item.taxRatePercent),
+  const interpretedItems = restoreIdentityChangedItems(
+    interpretation.items,
+    input,
+    needsRateConfirmation,
   );
-  const allocatedExternalTaxByRate = new Map<TaxRatePercent, number>();
-  for (const item of registrationItems ?? []) {
-    const rate = item.taxRatePercent;
-    if (rate !== null && !includedRates.has(rate)) {
-      allocatedExternalTaxByRate.set(
-        rate,
-        (allocatedExternalTaxByRate.get(rate) ?? 0) + item.allocatedTaxYen,
-      );
-    }
-  }
-  const hasTaxReadingCorrection = taxSummaries.some((summary) =>
-    summary.userEditedFields?.includes("taxYen"),
+  const unresolvedSettings = resolveUnresolvedSettings(
+    input,
+    interpretedItems,
+    interpretation,
+    rawObservationLines,
+    itemTaxWasConfirmed,
   );
-  const resolvedInterpretation = {
-    ...interpretation,
-    taxSummaries: interpretation.taxSummaries.map((summary) => {
-      const rate = summary.taxRatePercent;
-      const allocatedTax = allocatedExternalTaxByRate.get(rate);
-      if (
-        allocatedTax !== undefined &&
-        printedTaxesByRate.get(rate)?.some((tax) => tax !== allocatedTax)
-      ) {
-        return {
-          ...summary,
-          warnings: [...new Set([...summary.warnings, "contradictory_receipt_tax_evidence"])],
-        };
-      }
-      const matching = normalizedSources.filter(
-        (entry) => entry.taxRatePercent === summary.taxRatePercent,
-      );
-      const source = matching.length === 1 ? matching[0] : undefined;
-      if (
-        summary.status !== "verified" ||
-        source?.status !== "verified" ||
-        source.taxableAmountYen !== summary.taxableAmountYen ||
-        source.taxYen !== summary.taxYen ||
-        source.taxableAmountBasis !== summary.taxableAmountBasis ||
-        !hasPrintedSummaryAmounts(summary, normalizedSources, input, rawObservationLines)
-      )
-        return summary;
-      return {
-        ...summary,
-        reasons: [...new Set([...(summary.reasons ?? []), ...(source.reasons ?? [])])],
-      };
-    }),
-    items: effectiveItems,
-    decision: hasTaxReadingCorrection
-      ? {
-          ...interpretation.decision,
-          taxAmount: {
-            ...interpretation.decision.taxAmount,
-            userConfirmedTaxYen: taxSummaries.reduce((sum, summary) => sum + summary.taxYen, 0),
-            source: "user" as const,
-          },
-        }
-      : interpretation.decision,
-  };
+  const { effectiveItems, registrationItems } = resolveRegistrationAmounts({
+    input,
+    interpretedItems,
+    interpretation,
+    unresolvedSettings,
+  });
+  const receiptTotalConflict = resolveReceiptTotalConflict(input, printedPaymentTotalConflict);
+  const allocatedExternalTaxByRate = collectAllocatedExternalTaxByRate(registrationItems);
+  const resolvedInterpretation = buildResolvedInterpretation({
+    interpretation,
+    effectiveItems,
+    normalizedSources,
+    input,
+    rawObservationLines,
+    allocatedExternalTaxByRate,
+    printedTaxesByRate,
+    taxSummaries,
+  });
 
   return {
     interpretation: resolvedInterpretation,
     receiptTotalConflict,
-    itemFields: effectiveItems.map((item, index) => {
-      const fields = {
-        ...interpretedItemToDraftFields(item),
-        taxConfirmedFields: confirmedFields[index],
-      };
-      if (
-        (!input.useCalculatedRegistrationAmounts || unresolvedSettings[index]) &&
-        fields.taxAllocationStatus !== "allocated" &&
-        !itemTaxWasConfirmed(index)
-      ) {
-        return {
-          ...fields,
-          taxResolutionStatus: "unresolved" as const,
-          taxResolutionSource: input.items[index].taxResolutionSource,
-        };
-      }
-      return fields;
+    itemFields: buildReinterpretedItemFields({
+      input,
+      effectiveItems,
+      confirmedFields,
+      unresolvedSettings,
+      itemTaxWasConfirmed,
     }),
   };
 }
