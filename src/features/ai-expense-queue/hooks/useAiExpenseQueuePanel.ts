@@ -7,14 +7,19 @@ import { useQueueDelete } from "./useQueueDelete";
 import { useRetry } from "./useRetry";
 import { useReviewDialog } from "../../receipt-review/hooks/useReviewDialog";
 
-export function useAiExpenseQueuePanel({
+type AiExpenseQueuePanelArgs = Required<
+  Pick<AiExpenseQueuePanelProps, "categories" | "initialReviewDrafts">
+> &
+  Pick<AiExpenseQueuePanelProps, "initialItems" | "initialReviewDraftItems" | "onReviewSubmit">;
+
+/** queue panelが使うupload・queue・登録・review依存を組み立てる。 */
+function useAiExpenseQueuePanelDependencies({
   initialItems,
   categories,
   initialReviewDrafts,
   initialReviewDraftItems,
   onReviewSubmit,
-}: Required<Pick<AiExpenseQueuePanelProps, "categories" | "initialReviewDrafts">> &
-  Pick<AiExpenseQueuePanelProps, "initialItems" | "initialReviewDraftItems" | "onReviewSubmit">) {
+}: AiExpenseQueuePanelArgs) {
   const imageUpload = useImageUpload();
   const queueDelete = useQueueDelete();
   const retry = useRetry({
@@ -38,6 +43,17 @@ export function useAiExpenseQueuePanel({
     initialReviewDraftItems: initialReviewDraftItems ?? {},
     onReviewSubmit,
   });
+  return { bulkRegister, imageUpload, queueData, queueDelete, retry, reviewDialog };
+}
+
+type AiExpenseQueuePanelDependencies = ReturnType<typeof useAiExpenseQueuePanelDependencies>;
+
+/** 自動レビュー対象jobの完了後に必要ならreviewを開く。 */
+function useAutoOpenCompletedReview({
+  imageUpload,
+  queueData,
+  reviewDialog,
+}: Pick<AiExpenseQueuePanelDependencies, "imageUpload" | "queueData" | "reviewDialog">) {
   const autoReviewJobId = imageUpload.autoReviewJobId;
   const autoReviewJob = queueData.jobs?.find((job) => job._id === autoReviewJobId);
   const selectedReviewDraftId = reviewDialog.selectedReviewDraftId;
@@ -60,7 +76,19 @@ export function useAiExpenseQueuePanel({
       handleOpenReview(autoReviewJob.draftId);
     }
   }, [autoReviewJob, autoReviewJobId, handleOpenReview, selectedReviewDraftId, setAutoReviewJobId]);
+}
 
+/** 削除・一括クリア・再解析操作へqueue状態の後始末を結び付ける。 */
+function useAiExpenseQueuePanelActions({
+  bulkRegister,
+  imageUpload,
+  queueData,
+  queueDelete,
+  retry,
+}: Pick<
+  AiExpenseQueuePanelDependencies,
+  "bulkRegister" | "imageUpload" | "queueData" | "queueDelete" | "retry"
+>) {
   const wrappedDeleteQueueItem = async (item: AiExpenseQueueItem) => {
     const deleted = await queueDelete.deleteQueueItem(item);
     if (deleted) {
@@ -83,6 +111,34 @@ export function useAiExpenseQueuePanel({
     await retry.handleReanalyze(draftId, queueData.jobs);
   };
 
+  const setRetryError = (error: string) => {
+    imageUpload.setUploadError("");
+    retry.setRetryError(error);
+  };
+
+  return {
+    deleteQueueItem: wrappedDeleteQueueItem,
+    handleClearOpenQueue: wrappedHandleClearOpenQueue,
+    handleReanalyze: wrappedHandleReanalyze,
+    handleRetry: wrappedHandleRetry,
+    setRetryError,
+  };
+}
+
+type AiExpenseQueuePanelActions = ReturnType<typeof useAiExpenseQueuePanelActions>;
+
+/** queue panelへ公開する状態と操作を1つのobjectへまとめる。 */
+function buildAiExpenseQueuePanelResult(
+  {
+    bulkRegister,
+    imageUpload,
+    queueData,
+    queueDelete,
+    retry,
+    reviewDialog,
+  }: AiExpenseQueuePanelDependencies,
+  actions: AiExpenseQueuePanelActions,
+) {
   return {
     cameraInputRef: imageUpload.cameraInputRef,
     clearableItems: queueData.clearableItems,
@@ -118,11 +174,8 @@ export function useAiExpenseQueuePanel({
     selectedReviewDraft: reviewDialog.selectedReviewDraft,
     selectedReviewDraftId: reviewDialog.selectedReviewDraftId,
     setQueueDeleteError: queueDelete.setQueueDeleteError,
-    setRetryError: (error: string) => {
-      imageUpload.setUploadError("");
-      retry.setRetryError(error);
-    },
-    handleClearOpenQueue: wrappedHandleClearOpenQueue,
+    setRetryError: actions.setRetryError,
+    handleClearOpenQueue: actions.handleClearOpenQueue,
     handleAcceptConsent: imageUpload.handleAcceptConsent,
     handleAddReviewItem: reviewDialog.handleAddReviewItem,
     handleCloseReview: reviewDialog.handleCloseReview,
@@ -131,8 +184,8 @@ export function useAiExpenseQueuePanel({
     handleDeclineConsent: imageUpload.handleDeclineConsent,
     handleOpenReview: reviewDialog.handleOpenReview,
     handleRegisterReady: bulkRegister.handleRegisterReady,
-    handleRetry: wrappedHandleRetry,
-    handleReanalyze: wrappedHandleReanalyze,
+    handleRetry: actions.handleRetry,
+    handleReanalyze: actions.handleReanalyze,
     handleRetryFileSelected: retry.handleRetryFileSelected,
     handleReviewFieldChange: reviewDialog.handleReviewFieldChange,
     handleReviewItemChange: reviewDialog.handleReviewItemChange,
@@ -149,6 +202,27 @@ export function useAiExpenseQueuePanel({
     isApplyingReceiptTax: reviewDialog.isApplyingReceiptTax,
     handleApplyReceiptTaxSettings: reviewDialog.handleApplyReceiptTaxSettings,
     handleToggleReadySelection: bulkRegister.handleToggleReadySelection,
-    deleteQueueItem: wrappedDeleteQueueItem,
+    deleteQueueItem: actions.deleteQueueItem,
   };
+}
+
+export function useAiExpenseQueuePanel({
+  initialItems,
+  categories,
+  initialReviewDrafts,
+  initialReviewDraftItems,
+  onReviewSubmit,
+}: Required<Pick<AiExpenseQueuePanelProps, "categories" | "initialReviewDrafts">> &
+  Pick<AiExpenseQueuePanelProps, "initialItems" | "initialReviewDraftItems" | "onReviewSubmit">) {
+  const dependencies = useAiExpenseQueuePanelDependencies({
+    initialItems,
+    categories,
+    initialReviewDrafts,
+    initialReviewDraftItems,
+    onReviewSubmit,
+  });
+  useAutoOpenCompletedReview(dependencies);
+  const actions = useAiExpenseQueuePanelActions(dependencies);
+
+  return buildAiExpenseQueuePanelResult(dependencies, actions);
 }
