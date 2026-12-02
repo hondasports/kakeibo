@@ -38,12 +38,15 @@ function WeeklySummarySection({
   onRetry,
 }: WeeklySummarySectionProps) {
   const navigate = useNavigate();
-  const { weeklySummary, categoriesResult, categories, fourWeeksResult, weeklyExpenseTrend } =
-    useWeeklySummaryData({ weekStartDate, currentWeekStartDate });
-  const bulkSelection = useWeeklyBulkSelection(
-    weeklySummary && Array.isArray(weeklySummary.receipts) ? weeklySummary.receipts : [],
-    weekStartDate,
-  );
+  const {
+    weeklySummary,
+    categoriesResult,
+    categories,
+    fourWeeksResult,
+    weeklyExpenseTrend,
+    receipts,
+  } = useWeeklySummaryData({ weekStartDate, currentWeekStartDate });
+  const bulkSelection = useWeeklyBulkSelection(receipts, weekStartDate);
   const {
     editingReceipt,
     setEditingReceipt,
