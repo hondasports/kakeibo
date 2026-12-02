@@ -468,6 +468,52 @@ function collectDecisionDiagnosticFlags({
   };
 }
 
+/** 税額矛盾に関する診断理由を並べる。 */
+function buildContradictionDiagnosticReasons({
+  flags,
+  reconciliation,
+  taxAmountResolution,
+}: {
+  flags: DecisionDiagnosticFlags;
+  reconciliation: ReturnType<typeof reconciliationAxisEvidence>;
+  taxAmountResolution: ReturnType<typeof taxAmountDecision>;
+}) {
+  return [
+    ...(flags.summariesContradict ? ["contradictory_tax_summary"] : []),
+    ...(reconciliation.mismatch ? ["receipt_reconciliation_mismatch"] : []),
+    ...(taxAmountResolution.conflictingPrintedLines ? ["conflicting_printed_tax_lines"] : []),
+  ];
+}
+
+/** 軸証拠の競合・不足に関する診断理由を並べる。 */
+function buildAxisDiagnosticReasons(flags: DecisionDiagnosticFlags) {
+  return [
+    ...(flags.selectedPriceConflicts ? ["conflicting_price_evidence"] : []),
+    ...(flags.selectedRateConflicts ? ["conflicting_rate_evidence"] : []),
+    ...(flags.missingAxis ? ["unresolved_tax_axis"] : []),
+    ...(!flags.axesHavePrimaryEvidence ? ["insufficient_primary_evidence"] : []),
+  ];
+}
+
+/** 推定税額の根拠不足に関する診断理由を並べる。 */
+function buildEstimateDiagnosticReasons(flags: DecisionDiagnosticFlags) {
+  return [
+    ...(flags.estimatedWithUnknownRounding ? ["estimated_tax_with_unknown_rounding"] : []),
+    ...(flags.dependsOnUnverifiedSummary ? ["unverified_tax_summary_for_estimate"] : []),
+  ];
+}
+
+/** レシート行の位置・除外に関する診断理由を並べる。 */
+function buildReceiptContextDiagnosticReasons(
+  input: ReceiptTaxInput,
+  position: ReturnType<typeof positionEvidence>,
+) {
+  return [
+    ...(position ? ["tax_line_in_receipt_footer"] : []),
+    ...(hasNonTaxAdjustmentLines(input) ? ["non_tax_adjustment_lines_excluded"] : []),
+  ];
+}
+
 /** 税決定の診断理由を優先順位どおりに並べる。 */
 function buildDecisionDiagnosticReasons({
   flags,
@@ -483,17 +529,10 @@ function buildDecisionDiagnosticReasons({
   taxAmountResolution: ReturnType<typeof taxAmountDecision>;
 }) {
   return [
-    ...(flags.summariesContradict ? ["contradictory_tax_summary"] : []),
-    ...(reconciliation.mismatch ? ["receipt_reconciliation_mismatch"] : []),
-    ...(taxAmountResolution.conflictingPrintedLines ? ["conflicting_printed_tax_lines"] : []),
-    ...(flags.selectedPriceConflicts ? ["conflicting_price_evidence"] : []),
-    ...(flags.selectedRateConflicts ? ["conflicting_rate_evidence"] : []),
-    ...(flags.missingAxis ? ["unresolved_tax_axis"] : []),
-    ...(!flags.axesHavePrimaryEvidence ? ["insufficient_primary_evidence"] : []),
-    ...(flags.estimatedWithUnknownRounding ? ["estimated_tax_with_unknown_rounding"] : []),
-    ...(flags.dependsOnUnverifiedSummary ? ["unverified_tax_summary_for_estimate"] : []),
-    ...(position ? ["tax_line_in_receipt_footer"] : []),
-    ...(hasNonTaxAdjustmentLines(input) ? ["non_tax_adjustment_lines_excluded"] : []),
+    ...buildContradictionDiagnosticReasons({ flags, reconciliation, taxAmountResolution }),
+    ...buildAxisDiagnosticReasons(flags),
+    ...buildEstimateDiagnosticReasons(flags),
+    ...buildReceiptContextDiagnosticReasons(input, position),
   ];
 }
 
