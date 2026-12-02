@@ -16,14 +16,15 @@ export type InputPageWeekSession = {
   reviewMemo?: string;
 };
 
-/**
- * 入力ページで任意週のセッションを取得または作成するカスタムフック。
- * 前週・次週ナビゲーションもサポートする。
- */
-export function useInputPageWeek() {
-  const userProfile = useQuery(api.users.queries.getUserProfile);
-  const getOrCreateSession = useMutation(api.weekSessions.mutations.getOrCreateWeekSession);
+type UserProfile = ReturnType<typeof useUserProfile>;
 
+/** ユーザープロフィールを読む。 */
+function useUserProfile() {
+  return useQuery(api.users.queries.getUserProfile);
+}
+
+/** 週開始曜日の設定反映と選択中週を管理する。 */
+function useInputPageWeekStart(userProfile: UserProfile) {
   const weeklyStartDay = userProfile?.weeklyStartDay ?? 1;
   const currentWeekStartDate = useMemo(
     () => getCurrentWeekStartDate(weeklyStartDay),
@@ -31,18 +32,52 @@ export function useInputPageWeek() {
   );
   const [weekStartDate, setWeekStartDate] = useState(() => getCurrentWeekStartDate());
   const [settingsApplied, setSettingsApplied] = useState(false);
-  const weekEndDate = getWeekEndDate(weekStartDate);
-
-  const [weekSession, setWeekSession] = useState<InputPageWeekSession | null>(null);
-  const [sessionError, setSessionError] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const [sessionRetryCount, setSessionRetryCount] = useState(0);
 
   if (userProfile !== undefined && !settingsApplied) {
     setSettingsApplied(true);
     setWeekStartDate(currentWeekStartDate);
   }
 
+  return {
+    currentWeekStartDate,
+    setWeekStartDate,
+    settingsApplied,
+    weekStartDate,
+  };
+}
+
+/** 週次セッションの取得結果・エラー・retry回数を保持する。 */
+function useInputPageSessionState() {
+  const [weekSession, setWeekSession] = useState<InputPageWeekSession | null>(null);
+  const [sessionError, setSessionError] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [sessionRetryCount, setSessionRetryCount] = useState(0);
+  return {
+    isLoading,
+    sessionError,
+    sessionRetryCount,
+    setIsLoading,
+    setSessionError,
+    setSessionRetryCount,
+    setWeekSession,
+    weekSession,
+  };
+}
+
+/** 週が変わったときに古いセッション状態を初期化する。 */
+function useResetSessionOnWeekChange({
+  setIsLoading,
+  setSessionError,
+  setWeekSession,
+  settingsApplied,
+  weekStartDate,
+}: {
+  setIsLoading: (loading: boolean) => void;
+  setSessionError: (error: string) => void;
+  setWeekSession: (session: InputPageWeekSession | null) => void;
+  settingsApplied: boolean;
+  weekStartDate: string;
+}) {
   const [requestedWeekStartDate, setRequestedWeekStartDate] = useState<string | null>(null);
   if (settingsApplied && requestedWeekStartDate !== weekStartDate) {
     setRequestedWeekStartDate(weekStartDate);
@@ -50,7 +85,27 @@ export function useInputPageWeek() {
     setWeekSession(null);
     setSessionError("");
   }
+}
 
+/** 対象週のセッションを取得または作成する。 */
+function useInputPageSessionLoader({
+  settingsApplied,
+  sessionRetryCount,
+  setIsLoading,
+  setSessionError,
+  setWeekSession,
+  userProfile,
+  weekStartDate,
+}: {
+  settingsApplied: boolean;
+  sessionRetryCount: number;
+  setIsLoading: (loading: boolean) => void;
+  setSessionError: (error: string) => void;
+  setWeekSession: (session: InputPageWeekSession | null) => void;
+  userProfile: UserProfile;
+  weekStartDate: string;
+}) {
+  const getOrCreateSession = useMutation(api.weekSessions.mutations.getOrCreateWeekSession);
   useEffect(() => {
     if (userProfile === undefined || !settingsApplied) {
       return;
@@ -72,7 +127,18 @@ export function useInputPageWeek() {
       cancelled = true;
     };
   }, [getOrCreateSession, settingsApplied, userProfile, weekStartDate, sessionRetryCount]);
+}
 
+/** 前週・次週への移動操作を組み立てる。 */
+function useInputPageWeekNavigation({
+  currentWeekStartDate,
+  setWeekStartDate,
+  weekStartDate,
+}: {
+  currentWeekStartDate: string;
+  setWeekStartDate: React.Dispatch<React.SetStateAction<string>>;
+  weekStartDate: string;
+}) {
   const goToPreviousWeek = () => {
     setWeekStartDate((prev) => addWeeks(prev, -1));
   };
@@ -84,24 +150,73 @@ export function useInputPageWeek() {
     }
   };
 
-  const isCurrentWeek = weekStartDate === currentWeekStartDate;
+  return { goToNextWeek, goToPreviousWeek };
+}
 
-  const retrySession = () => {
+/** セッション取得を初期化してretry回数を進める。 */
+function createSessionRetry({
+  isLoading,
+  setIsLoading,
+  setSessionError,
+  setSessionRetryCount,
+  setWeekSession,
+}: {
+  isLoading: boolean;
+  setIsLoading: (loading: boolean) => void;
+  setSessionError: (error: string) => void;
+  setSessionRetryCount: React.Dispatch<React.SetStateAction<number>>;
+  setWeekSession: (session: InputPageWeekSession | null) => void;
+}) {
+  return () => {
     if (isLoading) return;
     setWeekSession(null);
     setSessionError("");
     setIsLoading(true);
     setSessionRetryCount((count) => count + 1);
   };
+}
+
+/**
+ * 入力ページで任意週のセッションを取得または作成するカスタムフック。
+ * 前週・次週ナビゲーションもサポートする。
+ */
+export function useInputPageWeek() {
+  const userProfile = useUserProfile();
+  const { currentWeekStartDate, setWeekStartDate, settingsApplied, weekStartDate } =
+    useInputPageWeekStart(userProfile);
+  const weekEndDate = getWeekEndDate(weekStartDate);
+  const sessionState = useInputPageSessionState();
+  useResetSessionOnWeekChange({
+    setIsLoading: sessionState.setIsLoading,
+    setSessionError: sessionState.setSessionError,
+    setWeekSession: sessionState.setWeekSession,
+    settingsApplied,
+    weekStartDate,
+  });
+  useInputPageSessionLoader({
+    settingsApplied,
+    sessionRetryCount: sessionState.sessionRetryCount,
+    setIsLoading: sessionState.setIsLoading,
+    setSessionError: sessionState.setSessionError,
+    setWeekSession: sessionState.setWeekSession,
+    userProfile,
+    weekStartDate,
+  });
+  const { goToNextWeek, goToPreviousWeek } = useInputPageWeekNavigation({
+    currentWeekStartDate,
+    setWeekStartDate,
+    weekStartDate,
+  });
+  const retrySession = createSessionRetry(sessionState);
 
   return {
     weekStartDate,
     weekEndDate,
-    weekSession,
-    setWeekSession,
-    sessionError,
-    isLoading: isLoading || userProfile === undefined,
-    isCurrentWeek,
+    weekSession: sessionState.weekSession,
+    setWeekSession: sessionState.setWeekSession,
+    sessionError: sessionState.sessionError,
+    isLoading: sessionState.isLoading || userProfile === undefined,
+    isCurrentWeek: weekStartDate === currentWeekStartDate,
     goToPreviousWeek,
     goToNextWeek,
     retrySession,
