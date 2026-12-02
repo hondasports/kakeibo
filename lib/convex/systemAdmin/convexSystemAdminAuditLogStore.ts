@@ -18,104 +18,186 @@ function auditDocToRecord(doc: Doc<"systemAdminAuditLogs">): SystemAdminAuditLog
 type AuditLogFilter = Parameters<SystemAdminAuditLogReader["paginate"]>[0];
 type AuditLogPaginationOptions = Parameters<SystemAdminAuditLogReader["paginate"]>[1];
 
-/** action/actor/targetUserの組合せに対応する監査ログindexでページングする。 */
-async function paginateUngroupedAuditLogs(
-  ctx: Pick<QueryCtx, "db">,
+type AuditLogPageContext = Pick<QueryCtx, "db">;
+
+/** action+actor+targetの複合indexで監査ログをページングする。 */
+function paginateByActionActorTarget(
+  ctx: AuditLogPageContext,
   filter: AuditLogFilter,
   opts: AuditLogPaginationOptions,
 ) {
   const { from, to, action, actorUserId, targetUserId } = filter;
-  if (action && actorUserId && targetUserId) {
-    return await ctx.db
-      .query("systemAdminAuditLogs")
-      .withIndex("by_action_and_actor_user_id_and_target_user_id_and_created_at", (q) =>
-        q
-          .eq("action", action)
-          .eq("actorUserId", actorUserId as Id<"users">)
-          .eq("targetUserId", targetUserId as Id<"users">)
-          .gte("createdAt", from)
-          .lte("createdAt", to),
-      )
-      .order("desc")
-      .paginate(opts);
-  }
-  if (action && actorUserId) {
-    return await ctx.db
-      .query("systemAdminAuditLogs")
-      .withIndex("by_action_and_actor_user_id_and_created_at", (q) =>
-        q
-          .eq("action", action)
-          .eq("actorUserId", actorUserId as Id<"users">)
-          .gte("createdAt", from)
-          .lte("createdAt", to),
-      )
-      .order("desc")
-      .paginate(opts);
-  }
-  if (action && targetUserId) {
-    return await ctx.db
-      .query("systemAdminAuditLogs")
-      .withIndex("by_action_and_target_user_id_and_created_at", (q) =>
-        q
-          .eq("action", action)
-          .eq("targetUserId", targetUserId as Id<"users">)
-          .gte("createdAt", from)
-          .lte("createdAt", to),
-      )
-      .order("desc")
-      .paginate(opts);
-  }
-  if (actorUserId && targetUserId) {
-    return await ctx.db
-      .query("systemAdminAuditLogs")
-      .withIndex("by_actor_user_id_and_target_user_id_and_created_at", (q) =>
-        q
-          .eq("actorUserId", actorUserId as Id<"users">)
-          .eq("targetUserId", targetUserId as Id<"users">)
-          .gte("createdAt", from)
-          .lte("createdAt", to),
-      )
-      .order("desc")
-      .paginate(opts);
-  }
-  if (action) {
-    return await ctx.db
-      .query("systemAdminAuditLogs")
-      .withIndex("by_action_and_created_at", (q) =>
-        q.eq("action", action).gte("createdAt", from).lte("createdAt", to),
-      )
-      .order("desc")
-      .paginate(opts);
-  }
-  if (actorUserId) {
-    return await ctx.db
-      .query("systemAdminAuditLogs")
-      .withIndex("by_actor_user_id_and_created_at", (q) =>
-        q
-          .eq("actorUserId", actorUserId as Id<"users">)
-          .gte("createdAt", from)
-          .lte("createdAt", to),
-      )
-      .order("desc")
-      .paginate(opts);
-  }
-  if (targetUserId) {
-    return await ctx.db
-      .query("systemAdminAuditLogs")
-      .withIndex("by_target_user_id_and_created_at", (q) =>
-        q
-          .eq("targetUserId", targetUserId as Id<"users">)
-          .gte("createdAt", from)
-          .lte("createdAt", to),
-      )
-      .order("desc")
-      .paginate(opts);
-  }
-  return await ctx.db
+  return ctx.db
+    .query("systemAdminAuditLogs")
+    .withIndex("by_action_and_actor_user_id_and_target_user_id_and_created_at", (q) =>
+      q
+        .eq("action", action!)
+        .eq("actorUserId", actorUserId as Id<"users">)
+        .eq("targetUserId", targetUserId as Id<"users">)
+        .gte("createdAt", from)
+        .lte("createdAt", to),
+    )
+    .order("desc")
+    .paginate(opts);
+}
+
+/** action+actorの複合indexで監査ログをページングする。 */
+function paginateByActionActor(
+  ctx: AuditLogPageContext,
+  filter: AuditLogFilter,
+  opts: AuditLogPaginationOptions,
+) {
+  const { from, to, action, actorUserId } = filter;
+  return ctx.db
+    .query("systemAdminAuditLogs")
+    .withIndex("by_action_and_actor_user_id_and_created_at", (q) =>
+      q
+        .eq("action", action!)
+        .eq("actorUserId", actorUserId as Id<"users">)
+        .gte("createdAt", from)
+        .lte("createdAt", to),
+    )
+    .order("desc")
+    .paginate(opts);
+}
+
+/** action+targetの複合indexで監査ログをページングする。 */
+function paginateByActionTarget(
+  ctx: AuditLogPageContext,
+  filter: AuditLogFilter,
+  opts: AuditLogPaginationOptions,
+) {
+  const { from, to, action, targetUserId } = filter;
+  return ctx.db
+    .query("systemAdminAuditLogs")
+    .withIndex("by_action_and_target_user_id_and_created_at", (q) =>
+      q
+        .eq("action", action!)
+        .eq("targetUserId", targetUserId as Id<"users">)
+        .gte("createdAt", from)
+        .lte("createdAt", to),
+    )
+    .order("desc")
+    .paginate(opts);
+}
+
+/** actor+targetの複合indexで監査ログをページングする。 */
+function paginateByActorTarget(
+  ctx: AuditLogPageContext,
+  filter: AuditLogFilter,
+  opts: AuditLogPaginationOptions,
+) {
+  const { from, to, actorUserId, targetUserId } = filter;
+  return ctx.db
+    .query("systemAdminAuditLogs")
+    .withIndex("by_actor_user_id_and_target_user_id_and_created_at", (q) =>
+      q
+        .eq("actorUserId", actorUserId as Id<"users">)
+        .eq("targetUserId", targetUserId as Id<"users">)
+        .gte("createdAt", from)
+        .lte("createdAt", to),
+    )
+    .order("desc")
+    .paginate(opts);
+}
+
+/** action indexで監査ログをページングする。 */
+function paginateByAction(
+  ctx: AuditLogPageContext,
+  filter: AuditLogFilter,
+  opts: AuditLogPaginationOptions,
+) {
+  const { from, to, action } = filter;
+  return ctx.db
+    .query("systemAdminAuditLogs")
+    .withIndex("by_action_and_created_at", (q) =>
+      q.eq("action", action!).gte("createdAt", from).lte("createdAt", to),
+    )
+    .order("desc")
+    .paginate(opts);
+}
+
+/** actor indexで監査ログをページングする。 */
+function paginateByActor(
+  ctx: AuditLogPageContext,
+  filter: AuditLogFilter,
+  opts: AuditLogPaginationOptions,
+) {
+  const { from, to, actorUserId } = filter;
+  return ctx.db
+    .query("systemAdminAuditLogs")
+    .withIndex("by_actor_user_id_and_created_at", (q) =>
+      q
+        .eq("actorUserId", actorUserId as Id<"users">)
+        .gte("createdAt", from)
+        .lte("createdAt", to),
+    )
+    .order("desc")
+    .paginate(opts);
+}
+
+/** target user indexで監査ログをページングする。 */
+function paginateByTargetUser(
+  ctx: AuditLogPageContext,
+  filter: AuditLogFilter,
+  opts: AuditLogPaginationOptions,
+) {
+  const { from, to, targetUserId } = filter;
+  return ctx.db
+    .query("systemAdminAuditLogs")
+    .withIndex("by_target_user_id_and_created_at", (q) =>
+      q
+        .eq("targetUserId", targetUserId as Id<"users">)
+        .gte("createdAt", from)
+        .lte("createdAt", to),
+    )
+    .order("desc")
+    .paginate(opts);
+}
+
+/** createdAt indexだけで監査ログをページングする。 */
+function paginateByCreatedAt(
+  ctx: AuditLogPageContext,
+  filter: AuditLogFilter,
+  opts: AuditLogPaginationOptions,
+) {
+  const { from, to } = filter;
+  return ctx.db
     .query("systemAdminAuditLogs")
     .withIndex("by_created_at", (q) => q.gte("createdAt", from).lte("createdAt", to))
     .order("desc")
     .paginate(opts);
+}
+
+/** action/actor/targetUserの組合せに対応する監査ログindexでページングする。 */
+async function paginateUngroupedAuditLogs(
+  ctx: AuditLogPageContext,
+  filter: AuditLogFilter,
+  opts: AuditLogPaginationOptions,
+) {
+  const { action, actorUserId, targetUserId } = filter;
+  if (action && actorUserId && targetUserId) {
+    return await paginateByActionActorTarget(ctx, filter, opts);
+  }
+  if (action && actorUserId) {
+    return await paginateByActionActor(ctx, filter, opts);
+  }
+  if (action && targetUserId) {
+    return await paginateByActionTarget(ctx, filter, opts);
+  }
+  if (actorUserId && targetUserId) {
+    return await paginateByActorTarget(ctx, filter, opts);
+  }
+  if (action) {
+    return await paginateByAction(ctx, filter, opts);
+  }
+  if (actorUserId) {
+    return await paginateByActor(ctx, filter, opts);
+  }
+  if (targetUserId) {
+    return await paginateByTargetUser(ctx, filter, opts);
+  }
+  return await paginateByCreatedAt(ctx, filter, opts);
 }
 
 /** sourceGroupId indexで監査ログをページングし、残り条件を後フィルタする。 */
