@@ -180,7 +180,7 @@ export async function buildSummaryReply(
 
   const groupResolution = await resolveSummaryGroup(deps, args.userId);
   if (groupResolution.kind === "reply") {
-    return groupResolution;
+    return { replyKind: groupResolution.replyKind, replyText: groupResolution.replyText };
   }
 
   const { weekStartDate, weekSummary } = await loadCurrentWeekSummary(
