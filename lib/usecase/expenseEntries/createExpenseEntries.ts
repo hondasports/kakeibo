@@ -23,19 +23,14 @@ type CreateExpenseEntriesUsecaseArgs = {
   }>;
 };
 
-/**
- * 手動入力の支出エントリをまとめて作成する。
- * shopName が指定され sourceDocumentId が無い場合は sourceDocuments に原本を先に作る。
- */
-export async function createExpenseEntries(
-  ctx: UsecaseGroupContext,
-  deps: {
-    expenseEntries: ExpenseEntryRepository;
-    sourceDocuments: SourceDocumentRepository;
-    categories: CategoryRepository;
-  },
-  args: CreateExpenseEntriesUsecaseArgs,
-): Promise<void> {
+type CreateExpenseEntriesDeps = {
+  expenseEntries: ExpenseEntryRepository;
+  sourceDocuments: SourceDocumentRepository;
+  categories: CategoryRepository;
+};
+
+/** 日付形式と明細件数の事前条件を検証する。 */
+function validateCreateExpenseEntriesArgs(args: CreateExpenseEntriesUsecaseArgs) {
   // items が空でも sourceDocument / エントリへ書き込むため、先に日付を検証する
   if (!isValidIsoDateString(args.date)) {
     throw new ConvexError("Date must be a valid YYYY-MM-DD value");
@@ -46,60 +41,98 @@ export async function createExpenseEntries(
       `At most ${MAX_EXPENSE_ENTRY_ITEMS} expense items can be created at once`,
     );
   }
+}
 
-  // 既存 sourceDocumentId が指定された場合は存在とグループ所属を検証する
+/** 既存sourceDocumentが存在し現在groupへ属することを確認する。 */
+async function assertUsableExistingSourceDocument(
+  deps: CreateExpenseEntriesDeps,
+  groupId: string,
+  sourceDocumentId: string,
+) {
+  const existing = await deps.sourceDocuments.findById(sourceDocumentId);
+  if (existing === null) {
+    throw new ConvexError("Source document not found");
+  }
+  if (!SourceDocument.fromPersisted(existing).belongsToGroup(groupId)) {
+    throw new ConvexError("Source document does not belong to the current group");
+  }
+}
+
+/** 店舗名がある手動入力なら原本sourceDocumentを作る。 */
+async function createManualSourceDocumentIfNeeded(
+  ctx: UsecaseGroupContext,
+  deps: CreateExpenseEntriesDeps,
+  args: CreateExpenseEntriesUsecaseArgs,
+  now: number,
+) {
+  if (args.sourceDocumentId !== undefined || !args.shopName?.trim()) {
+    return args.sourceDocumentId;
+  }
+
+  let sourceDocument: SourceDocument;
+  try {
+    sourceDocument = SourceDocument.createManual(
+      {
+        groupId: ctx.groupId,
+        date: args.date,
+        shopName: args.shopName,
+        sourceAmountYen: args.sourceAmountYen,
+        itemsTotalAmountYen: args.items.reduce((sum, item) => sum + item.amountYen, 0),
+      },
+      now,
+    );
+  } catch (err) {
+    throw toConvexError(err);
+  }
+  return await deps.sourceDocuments.insert(sourceDocument.toInsertFields());
+}
+
+/** 1件の手動支出entry entityを作る。 */
+function createManualExpenseEntry(
+  ctx: UsecaseGroupContext,
+  args: CreateExpenseEntriesUsecaseArgs,
+  item: CreateExpenseEntriesUsecaseArgs["items"][number],
+  sourceDocumentId: string | undefined,
+  now: number,
+) {
+  try {
+    return ExpenseEntry.createManualExpense(
+      {
+        groupId: ctx.groupId,
+        createdByUserId: ctx.userId,
+        sourceDocumentId,
+        date: args.date,
+        amountYen: item.amountYen,
+        categoryId: item.categoryId,
+        title: item.title,
+        memo: item.memo,
+      },
+      now,
+    );
+  } catch (err) {
+    throw toConvexError(err);
+  }
+}
+
+/**
+ * 手動入力の支出エントリをまとめて作成する。
+ * shopName が指定され sourceDocumentId が無い場合は sourceDocuments に原本を先に作る。
+ */
+export async function createExpenseEntries(
+  ctx: UsecaseGroupContext,
+  deps: CreateExpenseEntriesDeps,
+  args: CreateExpenseEntriesUsecaseArgs,
+): Promise<void> {
+  validateCreateExpenseEntriesArgs(args);
   if (args.sourceDocumentId !== undefined) {
-    const existing = await deps.sourceDocuments.findById(args.sourceDocumentId);
-    if (existing === null) {
-      throw new ConvexError("Source document not found");
-    }
-    if (!SourceDocument.fromPersisted(existing).belongsToGroup(ctx.groupId)) {
-      throw new ConvexError("Source document does not belong to the current group");
-    }
+    await assertUsableExistingSourceDocument(deps, ctx.groupId, args.sourceDocumentId);
   }
 
   const now = Date.now();
-  let sourceDocumentId = args.sourceDocumentId;
-
-  if (sourceDocumentId === undefined && args.shopName?.trim()) {
-    let sourceDocument: SourceDocument;
-    try {
-      sourceDocument = SourceDocument.createManual(
-        {
-          groupId: ctx.groupId,
-          date: args.date,
-          shopName: args.shopName,
-          sourceAmountYen: args.sourceAmountYen,
-          itemsTotalAmountYen: args.items.reduce((sum, item) => sum + item.amountYen, 0),
-        },
-        now,
-      );
-    } catch (err) {
-      throw toConvexError(err);
-    }
-    sourceDocumentId = await deps.sourceDocuments.insert(sourceDocument.toInsertFields());
-  }
+  const sourceDocumentId = await createManualSourceDocumentIfNeeded(ctx, deps, args, now);
 
   for (const item of args.items) {
-    let entry: ExpenseEntry;
-    try {
-      entry = ExpenseEntry.createManualExpense(
-        {
-          groupId: ctx.groupId,
-          createdByUserId: ctx.userId,
-          sourceDocumentId,
-          date: args.date,
-          amountYen: item.amountYen,
-          categoryId: item.categoryId,
-          title: item.title,
-          memo: item.memo,
-        },
-        now,
-      );
-    } catch (err) {
-      throw toConvexError(err);
-    }
-
+    const entry = createManualExpenseEntry(ctx, args, item, sourceDocumentId, now);
     await assertUsableCategory(deps.categories, item.categoryId, ctx.groupId);
     await deps.expenseEntries.insert(entry.toInsertFields());
   }
