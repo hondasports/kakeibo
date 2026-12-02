@@ -21,6 +21,11 @@ import {
   isValidSignedLineItemAmount,
   sanitizeSignedYenInput,
 } from "../../../../lib/domain/receipt/discountItems";
+import { formatYen } from "../../../../lib/domain/common/currency";
+import {
+  buildTaxContextFromReviewItem,
+  toReceiptItemTaxViewModel,
+} from "../../../../lib/domain/aiExpenseDrafts/receiptItemTaxViewModel";
 import { ReceiptItemTaxDetail } from "./ReceiptItemTaxDetail";
 import { TaxRateSelect } from "./TaxRateSelect";
 
@@ -239,6 +244,100 @@ export function ReviewItemInlineTaxEditor({
           この税設定を確認する
         </Button>
       )}
+    </>
+  );
+}
+
+/** 明細の登録額・税率状態に関する補足メッセージを表示する。 */
+export function ReviewItemTaxStatusMessages({
+  item,
+  showRegistrationAmount,
+  taxContext,
+  taxVm,
+}: {
+  item: ReviewItemValues;
+  showRegistrationAmount: boolean;
+  taxContext: ReturnType<typeof buildTaxContextFromReviewItem>;
+  taxVm: ReturnType<typeof toReceiptItemTaxViewModel>;
+}) {
+  return (
+    <>
+      {item.taxAllocationStatus !== "allocated" &&
+        (item.amountBasis || item.taxRatePercent != null) && (
+          <Typography color="warning.main" variant="body2">
+            登録額（税込）：未確定
+          </Typography>
+        )}
+      {showRegistrationAmount && item.normalizedAmountYen != null && (
+        <Typography color="text.secondary" variant="body2">
+          登録額: {formatYen(item.normalizedAmountYen)}（税込）
+        </Typography>
+      )}
+
+      {taxContext.status === "resolved" && (
+        <Typography color="text.secondary" variant="body2">
+          税率 {taxVm.taxRateLabel}
+        </Typography>
+      )}
+    </>
+  );
+}
+
+/** 明細の行内税編集と詳細表示をまとめる。 */
+export function ReviewItemTaxEditingSection({
+  canConfirm,
+  discount,
+  index,
+  inlineTaxEditing,
+  isExpanded,
+  isTaxUpdating,
+  item,
+  selectedReviewDraft,
+  showTaxRateSelect,
+  onAmountBasisChange,
+  onConfirmItemTax,
+  onTaxRateChange,
+  onToggleDetail,
+}: {
+  canConfirm: boolean;
+  discount: boolean;
+  index: number;
+  inlineTaxEditing: boolean;
+  isExpanded: boolean;
+  isTaxUpdating: boolean;
+  item: ReviewItemValues;
+  selectedReviewDraft: AiExpenseDraft | null;
+  showTaxRateSelect: boolean;
+  onAmountBasisChange?: (itemId: string, value: AmountBasis) => void;
+  onConfirmItemTax?: (itemId: string, taxRatePercent: 0 | 8 | 10, amountBasis: AmountBasis) => void;
+  onTaxRateChange?: (itemId: string, taxRatePercent: 0 | 8 | 10 | null) => void;
+  onToggleDetail: () => void;
+}) {
+  return (
+    <>
+      {inlineTaxEditing && (
+        <ReviewItemInlineTaxEditor
+          item={item}
+          index={index}
+          discount={discount}
+          isTaxUpdating={isTaxUpdating}
+          canConfirm={canConfirm}
+          onAmountBasisChange={onAmountBasisChange}
+          onTaxRateChange={onTaxRateChange}
+          onConfirmItemTax={onConfirmItemTax}
+        />
+      )}
+
+      <ReviewItemDetailSection
+        item={item}
+        isExpanded={isExpanded}
+        showTaxRateSelect={showTaxRateSelect}
+        inlineTaxEditing={inlineTaxEditing}
+        isTaxUpdating={isTaxUpdating}
+        selectedReviewDraft={selectedReviewDraft}
+        onTaxRateChange={onTaxRateChange}
+        onToggleDetail={onToggleDetail}
+      />
     </>
   );
 }

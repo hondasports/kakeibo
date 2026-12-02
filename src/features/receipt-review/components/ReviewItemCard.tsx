@@ -1,6 +1,5 @@
 import type { AmountBasis } from "../../../../lib/domain/receipt/tax/types";
 import { Box, Stack, Typography } from "@mui/material";
-import { formatYen } from "../../../../lib/domain/common/currency";
 import type {
   AiExpenseDraft,
   ReviewItemValues,
@@ -17,9 +16,9 @@ import { formatTaxWarnings } from "../utils/taxWarnings";
 import { ReviewItemCategoryControl } from "./ReviewItemCategoryControl";
 import {
   ReviewItemBasicFields,
-  ReviewItemDetailSection,
   ReviewItemHeader,
-  ReviewItemInlineTaxEditor,
+  ReviewItemTaxEditingSection,
+  ReviewItemTaxStatusMessages,
 } from "./ReviewItemCardSections";
 
 type ReviewItemCardProps = {
@@ -52,6 +51,52 @@ type ReviewItemCardProps = {
   onToggleDetail: () => void;
 };
 
+/** 明細カードの税・警告表示に必要な派生状態を計算する。 */
+function deriveReviewItemCardState({
+  categoryNamesById,
+  disabled,
+  enableItemTaxEditing,
+  item,
+  taxModelActive,
+  taxUpdatingItemId,
+}: {
+  categoryNamesById: Map<string, string>;
+  disabled: boolean;
+  enableItemTaxEditing: boolean;
+  item: ReviewItemValues;
+  taxModelActive: boolean;
+  taxUpdatingItemId?: string | null;
+}) {
+  const discount = isDiscountLine(item.itemName, item.lineType);
+  const uncategorized = !item.categoryId;
+  const lowConfidence = isLowConfidenceItem(item);
+  const categoryName = categoryNamesById.get(item.categoryId);
+  const taxContext = buildTaxContextFromReviewItem(item);
+  const taxVm = toReceiptItemTaxViewModel(item);
+  const confirmation = getReviewItemTaxConfirmation(item, { taxModelActive });
+  const isTaxUpdating = disabled || taxUpdatingItemId === item.id;
+  const unresolvedTax = taxModelActive && taxContext.status === "unresolved";
+  const showTaxRateSelect = enableItemTaxEditing && unresolvedTax;
+  const showRegistrationAmount =
+    item.taxAllocationStatus === "allocated" &&
+    taxContext.status === "resolved" &&
+    item.amountBasis === "tax_excluded" &&
+    item.normalizedAmountYen != null;
+  return {
+    categoryName,
+    confirmation,
+    discount,
+    isTaxUpdating,
+    lowConfidence,
+    showRegistrationAmount,
+    showTaxRateSelect,
+    taxContext,
+    taxVm,
+    uncategorized,
+    unresolvedTax,
+  };
+}
+
 /** レビュー明細1件の状態表示・入力・税詳細を組み立てる。 */
 export function ReviewItemCard({
   item,
@@ -77,21 +122,26 @@ export function ReviewItemCard({
   onConfirmItemTax,
   onToggleDetail,
 }: ReviewItemCardProps) {
-  const discount = isDiscountLine(item.itemName, item.lineType);
-  const uncategorized = !item.categoryId;
-  const lowConfidence = isLowConfidenceItem(item);
-  const categoryName = categoryNamesById.get(item.categoryId);
-  const taxContext = buildTaxContextFromReviewItem(item);
-  const taxVm = toReceiptItemTaxViewModel(item);
-  const confirmation = getReviewItemTaxConfirmation(item, { taxModelActive });
-  const isTaxUpdating = disabled || taxUpdatingItemId === item.id;
-  const unresolvedTax = taxModelActive && taxContext.status === "unresolved";
-  const showTaxRateSelect = enableItemTaxEditing && unresolvedTax;
-  const showRegistrationAmount =
-    item.taxAllocationStatus === "allocated" &&
-    taxContext.status === "resolved" &&
-    item.amountBasis === "tax_excluded" &&
-    item.normalizedAmountYen != null;
+  const {
+    categoryName,
+    confirmation,
+    discount,
+    isTaxUpdating,
+    lowConfidence,
+    showRegistrationAmount,
+    showTaxRateSelect,
+    taxContext,
+    taxVm,
+    uncategorized,
+    unresolvedTax,
+  } = deriveReviewItemCardState({
+    categoryNamesById,
+    disabled,
+    enableItemTaxEditing,
+    item,
+    taxModelActive,
+    taxUpdatingItemId,
+  });
 
   return (
     <Box
@@ -132,44 +182,25 @@ export function ReviewItemCard({
           onItemChange={onItemChange}
         />
 
-        {item.taxAllocationStatus !== "allocated" &&
-          (item.amountBasis || item.taxRatePercent != null) && (
-            <Typography color="warning.main" variant="body2">
-              登録額（税込）：未確定
-            </Typography>
-          )}
-        {showRegistrationAmount && item.normalizedAmountYen != null && (
-          <Typography color="text.secondary" variant="body2">
-            登録額: {formatYen(item.normalizedAmountYen)}（税込）
-          </Typography>
-        )}
-
-        {taxContext.status === "resolved" && (
-          <Typography color="text.secondary" variant="body2">
-            税率 {taxVm.taxRateLabel}
-          </Typography>
-        )}
-
-        {inlineTaxEditing && enableItemTaxEditing && (
-          <ReviewItemInlineTaxEditor
-            item={item}
-            index={index}
-            discount={discount}
-            isTaxUpdating={isTaxUpdating}
-            canConfirm={confirmation.canConfirm}
-            onAmountBasisChange={onAmountBasisChange}
-            onTaxRateChange={onTaxRateChange}
-            onConfirmItemTax={onConfirmItemTax}
-          />
-        )}
-
-        <ReviewItemDetailSection
+        <ReviewItemTaxStatusMessages
           item={item}
+          showRegistrationAmount={showRegistrationAmount}
+          taxContext={taxContext}
+          taxVm={taxVm}
+        />
+
+        <ReviewItemTaxEditingSection
+          canConfirm={confirmation.canConfirm}
+          discount={discount}
+          index={index}
+          inlineTaxEditing={inlineTaxEditing && enableItemTaxEditing}
           isExpanded={isExpanded}
-          showTaxRateSelect={showTaxRateSelect}
-          inlineTaxEditing={inlineTaxEditing}
           isTaxUpdating={isTaxUpdating}
+          item={item}
           selectedReviewDraft={selectedReviewDraft}
+          showTaxRateSelect={showTaxRateSelect}
+          onAmountBasisChange={onAmountBasisChange}
+          onConfirmItemTax={onConfirmItemTax}
           onTaxRateChange={onTaxRateChange}
           onToggleDetail={onToggleDetail}
         />
