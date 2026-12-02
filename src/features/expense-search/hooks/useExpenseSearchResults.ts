@@ -1,36 +1,11 @@
-import { api } from "../../../../convex/_generated/api";
-import { useMemo, useState } from "react";
-import { useQueries } from "convex/react";
+import { useState } from "react";
 import type {
   ExpenseSearchReceipt,
   ExpenseSearchResult,
 } from "../../../../lib/convex/expenseSearch/searchExpenses";
-import {
-  parseExpenseSearchFormState,
-  toExpenseSearchQueryArgs,
-  type ExpenseSearchFormState,
-} from "../lib/searchParams";
+import type { ExpenseSearchFormState } from "../lib/searchParams";
 import { mergeSearchPage } from "../lib/expenseSearchItems";
-
-const PAGE_SIZE = 100;
-
-type QueryArgsResult = ReturnType<typeof toExpenseSearchQueryArgs>;
-type ValidQueryArgs = Extract<QueryArgsResult, { ok: true }>["args"];
-
-/** 履歴検索のConvexクエリ引数を組み立てる。 */
-function buildSearchQueryArgs(args: ValidQueryArgs, activeCursor: string | null) {
-  return {
-    paginationOpts: { numItems: PAGE_SIZE, cursor: activeCursor },
-    ...(args.entryType !== undefined ? { entryType: args.entryType } : {}),
-    ...(args.sortOrder !== undefined ? { sortOrder: args.sortOrder } : {}),
-    ...(args.shopQuery !== undefined ? { shopQuery: args.shopQuery } : {}),
-    ...(args.categoryId !== undefined ? { categoryId: args.categoryId } : {}),
-    ...(args.minAmountYen !== undefined ? { minAmountYen: args.minAmountYen } : {}),
-    ...(args.maxAmountYen !== undefined ? { maxAmountYen: args.maxAmountYen } : {}),
-    ...(args.startDate !== undefined ? { startDate: args.startDate } : {}),
-    ...(args.endDate !== undefined ? { endDate: args.endDate } : {}),
-  };
-}
+import { useExpenseSearchQuery } from "./useExpenseSearchQuery";
 
 /** 届いた検索ページを読み込み済み一覧へ反映してよいか判定する。 */
 function shouldAcceptSearchResult({
@@ -119,54 +94,12 @@ export function useExpenseSearchResults(applied: ExpenseSearchFormState, applied
   const [lastSearchResult, setLastSearchResult] = useState<ExpenseSearchResult | null>(null);
   const [initialSearchResult, setInitialSearchResult] = useState<ExpenseSearchResult | null>(null);
   const [searchRequestId, setSearchRequestId] = useState(0);
-  const parsed = parseExpenseSearchFormState(applied);
-  const queryArgs = toExpenseSearchQueryArgs(applied);
   const activeCursor = loadedKey === appliedKey ? paginationCursor : null;
-  const searchQueryKey = `historySearch:${searchRequestId}`;
-  const searchEntryType = queryArgs.ok ? queryArgs.args.entryType : undefined;
-  const searchSortOrder = queryArgs.ok ? queryArgs.args.sortOrder : undefined;
-  const searchShopQuery = queryArgs.ok ? queryArgs.args.shopQuery : undefined;
-  const searchCategoryId = queryArgs.ok ? queryArgs.args.categoryId : undefined;
-  const searchMinAmountYen = queryArgs.ok ? queryArgs.args.minAmountYen : undefined;
-  const searchMaxAmountYen = queryArgs.ok ? queryArgs.args.maxAmountYen : undefined;
-  const searchStartDate = queryArgs.ok ? queryArgs.args.startDate : undefined;
-  const searchEndDate = queryArgs.ok ? queryArgs.args.endDate : undefined;
-  const searchQueryArgs = useMemo(() => {
-    if (!queryArgs.ok) {
-      return null;
-    }
-    return buildSearchQueryArgs(queryArgs.args, activeCursor);
-  }, [
+  const { searchResult, searchError, parsedError } = useExpenseSearchQuery({
+    applied,
     activeCursor,
-    queryArgs.ok,
-    searchCategoryId,
-    searchEndDate,
-    searchEntryType,
-    searchMaxAmountYen,
-    searchMinAmountYen,
-    searchShopQuery,
-    searchSortOrder,
-    searchStartDate,
-  ]);
-  const searchQueries = useMemo(
-    () =>
-      searchQueryArgs === null
-        ? {}
-        : {
-            [searchQueryKey]: {
-              query: api.expenseSearch.searchExpenses,
-              args: searchQueryArgs,
-            },
-          },
-    [searchQueryArgs, searchQueryKey],
-  );
-  const searchQueryResults = useQueries(searchQueries);
-  const searchQueryValue = searchQueryResults[searchQueryKey] as
-    | ExpenseSearchResult
-    | Error
-    | undefined;
-  const searchResult = searchQueryValue instanceof Error ? undefined : searchQueryValue;
-  const searchError = searchQueryValue instanceof Error ? searchQueryValue : null;
+    searchRequestId,
+  });
 
   if (loadedKey !== appliedKey) {
     setLoadedKey(appliedKey);
@@ -223,7 +156,7 @@ export function useExpenseSearchResults(applied: ExpenseSearchFormState, applied
     searchError,
     isLoadingMore,
     isAdditionalSearchError,
-    parsedError: parsed.ok ? null : parsed.error,
+    parsedError,
     retrySearch: () => setSearchRequestId((current) => current + 1),
     loadMore: () => setPaginationCursor(displayResult?.continueCursor ?? null),
     // 編集・削除・一括操作の後に読み込み済み分を破棄して先頭ページから取り直す。
