@@ -75,8 +75,8 @@ function GroupDeletionImpactPreview({ preview }: { preview: GroupDeletionPreview
       <Typography data-testid="delete-group-target-name" variant="subtitle2">
         削除対象: {preview.groupName}
       </Typography>
-      {buildDeletionImpactRows(preview).map((line) => (
-        <Typography color="text.secondary" key={line} variant="body2">
+      {buildDeletionImpactRows(preview).map((line, index) => (
+        <Typography color="text.secondary" key={index} variant="body2">
           {line}
         </Typography>
       ))}
