@@ -10,7 +10,17 @@ import { groupDocToFields } from "../groups/convexGroupRepository";
 import { memberDocToFields } from "../groups/convexGroupMembershipRepository";
 import { invitationDocToFields } from "../groups/convexGroupInvitationRepository";
 
-export function createSystemAdminSearchStore(ctx: Pick<MutationCtx, "db">): SystemAdminSearchStore {
+type SearchStoreCtx = Pick<MutationCtx, "db">;
+
+function createUserPagingSearchStore(
+  ctx: SearchStoreCtx,
+): Pick<
+  SystemAdminSearchStore,
+  | "paginateUsersByCreatedAt"
+  | "searchUsersByDisplayName"
+  | "searchUsersByEmail"
+  | "paginateUsersByUserId"
+> {
   return {
     async paginateUsersByCreatedAt(opts) {
       const page = await ctx.db
@@ -41,6 +51,34 @@ export function createSystemAdminSearchStore(ctx: Pick<MutationCtx, "db">): Syst
         .paginate(opts);
       return { ...page, page: page.page.map(userDocToRecord) };
     },
+  };
+}
+
+function createUserLookupStore(
+  ctx: SearchStoreCtx,
+): Pick<SystemAdminSearchStore, "getUserByDocId" | "findUserByUserId"> {
+  return {
+    async getUserByDocId(userDocId) {
+      const doc = await ctx.db.get(userDocId as Id<"users">);
+      return doc === null ? null : userDocToRecord(doc);
+    },
+    async findUserByUserId(userId) {
+      const doc = await ctx.db
+        .query("users")
+        .withIndex("by_token_identifier", (q) => q.eq("userId", userId))
+        .unique();
+      return doc === null ? null : userDocToRecord(doc);
+    },
+  };
+}
+
+function createGroupSearchStore(
+  ctx: SearchStoreCtx,
+): Pick<
+  SystemAdminSearchStore,
+  "paginateGroupsByCreatedAt" | "searchGroupsByName" | "getGroupByIdString"
+> {
+  return {
     async paginateGroupsByCreatedAt(opts) {
       const page = await ctx.db
         .query("groups")
@@ -61,17 +99,19 @@ export function createSystemAdminSearchStore(ctx: Pick<MutationCtx, "db">): Syst
       const doc = groupId === null ? null : await ctx.db.get(groupId);
       return doc === null ? null : groupDocToFields(doc);
     },
-    async getUserByDocId(userDocId) {
-      const doc = await ctx.db.get(userDocId as Id<"users">);
-      return doc === null ? null : userDocToRecord(doc);
-    },
-    async findUserByUserId(userId) {
-      const doc = await ctx.db
-        .query("users")
-        .withIndex("by_token_identifier", (q) => q.eq("userId", userId))
-        .unique();
-      return doc === null ? null : userDocToRecord(doc);
-    },
+  };
+}
+
+function createMembershipSearchStore(
+  ctx: SearchStoreCtx,
+): Pick<
+  SystemAdminSearchStore,
+  | "takeMembershipsByUser"
+  | "takeMembershipsByGroup"
+  | "takeInvitationsByEmail"
+  | "takeInvitationsByGroup"
+> {
+  return {
     async takeMembershipsByUser(userId, limit) {
       const docs = await ctx.db
         .query("groupMembers")
@@ -100,5 +140,14 @@ export function createSystemAdminSearchStore(ctx: Pick<MutationCtx, "db">): Syst
         .take(limit);
       return docs.map(invitationDocToFields);
     },
+  };
+}
+
+export function createSystemAdminSearchStore(ctx: SearchStoreCtx): SystemAdminSearchStore {
+  return {
+    ...createUserPagingSearchStore(ctx),
+    ...createUserLookupStore(ctx),
+    ...createGroupSearchStore(ctx),
+    ...createMembershipSearchStore(ctx),
   };
 }

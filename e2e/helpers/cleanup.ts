@@ -317,7 +317,7 @@ export async function cleanupSystemAdminSearchFixture(
   await callFixtureEndpoint("cleanup-system-admin-search", fixture);
 }
 
-async function callCleanupEndpoint(body: {
+type CleanupEndpointBody = {
   userId?: string;
   seededUserId?: string;
   email?: string;
@@ -333,7 +333,27 @@ async function callCleanupEndpoint(body: {
   clearNotificationData?: boolean;
   clearSavedExpenseSearches?: boolean;
   setGroupMemberRole?: GroupRole;
-}): Promise<void> {
+};
+
+type CleanupEndpointResponse = {
+  receipts?: { deletedCount: number } | null;
+  aiExpenseQueue?: {
+    deletedDraftCount: number;
+    deletedItemCount: number;
+    deletedBatchCount: number;
+    deletedJobCount: number;
+  } | null;
+  categories?: { deletedCount: number } | null;
+  deletedCount?: number;
+  weekSession?: { reset: boolean } | null;
+  monthlyIncome?: { cleared: boolean } | null;
+  expenseEntries?: { deletedCount: number } | null;
+  groupMemberships?: { deletedCount: number } | null;
+  groupInvitations?: { deletedCount: number } | null;
+  lineLink?: { deletedCount: number } | null;
+};
+
+function resolveCleanupRequest(body: CleanupEndpointBody) {
   const siteUrl = process.env.VITE_CONVEX_SITE_URL;
   const secret = process.env.E2E_CLEANUP_SECRET;
   const userId = body.userId;
@@ -351,30 +371,30 @@ async function callCleanupEndpoint(body: {
       "[cleanup] VITE_CONVEX_SITE_URL / E2E_CLEANUP_SECRET / E2E_CLERK_USER_ID または E2E_CLERK_USER_EMAIL が未設定のため" +
         "クリーンアップをスキップします。",
     );
-    return;
+    return null;
   }
-
-  const requestBody = body.userId ? { ...body } : { email, ...body };
-
-  const res = await fetchCleanupWithRetry(`${siteUrl}/e2e/cleanup`, secret, requestBody);
-
-  const data = (await res.json()) as {
-    receipts?: { deletedCount: number } | null;
-    aiExpenseQueue?: {
-      deletedDraftCount: number;
-      deletedItemCount: number;
-      deletedBatchCount: number;
-      deletedJobCount: number;
-    } | null;
-    categories?: { deletedCount: number } | null;
-    deletedCount?: number;
-    weekSession?: { reset: boolean } | null;
-    monthlyIncome?: { cleared: boolean } | null;
-    expenseEntries?: { deletedCount: number } | null;
-    groupMemberships?: { deletedCount: number } | null;
-    groupInvitations?: { deletedCount: number } | null;
-    lineLink?: { deletedCount: number } | null;
+  return {
+    siteUrl,
+    secret,
+    requestBody: body.userId ? { ...body } : { email, ...body },
   };
+}
+
+function logAiQueueCleanup(data: NonNullable<CleanupEndpointResponse["aiExpenseQueue"]>): void {
+  const total =
+    data.deletedDraftCount + data.deletedItemCount + data.deletedBatchCount + data.deletedJobCount;
+  if (total > 0) {
+    console.log(
+      `[cleanup] AI キュー関連データを削除しました。` +
+        ` drafts=${data.deletedDraftCount}` +
+        ` items=${data.deletedItemCount}` +
+        ` batches=${data.deletedBatchCount}` +
+        ` jobs=${data.deletedJobCount}`,
+    );
+  }
+}
+
+function logCleanupResponse(data: CleanupEndpointResponse): void {
   const deletedCount = data.receipts?.deletedCount ?? data.deletedCount ?? 0;
   if (deletedCount > 0) {
     console.log(`[cleanup] ${deletedCount} 件のレシートを削除しました。`);
@@ -386,20 +406,7 @@ async function callCleanupEndpoint(body: {
     console.log(`[cleanup] ${data.categories.deletedCount} 件のカテゴリを削除しました。`);
   }
   if (data.aiExpenseQueue) {
-    const total =
-      data.aiExpenseQueue.deletedDraftCount +
-      data.aiExpenseQueue.deletedItemCount +
-      data.aiExpenseQueue.deletedBatchCount +
-      data.aiExpenseQueue.deletedJobCount;
-    if (total > 0) {
-      console.log(
-        `[cleanup] AI キュー関連データを削除しました。` +
-          ` drafts=${data.aiExpenseQueue.deletedDraftCount}` +
-          ` items=${data.aiExpenseQueue.deletedItemCount}` +
-          ` batches=${data.aiExpenseQueue.deletedBatchCount}` +
-          ` jobs=${data.aiExpenseQueue.deletedJobCount}`,
-      );
-    }
+    logAiQueueCleanup(data.aiExpenseQueue);
   }
   if (data.expenseEntries && data.expenseEntries.deletedCount > 0) {
     console.log(
@@ -409,6 +416,20 @@ async function callCleanupEndpoint(body: {
   if (data.groupInvitations && data.groupInvitations.deletedCount > 0) {
     console.log(`[cleanup] ${data.groupInvitations.deletedCount} 件のグループ招待を削除しました。`);
   }
+}
+
+async function callCleanupEndpoint(body: CleanupEndpointBody): Promise<void> {
+  const request = resolveCleanupRequest(body);
+  if (!request) {
+    return;
+  }
+  const res = await fetchCleanupWithRetry(
+    `${request.siteUrl}/e2e/cleanup`,
+    request.secret,
+    request.requestBody,
+  );
+  const data = (await res.json()) as CleanupEndpointResponse;
+  logCleanupResponse(data);
 }
 
 async function callFixtureEndpoint(

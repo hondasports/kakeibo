@@ -103,36 +103,37 @@ function E2eInputWorkbenchPage() {
   );
 }
 
-/**
- * Issue #179 E2Eテスト用ページ
- * registerReadyDraftsAsExpenseEntries を使ってexpenseEntriesに登録するテスト用
- */
-function E2eRegisterAsExpenseEntriesPage() {
-  const draftId = new URLSearchParams(window.location.search).get("draftId");
+type RegisterExpenseEntriesResult = {
+  registeredDraftIds: Id<"aiExpenseDrafts">[];
+  createdExpenseEntryIds: Id<"expenseEntries">[];
+  alreadyRegisteredDraftIds: Id<"aiExpenseDrafts">[];
+};
+
+function useE2eRegisterReadiness() {
   const { isLoaded, isSignedIn } = useAuth();
-  const categories = useQuery(
-    api.categories.queries.listActive,
-    isLoaded && isSignedIn ? {} : "skip",
-  );
-  const group = useQuery(api.groups.queries.getMyGroup, isLoaded && isSignedIn ? {} : "skip");
-  const authenticatedUserId = useQuery(
-    api.users.queries.getAuthenticatedUserId,
-    isLoaded && isSignedIn ? {} : "skip",
-  );
-  const [result, setResult] = useState<{
-    registeredDraftIds: Id<"aiExpenseDrafts">[];
-    createdExpenseEntryIds: Id<"expenseEntries">[];
-    alreadyRegisteredDraftIds: Id<"aiExpenseDrafts">[];
-  } | null>(null);
+  const enabled = isLoaded && isSignedIn ? {} : ("skip" as const);
+  const categories = useQuery(api.categories.queries.listActive, enabled);
+  const group = useQuery(api.groups.queries.getMyGroup, enabled);
+  const authenticatedUserId = useQuery(api.users.queries.getAuthenticatedUserId, enabled);
+  const isAuthReady = isLoaded && isSignedIn;
+  const isConvexReady =
+    categories !== undefined && group !== undefined && authenticatedUserId !== undefined;
+  return {
+    group,
+    authenticatedUserId,
+    isAuthReady,
+    isConvexReady,
+    isReady: isAuthReady && isConvexReady,
+  };
+}
+
+function useRegisterExpenseEntries(draftId: string | null, isReady: boolean) {
+  const [result, setResult] = useState<RegisterExpenseEntriesResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const registerMutation = useMutation(
     api.aiExpenseDrafts.mutations.registerReadyDraftsAsExpenseEntries,
   );
-  const isAuthReady = isLoaded && isSignedIn;
-  const isConvexReady =
-    categories !== undefined && group !== undefined && authenticatedUserId !== undefined;
-  const isReady = isAuthReady && isConvexReady;
 
   const handleRegister = async () => {
     if (!isReady) {
@@ -156,16 +157,73 @@ function E2eRegisterAsExpenseEntriesPage() {
       setIsLoading(false);
     }
   };
+  return { result, error, isLoading, handleRegister };
+}
+
+function E2eRegisterStatus({
+  isAuthReady,
+  isConvexReady,
+  authenticatedUserId,
+  groupId,
+  draftId,
+}: {
+  isAuthReady: boolean;
+  isConvexReady: boolean;
+  authenticatedUserId: string | null | undefined;
+  groupId: string | undefined;
+  draftId: string | null;
+}) {
+  return (
+    <>
+      <p data-testid="auth-status">{isAuthReady ? "ready" : "loading"}</p>
+      <p data-testid="convex-status">{isConvexReady ? "ready" : "loading"}</p>
+      <p data-testid="current-user-id">{authenticatedUserId ?? ""}</p>
+      <p data-testid="current-group-id">{groupId ?? ""}</p>
+      <p data-testid="draft-id">{draftId ?? ""}</p>
+    </>
+  );
+}
+
+function E2eRegisterResult({ result }: { result: RegisterExpenseEntriesResult }) {
+  return (
+    <div style={{ marginTop: "1rem" }} data-testid="result">
+      <h2>Result:</h2>
+      <dl>
+        <dt>registeredDraftCount</dt>
+        <dd data-testid="registered-draft-count">{result.registeredDraftIds.length}</dd>
+        <dt>createdExpenseEntryCount</dt>
+        <dd data-testid="created-entry-count">{result.createdExpenseEntryIds.length}</dd>
+        <dt>createdExpenseEntryIds</dt>
+        <dd data-testid="created-entry-ids">{result.createdExpenseEntryIds.join(",")}</dd>
+      </dl>
+      <pre>{JSON.stringify(result, null, 2)}</pre>
+    </div>
+  );
+}
+
+/**
+ * Issue #179 E2Eテスト用ページ
+ * registerReadyDraftsAsExpenseEntries を使ってexpenseEntriesに登録するテスト用
+ */
+function E2eRegisterAsExpenseEntriesPage() {
+  const draftId = new URLSearchParams(window.location.search).get("draftId");
+  const readiness = useE2eRegisterReadiness();
+  const { result, error, isLoading, handleRegister } = useRegisterExpenseEntries(
+    draftId,
+    readiness.isReady,
+  );
 
   return (
     <div style={{ padding: "2rem" }}>
       <h1>Issue #179 E2E Test: Register as Expense Entries</h1>
-      <p data-testid="auth-status">{isAuthReady ? "ready" : "loading"}</p>
-      <p data-testid="convex-status">{isConvexReady ? "ready" : "loading"}</p>
-      <p data-testid="current-user-id">{authenticatedUserId ?? ""}</p>
-      <p data-testid="current-group-id">{group?._id ?? ""}</p>
-      <p data-testid="draft-id">{draftId ?? ""}</p>
-      <button onClick={handleRegister} type="button" disabled={isLoading || !isReady}>
+      <E2eRegisterStatus
+        isAuthReady={readiness.isAuthReady}
+        isConvexReady={readiness.isConvexReady}
+        authenticatedUserId={readiness.authenticatedUserId}
+        groupId={readiness.group?._id}
+        draftId={draftId}
+      />
+      <button onClick={handleRegister} type="button" disabled={isLoading || !readiness.isReady}>
         {isLoading ? "登録中..." : "下書きをexpenseEntriesに登録"}
       </button>
       {error && (
@@ -173,20 +231,7 @@ function E2eRegisterAsExpenseEntriesPage() {
           Error: {error}
         </div>
       )}
-      {result && (
-        <div style={{ marginTop: "1rem" }} data-testid="result">
-          <h2>Result:</h2>
-          <dl>
-            <dt>registeredDraftCount</dt>
-            <dd data-testid="registered-draft-count">{result.registeredDraftIds.length}</dd>
-            <dt>createdExpenseEntryCount</dt>
-            <dd data-testid="created-entry-count">{result.createdExpenseEntryIds.length}</dd>
-            <dt>createdExpenseEntryIds</dt>
-            <dd data-testid="created-entry-ids">{result.createdExpenseEntryIds.join(",")}</dd>
-          </dl>
-          <pre>{JSON.stringify(result, null, 2)}</pre>
-        </div>
-      )}
+      {result && <E2eRegisterResult result={result} />}
     </div>
   );
 }
