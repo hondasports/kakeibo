@@ -7,6 +7,52 @@ type SearchArgs<TType extends string> = {
   paginationOpts: { numItems: number; cursor: string | null };
 };
 
+type SearchParams<TType extends string> = {
+  queryType: TType;
+  query: string;
+};
+
+type SearchNavigation = { push?: string | null; pop?: boolean };
+
+const SEARCH_PAGE_SIZE = 20;
+
+/** 今回実行する検索条件を決める。 */
+function resolveEffectiveSearchParams<TType extends string>({
+  params,
+  appliedParams,
+  queryType,
+  query,
+}: {
+  params?: SearchParams<TType>;
+  appliedParams: SearchParams<TType> | null;
+  queryType: TType;
+  query: string;
+}): SearchParams<TType> {
+  return params ?? (appliedParams ? { ...appliedParams } : { queryType, query: query.trim() });
+}
+
+/** 検索条件とカーソルから検索API引数を組み立てる。 */
+function buildSearchArgs<TType extends string>(
+  params: SearchParams<TType>,
+  cursor: string | null,
+): SearchArgs<TType> {
+  return {
+    queryType: params.queryType,
+    query: params.query,
+    paginationOpts: { numItems: SEARCH_PAGE_SIZE, cursor },
+  };
+}
+
+/** ページ移動の結果に応じてカーソル履歴を更新する。 */
+function updateCursorHistory(
+  history: (string | null)[],
+  nav?: SearchNavigation,
+): (string | null)[] {
+  if (nav?.pop) return history.slice(0, -1);
+  if (nav && "push" in nav) return [...history, nav.push ?? null];
+  return [];
+}
+
 /** システム管理検索のページング・再試行状態を管理する。 */
 export function useSystemAdminPagedSearch<TItem, TType extends string>({
   initialQueryType,
@@ -33,29 +79,26 @@ export function useSystemAdminPagedSearch<TItem, TType extends string>({
 
   const runSearch = async (
     nextCursor: string | null,
-    nav?: { push?: string | null; pop?: boolean },
-    params?: { queryType: TType; query: string },
+    nav?: SearchNavigation,
+    params?: SearchParams<TType>,
   ) => {
     // ページ送り・リトライは確定した検索条件を使う（入力中のドラフトは混ぜない）。
-    const effectiveParams =
-      params ??
-      (appliedParams.current ? { ...appliedParams.current } : { queryType, query: query.trim() });
+    const effectiveParams = resolveEffectiveSearchParams({
+      params,
+      appliedParams: appliedParams.current,
+      queryType,
+      query,
+    });
     lastRequest.current = { cursor: nextCursor, nav, ...effectiveParams };
     setIsLoading(true);
     setError(false);
     try {
-      const response = await search({
-        queryType: effectiveParams.queryType,
-        query: effectiveParams.query,
-        paginationOpts: { numItems: 20, cursor: nextCursor },
-      });
+      const response = await search(buildSearchArgs(effectiveParams, nextCursor));
       setResult(response);
       setCursor(nextCursor);
       appliedParams.current = effectiveParams;
-      if (nav?.pop) setCursorHistory((history) => history.slice(0, -1));
-      else if (nav && "push" in nav) setCursorHistory((history) => [...history, nav.push ?? null]);
       // 新規検索の成功時に履歴をリセットする（失敗時に巻き戻さないよう要求前ではなく成功時に行う）
-      else setCursorHistory([]);
+      setCursorHistory((history) => updateCursorHistory(history, nav));
     } catch {
       setError(true);
     } finally {

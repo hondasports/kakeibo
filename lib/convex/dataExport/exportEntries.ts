@@ -6,6 +6,7 @@ import { loadHistoryEntriesForSearch } from "../expenseSearch/loadSpendingEntrie
 import { buildCategoryInfoMap } from "../receipts/summaryLib/categoryAggregation";
 import { isValidIsoDateString } from "../../domain/common/date";
 import type { ExportEntryKind } from "../../domain/export/exportCsv";
+import type { IncomeListEntry, SpendingEntry } from "../../domain/receipt/spendingEntry";
 
 export type ExportEntryRow = {
   date: string;
@@ -25,27 +26,91 @@ export type ExportEntriesResult = {
   groupId: Id<"groups">;
 };
 
-export async function exportEntriesHandler(
-  ctx: QueryCtx,
-  args: {
-    startDate: string;
-    endDate: string;
-    entryType?: ExportEntryKind;
-    expectedGroupId?: Id<"groups">;
-  },
-): Promise<ExportEntriesResult> {
+type ExportEntriesArgs = {
+  startDate: string;
+  endDate: string;
+  entryType?: ExportEntryKind;
+  expectedGroupId?: Id<"groups">;
+};
+
+/** 書き出し期間の形式と前後関係を検証する。 */
+function assertValidExportDateRange(args: Pick<ExportEntriesArgs, "startDate" | "endDate">) {
   if (!isValidIsoDateString(args.startDate) || !isValidIsoDateString(args.endDate)) {
     throw new ConvexError("期間はYYYY-MM-DD形式で指定してください。実在する日付を入力してください");
   }
   if (args.startDate > args.endDate) {
     throw new ConvexError("開始日は終了日以前の日付を指定してください");
   }
-  const { groupId } = await requireGroupMembership(ctx);
+}
+
+/** 分割取得の開始時と同じグループへのアクセスであることを検証する。 */
+function assertExpectedExportGroup(
+  args: Pick<ExportEntriesArgs, "expectedGroupId">,
+  groupId: Id<"groups">,
+) {
   // 分割取得の途中で利用グループが切り替わったら、別グループの明細が
   // 同じCSVに混ざらないよう中止する。
   if (args.expectedGroupId !== undefined && args.expectedGroupId !== groupId) {
     throw new ConvexError("書き出し中に利用グループが変更されました。最初からやり直してください");
   }
+}
+
+/** 支出明細をCSV行へ変換する。 */
+function toExpenseExportRow(
+  entry: SpendingEntry,
+  categoryMap: Map<string, { name: string; color: string }>,
+): ExportEntryRow {
+  return {
+    date: entry.date,
+    kind: "expense",
+    title: entry.itemName ?? entry.shopName ?? entry.receiptShopName ?? "",
+    categoryName: categoryMap.get(entry.categoryId)?.name ?? "",
+    amountYen: entry.amountYen,
+    memo: entry.memo ?? "",
+  };
+}
+
+/** 収入明細をCSV行へ変換する。 */
+function toIncomeExportRow(income: IncomeListEntry): ExportEntryRow {
+  return {
+    date: income.date,
+    kind: "income",
+    title: income.bankName ?? "",
+    categoryName: "",
+    amountYen: income.amountYen,
+    memo: income.memo ?? "",
+  };
+}
+
+/** 指定種別の明細をCSV行へ変換する。 */
+function buildExportRows({
+  entries,
+  incomes,
+  categoryMap,
+  entryType,
+}: {
+  entries: SpendingEntry[];
+  incomes: IncomeListEntry[];
+  categoryMap: Map<string, { name: string; color: string }>;
+  entryType?: ExportEntryKind;
+}): ExportEntryRow[] {
+  const rows: ExportEntryRow[] = [];
+  if (entryType !== "income") {
+    rows.push(...entries.map((entry) => toExpenseExportRow(entry, categoryMap)));
+  }
+  if (entryType !== "expense") {
+    rows.push(...incomes.map(toIncomeExportRow));
+  }
+  return rows;
+}
+
+export async function exportEntriesHandler(
+  ctx: QueryCtx,
+  args: ExportEntriesArgs,
+): Promise<ExportEntriesResult> {
+  assertValidExportDateRange(args);
+  const { groupId } = await requireGroupMembership(ctx);
+  assertExpectedExportGroup(args, groupId);
 
   const { entries, incomes, truncated } = await loadHistoryEntriesForSearch(
     ctx,
@@ -56,32 +121,12 @@ export async function exportEntriesHandler(
 
   const categoryIds = [...new Set(entries.map((entry) => entry.categoryId).filter(Boolean))];
   const categoryMap = await buildCategoryInfoMap(ctx, groupId, categoryIds);
-
-  const rows: ExportEntryRow[] = [];
-  if (args.entryType !== "income") {
-    for (const entry of entries) {
-      rows.push({
-        date: entry.date,
-        kind: "expense",
-        title: entry.itemName ?? entry.shopName ?? entry.receiptShopName ?? "",
-        categoryName: categoryMap.get(entry.categoryId)?.name ?? "",
-        amountYen: entry.amountYen,
-        memo: entry.memo ?? "",
-      });
-    }
-  }
-  if (args.entryType !== "expense") {
-    for (const income of incomes) {
-      rows.push({
-        date: income.date,
-        kind: "income",
-        title: income.bankName ?? "",
-        categoryName: "",
-        amountYen: income.amountYen,
-        memo: income.memo ?? "",
-      });
-    }
-  }
+  const rows = buildExportRows({
+    entries,
+    incomes,
+    categoryMap,
+    entryType: args.entryType,
+  });
   // 日付昇順 → 同日は支出→収入の順で安定させる（新旧source混在でも同じ並びになる）。
   rows.sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind));
   return { rows, truncated, groupId };

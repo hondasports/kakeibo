@@ -39,73 +39,110 @@ export type ParseExtractionPayloadResult =
   | { success: true; extracted: ExtractedFields }
   | { success: false; error: string };
 
+type ExtractionPayloadObject = Record<string, unknown> & {
+  shopName: string;
+  date: string;
+  amountYen: number | null;
+};
+
+/** 抽出payloadの必須スカラー項目を検証する。 */
+function assertExtractionPayloadObject(
+  payload: unknown,
+): asserts payload is ExtractionPayloadObject {
+  if (typeof payload !== "object" || payload === null) {
+    throw new Error("OpenAI レスポンスが期待する形式ではありません");
+  }
+  const obj = payload as Record<string, unknown>;
+
+  if (typeof obj.shopName !== "string") {
+    throw new Error("OpenAI レスポンスの shopName が文字列ではありません");
+  }
+  const shopNameResult = validateReceiptShopName(obj.shopName);
+  if (!shopNameResult.success) {
+    throw new Error("OpenAI レスポンスの shopName が空または長すぎます");
+  }
+  if (typeof obj.date !== "string") {
+    throw new Error("OpenAI レスポンスの date が文字列ではありません");
+  }
+  if (typeof obj.amountYen !== "number" && obj.amountYen !== null) {
+    throw new Error("OpenAI レスポンスの amountYen が数値またはnullではありません");
+  }
+  if (
+    typeof obj.amountYen === "number" &&
+    (obj.amountYen !== 0 || !Number.isInteger(obj.amountYen)) &&
+    !validateReceiptTotalAmount(obj.amountYen).success
+  ) {
+    throw new Error(
+      "OpenAI レスポンスの amountYen は 0 円以上 9,999,999 円以下の整数である必要があります",
+    );
+  }
+}
+
+/** 抽出payloadの任意項目を業務用の値へ変換する。 */
+function parseExtractionPayloadFields(obj: ExtractionPayloadObject) {
+  const confidence = parseConfidence(obj.confidence);
+  const documentType = parseOptionalDocumentType(obj.documentType);
+  const paymentPlace = parseOptionalString(obj.paymentPlace, "paymentPlace");
+  const payeeName = parseOptionalString(obj.payeeName, "payeeName");
+  const paymentPurpose = parseOptionalString(obj.paymentPurpose, "paymentPurpose");
+  const categoryName = parseOptionalString(obj.categoryName, "categoryName");
+  const items = parseOptionalItems(obj.items);
+  const taxSummaries = parseOptionalTaxSummaries(obj.taxSummaries);
+  const markerDefinitions = parseOptionalMarkerDefinitions(obj.markerDefinitions);
+  const rawObservations = parseOptionalRawObservations(obj.rawObservations);
+  const parsedDate = resolveExtractedDate(obj.date, rawObservations);
+  return {
+    confidence,
+    documentType,
+    paymentPlace,
+    payeeName,
+    paymentPurpose,
+    categoryName,
+    items,
+    taxSummaries,
+    markerDefinitions,
+    rawObservations,
+    parsedDate,
+  };
+}
+
+/** providerと日付補正の警告を結合する。 */
+function combineExtractionWarnings(value: unknown, dateWarnings: string[]) {
+  return [
+    ...(Array.isArray(value) ? (value as string[]).filter((w) => typeof w === "string") : []),
+    ...dateWarnings,
+  ];
+}
+
+/** 検証済みpayloadから業務用の抽出結果を組み立てる。 */
+function buildExtractedFields(
+  obj: ExtractionPayloadObject,
+  fields: ReturnType<typeof parseExtractionPayloadFields>,
+): ExtractedFields {
+  return {
+    shopName: obj.shopName,
+    date: fields.parsedDate.date,
+    amountYen: obj.amountYen,
+    documentType: fields.documentType,
+    paymentPlace: fields.paymentPlace,
+    payeeName: fields.payeeName,
+    paymentPurpose: fields.paymentPurpose,
+    categoryName: fields.categoryName,
+    items: fields.items,
+    taxSummaries: fields.taxSummaries,
+    markerDefinitions: fields.markerDefinitions,
+    rawObservations: fields.rawObservations,
+    confidence: fields.confidence,
+    warnings: combineExtractionWarnings(obj.warnings, fields.parsedDate.warnings),
+  };
+}
+
 /** provider 応答から取り出した抽出 payload を検証し、業務用の抽出結果へ正規化する */
 export function parseExtractionPayload(payload: unknown): ParseExtractionPayloadResult {
   try {
-    if (typeof payload !== "object" || payload === null) {
-      throw new Error("OpenAI レスポンスが期待する形式ではありません");
-    }
-    const obj = payload as Record<string, unknown>;
-
-    if (typeof obj.shopName !== "string") {
-      throw new Error("OpenAI レスポンスの shopName が文字列ではありません");
-    }
-    const shopNameResult = validateReceiptShopName(obj.shopName);
-    if (!shopNameResult.success) {
-      throw new Error("OpenAI レスポンスの shopName が空または長すぎます");
-    }
-    if (typeof obj.date !== "string") {
-      throw new Error("OpenAI レスポンスの date が文字列ではありません");
-    }
-    if (typeof obj.amountYen !== "number" && obj.amountYen !== null) {
-      throw new Error("OpenAI レスポンスの amountYen が数値またはnullではありません");
-    }
-    if (
-      typeof obj.amountYen === "number" &&
-      (obj.amountYen !== 0 || !Number.isInteger(obj.amountYen)) &&
-      !validateReceiptTotalAmount(obj.amountYen).success
-    ) {
-      throw new Error(
-        "OpenAI レスポンスの amountYen は 0 円以上 9,999,999 円以下の整数である必要があります",
-      );
-    }
-    const confidence = parseConfidence(obj.confidence);
-
-    const documentType = parseOptionalDocumentType(obj.documentType);
-    const paymentPlace = parseOptionalString(obj.paymentPlace, "paymentPlace");
-    const payeeName = parseOptionalString(obj.payeeName, "payeeName");
-    const paymentPurpose = parseOptionalString(obj.paymentPurpose, "paymentPurpose");
-    const categoryName = parseOptionalString(obj.categoryName, "categoryName");
-    const items = parseOptionalItems(obj.items);
-    const taxSummaries = parseOptionalTaxSummaries(obj.taxSummaries);
-    const markerDefinitions = parseOptionalMarkerDefinitions(obj.markerDefinitions);
-    const rawObservations = parseOptionalRawObservations(obj.rawObservations);
-    const parsedDate = resolveExtractedDate(obj.date, rawObservations);
-
-    return {
-      success: true,
-      extracted: {
-        shopName: obj.shopName,
-        date: parsedDate.date,
-        amountYen: obj.amountYen,
-        documentType,
-        paymentPlace,
-        payeeName,
-        paymentPurpose,
-        categoryName,
-        items,
-        taxSummaries,
-        markerDefinitions,
-        rawObservations,
-        confidence,
-        warnings: [
-          ...(Array.isArray(obj.warnings)
-            ? (obj.warnings as string[]).filter((w) => typeof w === "string")
-            : []),
-          ...parsedDate.warnings,
-        ],
-      },
-    };
+    assertExtractionPayloadObject(payload);
+    const fields = parseExtractionPayloadFields(payload);
+    return { success: true, extracted: buildExtractedFields(payload, fields) };
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : String(error) };
   }
