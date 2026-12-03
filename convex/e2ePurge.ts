@@ -268,30 +268,33 @@ export const purgeOrphanSeedUsersStep = internalMutation({
 
 type RunnerCtx = Pick<ActionCtx, "runQuery" | "runMutation">;
 
-async function drainPurgeSteps(
+type PurgeProgress = { hasMore: boolean; shouldReschedule: boolean };
+
+function markPurgeStepIncomplete(progress: PurgeProgress, failed: boolean): void {
+  progress.hasMore = true;
+  if (!failed) {
+    progress.shouldReschedule = true;
+  }
+}
+
+async function drainOrphanGroups(
   ctx: RunnerCtx,
   stats: OrphanPurgeStats,
-  budgetMs: number,
-): Promise<{ hasMore: boolean; shouldReschedule: boolean }> {
-  const deadline = Date.now() + budgetMs;
-  const overDeadline = () => Date.now() >= deadline;
-  // 時間予算超過で残った step だけ self-reschedule 対象。失敗 step は次回 cron に委ねる。
-  let shouldReschedule = false;
-
-  // 1. memberless groups の cascade 削除
-  let groupScanDone = false;
-  let groupScanFailed = false;
-  let groupCursor: string | null = null;
-  while (!groupScanDone && !overDeadline()) {
+  overDeadline: () => boolean,
+): Promise<{ done: boolean; failed: boolean }> {
+  let done = false;
+  let failed = false;
+  let cursor: string | null = null;
+  while (!done && !overDeadline()) {
     const scan: {
       orphanIds: Id<"groups">[];
       isDone: boolean;
       continueCursor: string;
     } = await ctx.runQuery(internal.e2ePurge.listOrphanedGroupIds, {
-      paginationOpts: { numItems: PURGE_BATCH_LIMIT, cursor: groupCursor },
+      paginationOpts: { numItems: PURGE_BATCH_LIMIT, cursor },
     });
-    groupScanDone = scan.isDone;
-    groupCursor = scan.continueCursor;
+    done = scan.isDone;
+    cursor = scan.continueCursor;
     for (let index = 0; index < scan.orphanIds.length; index += GROUP_DELETE_BATCH) {
       if (overDeadline()) {
         break;
@@ -311,20 +314,19 @@ async function drainPurgeSteps(
         // バッチ自体の失敗（commit時エラー等）で drain 全体を止めない。
         // cursor は進んでいるので、失敗分は次回 scan で再検出される。
         stats.stepFailures += 1;
-        groupScanFailed = true;
+        failed = true;
       }
     }
   }
+  return { done, failed };
+}
 
-  // 2. 死んだ groupId を指す group-scoped ドキュメントを全対象テーブルで掃除
-  // scan の最終ページでも削除失敗分は残る。即時再実行の判定とは分ける。
-  let hasMore = groupScanFailed || stats.groupDeleteFailed > 0;
-  if (!groupScanDone) {
-    hasMore = true;
-    if (!groupScanFailed) {
-      shouldReschedule = true;
-    }
-  }
+async function drainOrphanGroupScopedTables(
+  ctx: RunnerCtx,
+  stats: OrphanPurgeStats,
+  overDeadline: () => boolean,
+  progress: PurgeProgress,
+): Promise<void> {
   for (const table of ORPHAN_GROUP_SCOPED_TABLES) {
     let done = false;
     let failed = false;
@@ -347,14 +349,17 @@ async function drainPurgeSteps(
       }
     }
     if (!done) {
-      hasMore = true;
-      if (!failed) {
-        shouldReschedule = true;
-      }
+      markPurgeStepIncomplete(progress, failed);
     }
   }
+}
 
-  // 3. 参照先を失った運用レコード・メール記録の掃除
+async function drainOperationalRecordSteps(
+  ctx: RunnerCtx,
+  stats: OrphanPurgeStats,
+  overDeadline: () => boolean,
+  progress: PurgeProgress,
+): Promise<void> {
   const tableSteps = [
     { fn: internal.e2ePurge.purgeOrphanDeletionJobsStep, key: "deletionJobsDeleted" },
     { fn: internal.e2ePurge.purgeTerminalEmailJobsStep, key: "emailJobsDeleted" },
@@ -382,14 +387,31 @@ async function drainPurgeSteps(
       }
     }
     if (!done) {
-      hasMore = true;
-      if (!failed) {
-        shouldReschedule = true;
-      }
+      markPurgeStepIncomplete(progress, failed);
     }
   }
+}
 
-  return { hasMore, shouldReschedule };
+async function drainPurgeSteps(
+  ctx: RunnerCtx,
+  stats: OrphanPurgeStats,
+  budgetMs: number,
+): Promise<PurgeProgress> {
+  const deadline = Date.now() + budgetMs;
+  const overDeadline = () => Date.now() >= deadline;
+  // 時間予算超過で残った step だけ self-reschedule 対象。失敗 step は次回 cron に委ねる。
+  const progress: PurgeProgress = { hasMore: false, shouldReschedule: false };
+
+  const groupScan = await drainOrphanGroups(ctx, stats, overDeadline);
+  // scan の最終ページでも削除失敗分は残る。即時再実行の判定とは分ける。
+  progress.hasMore = groupScan.failed || stats.groupDeleteFailed > 0;
+  if (!groupScan.done) {
+    markPurgeStepIncomplete(progress, groupScan.failed);
+  }
+  await drainOrphanGroupScopedTables(ctx, stats, overDeadline, progress);
+  await drainOperationalRecordSteps(ctx, stats, overDeadline, progress);
+
+  return progress;
 }
 
 // 日次 cron 用の internal action。development 以外では no-op。

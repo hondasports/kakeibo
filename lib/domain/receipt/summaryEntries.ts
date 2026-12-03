@@ -25,13 +25,20 @@ export type SummaryReceiptEntry = {
   registrationMode?: AiExpenseRegistrationMode;
 };
 
+export function getSummaryCategory(categoryId: string, categoryInfoMap: CategoryInfoMap) {
+  const info = categoryInfoMap.get(categoryId);
+  return {
+    categoryId,
+    categoryName: info?.name ?? "不明",
+    categoryColor: info?.color ?? "#AAB7C4",
+  };
+}
+
 /** 支出エントリをサマリ応答項目へ変換する。カテゴリ情報が無い場合はフォールバックを使う。 */
 export function mapSpendingEntryToSummaryReceipt(
   receipt: SpendingEntry,
   categoryInfoMap: CategoryInfoMap,
 ): SummaryReceiptEntry {
-  const categoryId = receipt.categoryId;
-  const info = categoryInfoMap.get(categoryId);
   return {
     _id: receipt._id,
     date: receipt.date,
@@ -39,9 +46,7 @@ export function mapSpendingEntryToSummaryReceipt(
     shopName: receipt.shopName,
     bankName: receipt.bankName,
     amountYen: receipt.amountYen,
-    categoryId,
-    categoryName: info?.name ?? "不明",
-    categoryColor: info?.color ?? "#AAB7C4",
+    ...getSummaryCategory(receipt.categoryId, categoryInfoMap),
     memo: receipt.memo,
     recordType: receipt.recordType,
     itemName: receipt.itemName,

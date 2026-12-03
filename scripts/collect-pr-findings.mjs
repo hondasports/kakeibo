@@ -316,12 +316,13 @@ export function fetchConnectionPages({ query, variables, select, execGraphql }) 
  * the GitHub node id, which never changes when other findings are resolved or
  * added; `seq` (f1..fn, ordered by first activity) is display-only.
  */
-export function toFindings({ reviewThreads = [], reviews = [], comments = [], handled } = {}) {
+/** review threadを指摘findingへ変換し、thread状態を集計する。 */
+function collectReviewThreadFindings(reviewThreads) {
   let resolvedThreadCount = 0;
   let outdatedThreadCount = 0;
   let truncatedCommentThreads = 0;
+  const findings = [];
 
-  const threadFindings = [];
   for (const thread of reviewThreads) {
     if (thread.isResolved) {
       resolvedThreadCount += 1;
@@ -332,7 +333,7 @@ export function toFindings({ reviewThreads = [], reviews = [], comments = [], ha
     if (commentsTruncated) truncatedCommentThreads += 1;
     const commentNodes = thread.comments?.nodes ?? [];
     const firstComment = toCommentSummary(commentNodes[0] ?? null);
-    threadFindings.push({
+    findings.push({
       kind: "review_thread",
       id: thread.id,
       path: thread.path,
@@ -352,48 +353,83 @@ export function toFindings({ reviewThreads = [], reviews = [], comments = [], ha
     });
   }
 
-  // Eligibility (non-empty submitted review bodies) is decided on the ORIGINAL
-  // body so stripping never changes which reviews are collected.
-  const reviewFindings = reviews
-    .filter((review) => String(review.body ?? "").trim() !== "")
-    .map((review) => {
-      const normalized = stripInvisibleMarkup(String(review.body ?? ""));
-      const invisibleOnly = normalized.body.trim() === "";
-      const body = invisibleOnly ? "" : normalized.body;
-      return {
-        kind: "review",
-        id: review.id,
-        state: review.state,
-        author: review.author?.login ?? null,
-        url: review.url ?? null,
-        createdAt: review.submittedAt ?? null,
-        updatedAt: review.updatedAt ?? review.submittedAt ?? null,
-        bodyTruncated: body.length > FINDING_BODY_LIMIT,
-        body: body.slice(0, FINDING_BODY_LIMIT),
-        ...(normalized.strippedChars ? { strippedChars: normalized.strippedChars } : {}),
-        ...(invisibleOnly ? { bodyInvisibleOnly: true } : {}),
-      };
-    });
+  return { findings, resolvedThreadCount, outdatedThreadCount, truncatedCommentThreads };
+}
 
-  const commentFindings = comments.map((comment) => {
-    const summary = toCommentSummary(comment);
-    return {
-      kind: "issue_comment",
-      id: comment.id,
-      author: summary.author,
-      url: summary.url,
-      createdAt: summary.createdAt,
-      updatedAt: summary.updatedAt,
-      bodyTruncated: summary.bodyTruncated,
-      body: summary.body,
-      ...(summary.strippedChars ? { strippedChars: summary.strippedChars } : {}),
-      ...(summary.bodyInvisibleOnly ? { bodyInvisibleOnly: true } : {}),
-    };
-  });
+/** submitted review 1件を指摘findingへ変換する。 */
+function toReviewFinding(review) {
+  const normalized = stripInvisibleMarkup(String(review.body ?? ""));
+  const invisibleOnly = normalized.body.trim() === "";
+  const body = invisibleOnly ? "" : normalized.body;
+  return {
+    kind: "review",
+    id: review.id,
+    state: review.state,
+    author: review.author?.login ?? null,
+    url: review.url ?? null,
+    createdAt: review.submittedAt ?? null,
+    updatedAt: review.updatedAt ?? review.submittedAt ?? null,
+    bodyTruncated: body.length > FINDING_BODY_LIMIT,
+    body: body.slice(0, FINDING_BODY_LIMIT),
+    ...(normalized.strippedChars ? { strippedChars: normalized.strippedChars } : {}),
+    ...(invisibleOnly ? { bodyInvisibleOnly: true } : {}),
+  };
+}
 
-  const findings = [...threadFindings, ...reviewFindings, ...commentFindings]
+/** 空でないsubmitted reviewを指摘findingへ変換する。 */
+function collectReviewFindings(reviews) {
+  return reviews.filter((review) => String(review.body ?? "").trim() !== "").map(toReviewFinding);
+}
+
+/** issue comment 1件を指摘findingへ変換する。 */
+function toIssueCommentFinding(comment) {
+  const summary = toCommentSummary(comment);
+  return {
+    kind: "issue_comment",
+    id: comment.id,
+    author: summary.author,
+    url: summary.url,
+    createdAt: summary.createdAt,
+    updatedAt: summary.updatedAt,
+    bodyTruncated: summary.bodyTruncated,
+    body: summary.body,
+    ...(summary.strippedChars ? { strippedChars: summary.strippedChars } : {}),
+    ...(summary.bodyInvisibleOnly ? { bodyInvisibleOnly: true } : {}),
+  };
+}
+
+/** 全種類の指摘を時系列順に連番付きで結合する。 */
+function combineFindings({ threadFindings, reviewFindings, commentFindings }) {
+  return [...threadFindings, ...reviewFindings, ...commentFindings]
     .sort((a, b) => String(a.createdAt ?? "").localeCompare(String(b.createdAt ?? "")))
     .map((finding, index) => ({ seq: `f${index + 1}`, ...finding }));
+}
+
+/** 未処理指摘の要約項目へ変換する。 */
+function toUnhandledSummary(finding) {
+  return {
+    kind: finding.kind,
+    id: finding.id,
+    url: finding.url,
+    author: finding.author,
+    bodyTruncated: finding.bodyTruncated || undefined,
+    commentsTruncated: finding.commentsTruncated || undefined,
+  };
+}
+
+/** review thread・review・issue commentを統合し、処理状況付きの指摘一覧へ変換する。 */
+export function toFindings({ reviewThreads = [], reviews = [], comments = [], handled } = {}) {
+  const threadCollection = collectReviewThreadFindings(reviewThreads);
+
+  // Eligibility (non-empty submitted review bodies) is decided on the ORIGINAL
+  // body so stripping never changes which reviews are collected.
+  const reviewFindings = collectReviewFindings(reviews);
+  const commentFindings = comments.map(toIssueCommentFinding);
+  const findings = combineFindings({
+    threadFindings: threadCollection.findings,
+    reviewFindings,
+    commentFindings,
+  });
 
   const handledMap = handled ?? new Map();
   const unhandled = findings.filter((finding) => isUnhandled(finding, handledMap));
@@ -402,21 +438,14 @@ export function toFindings({ reviewThreads = [], reviews = [], comments = [], ha
     scope: COLLECTION_SCOPE,
     pagesComplete: true,
     handledProvided: handled !== undefined,
-    unresolvedThreadCount: threadFindings.length,
-    resolvedThreadCount,
-    outdatedThreadCount,
+    unresolvedThreadCount: threadCollection.findings.length,
+    resolvedThreadCount: threadCollection.resolvedThreadCount,
+    outdatedThreadCount: threadCollection.outdatedThreadCount,
     reviewFindingCount: reviewFindings.length,
     issueCommentCount: commentFindings.length,
-    truncatedCommentThreads,
+    truncatedCommentThreads: threadCollection.truncatedCommentThreads,
     unhandledCount: unhandled.length,
-    unhandled: unhandled.map((finding) => ({
-      kind: finding.kind,
-      id: finding.id,
-      url: finding.url,
-      author: finding.author,
-      bodyTruncated: finding.bodyTruncated || undefined,
-      commentsTruncated: finding.commentsTruncated || undefined,
-    })),
+    unhandled: unhandled.map(toUnhandledSummary),
     findings,
   };
 }

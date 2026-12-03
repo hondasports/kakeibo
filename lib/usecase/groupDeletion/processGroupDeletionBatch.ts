@@ -25,7 +25,168 @@ type Deps = Pick<
   GroupDeletionMutationDeps,
   "jobs" | "purge" | "recipients" | "scheduler" | "users" | "emailQueue" | "groups"
 >;
+type DeletionJob = NonNullable<Awaited<ReturnType<Deps["jobs"]["get"]>>>;
 
+/** 対象グループIDを解決し、無ければjobを完了へ進める。 */
+async function resolveDeletionGroupId(deps: Deps, job: DeletionJob) {
+  const groupId = deps.jobs.resolveGroupId(job.targetGroupIdSnapshot);
+  if (groupId !== null) return groupId;
+  const completedAt = Date.now();
+  await deps.jobs.patch(job.id, {
+    status: "completed",
+    stage: "finalSweep",
+    isActive: false,
+    nextRetryAt: undefined,
+    updatedAt: completedAt,
+    completedAt,
+  });
+  return null;
+}
+
+/** jobを実行中状態へ進める。 */
+async function markDeletionJobRunning(deps: Deps, job: DeletionJob) {
+  await deps.jobs.patch(job.id, {
+    status: "running",
+    nextRetryAt: undefined,
+    updatedAt: Date.now(),
+  });
+}
+
+/** recipient snapshotを1ページ保存し、次のbatchへ進める。 */
+async function processRecipientSnapshotStage(deps: Deps, job: DeletionJob, groupId: string) {
+  const page = await deps.recipients.paginateGroupMembers(
+    groupId,
+    job.snapshotCursor ?? null,
+    BATCH_SIZE,
+  );
+  const now = Date.now();
+  for (const member of page.page) {
+    const existing = await deps.recipients.findRecipient(job.id, member.userId);
+    if (existing === null) {
+      await deps.recipients.insertRecipient({
+        jobId: job.id,
+        recipientUserId: member.userId,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+  }
+  await deps.jobs.patch(job.id, {
+    stage: page.isDone ? "startedEnqueue" : "recipientSnapshot",
+    snapshotCursor: page.isDone ? undefined : page.continueCursor,
+    updatedAt: now,
+  });
+  await deps.scheduler.scheduleBatch(job.id);
+}
+
+/** recipient cleanupを1批分削除し、完了または次のbatchへ進める。 */
+async function processRecipientCleanupStage(deps: Deps, job: DeletionJob) {
+  const recipients = await deps.recipients.takeRecipients(job.id, BATCH_SIZE);
+  if (recipients.length > 0) {
+    for (const recipient of recipients) {
+      await deps.recipients.deleteRecipient(recipient.id);
+    }
+    await deps.scheduler.scheduleBatch(job.id);
+    return;
+  }
+  const now = Date.now();
+  await deps.jobs.patch(job.id, {
+    status: "completed",
+    isActive: false,
+    nextRetryAt: undefined,
+    updatedAt: now,
+    completedAt: now,
+  });
+}
+
+/** 残存データをfinalSweepで確認し、グループ削除と完了通知へ進める。 */
+async function processFinalSweepStage(
+  deps: Deps,
+  job: DeletionJob,
+  groupId: string,
+  outcome: { groupDeleted: boolean },
+) {
+  let remainingStage: PurgeStage | null = null;
+  for (const stage of GROUP_DELETION_PURGE_STAGES) {
+    if (await deps.purge.hasStageDocuments(stage, groupId)) {
+      remainingStage = stage;
+      break;
+    }
+  }
+  if (remainingStage !== null) {
+    await deps.jobs.patch(job.id, {
+      stage: remainingStage,
+      updatedAt: Date.now(),
+    });
+    await deps.scheduler.scheduleBatch(job.id);
+    return;
+  }
+
+  const group = await deps.groups.get(groupId);
+  let deletedCounts = job.deletedCounts;
+  if (group !== null) {
+    await deps.purge.deleteGroup(groupId);
+    deletedCounts = incrementGroupDeletedCount(deletedCounts);
+    outcome.groupDeleted = true;
+  }
+  const now = Date.now();
+  const notify = usesRecipientNotifications(job.source, job.actorUserIdSnapshot);
+  await deps.jobs.patch(job.id, {
+    status: notify ? "running" : "completed",
+    stage: notify ? "completedEnqueue" : "finalSweep",
+    isActive: notify,
+    nextRetryAt: undefined,
+    deletedCounts,
+    updatedAt: now,
+    completedAt: notify ? undefined : now,
+  });
+  if (notify) {
+    await deps.scheduler.scheduleBatch(job.id);
+  }
+}
+
+/** 現在のpurge stageを1批分実行し、進捗と次stageを保存する。 */
+async function processCurrentPurgeStage(
+  deps: Deps,
+  job: DeletionJob,
+  purgeStage: PurgeStage,
+  groupId: string,
+  progress: StageProgress,
+) {
+  await runPurgeStage(deps, purgeStage, groupId, progress);
+  const deletedCounts = accumulateDeletedCounts(job.deletedCounts, purgeStage, progress);
+  const stage = progress.deleted === 0 ? nextDeletionStage(purgeStage) : purgeStage;
+  await deps.jobs.patch(job.id, {
+    stage,
+    deletedCounts,
+    updatedAt: Date.now(),
+  });
+  await deps.scheduler.scheduleBatch(job.id);
+}
+
+/** 失敗時の部分進捗を保存し、最新jobでリトライを記録する。 */
+async function handleDeletionBatchFailure(
+  deps: Deps,
+  job: DeletionJob,
+  progress: StageProgress,
+  groupDeleted: boolean,
+) {
+  if (isPurgeStage(job.stage) && (progress.deleted > 0 || progress.storageFiles > 0)) {
+    await deps.jobs.patch(job.id, {
+      deletedCounts: accumulateDeletedCounts(job.deletedCounts, job.stage, progress),
+      updatedAt: Date.now(),
+    });
+  } else if (groupDeleted) {
+    await deps.jobs.patch(job.id, {
+      deletedCounts: incrementGroupDeletedCount(job.deletedCounts),
+      updatedAt: Date.now(),
+    });
+  }
+  const latestJob = (await deps.jobs.get(job.id)) ?? job;
+  await recordBatchRetry(deps, latestJob);
+}
+
+/** グループ削除jobの現在stageを1批分ディスパッチする。 */
 export async function processGroupDeletionBatch(
   deps: Deps,
   args: { jobId: string },
@@ -45,52 +206,17 @@ export async function processGroupDeletionBatch(
   }
 
   const progress: StageProgress = { deleted: 0, storageFiles: 0 };
-  let groupDeleted = false;
+  const outcome = { groupDeleted: false };
   try {
-    const groupId = deps.jobs.resolveGroupId(job.targetGroupIdSnapshot);
+    const groupId = await resolveDeletionGroupId(deps, job);
     if (groupId === null) {
-      const completedAt = Date.now();
-      await deps.jobs.patch(job.id, {
-        status: "completed",
-        stage: "finalSweep",
-        isActive: false,
-        nextRetryAt: undefined,
-        updatedAt: completedAt,
-        completedAt,
-      });
       return null;
     }
 
-    await deps.jobs.patch(job.id, {
-      status: "running",
-      nextRetryAt: undefined,
-      updatedAt: Date.now(),
-    });
+    await markDeletionJobRunning(deps, job);
 
     if (job.stage === "recipientSnapshot") {
-      const page = await deps.recipients.paginateGroupMembers(
-        groupId,
-        job.snapshotCursor ?? null,
-        BATCH_SIZE,
-      );
-      const now = Date.now();
-      for (const member of page.page) {
-        const existing = await deps.recipients.findRecipient(job.id, member.userId);
-        if (existing === null) {
-          await deps.recipients.insertRecipient({
-            jobId: job.id,
-            recipientUserId: member.userId,
-            createdAt: now,
-            updatedAt: now,
-          });
-        }
-      }
-      await deps.jobs.patch(job.id, {
-        stage: page.isDone ? "startedEnqueue" : "recipientSnapshot",
-        snapshotCursor: page.isDone ? undefined : page.continueCursor,
-        updatedAt: now,
-      });
-      await deps.scheduler.scheduleBatch(job.id);
+      await processRecipientSnapshotStage(deps, job, groupId);
       return null;
     }
 
@@ -104,89 +230,18 @@ export async function processGroupDeletionBatch(
     }
 
     if (job.stage === "recipientCleanup") {
-      const recipients = await deps.recipients.takeRecipients(job.id, BATCH_SIZE);
-      if (recipients.length > 0) {
-        for (const recipient of recipients) {
-          await deps.recipients.deleteRecipient(recipient.id);
-        }
-        await deps.scheduler.scheduleBatch(job.id);
-        return null;
-      }
-      const now = Date.now();
-      await deps.jobs.patch(job.id, {
-        status: "completed",
-        isActive: false,
-        nextRetryAt: undefined,
-        updatedAt: now,
-        completedAt: now,
-      });
+      await processRecipientCleanupStage(deps, job);
       return null;
     }
 
     if (job.stage === "finalSweep") {
-      let remainingStage: PurgeStage | null = null;
-      for (const stage of GROUP_DELETION_PURGE_STAGES) {
-        if (await deps.purge.hasStageDocuments(stage, groupId)) {
-          remainingStage = stage;
-          break;
-        }
-      }
-      if (remainingStage !== null) {
-        await deps.jobs.patch(job.id, {
-          stage: remainingStage,
-          updatedAt: Date.now(),
-        });
-        await deps.scheduler.scheduleBatch(job.id);
-        return null;
-      }
-
-      const group = await deps.groups.get(groupId);
-      let deletedCounts = job.deletedCounts;
-      if (group !== null) {
-        await deps.purge.deleteGroup(groupId);
-        deletedCounts = incrementGroupDeletedCount(deletedCounts);
-        groupDeleted = true;
-      }
-      const now = Date.now();
-      const notify = usesRecipientNotifications(job.source, job.actorUserIdSnapshot);
-      await deps.jobs.patch(job.id, {
-        status: notify ? "running" : "completed",
-        stage: notify ? "completedEnqueue" : "finalSweep",
-        isActive: notify,
-        nextRetryAt: undefined,
-        deletedCounts,
-        updatedAt: now,
-        completedAt: notify ? undefined : now,
-      });
-      if (notify) {
-        await deps.scheduler.scheduleBatch(job.id);
-      }
+      await processFinalSweepStage(deps, job, groupId, outcome);
       return null;
     }
 
-    await runPurgeStage(deps, job.stage, groupId, progress);
-    const deletedCounts = accumulateDeletedCounts(job.deletedCounts, job.stage, progress);
-    const stage = progress.deleted === 0 ? nextDeletionStage(job.stage) : job.stage;
-    await deps.jobs.patch(job.id, {
-      stage,
-      deletedCounts,
-      updatedAt: Date.now(),
-    });
-    await deps.scheduler.scheduleBatch(job.id);
+    await processCurrentPurgeStage(deps, job, job.stage as PurgeStage, groupId, progress);
   } catch {
-    if (isPurgeStage(job.stage) && (progress.deleted > 0 || progress.storageFiles > 0)) {
-      await deps.jobs.patch(job.id, {
-        deletedCounts: accumulateDeletedCounts(job.deletedCounts, job.stage, progress),
-        updatedAt: Date.now(),
-      });
-    } else if (groupDeleted) {
-      await deps.jobs.patch(job.id, {
-        deletedCounts: incrementGroupDeletedCount(job.deletedCounts),
-        updatedAt: Date.now(),
-      });
-    }
-    const latestJob = (await deps.jobs.get(job.id)) ?? job;
-    await recordBatchRetry(deps, latestJob);
+    await handleDeletionBatchFailure(deps, job, progress, outcome.groupDeleted);
   }
 
   return null;

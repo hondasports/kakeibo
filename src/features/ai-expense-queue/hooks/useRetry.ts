@@ -5,76 +5,144 @@ import { useAction, useMutation } from "convex/react";
 import type { Doc } from "../../../../convex/_generated/dataModel";
 import { getImageFileErrorMessage, resizeImageFileToDataUrl } from "../../../utils/imageDataUrl";
 
-export function useRetry({
-  pendingImageDataUrls,
-  setPendingImageDataUrls,
-}: {
-  pendingImageDataUrls: Map<string, string>;
-  setPendingImageDataUrls: React.Dispatch<React.SetStateAction<Map<string, string>>>;
-}) {
+type RetryJob = Doc<"receiptAnalysisImageJobs">;
+type RetryBatchIdsSetter = React.Dispatch<React.SetStateAction<string[]>>;
+type PendingImageDataUrlsSetter = React.Dispatch<React.SetStateAction<Map<string, string>>>;
+
+/** 再試行対象batchを未登録のときだけ追記する。 */
+function addRetryBatchId(setRetryBatchIds: RetryBatchIdsSetter, batchId: string) {
+  setRetryBatchIds((current) => (current.includes(batchId) ? current : [...current, batchId]));
+}
+
+/** 再試行に使う画像データをjob単位で保持する。 */
+function storePendingRetryImage(
+  setPendingImageDataUrls: PendingImageDataUrlsSetter,
+  jobId: string,
+  imageDataUrl: string,
+) {
+  setPendingImageDataUrls((current) => {
+    const next = new Map(current);
+    next.set(jobId, imageDataUrl);
+    return next;
+  });
+}
+
+/** 再試行失敗を表示用の短文へ変換する。 */
+function resolveRetryErrorMessage(err: unknown) {
+  return (
+    getDraftItemWindowErrorMessage(err) ??
+    (err instanceof Error ? err.message : "再試行に失敗しました")
+  );
+}
+
+/** 再試行状態と選択中jobを保持する。 */
+function useRetryState() {
   const [retryBatchIds, setRetryBatchIds] = useState<string[]>([]);
   const retryInputRef = useRef<HTMLInputElement>(null);
   const [retryError, setRetryError] = useState("");
   const [retryingItemId, setRetryingItemId] = useState<string | null>(null);
-  const [pendingRetryJob, setPendingRetryJob] = useState<Doc<"receiptAnalysisImageJobs"> | null>(
-    null,
-  );
+  const [pendingRetryJob, setPendingRetryJob] = useState<RetryJob | null>(null);
+  return {
+    pendingRetryJob,
+    retryBatchIds,
+    retryError,
+    retryInputRef,
+    retryingItemId,
+    setPendingRetryJob,
+    setRetryBatchIds,
+    setRetryError,
+    setRetryingItemId,
+  };
+}
 
-  const retryImageJob = useMutation(api.receiptAnalysisJobs.mutations.retryImageJob);
-  const analyzeImageJob = useAction(api.receiptAnalysisJobs.actions.analyzeImageJob);
-
-  const runRetry = async (job: Doc<"receiptAnalysisImageJobs">, imageDataUrl: string) => {
+/** 画像jobの再試行mutationと解析actionを実行する。 */
+function useRetryExecution({
+  analyzeImageJob,
+  retryImageJob,
+  setPendingImageDataUrls,
+  setRetryBatchIds,
+  setRetryError,
+  setRetryingItemId,
+}: {
+  analyzeImageJob: (args: { jobId: RetryJob["_id"]; imageDataUrl: string }) => Promise<unknown>;
+  retryImageJob: (args: { jobId: RetryJob["_id"] }) => Promise<unknown>;
+  setPendingImageDataUrls: PendingImageDataUrlsSetter;
+  setRetryBatchIds: RetryBatchIdsSetter;
+  setRetryError: (error: string) => void;
+  setRetryingItemId: (itemId: string | null) => void;
+}) {
+  const runRetry = async (job: RetryJob, imageDataUrl: string) => {
     setRetryError("");
-    setRetryBatchIds((current) =>
-      current.includes(job.batchId) ? current : [...current, job.batchId],
-    );
+    addRetryBatchId(setRetryBatchIds, job.batchId);
     setRetryingItemId(job.draftId ?? null);
-    setPendingImageDataUrls((current) => {
-      const next = new Map(current);
-      next.set(job._id, imageDataUrl);
-      return next;
-    });
+    storePendingRetryImage(setPendingImageDataUrls, job._id, imageDataUrl);
     try {
       await retryImageJob({ jobId: job._id });
       await analyzeImageJob({ jobId: job._id, imageDataUrl });
     } catch (err) {
-      setRetryError(
-        getDraftItemWindowErrorMessage(err) ??
-          (err instanceof Error ? err.message : "再試行に失敗しました"),
-      );
+      setRetryError(resolveRetryErrorMessage(err));
     } finally {
       setRetryingItemId(null);
     }
   };
+  return { runRetry };
+}
 
-  const handleRetry = async (
-    draftId: string,
-    jobs: Doc<"receiptAnalysisImageJobs">[] | undefined,
-  ) => {
+/** draftIdから対応する画像jobを探す。 */
+function findRetryImageJob(jobs: RetryJob[] | undefined, draftId: string) {
+  return jobs?.find((job) => job.draftId === draftId);
+}
+
+/** 画像再選択が必要なjobを保持してfile inputを開く。 */
+function requestRetryImageSelection({
+  job,
+  retryInputRef,
+  setPendingRetryJob,
+}: {
+  job: RetryJob;
+  retryInputRef: React.RefObject<HTMLInputElement | null>;
+  setPendingRetryJob: (job: RetryJob | null) => void;
+}) {
+  setPendingRetryJob(job);
+  retryInputRef.current?.click();
+}
+
+/** 再試行・再解析・画像再選択の操作を組み立てる。 */
+function useRetryActions({
+  pendingImageDataUrls,
+  pendingRetryJob,
+  retryInputRef,
+  runRetry,
+  setPendingRetryJob,
+  setRetryError,
+}: {
+  pendingImageDataUrls: Map<string, string>;
+  pendingRetryJob: RetryJob | null;
+  retryInputRef: React.RefObject<HTMLInputElement | null>;
+  runRetry: (job: RetryJob, imageDataUrl: string) => Promise<void>;
+  setPendingRetryJob: (job: RetryJob | null) => void;
+  setRetryError: (error: string) => void;
+}) {
+  const handleRetry = async (draftId: string, jobs: RetryJob[] | undefined) => {
     setRetryError("");
-    const job = jobs?.find((j) => j.draftId === draftId);
+    const job = findRetryImageJob(jobs, draftId);
     if (!job) {
       setRetryError("再試行対象の画像ジョブが見つかりません");
       return;
     }
-    setPendingRetryJob(job);
-    retryInputRef.current?.click();
+    requestRetryImageSelection({ job, retryInputRef, setPendingRetryJob });
   };
 
-  const handleReanalyze = async (
-    draftId: string,
-    jobs: Doc<"receiptAnalysisImageJobs">[] | undefined,
-  ) => {
+  const handleReanalyze = async (draftId: string, jobs: RetryJob[] | undefined) => {
     setRetryError("");
-    const job = jobs?.find((j) => j.draftId === draftId);
+    const job = findRetryImageJob(jobs, draftId);
     if (!job) {
       setRetryError("再解析対象の画像ジョブが見つかりません");
       return;
     }
     const imageDataUrl = pendingImageDataUrls.get(job._id);
     if (!imageDataUrl) {
-      setPendingRetryJob(job);
-      retryInputRef.current?.click();
+      requestRetryImageSelection({ job, retryInputRef, setPendingRetryJob });
       return;
     }
     await runRetry(job, imageDataUrl);
@@ -96,16 +164,45 @@ export function useRetry({
     }
   };
 
+  return { handleReanalyze, handleRetry, handleRetryFileSelected };
+}
+
+/** AI支出キュー明細の再試行と再解析を管理する。 */
+export function useRetry({
+  pendingImageDataUrls,
+  setPendingImageDataUrls,
+}: {
+  pendingImageDataUrls: Map<string, string>;
+  setPendingImageDataUrls: PendingImageDataUrlsSetter;
+}) {
+  const state = useRetryState();
+  const retryImageJob = useMutation(api.receiptAnalysisJobs.mutations.retryImageJob);
+  const analyzeImageJob = useAction(api.receiptAnalysisJobs.actions.analyzeImageJob);
+  const { runRetry } = useRetryExecution({
+    analyzeImageJob,
+    retryImageJob,
+    setPendingImageDataUrls,
+    setRetryBatchIds: state.setRetryBatchIds,
+    setRetryError: state.setRetryError,
+    setRetryingItemId: state.setRetryingItemId,
+  });
+  const actions = useRetryActions({
+    pendingImageDataUrls,
+    pendingRetryJob: state.pendingRetryJob,
+    retryInputRef: state.retryInputRef,
+    runRetry,
+    setPendingRetryJob: state.setPendingRetryJob,
+    setRetryError: state.setRetryError,
+  });
+
   return {
-    retryBatchIds,
-    retryError,
-    retryInputRef,
-    retryingItemId,
-    pendingRetryJob,
-    setRetryError,
-    setPendingRetryJob,
-    handleRetry,
-    handleReanalyze,
-    handleRetryFileSelected,
+    retryBatchIds: state.retryBatchIds,
+    retryError: state.retryError,
+    retryInputRef: state.retryInputRef,
+    retryingItemId: state.retryingItemId,
+    pendingRetryJob: state.pendingRetryJob,
+    setRetryError: state.setRetryError,
+    setPendingRetryJob: state.setPendingRetryJob,
+    ...actions,
   };
 }

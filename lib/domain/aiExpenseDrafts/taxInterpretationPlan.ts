@@ -104,17 +104,13 @@ type TaxInterpretationPlan = {
   draftPatch: DraftTaxInterpretationPatch;
 };
 
-/**
- * 再解釈を実行し、明細・下書きへ適用する patch を算出する。
- * registrationMode が totalOnly の下書きは税の詳細を無視して分類する。
- */
-export function planDraftTaxInterpretation(
+/** 現在のdraft・明細・overrideから税再解釈を実行する。 */
+function runDraftTaxReinterpretation(
   draft: AiExpenseDraftFields & { amountYen: number },
   items: readonly (AiExpenseDraftItemFields & { id: string })[],
   args: TaxInterpretationPlanArgs,
-  now: number,
-): TaxInterpretationPlan {
-  const { interpretation, itemFields } = reinterpretDraftTax({
+) {
+  return reinterpretDraftTax({
     useCalculatedRegistrationAmounts: true,
     itemLinks: items,
     amountYen: draft.amountYen,
@@ -135,10 +131,17 @@ export function planDraftTaxInterpretation(
     override: args.override,
     bulkUnresolvedOverride: args.bulkUnresolvedOverride,
   });
+}
 
+/** totalOnlyの有無を考慮してレビュー分類を計算する。 */
+function classifyTaxReinterpretedDraft(
+  draft: AiExpenseDraftFields & { amountYen: number },
+  items: readonly (AiExpenseDraftItemFields & { id: string })[],
+  itemFields: ReturnType<typeof reinterpretDraftTax>["itemFields"],
+  interpretationWarnings: string[],
+) {
   const ignoresTaxDetails = draft.registrationMode === "totalOnly";
-  const preservedReasons = args.preservedNonTaxReasons ?? nonTaxReviewReasons(draft.reviewReasons);
-  const classification = classifyAiExpenseDraft({
+  return classifyAiExpenseDraft({
     documentType: draft.documentType,
     shopName: draft.shopName,
     paymentPlace: draft.paymentPlace,
@@ -150,7 +153,7 @@ export function planDraftTaxInterpretation(
     confidence: draft.confidence,
     warnings: ignoresTaxDetails
       ? filterNonInterpretationWarnings(draft.warnings ?? [])
-      : filterNonInterpretationWarnings(interpretation.warnings),
+      : filterNonInterpretationWarnings(interpretationWarnings),
     multiCategoryConfirmed: true,
     items: ignoresTaxDetails
       ? undefined
@@ -161,7 +164,14 @@ export function planDraftTaxInterpretation(
           categoryId: item.categoryId,
         })),
   });
+}
 
+/** 再解釈した税フィールドを明細ごとのpatchへ変換する。 */
+function buildTaxInterpretationItemPatches(
+  items: readonly (AiExpenseDraftItemFields & { id: string })[],
+  itemFields: ReturnType<typeof reinterpretDraftTax>["itemFields"],
+  now: number,
+): TaxInterpretationPlan["itemPatches"] {
   const itemPatches: TaxInterpretationPlan["itemPatches"] = [];
   for (const [index, item] of items.entries()) {
     const fields = itemFields[index];
@@ -187,9 +197,18 @@ export function planDraftTaxInterpretation(
       },
     });
   }
+  return itemPatches;
+}
 
+/** 税再解釈結果からdraftの基本patchを組み立てる。 */
+function buildTaxInterpretationDraftPatchBase(
+  draft: AiExpenseDraftFields & { amountYen: number },
+  items: readonly (AiExpenseDraftItemFields & { id: string })[],
+  interpretation: ReturnType<typeof reinterpretDraftTax>["interpretation"],
+  now: number,
+) {
   const nonInterpretationWarnings = filterNonInterpretationWarnings(draft.warnings ?? []);
-  const draftPatchBase = {
+  return {
     receiptInterpretation: draft.receiptInterpretation ?? {
       source: "legacy_projection" as const,
       interpretedAt: now,
@@ -201,7 +220,29 @@ export function planDraftTaxInterpretation(
     warnings: [...new Set([...nonInterpretationWarnings, ...interpretation.warnings])],
     updatedAt: now,
   };
+}
+
+/**
+ * 再解釈を実行し、明細・下書きへ適用する patch を算出する。
+ * registrationMode が totalOnly の下書きは税の詳細を無視して分類する。
+ */
+export function planDraftTaxInterpretation(
+  draft: AiExpenseDraftFields & { amountYen: number },
+  items: readonly (AiExpenseDraftItemFields & { id: string })[],
+  args: TaxInterpretationPlanArgs,
+  now: number,
+): TaxInterpretationPlan {
+  const { interpretation, itemFields } = runDraftTaxReinterpretation(draft, items, args);
+  const classification = classifyTaxReinterpretedDraft(
+    draft,
+    items,
+    itemFields,
+    interpretation.warnings,
+  );
+  const itemPatches = buildTaxInterpretationItemPatches(items, itemFields, now);
+  const draftPatchBase = buildTaxInterpretationDraftPatchBase(draft, items, interpretation, now);
   const finalItems = items.map((item, index) => ({ ...item, ...itemPatches[index]?.patch }));
+  const preservedReasons = args.preservedNonTaxReasons ?? nonTaxReviewReasons(draft.reviewReasons);
   const state = buildDraftReviewState({ ...draft, ...draftPatchBase }, finalItems, {
     reasons: [...classification.reviewReasons, ...preservedReasons],
   });

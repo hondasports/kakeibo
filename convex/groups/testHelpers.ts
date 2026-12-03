@@ -57,24 +57,78 @@ export function createIdentity(userId: string, email = "owner@example.com"): Use
   };
 }
 
-export function createMockDb(state: {
+function matchesOptionalFilter(
+  doc: Record<string, unknown>,
+  filters: Record<string, unknown>,
+  field: "userId" | "role" | "email" | "status",
+): boolean {
+  return !(field in filters) || !(field in doc) || doc[field] === filters[field];
+}
+
+function matchesGroupIndexedDoc(
+  doc: Record<string, unknown>,
+  filters: Record<string, unknown>,
+): boolean {
+  if (doc.groupId !== filters.groupId) {
+    return false;
+  }
+  return (["userId", "role", "email", "status"] as const).every((field) =>
+    matchesOptionalFilter(doc, filters, field),
+  );
+}
+
+function matchesIndexedDoc(
+  doc: Record<string, unknown>,
+  indexName: string,
+  filters: Record<string, unknown>,
+): boolean {
+  if (indexName.startsWith("by_group_id") && "groupId" in doc) {
+    return matchesGroupIndexedDoc(doc, filters);
+  }
+  if (indexName === "by_token_identifier" && "userId" in doc) {
+    return doc.userId === filters.userId;
+  }
+  if (indexName === "by_email" && "email" in doc) {
+    return doc.email === filters.email;
+  }
+  if (indexName === "by_user_id" && "userId" in doc) {
+    return doc.userId === filters.userId;
+  }
+  if (indexName === "by_user_id_and_role" && "userId" in doc && "role" in doc) {
+    return doc.userId === filters.userId && doc.role === filters.role;
+  }
+  if (indexName === "by_token" && "token" in doc) {
+    return doc.token === filters.token;
+  }
+  return false;
+}
+
+type MockCollections = {
+  groups: GroupDoc[];
+  users: UserDoc[];
+  groupMembers: GroupMemberDoc[];
+  groupInvitations: GroupInvitationDoc[];
+};
+
+function createMockCollections(state: {
   groups?: GroupDoc[];
   users?: UserDoc[];
   groupMembers?: GroupMemberDoc[];
   groupInvitations?: GroupInvitationDoc[];
-}) {
-  const groups = [...(state.groups ?? [])];
-  const users = [...(state.users ?? [])];
-  const groupMembers = [...(state.groupMembers ?? [])];
-  const groupInvitations = [...(state.groupInvitations ?? [])];
-
+}): MockCollections {
+  const collections = {
+    groups: [...(state.groups ?? [])],
+    users: [...(state.users ?? [])],
+    groupMembers: [...(state.groupMembers ?? [])],
+    groupInvitations: [...(state.groupInvitations ?? [])],
+  };
   const groupIds = new Set<Id<"groups">>([
-    ...groupMembers.map((m) => m.groupId),
-    ...groupInvitations.map((i) => i.groupId),
+    ...collections.groupMembers.map((m) => m.groupId),
+    ...collections.groupInvitations.map((i) => i.groupId),
   ]);
   for (const groupId of groupIds) {
-    if (!groups.some((g) => g._id === groupId)) {
-      groups.push({
+    if (!collections.groups.some((g) => g._id === groupId)) {
+      collections.groups.push({
         _id: groupId,
         name: "Test Group",
         createdAt: 1000,
@@ -82,7 +136,11 @@ export function createMockDb(state: {
       });
     }
   }
+  return collections;
+}
 
+function createMockCrud(collections: MockCollections) {
+  const { groups, users, groupMembers, groupInvitations } = collections;
   const insert = vi.fn(async (tableName: string, doc: Record<string, unknown>) => {
     const id = `${tableName}-${insert.mock.calls.length}` as Id<
       | "groups"
@@ -128,8 +186,80 @@ export function createMockDb(state: {
       null
     );
   });
+  return { get, insert, patch, remove };
+}
 
-  const query = vi.fn((tableName: string) => ({
+function isSupportedMockIndex(tableName: string, indexName: string): boolean {
+  if (indexName.startsWith("by_group_id")) {
+    return true;
+  }
+  if (tableName === "users") {
+    return indexName === "by_token_identifier" || indexName === "by_email";
+  }
+  if (tableName === "groupMembers") {
+    return (
+      indexName === "by_user_id" ||
+      indexName === "by_user_id_and_role" ||
+      indexName === "by_group_id" ||
+      indexName === "by_group_id_and_role" ||
+      indexName === "by_group_id_and_user_id"
+    );
+  }
+  if (tableName === "groupInvitations") {
+    return (
+      indexName === "by_token" ||
+      indexName === "by_group_id_and_email" ||
+      indexName === "by_group_id_and_status"
+    );
+  }
+  if (tableName === "accountDeletionRequests") {
+    return indexName === "by_user_id";
+  }
+  if (tableName === "systemAdminAuditLogs") {
+    return indexName === "by_source_group_id_and_target_user_id_and_action_and_result";
+  }
+  return false;
+}
+
+function selectMockSource(collections: MockCollections, tableName: string) {
+  return tableName === "groups"
+    ? collections.groups
+    : tableName === "users"
+      ? collections.users
+      : tableName === "groupMembers"
+        ? collections.groupMembers
+        : tableName === "groupInvitations"
+          ? collections.groupInvitations
+          : [];
+}
+
+function createIndexedQueryResult<T extends object>(docs: T[]) {
+  return {
+    collect: vi.fn(async () => docs),
+    order: vi.fn((direction: "asc" | "desc") => ({
+      take: vi.fn(async (count: number) => {
+        const sorted = [...docs].sort(
+          (a, b) =>
+            ((a as { _creationTime?: number })._creationTime ?? 0) -
+            ((b as { _creationTime?: number })._creationTime ?? 0),
+        );
+        return (direction === "desc" ? sorted.reverse() : sorted).slice(0, count);
+      }),
+    })),
+    unique: vi.fn(async () => {
+      if (docs.length > 1) {
+        throw new Error(`Mock unique() received ${docs.length} documents`);
+      }
+      return docs[0] ?? null;
+    }),
+    take: vi.fn(async (count?: number) =>
+      typeof count === "number" ? docs.slice(0, count) : docs,
+    ),
+  };
+}
+
+function createMockQuery(collections: MockCollections) {
+  return vi.fn((tableName: string) => ({
     withIndex: vi.fn((indexName: string, builder: (q: unknown) => unknown) => {
       const filters: Record<string, unknown> = {};
       const q = {
@@ -139,120 +269,26 @@ export function createMockDb(state: {
         }),
       };
       builder(q);
-
-      const isSupportedIndex = () => {
-        if (indexName.startsWith("by_group_id")) {
-          return true;
-        }
-        if (tableName === "users") {
-          return indexName === "by_token_identifier" || indexName === "by_email";
-        }
-        if (tableName === "groupMembers") {
-          return (
-            indexName === "by_user_id" ||
-            indexName === "by_user_id_and_role" ||
-            indexName === "by_group_id" ||
-            indexName === "by_group_id_and_role" ||
-            indexName === "by_group_id_and_user_id"
-          );
-        }
-        if (tableName === "groupInvitations") {
-          return (
-            indexName === "by_token" ||
-            indexName === "by_group_id_and_email" ||
-            indexName === "by_group_id_and_status"
-          );
-        }
-        if (tableName === "accountDeletionRequests") {
-          return indexName === "by_user_id";
-        }
-        if (tableName === "systemAdminAuditLogs") {
-          return indexName === "by_source_group_id_and_target_user_id_and_action_and_result";
-        }
-        return false;
-      };
-
-      if (!isSupportedIndex()) {
+      if (!isSupportedMockIndex(tableName, indexName)) {
         throw new Error(`Unsupported mock index: ${tableName}.${indexName}`);
       }
-
-      const filterDocs = () => {
-        const source =
-          tableName === "groups"
-            ? groups
-            : tableName === "users"
-              ? users
-              : tableName === "groupMembers"
-                ? groupMembers
-                : tableName === "groupInvitations"
-                  ? groupInvitations
-                  : tableName === "accountDeletionRequests"
-                    ? []
-                    : [];
-
-        return source.filter((doc) => {
-          if (indexName.startsWith("by_group_id") && "groupId" in doc) {
-            if (doc.groupId !== filters.groupId) {
-              return false;
-            }
-            if ("userId" in filters && "userId" in doc && doc.userId !== filters.userId) {
-              return false;
-            }
-            if ("role" in filters && "role" in doc && doc.role !== filters.role) {
-              return false;
-            }
-            if ("email" in filters && "email" in doc && doc.email !== filters.email) {
-              return false;
-            }
-            if ("status" in filters && "status" in doc && doc.status !== filters.status) {
-              return false;
-            }
-            return true;
-          }
-          if (indexName === "by_token_identifier" && "userId" in doc) {
-            return doc.userId === filters.userId;
-          }
-          if (indexName === "by_email" && "email" in doc) {
-            return doc.email === filters.email;
-          }
-          if (indexName === "by_user_id" && "userId" in doc) {
-            return doc.userId === filters.userId;
-          }
-          if (indexName === "by_user_id_and_role" && "userId" in doc && "role" in doc) {
-            return doc.userId === filters.userId && doc.role === filters.role;
-          }
-          if (indexName === "by_token" && "token" in doc) {
-            return doc.token === filters.token;
-          }
-          return false;
-        });
-      };
-
-      const docs = filterDocs();
-      return {
-        collect: vi.fn(async () => docs),
-        order: vi.fn((direction: "asc" | "desc") => ({
-          take: vi.fn(async (count: number) => {
-            const sorted = [...docs].sort(
-              (a, b) =>
-                ((a as { _creationTime?: number })._creationTime ?? 0) -
-                ((b as { _creationTime?: number })._creationTime ?? 0),
-            );
-            return (direction === "desc" ? sorted.reverse() : sorted).slice(0, count);
-          }),
-        })),
-        unique: vi.fn(async () => {
-          if (docs.length > 1) {
-            throw new Error(`Mock unique() received ${docs.length} documents`);
-          }
-          return docs[0] ?? null;
-        }),
-        take: vi.fn(async (count?: number) =>
-          typeof count === "number" ? docs.slice(0, count) : docs,
-        ),
-      };
+      const docs = selectMockSource(collections, tableName).filter((doc) =>
+        matchesIndexedDoc(doc as unknown as Record<string, unknown>, indexName, filters),
+      );
+      return createIndexedQueryResult(docs);
     }),
   }));
+}
+
+export function createMockDb(state: {
+  groups?: GroupDoc[];
+  users?: UserDoc[];
+  groupMembers?: GroupMemberDoc[];
+  groupInvitations?: GroupInvitationDoc[];
+}) {
+  const collections = createMockCollections(state);
+  const { get, insert, patch, remove } = createMockCrud(collections);
+  const query = createMockQuery(collections);
 
   return {
     auth: {

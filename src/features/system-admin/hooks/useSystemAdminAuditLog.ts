@@ -90,7 +90,46 @@ const emptyFilters: AppliedFilters = {
   toDate: "",
 };
 
-export function useSystemAdminAuditLog() {
+type AuditLogFilterInputState = {
+  action: SystemAdminAuditAction | "";
+  actor: string;
+  target: string;
+  groupId: string;
+  groupRelation: SystemAdminAuditGroupRelation;
+  fromDate: string;
+  toDate: string;
+};
+
+/** 監査ログの確定済み条件があればtrueを返す。 */
+function hasAppliedAuditLogFilter(applied: AppliedFilters) {
+  return Boolean(
+    applied.action ||
+    applied.actor.trim() ||
+    applied.target.trim() ||
+    applied.groupId.trim() ||
+    applied.fromDate ||
+    applied.toDate,
+  );
+}
+
+/** 入力中を含めて監査ログの条件があればtrueを返す。 */
+function hasAnyAuditLogCondition(input: AuditLogFilterInputState, applied: AppliedFilters) {
+  return (
+    hasAppliedAuditLogFilter(applied) ||
+    Boolean(
+      input.action ||
+      input.actor.trim() ||
+      input.target.trim() ||
+      input.groupId.trim() ||
+      input.groupRelation !== "direct" ||
+      input.fromDate ||
+      input.toDate,
+    )
+  );
+}
+
+/** 監査ログの入力条件と確定操作を管理する。 */
+function useAuditLogFilterInputs() {
   const [cursor, setCursor] = useState<string | null>(null);
   // 入力中のドラフト。クエリには「絞り込む」を押した時点の内容だけを渡す（打鍵ごとの再取得を防ぐ）。
   const [action, setAction] = useState<SystemAdminAuditAction | "">("");
@@ -101,15 +140,68 @@ export function useSystemAdminAuditLog() {
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [applied, setApplied] = useState<AppliedFilters>(emptyFilters);
-  const [selected, setSelected] = useState<SystemAdminAuditItem | null>(null);
 
-  const from = useMemo(() => parseDateBoundary(applied.fromDate, false), [applied.fromDate]);
-  const to = useMemo(() => parseDateBoundary(applied.toDate, true), [applied.toDate]);
   // 入力中のドラフトのエラー。開始 > 終了 の間は項目エラーを出し、クエリは確定前の条件のまま。
   const dateRangeInvalid = Boolean(fromDate && toDate && fromDate > toDate);
   const actorInvalid = isInvalidConvexIdInput(actor);
   const targetInvalid = isInvalidConvexIdInput(target);
   const groupIdInvalid = isInvalidConvexIdInput(groupId);
+
+  const applyFilters = () => {
+    // 不正なドラフト（逆転した期間・形式外のID）は確定しない。
+    if (dateRangeInvalid || actorInvalid || targetInvalid || groupIdInvalid) return;
+    setApplied({ action, actor, target, groupId, groupRelation, fromDate, toDate });
+    setCursor(null);
+  };
+
+  const clearFilters = () => {
+    setAction("");
+    setActor("");
+    setTarget("");
+    setGroupId("");
+    setGroupRelation("direct");
+    setFromDate("");
+    setToDate("");
+    setApplied(emptyFilters);
+    setCursor(null);
+  };
+
+  return {
+    action,
+    actor,
+    actorInvalid,
+    applied,
+    applyFilters,
+    clearFilters,
+    cursor,
+    dateRangeInvalid,
+    fromDate,
+    groupId,
+    groupIdInvalid,
+    groupRelation,
+    hasCondition: hasAnyAuditLogCondition(
+      { action, actor, target, groupId, groupRelation, fromDate, toDate },
+      applied,
+    ),
+    hasFilter: hasAppliedAuditLogFilter(applied),
+    setAction,
+    setActor,
+    setCursor,
+    setFromDate,
+    setGroupId,
+    setGroupRelation,
+    setTarget,
+    setToDate,
+    target,
+    targetInvalid,
+    toDate,
+  };
+}
+
+/** 確定済み監査ログ条件をConvexクエリへ変換する。 */
+function useAuditLogQuery(applied: AppliedFilters, cursor: string | null) {
+  const from = useMemo(() => parseDateBoundary(applied.fromDate, false), [applied.fromDate]);
+  const to = useMemo(() => parseDateBoundary(applied.toDate, true), [applied.toDate]);
   // 確定済みの条件が不正ならクエリを止める（applyは不正値を確定しないが保険として残す）。
   const appliedRangeInvalid = Boolean(from !== undefined && to !== undefined && from > to);
   const appliedIdsInvalid =
@@ -133,77 +225,19 @@ export function useSystemAdminAuditLog() {
           to,
         },
   );
+  return { logs };
+}
 
-  const applyFilters = () => {
-    // 不正なドラフト（逆転した期間・形式外のID）は確定しない。
-    if (dateRangeInvalid || actorInvalid || targetInvalid || groupIdInvalid) return;
-    setApplied({ action, actor, target, groupId, groupRelation, fromDate, toDate });
-    setCursor(null);
-  };
-
-  const clearFilters = () => {
-    setAction("");
-    setActor("");
-    setTarget("");
-    setGroupId("");
-    setGroupRelation("direct");
-    setFromDate("");
-    setToDate("");
-    setApplied(emptyFilters);
-    setCursor(null);
-  };
-
-  const hasFilter = Boolean(
-    applied.action ||
-    applied.actor.trim() ||
-    applied.target.trim() ||
-    applied.groupId.trim() ||
-    applied.fromDate ||
-    applied.toDate,
-  );
-
-  // 「条件をクリア」の表示判定。確定済みだけでなく入力中のドラフトも含める
-  // （絞り込む前に入力を消したい場合もクリアできる）。
-  const hasCondition =
-    hasFilter ||
-    Boolean(
-      action ||
-      actor.trim() ||
-      target.trim() ||
-      groupId.trim() ||
-      groupRelation !== "direct" ||
-      fromDate ||
-      toDate,
-    );
+/** 監査ログの絞り込み状態・一覧取得・詳細選択を管理する。 */
+export function useSystemAdminAuditLog() {
+  const filters = useAuditLogFilterInputs();
+  const { logs } = useAuditLogQuery(filters.applied, filters.cursor);
+  const [selected, setSelected] = useState<SystemAdminAuditItem | null>(null);
 
   return {
+    ...filters,
     logs,
-    action,
-    setAction,
-    actor,
-    setActor,
-    target,
-    setTarget,
-    groupId,
-    setGroupId,
-    groupRelation,
-    setGroupRelation,
-    fromDate,
-    setFromDate,
-    toDate,
-    setToDate,
-    cursor,
-    setCursor,
-    applied,
     selected,
     setSelected,
-    applyFilters,
-    clearFilters,
-    hasFilter,
-    hasCondition,
-    dateRangeInvalid,
-    actorInvalid,
-    targetInvalid,
-    groupIdInvalid,
   };
 }

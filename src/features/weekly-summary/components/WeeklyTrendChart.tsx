@@ -1,35 +1,30 @@
-import { BarChart } from "@mui/x-charts/BarChart";
-import { Box, Paper, Skeleton, Stack, Typography, useMediaQuery } from "@mui/material";
+import { Box, Paper, Typography, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
-import {
-  formatWeeklyExpenseTooltipHeading,
-  type WeeklyExpenseChartData,
-} from "../utils/weeklyExpenseChartData";
-import { formatYen, formatYenAxisTick } from "../../../../lib/domain/common/currency";
-import { formatDateForDisplay } from "../../../utils/date";
+import type { WeeklyExpenseChartData } from "../utils/weeklyExpenseChartData";
 import { yAxisWidthForLabels, yenAxisTickLabels } from "../../../utils/chartAxisLayout";
-
-// 視覚的には隠しつつ、スクリーンリーダーには読み上げさせるための定番スタイル
-const visuallyHiddenSx = {
-  position: "absolute",
-  width: "1px",
-  height: "1px",
-  padding: 0,
-  margin: "-1px",
-  overflow: "hidden",
-  clip: "rect(0, 0, 0, 0)",
-  whiteSpace: "nowrap",
-  border: 0,
-} as const;
+import {
+  WeeklyChartLegend,
+  WeeklyChartRanges,
+  WeeklyChartTotals,
+  WeeklyExpenseBarChart,
+  WeeklyTrendChartEmpty,
+  WeeklyTrendChartLoading,
+  type WeeklyChartRenderConfig,
+} from "./WeeklyTrendChartSections";
 
 type WeeklyTrendChartProps = {
   chartData?: WeeklyExpenseChartData;
   isLoading?: boolean;
 };
 
-export function WeeklyTrendChart({ chartData, isLoading = false }: WeeklyTrendChartProps) {
-  const theme = useTheme();
-  const isCompact = !useMediaQuery(theme.breakpoints.up("md"));
+/** 週別チャートの系列・軸幅・余白を導出する。 */
+function deriveWeeklyChartRenderConfig({
+  chartData,
+  isCompact,
+}: {
+  chartData?: WeeklyExpenseChartData;
+  isCompact: boolean;
+}): WeeklyChartRenderConfig {
   const items = chartData?.items ?? [];
   const series = chartData?.series ?? [];
   const dataset = chartData?.dataset ?? [];
@@ -39,40 +34,22 @@ export function WeeklyTrendChart({ chartData, isLoading = false }: WeeklyTrendCh
   const chartMargin = { bottom: 28, left: yAxisWidth, right: isCompact ? 8 : 12, top: 16 };
   // 正本（docs/ui-ux-design.md §5.3）では約220pxの固定高を指定している
   const chartHeight = 220;
+  return { axisMaxYen, chartHeight, chartMargin, dataset, items, series, yAxisWidth };
+}
+
+/** 週別支出推移の状態に応じたチャートpanelを表示する。 */
+export function WeeklyTrendChart({ chartData, isLoading = false }: WeeklyTrendChartProps) {
+  const theme = useTheme();
+  const isCompact = !useMediaQuery(theme.breakpoints.up("md"));
+  const config = deriveWeeklyChartRenderConfig({ chartData, isCompact });
 
   if (isLoading) {
-    return (
-      <Paper className="paper-panel" data-testid="weekly-expense-trend-loading" elevation={0}>
-        <Box sx={{ p: 2.5 }}>
-          <Typography component="h2" sx={{ mb: 1.5 }} variant="h6">
-            週別支出推移
-          </Typography>
-          <Skeleton height={chartHeight} variant="rectangular" />
-        </Box>
-      </Paper>
-    );
+    return <WeeklyTrendChartLoading chartHeight={config.chartHeight} />;
   }
 
-  if (items.length === 0 || items.every((item) => item.amount === 0)) {
-    return (
-      <Paper className="paper-panel" data-testid="weekly-expense-trend-empty" elevation={0}>
-        <Box sx={{ p: 2.5 }}>
-          <Typography component="h2" sx={{ mb: 1.5 }} variant="h6">
-            週別支出推移
-          </Typography>
-          <Typography color="text.secondary" variant="body2">
-            週別の支出データがあると表示されます
-          </Typography>
-        </Box>
-      </Paper>
-    );
+  if (config.items.length === 0 || config.items.every((item) => item.amount === 0)) {
+    return <WeeklyTrendChartEmpty />;
   }
-
-  const valueFormatter = (value: number | null) => (value === null ? null : formatYen(value));
-  const chartSeries =
-    series.length > 0
-      ? series.map(({ dataKey, label }) => ({ dataKey, label, stack: "total", valueFormatter }))
-      : [{ dataKey: "amount", label: "支出合計", valueFormatter }];
 
   return (
     <Paper className="paper-panel" data-testid="weekly-expense-trend-chart" elevation={0}>
@@ -80,86 +57,10 @@ export function WeeklyTrendChart({ chartData, isLoading = false }: WeeklyTrendCh
         <Typography component="h2" sx={{ mb: 1.5 }} variant="h6">
           週別支出推移
         </Typography>
-
-        <Box className="weekly-chart-totals" aria-label="週ごとの支出合計" role="group">
-          {items.map((item) => (
-            <Typography key={item.weekStartDate} sx={{ fontWeight: 700 }} variant="caption">
-              <Box component="span" sx={visuallyHiddenSx}>
-                {item.label}
-              </Box>
-              {formatYen(item.amount)}
-            </Typography>
-          ))}
-        </Box>
-
-        <Box
-          aria-label="週別支出推移グラフ"
-          data-chart-height={chartHeight}
-          role="img"
-          sx={{ minWidth: 0, width: "100%" }}
-        >
-          <BarChart
-            axisHighlight={{ x: "band" }}
-            borderRadius={6}
-            colors={
-              series.length > 0 ? series.map((entry) => entry.color) : [theme.palette.primary.main]
-            }
-            dataset={dataset}
-            height={chartHeight}
-            hideLegend
-            margin={chartMargin}
-            series={chartSeries}
-            skipAnimation
-            xAxis={[
-              {
-                dataKey: "label",
-                scaleType: "band",
-                valueFormatter: (label: string, { location }) => {
-                  if (location !== "tooltip") return label;
-                  const week = items.find((item) => item.label === label);
-                  return week ? formatWeeklyExpenseTooltipHeading(week) : label;
-                },
-              },
-            ]}
-            yAxis={[
-              {
-                valueFormatter: (value: number | null) => formatYenAxisTick(value ?? 0, axisMaxYen),
-                width: yAxisWidth,
-              },
-            ]}
-          />
-        </Box>
-        <Box className="weekly-chart-ranges" aria-label="週ごとの期間" role="group">
-          {items.map((item) => (
-            <Typography key={item.weekStartDate} color="text.secondary" variant="caption">
-              {formatDateForDisplay(item.weekStartDate)}〜{formatDateForDisplay(item.weekEndDate)}
-            </Typography>
-          ))}
-        </Box>
-        {series.length > 0 && (
-          <Stack
-            aria-label="カテゴリ凡例"
-            className="weekly-chart-legend"
-            role="group"
-            direction="row"
-            useFlexGap
-          >
-            {series.map((entry) => (
-              <Stack
-                direction="row"
-                key={entry.dataKey}
-                spacing={0.75}
-                sx={{ alignItems: "center" }}
-              >
-                <Box
-                  aria-hidden
-                  sx={{ width: 8, height: 8, borderRadius: "50%", backgroundColor: entry.color }}
-                />
-                <Typography variant="caption">{entry.label}</Typography>
-              </Stack>
-            ))}
-          </Stack>
-        )}
+        <WeeklyChartTotals items={config.items} />
+        <WeeklyExpenseBarChart config={config} fallbackColor={theme.palette.primary.main} />
+        <WeeklyChartRanges items={config.items} />
+        <WeeklyChartLegend series={config.series} />
       </Box>
     </Paper>
   );

@@ -1,10 +1,168 @@
 import { useId, useState } from "react";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import { Alert, Box, Button, Checkbox, Paper, Skeleton, Stack, Typography } from "@mui/material";
-import { ReceiptGroupRow } from "./ReceiptGroupRow";
+import { Alert, Box, Button, Paper, Stack, Typography } from "@mui/material";
 import type { CategoryPreview } from "./ReceiptRow";
-import { groupReceiptItems, type ReceiptDateFormat, type ReceiptItem } from "../types/types";
-import { getVisibleSelectableReceipts } from "../utils/bulkSelection";
+import type { ReceiptDateFormat, ReceiptItem } from "../types/types";
+import { ReceiptBulkActions } from "./ReceiptBulkActions";
+import { ReceiptListTable } from "./ReceiptListTable";
+import {
+  buildOrderedReceiptGroups,
+  collectVisibleSelectableItems,
+  resolveVisibleReceiptGroups,
+  resolveVisibleSelectionState,
+} from "./receiptListModel";
+
+/** 支出一覧のグループ表示・選択操作・折りたたみを組み立てる。 */
+type ReceiptListCardProps = {
+  count: number;
+  dateFormat?: ReceiptDateFormat;
+  emptyMessage?: string;
+  heading?: string;
+  isLoading: boolean;
+  listAriaLabel?: string;
+  maxVisibleGroups?: number;
+  /** true のとき入力順をそのまま表示する。検索結果のようにサーバー側で並び順が決まっている場合に使う */
+  preserveOrder?: boolean;
+  receipts: ReceiptItem[];
+  onDeleteReceipt?: (receipt: ReceiptItem) => void;
+  onCopyReceipt?: (receipt: ReceiptItem) => void;
+  onEditReceipt?: (receipt: ReceiptItem) => void;
+  selectionEnabled?: boolean;
+  selectedCount?: number;
+  limitMessage?: string;
+  previewCategory?: CategoryPreview | null;
+  saving?: boolean;
+  isSelected?: (receipt: ReceiptItem) => boolean;
+  onToggleSelection?: (receipt: ReceiptItem, checked: boolean) => void;
+  onSelectVisible?: (receipts: ReceiptItem[]) => void;
+  onDeselectVisible?: (receipts: ReceiptItem[]) => void;
+  onClearSelection?: () => void;
+  onBulkChangeCategory?: () => void;
+  onBulkDelete?: () => void;
+  weekSummaryPath?: (date: string) => string;
+};
+
+/** 表示するreceipt groupと選択状態を入力順設定から導出する。 */
+function useVisibleReceiptGroups({
+  expanded,
+  isSelected,
+  maxVisibleGroups,
+  preserveOrder,
+  receipts,
+}: {
+  expanded: boolean;
+  isSelected?: (receipt: ReceiptItem) => boolean;
+  maxVisibleGroups: number;
+  preserveOrder?: boolean;
+  receipts: ReceiptItem[];
+}) {
+  const orderedReceiptGroups = buildOrderedReceiptGroups(receipts, preserveOrder);
+  const visibleReceiptGroups = resolveVisibleReceiptGroups(
+    orderedReceiptGroups,
+    expanded,
+    maxVisibleGroups,
+  );
+  const remainingCount = Math.max(orderedReceiptGroups.length - visibleReceiptGroups.length, 0);
+  const visibleItems = collectVisibleSelectableItems(visibleReceiptGroups);
+  const { allVisibleSelected, someVisibleSelected } = resolveVisibleSelectionState(
+    visibleItems,
+    isSelected,
+  );
+  return {
+    allVisibleSelected,
+    orderedReceiptGroups,
+    remainingCount,
+    someVisibleSelected,
+    visibleItems,
+    visibleReceiptGroups,
+  };
+}
+
+/** 選択操作と選択上限の警告を表示する。 */
+function ReceiptSelectionControls({
+  count,
+  isLoading,
+  limitMessage,
+  onBulkChangeCategory,
+  onBulkDelete,
+  onClearSelection,
+  onSelectVisible,
+  saving,
+  selectedCount,
+  selectionEnabled,
+  visibleItems,
+}: Pick<
+  ReceiptListCardProps,
+  | "count"
+  | "isLoading"
+  | "limitMessage"
+  | "onBulkChangeCategory"
+  | "onBulkDelete"
+  | "onClearSelection"
+  | "onSelectVisible"
+  | "saving"
+  | "selectedCount"
+  | "selectionEnabled"
+> & {
+  visibleItems: ReceiptItem[];
+}) {
+  return (
+    <>
+      {selectionEnabled && !isLoading && count > 0 && (
+        <ReceiptBulkActions
+          selectedCount={selectedCount ?? 0}
+          saving={saving ?? false}
+          visibleItems={visibleItems}
+          onBulkChangeCategory={onBulkChangeCategory}
+          onBulkDelete={onBulkDelete}
+          onSelectVisible={onSelectVisible}
+          onClearSelection={onClearSelection}
+        />
+      )}
+      {selectionEnabled && limitMessage && (
+        <Alert severity="warning" variant="outlined">
+          {limitMessage}
+        </Alert>
+      )}
+    </>
+  );
+}
+
+/** 一覧の折りたたみ状態を切り替えるbuttonを表示する。 */
+function ReceiptListExpandButton({
+  count,
+  expanded,
+  isLoading,
+  listId,
+  remainingCount,
+  setExpanded,
+}: {
+  count: number;
+  expanded: boolean;
+  isLoading: boolean;
+  listId: string;
+  remainingCount: number;
+  setExpanded: React.Dispatch<React.SetStateAction<boolean>>;
+}) {
+  if (isLoading || count === 0 || (remainingCount === 0 && !expanded)) return null;
+  return (
+    <Button
+      aria-controls={listId}
+      aria-expanded={expanded}
+      endIcon={<ExpandMoreIcon />}
+      onClick={() => setExpanded((current) => !current)}
+      sx={{
+        alignSelf: "center",
+        minHeight: 44,
+        minWidth: 204,
+        ...(expanded && { "& .MuiButton-endIcon": { transform: "rotate(180deg)" } }),
+      }}
+      variant="outlined"
+    >
+      {expanded ? "閉じる" : `さらに${remainingCount}件を見る`}
+    </Button>
+  );
+}
 
 export function ReceiptListCard({
   count,
@@ -32,208 +190,71 @@ export function ReceiptListCard({
   onBulkDelete,
   weekSummaryPath,
   preserveOrder,
-}: {
-  count: number;
-  dateFormat?: ReceiptDateFormat;
-  emptyMessage?: string;
-  heading?: string;
-  isLoading: boolean;
-  listAriaLabel?: string;
-  maxVisibleGroups?: number;
-  /** true のとき入力順をそのまま表示する。検索結果のようにサーバー側で並び順が決まっている場合に使う */
-  preserveOrder?: boolean;
-  receipts: ReceiptItem[];
-  onDeleteReceipt?: (receipt: ReceiptItem) => void;
-  onCopyReceipt?: (receipt: ReceiptItem) => void;
-  onEditReceipt?: (receipt: ReceiptItem) => void;
-  selectionEnabled?: boolean;
-  selectedCount?: number;
-  limitMessage?: string;
-  previewCategory?: CategoryPreview | null;
-  saving?: boolean;
-  isSelected?: (receipt: ReceiptItem) => boolean;
-  onToggleSelection?: (receipt: ReceiptItem, checked: boolean) => void;
-  onSelectVisible?: (receipts: ReceiptItem[]) => void;
-  onDeselectVisible?: (receipts: ReceiptItem[]) => void;
-  onClearSelection?: () => void;
-  onBulkChangeCategory?: () => void;
-  onBulkDelete?: () => void;
-  weekSummaryPath?: (date: string) => string;
-}) {
+}: ReceiptListCardProps) {
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
   // 週次サマリーへの導線は日付のリンクで出すので、操作列の要否には数えない
   const hasRowActions = Boolean(onEditReceipt || onDeleteReceipt || onCopyReceipt);
-  const receiptGroups = groupReceiptItems(receipts);
-  const orderedReceiptGroups = preserveOrder
-    ? receiptGroups
-    : receiptGroups
-        .map((group, index) => ({ group, index }))
-        .sort((a, b) => b.group.date.localeCompare(a.group.date) || b.index - a.index)
-        .map(({ group }) => group);
-  const visibleReceiptGroups =
-    expanded || maxVisibleGroups === Number.POSITIVE_INFINITY
-      ? orderedReceiptGroups
-      : orderedReceiptGroups.slice(0, maxVisibleGroups);
-  const remainingCount = Math.max(orderedReceiptGroups.length - visibleReceiptGroups.length, 0);
-  const visibleItems = visibleReceiptGroups.flatMap((group) =>
-    getVisibleSelectableReceipts(group.items),
-  );
-  const visibleSelectedCount = visibleItems.filter((item) => isSelected?.(item)).length;
-  const allVisibleSelected =
-    visibleItems.length > 0 && visibleSelectedCount === visibleItems.length;
-  const someVisibleSelected = visibleSelectedCount > 0 && !allVisibleSelected;
+  const visibleState = useVisibleReceiptGroups({
+    expanded,
+    isSelected,
+    maxVisibleGroups,
+    preserveOrder,
+    receipts,
+  });
 
   return (
     <Paper className="paper-panel weekly-receipt-panel" elevation={0}>
       <Box sx={{ p: 2.5 }}>
         <Stack spacing={2}>
           <Typography component="h2" variant="h6">
-            {heading ?? `支出一覧（${orderedReceiptGroups.length}件）`}
+            {heading ?? `支出一覧（${visibleState.orderedReceiptGroups.length}件）`}
           </Typography>
-          {selectionEnabled && !isLoading && count > 0 && (
-            <Stack
-              className="receipt-bulk-actions"
-              direction={{ xs: "column", sm: "row" }}
-              spacing={1}
-              sx={{ alignItems: { sm: "center" } }}
-            >
-              <Typography aria-live="polite" variant="body2">
-                {selectedCount > 0
-                  ? `明細${selectedCount}件を選択中`
-                  : "明細を選択して一括操作できます"}
-              </Typography>
-              {selectedCount > 0 && (
-                <>
-                  <Button
-                    disabled={saving}
-                    onClick={onBulkChangeCategory}
-                    sx={{ minHeight: 44 }}
-                    type="button"
-                    variant="contained"
-                  >
-                    カテゴリを変更
-                  </Button>
-                  <Button
-                    color="error"
-                    disabled={saving}
-                    onClick={onBulkDelete}
-                    sx={{ minHeight: 44 }}
-                    type="button"
-                    variant="outlined"
-                  >
-                    削除
-                  </Button>
-                </>
-              )}
-              <Button
-                disabled={saving || visibleItems.length === 0}
-                onClick={() => onSelectVisible?.(visibleItems)}
-                sx={{ minHeight: 44 }}
-                type="button"
-                variant="text"
-              >
-                表示中の明細をすべて選択
-              </Button>
-              {selectedCount > 0 && (
-                <Button
-                  disabled={saving}
-                  onClick={onClearSelection}
-                  sx={{ minHeight: 44 }}
-                  type="button"
-                  variant="text"
-                >
-                  選択を解除
-                </Button>
-              )}
-            </Stack>
-          )}
-          {selectionEnabled && limitMessage && (
-            <Alert severity="warning" variant="outlined">
-              {limitMessage}
-            </Alert>
-          )}
-
-          <Box
-            aria-label={listAriaLabel}
-            id={listId}
-            className={`receipt-list${selectionEnabled ? " receipt-list--selectable" : ""}${hasRowActions ? "" : " receipt-list--no-actions"}${dateFormat === "yearMonthDay" ? " receipt-list--with-year" : ""}`}
-            role={!isLoading && count > 0 ? "table" : undefined}
-          >
-            {isLoading ? (
-              <>
-                <Skeleton variant="text" height={40} />
-                <Skeleton variant="text" height={40} />
-                <Skeleton variant="text" height={40} />
-              </>
-            ) : count === 0 ? (
-              <Typography color="text.secondary" variant="body2">
-                {emptyMessage}
-              </Typography>
-            ) : (
-              <>
-                <Box className="receipt-list-header" role="row">
-                  {selectionEnabled && (
-                    <span role="columnheader">
-                      <Checkbox
-                        checked={allVisibleSelected}
-                        disabled={saving || visibleItems.length === 0}
-                        indeterminate={someVisibleSelected}
-                        onChange={(event) => {
-                          if (event.target.checked) {
-                            onSelectVisible?.(visibleItems);
-                            return;
-                          }
-                          onDeselectVisible?.(visibleItems);
-                        }}
-                        size="small"
-                        slotProps={{
-                          input: { "aria-label": "表示中の明細をすべて選択" },
-                        }}
-                        sx={{ minHeight: 44, minWidth: 44 }}
-                      />
-                    </span>
-                  )}
-                  <span role="columnheader">日付</span>
-                  <span role="columnheader">店名・内訳</span>
-                  <span role="columnheader">金額（円）</span>
-                  {hasRowActions && <span role="columnheader">操作</span>}
-                </Box>
-                {visibleReceiptGroups.map((group) => (
-                  <ReceiptGroupRow
-                    key={group.id}
-                    dateFormat={dateFormat}
-                    group={group}
-                    onCopy={onCopyReceipt}
-                    onDelete={onDeleteReceipt}
-                    onEdit={onEditReceipt}
-                    isSelected={isSelected}
-                    previewCategory={previewCategory}
-                    selectionEnabled={selectionEnabled}
-                    onToggleSelection={onToggleSelection}
-                    weekSummaryPath={weekSummaryPath}
-                  />
-                ))}
-              </>
-            )}
-          </Box>
-          {!isLoading && count > 0 && (remainingCount > 0 || expanded) && (
-            <Button
-              aria-controls={listId}
-              aria-expanded={expanded}
-              endIcon={<ExpandMoreIcon />}
-              onClick={() => setExpanded((current) => !current)}
-              sx={{
-                alignSelf: "center",
-                minHeight: 44,
-                minWidth: 204,
-                ...(expanded && { "& .MuiButton-endIcon": { transform: "rotate(180deg)" } }),
-              }}
-              variant="outlined"
-            >
-              {expanded ? "閉じる" : `さらに${remainingCount}件を見る`}
-            </Button>
-          )}
+          <ReceiptSelectionControls
+            count={count}
+            isLoading={isLoading}
+            limitMessage={limitMessage}
+            onBulkChangeCategory={onBulkChangeCategory}
+            onBulkDelete={onBulkDelete}
+            onClearSelection={onClearSelection}
+            onSelectVisible={onSelectVisible}
+            saving={saving}
+            selectedCount={selectedCount}
+            selectionEnabled={selectionEnabled}
+            visibleItems={visibleState.visibleItems}
+          />
+          <ReceiptListTable
+            listId={listId}
+            listAriaLabel={listAriaLabel}
+            selectionEnabled={selectionEnabled}
+            hasRowActions={hasRowActions}
+            dateFormat={dateFormat}
+            isLoading={isLoading}
+            count={count}
+            emptyMessage={emptyMessage}
+            visibleReceiptGroups={visibleState.visibleReceiptGroups}
+            visibleItems={visibleState.visibleItems}
+            allVisibleSelected={visibleState.allVisibleSelected}
+            someVisibleSelected={visibleState.someVisibleSelected}
+            saving={saving}
+            previewCategory={previewCategory}
+            isSelected={isSelected}
+            onToggleSelection={onToggleSelection}
+            onSelectVisible={onSelectVisible}
+            onDeselectVisible={onDeselectVisible}
+            onCopyReceipt={onCopyReceipt}
+            onDeleteReceipt={onDeleteReceipt}
+            onEditReceipt={onEditReceipt}
+            weekSummaryPath={weekSummaryPath}
+          />
+          <ReceiptListExpandButton
+            count={count}
+            expanded={expanded}
+            isLoading={isLoading}
+            listId={listId}
+            remainingCount={visibleState.remainingCount}
+            setExpanded={setExpanded}
+          />
         </Stack>
       </Box>
     </Paper>

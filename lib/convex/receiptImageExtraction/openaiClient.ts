@@ -14,18 +14,19 @@ function isTimeoutError(err: unknown) {
   return err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
 }
 
-export async function callOpenAIReceiptExtractor({
-  imageDataUrl,
+/** OpenAI Responses APIへ抽出リクエストを送信する。 */
+async function postOpenAIReceiptExtractionRequest({
   apiKey,
+  requestBody,
   telemetryId,
-  categories,
-}: OpenAIReceiptExtractorArgs): Promise<ExtractReceiptFieldsResult> {
-  const requestBody = buildOpenAIReceiptExtractionRequestBody(imageDataUrl, categories ?? []);
-
-  let response: Response;
+}: {
+  apiKey: string;
+  requestBody: unknown;
+  telemetryId?: string;
+}) {
   const httpStartedAt = Date.now();
   try {
-    response = await fetch("https://api.openai.com/v1/responses", {
+    const response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -34,6 +35,7 @@ export async function callOpenAIReceiptExtractor({
       body: JSON.stringify(requestBody),
       signal: AbortSignal.timeout(OPENAI_RECEIPT_TIMEOUT_MS),
     });
+    return { httpStartedAt, response };
   } catch (err) {
     const timeout = isTimeoutError(err);
     logReceiptExtractionStage({
@@ -49,7 +51,18 @@ export async function callOpenAIReceiptExtractor({
         : "[receipt_extraction:network] OpenAI API への接続に失敗しました",
     );
   }
+}
 
+/** OpenAI HTTP応答を計測し、失敗statusを抽出エラーへ変換する。 */
+function assertSuccessfulOpenAIHttpResponse({
+  httpStartedAt,
+  response,
+  telemetryId,
+}: {
+  httpStartedAt: number;
+  response: Response;
+  telemetryId?: string;
+}) {
   logReceiptExtractionStage({
     telemetryId,
     stage: "openai_http",
@@ -64,17 +77,36 @@ export async function callOpenAIReceiptExtractor({
       `[receipt_extraction:http_error] OpenAI API がエラーを返しました（HTTP ${response.status}）`,
     );
   }
+}
 
-  let data: OpenAIResponsesApiResponse;
+/** JSON読み取り失敗の種別を返す。 */
+function classifyJsonReadFailure(err: unknown) {
+  return isTimeoutError(err)
+    ? "timeout"
+    : err instanceof SyntaxError
+      ? "malformed_json"
+      : "network";
+}
+
+/** JSON読み取り失敗をユーザー向け抽出エラーへ変換する。 */
+function toJsonReadConvexError(failureKind: string) {
+  return new ConvexError(
+    failureKind === "timeout"
+      ? "[receipt_extraction:timeout] OpenAI API のレスポンス受信がタイムアウトしました"
+      : failureKind === "malformed_json"
+        ? "[receipt_extraction:malformed_json] OpenAI API のレスポンスを JSON としてパースできませんでした"
+        : "[receipt_extraction:network] OpenAI API のレスポンス受信に失敗しました",
+  );
+}
+
+/** OpenAI応答本文をJSONとして読み取る。 */
+async function readOpenAIResponseJson(response: Response, telemetryId: string | undefined) {
   const jsonStartedAt = Date.now();
   try {
-    data = (await response.json()) as OpenAIResponsesApiResponse;
+    const data = (await response.json()) as OpenAIResponsesApiResponse;
+    return { data, jsonStartedAt };
   } catch (err) {
-    const failureKind = isTimeoutError(err)
-      ? "timeout"
-      : err instanceof SyntaxError
-        ? "malformed_json"
-        : "network";
+    const failureKind = classifyJsonReadFailure(err);
     logReceiptExtractionStage({
       telemetryId,
       stage: "json_parse",
@@ -82,15 +114,20 @@ export async function callOpenAIReceiptExtractor({
       outcome: "failure",
       failureKind,
     });
-    throw new ConvexError(
-      failureKind === "timeout"
-        ? "[receipt_extraction:timeout] OpenAI API のレスポンス受信がタイムアウトしました"
-        : failureKind === "malformed_json"
-          ? "[receipt_extraction:malformed_json] OpenAI API のレスポンスを JSON としてパースできませんでした"
-          : "[receipt_extraction:network] OpenAI API のレスポンス受信に失敗しました",
-    );
+    throw toJsonReadConvexError(failureKind);
   }
+}
 
+/** JSON解析結果を計測し、途中終了した応答を拒否する。 */
+function assertCompleteOpenAIResponse({
+  data,
+  jsonStartedAt,
+  telemetryId,
+}: {
+  data: OpenAIResponsesApiResponse;
+  jsonStartedAt: number;
+  telemetryId?: string;
+}) {
   logReceiptExtractionStage({
     telemetryId,
     stage: "json_parse",
@@ -110,7 +147,13 @@ export async function callOpenAIReceiptExtractor({
       }`,
     );
   }
+}
 
+/** OpenAI応答を家計簿ドメインの抽出結果へ検証変換する。 */
+function validateOpenAIExtractionResponse(
+  data: OpenAIResponsesApiResponse,
+  telemetryId: string | undefined,
+) {
   const validationStartedAt = Date.now();
   try {
     const parsed = parseOpenAIResponse(data);
@@ -134,4 +177,23 @@ export async function callOpenAIReceiptExtractor({
       "[receipt_extraction:domain_validation] OpenAI API の応答後検証に失敗しました",
     );
   }
+}
+
+/** OpenAIでレシート画像を解析し、検証済みの抽出結果を返す。 */
+export async function callOpenAIReceiptExtractor({
+  imageDataUrl,
+  apiKey,
+  telemetryId,
+  categories,
+}: OpenAIReceiptExtractorArgs): Promise<ExtractReceiptFieldsResult> {
+  const requestBody = buildOpenAIReceiptExtractionRequestBody(imageDataUrl, categories ?? []);
+  const { httpStartedAt, response } = await postOpenAIReceiptExtractionRequest({
+    apiKey,
+    requestBody,
+    telemetryId,
+  });
+  assertSuccessfulOpenAIHttpResponse({ httpStartedAt, response, telemetryId });
+  const { data, jsonStartedAt } = await readOpenAIResponseJson(response, telemetryId);
+  assertCompleteOpenAIResponse({ data, jsonStartedAt, telemetryId });
+  return validateOpenAIExtractionResponse(data, telemetryId);
 }

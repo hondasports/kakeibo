@@ -62,19 +62,19 @@ export async function listNotificationSettings(
   return { items };
 }
 
-export async function updateNotificationSetting(
-  deps: NotificationAdminMutationDeps,
-  args: {
-    tokenIdentifier: string;
-    type: TransactionalEmailType;
-    channel: NotificationChannel;
-    enabled: boolean;
-    reason: string;
-    confirmMandatoryEmailDisable?: boolean;
-  },
-): Promise<{ changed: boolean; enabled: boolean }> {
-  const actor = await requireSystemAdminActor(deps, args.tokenIdentifier);
+type UpdateNotificationSettingArgs = {
+  tokenIdentifier: string;
+  type: TransactionalEmailType;
+  channel: NotificationChannel;
+  enabled: boolean;
+  reason: string;
+  confirmMandatoryEmailDisable?: boolean;
+};
 
+type SystemAdminActor = Awaited<ReturnType<typeof requireSystemAdminActor>>;
+
+/** 通知channel・理由・必須メール無効化確認を検証する。 */
+function validateNotificationSettingUpdate(args: UpdateNotificationSettingArgs): string {
   if (!supportsNotificationChannel(args.type, args.channel)) {
     throw new ConvexError("この通知種別は指定されたチャネルに対応していません");
   }
@@ -83,7 +83,6 @@ export async function updateNotificationSetting(
   if (!reasonResult.success) {
     throw new ConvexError(getNormalizeReasonErrorMessage(reasonResult.error));
   }
-  const reason = reasonResult.reason;
 
   if (
     args.channel === "email" &&
@@ -93,45 +92,84 @@ export async function updateNotificationSetting(
   ) {
     throw new ConvexError("必須メールを無効化するには明示的な確認が必要です");
   }
+  return reasonResult.reason;
+}
 
-  const now = Date.now();
-  const existing = await deps.settings.findByTypeAndChannel(args.type, args.channel);
-  const before = existing?.enabled ?? defaultNotificationEnabled(args.type, args.channel);
-
-  if (before === args.enabled) {
-    return { changed: false, enabled: args.enabled };
-  }
-
+/** 通知設定を既存行の更新または新規挿入で保存する。 */
+async function saveNotificationSetting(args: {
+  deps: NotificationAdminMutationDeps;
+  input: UpdateNotificationSettingArgs;
+  actor: SystemAdminActor;
+  existing: Awaited<ReturnType<NotificationAdminMutationDeps["settings"]["findByTypeAndChannel"]>>;
+  now: number;
+}): Promise<void> {
+  const { deps, input, actor, existing, now } = args;
   if (existing) {
     await deps.settings.patch(existing.id, {
-      enabled: args.enabled,
+      enabled: input.enabled,
       updatedByUserId: actor.user.docId,
       updatedAt: now,
     });
-  } else {
-    await deps.settings.insert({
-      type: args.type,
-      channel: args.channel,
-      enabled: args.enabled,
-      updatedByUserId: actor.user.docId,
-      updatedAt: now,
-    });
+    return;
   }
+  await deps.settings.insert({
+    type: input.type,
+    channel: input.channel,
+    enabled: input.enabled,
+    updatedByUserId: actor.user.docId,
+    updatedAt: now,
+  });
+}
 
-  const entry = getNotificationCatalogEntry(args.type);
+/** 通知設定変更の監査ログを記録する。 */
+async function recordNotificationSettingAudit(args: {
+  deps: NotificationAdminMutationDeps;
+  input: UpdateNotificationSettingArgs;
+  actor: SystemAdminActor;
+  reason: string;
+  before: boolean;
+  now: number;
+}): Promise<void> {
+  const { deps, input, actor, reason, before, now } = args;
+  const entry = getNotificationCatalogEntry(input.type);
   await deps.auditLogs.insert({
     action: "system_admin_notification_setting_changed",
     actorType: "system_admin",
     actorUserId: actor.user.docId,
     targetKind: "notification_setting",
-    targetId: `${args.type}:${args.channel}`,
-    targetDisplayNameSnapshot: `${entry.label}（${NOTIFICATION_CHANNEL_LABELS[args.channel]}）`,
+    targetId: `${input.type}:${input.channel}`,
+    targetDisplayNameSnapshot: `${entry.label}（${NOTIFICATION_CHANNEL_LABELS[input.channel]}）`,
     reason,
     beforeNotificationEnabled: before,
-    afterNotificationEnabled: args.enabled,
+    afterNotificationEnabled: input.enabled,
     result: "success",
     createdAt: now,
   });
+}
 
+/** 管理者操作として通知設定を変更し、監査ログを残す。 */
+export async function updateNotificationSetting(
+  deps: NotificationAdminMutationDeps,
+  args: UpdateNotificationSettingArgs,
+): Promise<{ changed: boolean; enabled: boolean }> {
+  const actor = await requireSystemAdminActor(deps, args.tokenIdentifier);
+  const reason = validateNotificationSettingUpdate(args);
+
+  const now = Date.now();
+  const existing = await deps.settings.findByTypeAndChannel(args.type, args.channel);
+  const before = existing?.enabled ?? defaultNotificationEnabled(args.type, args.channel);
+  if (before === args.enabled) {
+    return { changed: false, enabled: args.enabled };
+  }
+
+  await saveNotificationSetting({ deps, input: args, actor, existing, now });
+  await recordNotificationSettingAudit({
+    deps,
+    input: args,
+    actor,
+    reason,
+    before,
+    now,
+  });
   return { changed: true, enabled: args.enabled };
 }

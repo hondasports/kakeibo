@@ -1,9 +1,205 @@
 import { api } from "../../../../convex/_generated/api";
-import { useRef, useState, type ChangeEvent } from "react";
+import type { Id } from "../../../../convex/_generated/dataModel";
+import { useRef, useState, type ChangeEvent, type Dispatch, type SetStateAction } from "react";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { getImageFileErrorMessage, resizeImageFileToDataUrl } from "../../../utils/imageDataUrl";
 import type { AiExpenseUploadBatch } from "../types/types";
 
+type CreatedUploadJob = { _id: Id<"receiptAnalysisImageJobs"> };
+type CreateBatchResult = {
+  batch: { _id: Id<"receiptAnalysisBatches"> };
+  jobs: CreatedUploadJob[];
+};
+type CreateBatchMutation = (args: { fileNames: string[] }) => Promise<CreateBatchResult | null>;
+type AnalyzeImageJobAction = (args: {
+  jobId: Id<"receiptAnalysisImageJobs">;
+  imageDataUrl: string;
+}) => Promise<unknown>;
+
+/** 作成済みbatchをセッション履歴へ追加する。 */
+function addCreatedBatchToSession(
+  current: AiExpenseUploadBatch[],
+  result: CreateBatchResult,
+  files: File[],
+) {
+  return [
+    ...current,
+    {
+      batchId: result.batch._id,
+      fileNames: files.map((file) => file.name),
+      jobIds: result.jobs.map((job) => job._id),
+    },
+  ];
+}
+
+/** 作成済みjobごとの画像data URLを pending map へ追加する。 */
+function addPendingImageDataUrls(
+  current: Map<string, string>,
+  result: CreateBatchResult,
+  fileDataUrls: string[],
+) {
+  const nextPending = new Map(current);
+  for (let i = 0; i < result.jobs.length; i++) {
+    nextPending.set(result.jobs[i]._id, fileDataUrls[i]);
+  }
+  return nextPending;
+}
+
+/** 作成済みjobの画像解析を並列で開始する。 */
+function startImageAnalysisJobs(
+  analyzeImageJob: AnalyzeImageJobAction,
+  result: CreateBatchResult,
+  fileDataUrls: string[],
+) {
+  for (let i = 0; i < result.jobs.length; i++) {
+    analyzeImageJob({ jobId: result.jobs[i]._id, imageDataUrl: fileDataUrls[i] }).catch(() => {
+      // バッチの購読で失敗状態を表示するため、ここでは個別のエラーを表示しない。
+    });
+  }
+}
+
+/** 画像ファイルをbatch登録し、解析開始まで進める。 */
+async function processImageFiles({
+  files,
+  createBatch,
+  analyzeImageJob,
+  setSessionBatches,
+  setPendingImageDataUrls,
+  setAutoReviewJobId,
+  setUploadError,
+}: {
+  files: File[];
+  createBatch: CreateBatchMutation;
+  analyzeImageJob: AnalyzeImageJobAction;
+  setSessionBatches: Dispatch<SetStateAction<AiExpenseUploadBatch[]>>;
+  setPendingImageDataUrls: Dispatch<SetStateAction<Map<string, string>>>;
+  setAutoReviewJobId: Dispatch<SetStateAction<string | null>>;
+  setUploadError: Dispatch<SetStateAction<string>>;
+}) {
+  let fileDataUrls: string[];
+  try {
+    fileDataUrls = await Promise.all(files.map(resizeImageFileToDataUrl));
+  } catch (err) {
+    setUploadError(getImageFileErrorMessage(err));
+    return;
+  }
+
+  const result = await createBatch({ fileNames: files.map((f) => f.name) });
+  if (!result) {
+    setUploadError("画像の追加に失敗しました。もう一度お試しください。");
+    return;
+  }
+
+  setSessionBatches((current) => addCreatedBatchToSession(current, result, files));
+  setPendingImageDataUrls((current) => addPendingImageDataUrls(current, result, fileDataUrls));
+  setAutoReviewJobId(result.jobs.length === 1 ? result.jobs[0]._id : null);
+  startImageAnalysisJobs(analyzeImageJob, result, fileDataUrls);
+}
+
+/** 選択された画像ファイルを同意状態に応じて処理する。 */
+async function handleSelectedFiles({
+  event,
+  hasAcceptedConsent,
+  processFiles,
+  setPendingConsentFiles,
+  setUploadError,
+}: {
+  event: ChangeEvent<HTMLInputElement>;
+  hasAcceptedConsent: boolean;
+  processFiles: (files: File[]) => Promise<void>;
+  setPendingConsentFiles: Dispatch<SetStateAction<File[] | null>>;
+  setUploadError: Dispatch<SetStateAction<string>>;
+}) {
+  const input = event.currentTarget;
+  const files = Array.from(input.files ?? []);
+  if (files.length === 0) {
+    return;
+  }
+
+  try {
+    if (!hasAcceptedConsent) {
+      setPendingConsentFiles(files);
+      return;
+    }
+
+    await processFiles(files);
+  } catch (err) {
+    setUploadError(
+      err instanceof Error ? err.message : "画像の追加に失敗しました。もう一度お試しください。",
+    );
+  } finally {
+    input.value = "";
+  }
+}
+
+/** 外部API同意を保存し、保留中の画像処理を再開する。 */
+async function acceptConsentAndProcessFiles({
+  pendingConsentFiles,
+  consentStatus,
+  acceptConsent,
+  processFiles,
+  setPendingConsentFiles,
+  setConsentStatus,
+  setUploadError,
+}: {
+  pendingConsentFiles: File[] | null;
+  consentStatus: "idle" | "saving";
+  acceptConsent: () => Promise<unknown>;
+  processFiles: (files: File[]) => Promise<void>;
+  setPendingConsentFiles: Dispatch<SetStateAction<File[] | null>>;
+  setConsentStatus: Dispatch<SetStateAction<"idle" | "saving">>;
+  setUploadError: Dispatch<SetStateAction<string>>;
+}) {
+  if (!pendingConsentFiles || consentStatus === "saving") {
+    return;
+  }
+
+  setConsentStatus("saving");
+  setUploadError("");
+  try {
+    await acceptConsent();
+    const files = pendingConsentFiles;
+    setPendingConsentFiles(null);
+    await processFiles(files);
+  } catch (err) {
+    setUploadError(
+      err instanceof Error
+        ? err.message
+        : "同意状態を保存できませんでした。手入力をお試しください。",
+    );
+  } finally {
+    setConsentStatus("idle");
+  }
+}
+
+/** セッション履歴からjob1件を取り除く。 */
+function removeJobFromSessionBatches(current: AiExpenseUploadBatch[], jobId: string) {
+  return current
+    .map((batch) => {
+      const removedIndex = batch.jobIds.indexOf(jobId);
+      if (removedIndex === -1) {
+        return batch;
+      }
+      return {
+        ...batch,
+        fileNames: batch.fileNames.filter((_, index) => index !== removedIndex),
+        jobIds: batch.jobIds.filter((id) => id !== jobId),
+      };
+    })
+    .filter((batch) => batch.jobIds.length > 0);
+}
+
+/** pending画像mapからjob1件を取り除く。 */
+function removePendingImageDataUrl(current: Map<string, string>, jobId: string) {
+  if (!current.has(jobId)) {
+    return current;
+  }
+  const next = new Map(current);
+  next.delete(jobId);
+  return next;
+}
+
+/** 画像選択・外部API同意・アップロードbatchのセッション状態を束ねる。 */
 export function useImageUpload() {
   const inputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -22,89 +218,37 @@ export function useImageUpload() {
   const receiptImageConsent = useQuery(api.users.queries.getReceiptImageConsent);
 
   const processFiles = async (files: File[]) => {
-    let fileDataUrls: string[];
-    try {
-      fileDataUrls = await Promise.all(files.map(resizeImageFileToDataUrl));
-    } catch (err) {
-      setUploadError(getImageFileErrorMessage(err));
-      return;
-    }
-
-    const result = await createBatch({ fileNames: files.map((f) => f.name) });
-    if (!result) {
-      setUploadError("画像の追加に失敗しました。もう一度お試しください。");
-      return;
-    }
-
-    setSessionBatches((current) => [
-      ...current,
-      {
-        batchId: result.batch._id,
-        fileNames: files.map((file) => file.name),
-        jobIds: result.jobs.map((job) => job._id),
-      },
-    ]);
-
-    setPendingImageDataUrls((current) => {
-      const nextPending = new Map(current);
-      for (let i = 0; i < result.jobs.length; i++) {
-        nextPending.set(result.jobs[i]._id, fileDataUrls[i]);
-      }
-      return nextPending;
+    await processImageFiles({
+      files,
+      createBatch,
+      analyzeImageJob,
+      setSessionBatches,
+      setPendingImageDataUrls,
+      setAutoReviewJobId,
+      setUploadError,
     });
-    setAutoReviewJobId(result.jobs.length === 1 ? result.jobs[0]._id : null);
-
-    for (let i = 0; i < result.jobs.length; i++) {
-      analyzeImageJob({ jobId: result.jobs[i]._id, imageDataUrl: fileDataUrls[i] }).catch(() => {
-        // バッチの購読で失敗状態を表示するため、ここでは個別のエラーを表示しない。
-      });
-    }
   };
 
   const handleFilesSelected = async (event: ChangeEvent<HTMLInputElement>) => {
-    const input = event.currentTarget;
-    const files = Array.from(input.files ?? []);
-    if (files.length === 0) {
-      return;
-    }
-
-    try {
-      if (receiptImageConsent?.hasAcceptedExternalApiConsent !== true) {
-        setPendingConsentFiles(files);
-        return;
-      }
-
-      await processFiles(files);
-    } catch (err) {
-      setUploadError(
-        err instanceof Error ? err.message : "画像の追加に失敗しました。もう一度お試しください。",
-      );
-    } finally {
-      input.value = "";
-    }
+    await handleSelectedFiles({
+      event,
+      hasAcceptedConsent: receiptImageConsent?.hasAcceptedExternalApiConsent === true,
+      processFiles,
+      setPendingConsentFiles,
+      setUploadError,
+    });
   };
 
   const handleAcceptConsent = async () => {
-    if (!pendingConsentFiles || consentStatus === "saving") {
-      return;
-    }
-
-    setConsentStatus("saving");
-    setUploadError("");
-    try {
-      await acceptReceiptImageExternalApiConsent();
-      const files = pendingConsentFiles;
-      setPendingConsentFiles(null);
-      await processFiles(files);
-    } catch (err) {
-      setUploadError(
-        err instanceof Error
-          ? err.message
-          : "同意状態を保存できませんでした。手入力をお試しください。",
-      );
-    } finally {
-      setConsentStatus("idle");
-    }
+    await acceptConsentAndProcessFiles({
+      pendingConsentFiles,
+      consentStatus,
+      acceptConsent: () => acceptReceiptImageExternalApiConsent(),
+      processFiles,
+      setPendingConsentFiles,
+      setConsentStatus,
+      setUploadError,
+    });
   };
 
   const handleDeclineConsent = () => {
@@ -112,29 +256,8 @@ export function useImageUpload() {
   };
 
   const removeSessionJob = (jobId: string) => {
-    setSessionBatches((current) =>
-      current
-        .map((batch) => {
-          const removedIndex = batch.jobIds.indexOf(jobId);
-          if (removedIndex === -1) {
-            return batch;
-          }
-          return {
-            ...batch,
-            fileNames: batch.fileNames.filter((_, index) => index !== removedIndex),
-            jobIds: batch.jobIds.filter((id) => id !== jobId),
-          };
-        })
-        .filter((batch) => batch.jobIds.length > 0),
-    );
-    setPendingImageDataUrls((current) => {
-      if (!current.has(jobId)) {
-        return current;
-      }
-      const next = new Map(current);
-      next.delete(jobId);
-      return next;
-    });
+    setSessionBatches((current) => removeJobFromSessionBatches(current, jobId));
+    setPendingImageDataUrls((current) => removePendingImageDataUrl(current, jobId));
   };
 
   return {

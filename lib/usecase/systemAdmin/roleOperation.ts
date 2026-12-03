@@ -65,23 +65,24 @@ async function notify(
   }
 }
 
-export async function systemAdminRoleOperation(
-  deps: Deps,
-  args: {
-    tokenIdentifier: string;
-    operation: SystemAdminRoleOperation;
-    groupId: string;
-    targetUserId: string;
-    sourceOwnerUserId?: string;
-    newRole?: GroupRole;
-    reason: string;
-  },
-): Promise<null> {
+type RoleOperationArgs = {
+  tokenIdentifier: string;
+  operation: SystemAdminRoleOperation;
+  groupId: string;
+  targetUserId: string;
+  sourceOwnerUserId?: string;
+  newRole?: GroupRole;
+  reason: string;
+};
+
+type MembershipRecord = NonNullable<Awaited<ReturnType<Deps["memberships"]["findByGroupAndUser"]>>>;
+
+/** 操作対象の管理者・group・membershipを検証して読み込む。 */
+async function loadRoleOperationContext(deps: Deps, args: RoleOperationArgs) {
   const actor = await requireSystemAdminActor(deps, args.tokenIdentifier);
   const reasonResult = normalizeSystemAdminReason(args.reason);
   if (!reasonResult.success)
     throw new ConvexError(getNormalizeReasonErrorMessage(reasonResult.error));
-  const reason = reasonResult.reason;
   const group = await deps.groups.get(args.groupId);
   if (!group || group.status !== "active")
     throw new ConvexError("active状態のグループだけを指定できます");
@@ -99,70 +100,143 @@ export async function systemAdminRoleOperation(
     MAX_GROUP_OWNERS + 1,
   );
   if (owners.length > MAX_GROUP_OWNERS) throw new ConvexError("owner数が上限を超えています");
-  let action: "system_admin_group_role_changed" | "system_admin_group_owner_transferred";
-  let sourceUser: typeof target | undefined;
-  let beforeRole = targetMembership.role;
-  let afterRole = targetMembership.role;
+  return {
+    actor,
+    group,
+    owners,
+    reason: reasonResult.reason,
+    target,
+    targetMembership,
+  };
+}
+
+/** role変更の指定とowner数の制約を検証する。 */
+function validateRoleChange(
+  args: RoleOperationArgs,
+  targetMembership: MembershipRecord,
+  ownerCount: number,
+): GroupRole {
+  if (!args.newRole || args.sourceOwnerUserId) throw new ConvexError("role変更の指定が不正です");
+  if (args.newRole === targetMembership.role) throw new ConvexError("すでに同じroleです");
+  if (args.newRole === "owner" && ownerCount === 0)
+    throw new ConvexError("owner不在groupは専用の復旧フローを使ってください");
+  if (args.newRole === "member" && ownerCount <= 1)
+    throw new ConvexError("最後のownerはmemberへ変更できません");
+  return args.newRole;
+}
+
+/** owner付替えの指定と付替え元を検証して読み込む。 */
+async function loadOwnerTransferSource(
+  deps: Deps,
+  args: RoleOperationArgs,
+  targetMembership: MembershipRecord,
+) {
+  if (args.newRole || !args.sourceOwnerUserId || args.sourceOwnerUserId === args.targetUserId)
+    throw new ConvexError("owner付替えの指定が不正です");
+  const source = await deps.users.findByDocId(args.sourceOwnerUserId);
+  if (!source) throw new ConvexError("付替え元ユーザーが存在しません");
+  await assertAccountDeletionNotInProgress(
+    { requests: deps.accountDeletionRequests },
+    source.userId,
+  );
+  const sourceMembership = await deps.memberships.findByGroupAndUser(args.groupId, source.userId);
+  if (!sourceMembership || sourceMembership.role !== "owner")
+    throw new ConvexError("付替え元はownerではありません");
+  if (targetMembership.role !== "member")
+    throw new ConvexError("付替え先はmemberである必要があります");
+  return { source, sourceMembership };
+}
+
+/** role変更またはowner付替えをmembershipへ適用する。 */
+async function applyRoleOperation({
+  args,
+  deps,
+  owners,
+  targetMembership,
+}: {
+  args: RoleOperationArgs;
+  deps: Deps;
+  owners: MembershipRecord[];
+  targetMembership: MembershipRecord;
+}) {
   if (args.operation === "change_role") {
-    if (!args.newRole || args.sourceOwnerUserId) throw new ConvexError("role変更の指定が不正です");
-    if (args.newRole === targetMembership.role) throw new ConvexError("すでに同じroleです");
-    if (args.newRole === "owner" && owners.length === 0)
-      throw new ConvexError("owner不在groupは専用の復旧フローを使ってください");
-    if (args.newRole === "member" && owners.length <= 1)
-      throw new ConvexError("最後のownerはmemberへ変更できません");
-    afterRole = args.newRole;
-    action = "system_admin_group_role_changed";
-  } else {
-    if (args.newRole || !args.sourceOwnerUserId || args.sourceOwnerUserId === args.targetUserId)
-      throw new ConvexError("owner付替えの指定が不正です");
-    const source = await deps.users.findByDocId(args.sourceOwnerUserId);
-    if (!source) throw new ConvexError("付替え元ユーザーが存在しません");
-    sourceUser = source;
-    await assertAccountDeletionNotInProgress(
-      { requests: deps.accountDeletionRequests },
-      source.userId,
-    );
-    const sourceMembership = await deps.memberships.findByGroupAndUser(args.groupId, source.userId);
-    if (!sourceMembership || sourceMembership.role !== "owner")
-      throw new ConvexError("付替え元はownerではありません");
-    if (targetMembership.role !== "member")
-      throw new ConvexError("付替え先はmemberである必要があります");
-    afterRole = "owner";
-    await deps.memberships.patch(targetMembership.id, { role: "owner", updatedAt: Date.now() });
-    await deps.memberships.patch(sourceMembership.id, { role: "member", updatedAt: Date.now() });
-    action = "system_admin_group_owner_transferred";
-  }
-  if (args.operation === "change_role")
+    const afterRole = validateRoleChange(args, targetMembership, owners.length);
     await deps.memberships.patch(targetMembership.id, { role: afterRole, updatedAt: Date.now() });
-  const auditId = await deps.auditLogs.insert({
-    action,
+    return {
+      action: "system_admin_group_role_changed" as const,
+      afterRole,
+      sourceUser: undefined,
+    };
+  }
+
+  const { source, sourceMembership } = await loadOwnerTransferSource(deps, args, targetMembership);
+  await deps.memberships.patch(targetMembership.id, { role: "owner", updatedAt: Date.now() });
+  await deps.memberships.patch(sourceMembership.id, { role: "member", updatedAt: Date.now() });
+  return {
+    action: "system_admin_group_owner_transferred" as const,
+    afterRole: "owner" as const,
+    sourceUser: source,
+  };
+}
+
+/** 操作後のowner数を導出する。 */
+function resolveAfterOwnerCount(
+  args: RoleOperationArgs,
+  afterRole: GroupRole,
+  beforeCount: number,
+) {
+  if (args.operation !== "change_role") return beforeCount;
+  return afterRole === "member" ? beforeCount - 1 : beforeCount + 1;
+}
+
+/** role操作の監査ログを記録する。 */
+async function insertRoleOperationAudit({
+  args,
+  context,
+  deps,
+  operation,
+}: {
+  args: RoleOperationArgs;
+  context: Awaited<ReturnType<typeof loadRoleOperationContext>>;
+  deps: Deps;
+  operation: Awaited<ReturnType<typeof applyRoleOperation>>;
+}) {
+  return deps.auditLogs.insert({
+    action: operation.action,
     actorType: "system_admin",
-    actorUserId: actor.user.docId,
+    actorUserId: context.actor.user.docId,
     targetKind: "group",
-    targetUserId: target.docId,
+    targetUserId: context.target.docId,
     targetId: args.groupId,
-    targetDisplayNameSnapshot: target.displayName,
-    sourceUserId: sourceUser?.docId,
-    sourceUserDisplayNameSnapshot: sourceUser?.displayName,
-    reason,
-    beforeMembershipStatus: beforeRole,
-    afterMembershipStatus: afterRole,
-    beforeOwnerCount: owners.length,
-    afterOwnerCount:
-      args.operation === "change_role" && afterRole === "member"
-        ? owners.length - 1
-        : args.operation === "change_role"
-          ? owners.length + 1
-          : owners.length,
+    targetDisplayNameSnapshot: context.target.displayName,
+    sourceUserId: operation.sourceUser?.docId,
+    sourceUserDisplayNameSnapshot: operation.sourceUser?.displayName,
+    reason: context.reason,
+    beforeMembershipStatus: context.targetMembership.role,
+    afterMembershipStatus: operation.afterRole,
+    beforeOwnerCount: context.owners.length,
+    afterOwnerCount: resolveAfterOwnerCount(args, operation.afterRole, context.owners.length),
     sourceGroupId: args.groupId,
-    sourceGroupNameSnapshot: group.name,
+    sourceGroupNameSnapshot: context.group.name,
     result: "success",
     createdAt: Date.now(),
   });
+}
+
+/** system adminによるgroup内role操作を適用し監査・通知する。 */
+export async function systemAdminRoleOperation(deps: Deps, args: RoleOperationArgs): Promise<null> {
+  const context = await loadRoleOperationContext(deps, args);
+  const operation = await applyRoleOperation({
+    args,
+    deps,
+    owners: context.owners,
+    targetMembership: context.targetMembership,
+  });
+  const auditId = await insertRoleOperationAudit({ args, context, deps, operation });
   await notify(
     deps,
     auditId,
-    target.docId,
+    context.target.docId,
     args.groupId,
     args.operation,
     args.operation === "transfer_owner" ? args.sourceOwnerUserId : undefined,

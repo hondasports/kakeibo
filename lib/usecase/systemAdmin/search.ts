@@ -19,6 +19,8 @@ import {
 import type { PaginatedResult, PaginationOpts } from "../../domain/pagination";
 import type { GroupUserRecord } from "../../domain/groups/groupUser";
 import type { GroupRecord } from "../../domain/groups/group";
+import type { GroupMemberRecord } from "../../domain/groups/groupMember";
+import type { GroupInvitationRecord } from "../../domain/groups/groupInvitation";
 import type { SystemAdminMutationDeps } from "./deps";
 import { requireSystemAdminActor } from "./actor";
 
@@ -138,6 +140,37 @@ export async function searchUsersData(
   return response;
 }
 
+async function runGroupSearch(
+  deps: SearchDeps,
+  args: {
+    queryType: GroupSearchType;
+    query: string;
+    paginationOpts: PaginationOpts;
+  },
+) {
+  if (args.query.length === 0) {
+    const result = await deps.search.paginateGroupsByCreatedAt(args.paginationOpts);
+    return {
+      environment: getSystemAdminEnvironment(),
+      ...toPageShape(result, mapGroup),
+    };
+  }
+  if (args.queryType === "groupId") {
+    const group = await deps.search.getGroupByIdString(args.query);
+    return {
+      environment: getSystemAdminEnvironment(),
+      page: args.paginationOpts.cursor === null && group !== null ? [mapGroup(group)] : [],
+      isDone: true,
+      continueCursor: args.paginationOpts.cursor ?? "",
+    };
+  }
+  const result = await deps.search.searchGroupsByName(args.query, args.paginationOpts);
+  return {
+    environment: getSystemAdminEnvironment(),
+    ...toPageShape(result, mapGroup),
+  };
+}
+
 export async function searchGroupsData(
   deps: SearchDeps,
   args: {
@@ -150,45 +183,7 @@ export async function searchGroupsData(
   const { user } = await requireSystemAdminActor(deps, args.tokenIdentifier);
   validatePagination(args.paginationOpts.numItems);
   const searchQuery = normalizeQueryOrThrow(args.query);
-  if (searchQuery.length === 0) {
-    const result = await deps.search.paginateGroupsByCreatedAt(args.paginationOpts);
-    const response = {
-      environment: getSystemAdminEnvironment(),
-      ...toPageShape(result, mapGroup),
-    };
-    await insertSearchAudit(deps, {
-      action: "system_admin_group_searched",
-      actorUserId: user.docId,
-      targetKind: "group",
-      queryType: groupAuditQueryType(args.queryType),
-      queryHash: await hashSearchQuery(args.query),
-      resultCount: response.page.length,
-    });
-    return response;
-  }
-  if (args.queryType === "groupId") {
-    const group = await deps.search.getGroupByIdString(searchQuery);
-    const response = {
-      environment: getSystemAdminEnvironment(),
-      page: args.paginationOpts.cursor === null && group !== null ? [mapGroup(group)] : [],
-      isDone: true,
-      continueCursor: args.paginationOpts.cursor ?? "",
-    };
-    await insertSearchAudit(deps, {
-      action: "system_admin_group_searched",
-      actorUserId: user.docId,
-      targetKind: "group",
-      queryType: groupAuditQueryType(args.queryType),
-      queryHash: await hashSearchQuery(args.query),
-      resultCount: response.page.length,
-    });
-    return response;
-  }
-  const result = await deps.search.searchGroupsByName(searchQuery, args.paginationOpts);
-  const response = {
-    environment: getSystemAdminEnvironment(),
-    ...toPageShape(result, mapGroup),
-  };
+  const response = await runGroupSearch(deps, { ...args, query: searchQuery });
   await insertSearchAudit(deps, {
     action: "system_admin_group_searched",
     actorUserId: user.docId,
@@ -198,6 +193,74 @@ export async function searchGroupsData(
     resultCount: response.page.length,
   });
   return response;
+}
+
+async function loadUserDetailRows(deps: SearchDeps, user: GroupUserRecord) {
+  const membershipRows = await deps.search.takeMembershipsByUser(
+    user.userId,
+    DETAIL_LIST_LIMIT + 1,
+  );
+  const invitationRows = user.email
+    ? await deps.search.takeInvitationsByEmail(user.email, DETAIL_LIST_LIMIT + 1)
+    : [];
+  return { membershipRows, invitationRows };
+}
+
+async function mapUserMembershipsWithGroups(deps: SearchDeps, membershipRows: GroupMemberRecord[]) {
+  const memberships = await Promise.all(
+    membershipRows.slice(0, DETAIL_LIST_LIMIT).map(async (membership) => {
+      const group = await deps.groups.get(membership.groupId);
+      return group
+        ? {
+            groupId: group.id,
+            groupName: group.name,
+            role: membership.role,
+            createdAt: membership.createdAt,
+            updatedAt: membership.updatedAt,
+          }
+        : null;
+    }),
+  );
+  return memberships.filter(
+    (membership): membership is NonNullable<typeof membership> => membership !== null,
+  );
+}
+
+async function mapInvitationsWithGroups(deps: SearchDeps, invitationRows: GroupInvitationRecord[]) {
+  const invitations = await Promise.all(
+    invitationRows.slice(0, DETAIL_LIST_LIMIT).map(async (invitation) => {
+      const group = await deps.groups.get(invitation.groupId);
+      return group
+        ? {
+            id: invitation.id,
+            groupId: group.id,
+            groupName: group.name,
+            status: invitation.status,
+            createdAt: invitation.createdAt,
+            updatedAt: invitation.updatedAt,
+          }
+        : null;
+    }),
+  );
+  return invitations.filter(
+    (invitation): invitation is NonNullable<typeof invitation> => invitation !== null,
+  );
+}
+
+async function buildUserDetailResponse(
+  deps: SearchDeps,
+  user: GroupUserRecord,
+  membershipRows: GroupMemberRecord[],
+  invitationRows: GroupInvitationRecord[],
+) {
+  return {
+    ...mapUser(user),
+    environment: getSystemAdminEnvironment(),
+    memberships: await mapUserMembershipsWithGroups(deps, membershipRows),
+    invitations: await mapInvitationsWithGroups(deps, invitationRows),
+    membershipsTruncated: membershipRows.length > DETAIL_LIST_LIMIT,
+    invitationsTruncated: invitationRows.length > DETAIL_LIST_LIMIT,
+  };
 }
 
 export async function getUserDetailData(
@@ -216,54 +279,8 @@ export async function getUserDetailData(
     });
     return null;
   }
-  const membershipRows = await deps.search.takeMembershipsByUser(
-    user.userId,
-    DETAIL_LIST_LIMIT + 1,
-  );
-  const invitationRows = user.email
-    ? await deps.search.takeInvitationsByEmail(user.email, DETAIL_LIST_LIMIT + 1)
-    : [];
-  const memberships = (
-    await Promise.all(
-      membershipRows.slice(0, DETAIL_LIST_LIMIT).map(async (membership) => {
-        const group = await deps.groups.get(membership.groupId);
-        return group
-          ? {
-              groupId: group.id,
-              groupName: group.name,
-              role: membership.role,
-              createdAt: membership.createdAt,
-              updatedAt: membership.updatedAt,
-            }
-          : null;
-      }),
-    )
-  ).filter((membership): membership is NonNullable<typeof membership> => membership !== null);
-  const invitations = (
-    await Promise.all(
-      invitationRows.slice(0, DETAIL_LIST_LIMIT).map(async (invitation) => {
-        const group = await deps.groups.get(invitation.groupId);
-        return group
-          ? {
-              id: invitation.id,
-              groupId: group.id,
-              groupName: group.name,
-              status: invitation.status,
-              createdAt: invitation.createdAt,
-              updatedAt: invitation.updatedAt,
-            }
-          : null;
-      }),
-    )
-  ).filter((invitation): invitation is NonNullable<typeof invitation> => invitation !== null);
-  const response = {
-    ...mapUser(user),
-    environment: getSystemAdminEnvironment(),
-    memberships,
-    invitations,
-    membershipsTruncated: membershipRows.length > DETAIL_LIST_LIMIT,
-    invitationsTruncated: invitationRows.length > DETAIL_LIST_LIMIT,
-  };
+  const { membershipRows, invitationRows } = await loadUserDetailRows(deps, user);
+  const response = await buildUserDetailResponse(deps, user, membershipRows, invitationRows);
   await insertSearchAudit(deps, {
     action: "system_admin_user_viewed",
     actorUserId: actorUser.docId,
@@ -272,6 +289,33 @@ export async function getUserDetailData(
     resultCount: 1,
   });
   return response;
+}
+
+async function mapGroupMembersWithUsers(deps: SearchDeps, memberRows: GroupMemberRecord[]) {
+  return Promise.all(
+    memberRows.slice(0, DETAIL_LIST_LIMIT).map(async (membership) => {
+      const user = await deps.search.findUserByUserId(membership.userId);
+      return {
+        userDocumentId: user?.docId ?? null,
+        userId: membership.userId,
+        displayName: user?.displayName ?? null,
+        email: user?.email ?? null,
+        role: membership.role,
+        createdAt: membership.createdAt,
+        updatedAt: membership.updatedAt,
+      };
+    }),
+  );
+}
+
+function mapGroupDetailInvitations(invitationRows: GroupInvitationRecord[]) {
+  return invitationRows.slice(0, DETAIL_LIST_LIMIT).map((invitation) => ({
+    id: invitation.id,
+    email: invitation.email,
+    status: invitation.status,
+    createdAt: invitation.createdAt,
+    updatedAt: invitation.updatedAt,
+  }));
 }
 
 export async function getGroupDetailData(
@@ -295,31 +339,11 @@ export async function getGroupDetailData(
     args.groupId,
     DETAIL_LIST_LIMIT + 1,
   );
-  const members = await Promise.all(
-    memberRows.slice(0, DETAIL_LIST_LIMIT).map(async (membership) => {
-      const user = await deps.search.findUserByUserId(membership.userId);
-      return {
-        userDocumentId: user?.docId ?? null,
-        userId: membership.userId,
-        displayName: user?.displayName ?? null,
-        email: user?.email ?? null,
-        role: membership.role,
-        createdAt: membership.createdAt,
-        updatedAt: membership.updatedAt,
-      };
-    }),
-  );
   const response = {
     ...mapGroup(group),
     environment: getSystemAdminEnvironment(),
-    members,
-    invitations: invitationRows.slice(0, DETAIL_LIST_LIMIT).map((invitation) => ({
-      id: invitation.id,
-      email: invitation.email,
-      status: invitation.status,
-      createdAt: invitation.createdAt,
-      updatedAt: invitation.updatedAt,
-    })),
+    members: await mapGroupMembersWithUsers(deps, memberRows),
+    invitations: mapGroupDetailInvitations(invitationRows),
     membersTruncated: memberRows.length > DETAIL_LIST_LIMIT,
     invitationsTruncated: invitationRows.length > DETAIL_LIST_LIMIT,
   };

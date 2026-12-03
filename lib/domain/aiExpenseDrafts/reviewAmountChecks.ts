@@ -36,23 +36,40 @@ export type ReviewAmountCheck = {
   focusTarget?: string;
 };
 
-export function buildAmountCheck(args: {
+type AmountCheckArgs = {
   items: ReviewItemValues[];
   paidTotalYen?: number;
   taxSummaries?: AiExpenseDraft["taxSummaries"];
-}): ReviewAmountCheck {
-  const summaries = args.taxSummaries ?? [];
-  const paidTotalYen = args.paidTotalYen;
-  const external =
+};
+
+type ItemAmountTotals = {
+  itemsPrintedTotalYen: number;
+  itemsComparableTotalYen: number | undefined;
+};
+
+/** 外税2段階比較を使える税内訳か判定する。 */
+function shouldUseExternalAmountCheck(
+  items: ReviewItemValues[],
+  summaries: NonNullable<AmountCheckArgs["taxSummaries"]>,
+) {
+  return (
     summaries.length > 0 &&
-    !args.items.some((item) => item.amountBasis === "tax_included") &&
+    !items.some((item) => item.amountBasis === "tax_included") &&
     summaries.every(
       (summary) =>
         summaryAmountBasis(summary) === "tax_excluded" &&
         (summary.taxMode === "external" || summary.taxMode === "unknown"),
-    );
-  const variant: "external" | "direct" = external ? "external" : "direct";
+    )
+  );
+}
 
+/** 比較開始前の未確定条件を順に検査する。 */
+function findPrecomparisonFailure(
+  args: AmountCheckArgs,
+  variant: "external" | "direct",
+  paidTotalYen: number | undefined,
+  summaries: NonNullable<AmountCheckArgs["taxSummaries"]>,
+): ReviewAmountCheck | null {
   if (paidTotalYen === undefined || !Number.isFinite(paidTotalYen))
     return {
       status: "uncomparable",
@@ -94,102 +111,177 @@ export function buildAmountCheck(args: {
       affectedItemIds: basisConflicts.map((item) => item.id),
       focusTarget: basisConflicts[0].id,
     };
+  return null;
+}
 
-  const itemsPrintedTotalYen = args.items.reduce(
-    (sum, item) => sum + (itemPrintedYen(item) ?? 0),
-    0,
-  );
+/** 明細の印字額合計と支払比較用合計を計算する。 */
+function calculateItemAmountTotals(items: ReviewItemValues[]): ItemAmountTotals {
+  const itemsPrintedTotalYen = items.reduce((sum, item) => sum + (itemPrintedYen(item) ?? 0), 0);
   // 税込換算できない明細が1件でもあれば合計は確定できない。欠損を0円扱いしない。
-  const itemsComparableTotalYen = args.items.reduce<number | undefined>((sum, item) => {
+  const itemsComparableTotalYen = items.reduce<number | undefined>((sum, item) => {
     const amount = itemComparableYen(item);
     return sum === undefined || amount === undefined ? undefined : sum + amount;
   }, 0);
+  return { itemsPrintedTotalYen, itemsComparableTotalYen };
+}
 
-  if (external) {
-    if (
-      summaries.some(
-        (summary) => summary.status !== undefined && !isVerifiedTaxSummaryStatus(summary.status),
-      )
+/** 税内訳が未検証のときの外税比較不能結果を組み立てる。 */
+function buildUnverifiedExternalAmountCheck({
+  items,
+  paidTotalYen,
+  totals,
+}: {
+  items: ReviewItemValues[];
+  paidTotalYen: number;
+  totals: ItemAmountTotals;
+}): ReviewAmountCheck {
+  return {
+    status: "uncomparable",
+    variant: "external",
+    paidTotalYen,
+    itemsPrintedTotalYen: totals.itemsPrintedTotalYen,
+    itemsComparableTotalYen: totals.itemsComparableTotalYen,
+    reason: "税内訳が未検証のため、金額を比較できません",
+    blockerCode: "unverified-tax-summary",
+    affectedItemIds: items.map((item) => item.id),
+    focusTarget: "items",
+  };
+}
+
+/** 重複を除いた税内訳から印字小計・税額・支払期待額を計算する。 */
+function calculatePrintedTaxTotals(summaries: NonNullable<AmountCheckArgs["taxSummaries"]>) {
+  const calculationSummaries = distinctTaxSummaryAmounts(summaries);
+  const printedSubtotalYen = calculationSummaries.reduce(
+    (sum, summary) => sum + summary.taxableAmountYen,
+    0,
+  );
+  const printedTaxYen = calculationSummaries.reduce((sum, summary) => sum + summary.taxYen, 0);
+  return {
+    printedSubtotalYen,
+    printedTaxYen,
+    expectedPaidYen: printedSubtotalYen + printedTaxYen,
+  };
+}
+
+/** 外税レシートの 明細→小計→支払額 の2段階比較を行う。 */
+function buildExternalAmountCheck({
+  items,
+  paidTotalYen,
+  summaries,
+  totals,
+}: {
+  items: ReviewItemValues[];
+  paidTotalYen: number;
+  summaries: NonNullable<AmountCheckArgs["taxSummaries"]>;
+  totals: ItemAmountTotals;
+}): ReviewAmountCheck {
+  const variant = "external" as const;
+  const { itemsPrintedTotalYen, itemsComparableTotalYen } = totals;
+  if (
+    summaries.some(
+      (summary) => summary.status !== undefined && !isVerifiedTaxSummaryStatus(summary.status),
     )
-      return {
-        status: "uncomparable",
-        variant,
-        paidTotalYen,
-        itemsPrintedTotalYen,
-        itemsComparableTotalYen,
-        reason: "税内訳が未検証のため、金額を比較できません",
-        blockerCode: "unverified-tax-summary",
-        affectedItemIds: args.items.map((item) => item.id),
-        focusTarget: "items",
-      };
-    const calculationSummaries = distinctTaxSummaryAmounts(summaries);
-    const printedSubtotalYen = calculationSummaries.reduce(
-      (sum, summary) => sum + summary.taxableAmountYen,
-      0,
-    );
-    const printedTaxYen = calculationSummaries.reduce((sum, summary) => sum + summary.taxYen, 0);
-    const expectedPaidYen = printedSubtotalYen + printedTaxYen;
-    const base = {
-      variant,
-      paidTotalYen,
-      itemsPrintedTotalYen,
-      itemsComparableTotalYen,
-      printedSubtotalYen,
-      printedTaxYen,
-      expectedPaidYen,
-    } as const;
-    const subtotalGap = itemsPrintedTotalYen - printedSubtotalYen;
-    if (subtotalGap !== 0)
-      return {
-        ...base,
-        status: "mismatch",
-        mismatchStep: "itemsVsSubtotal",
-        differenceYen: subtotalGap,
-        focusTarget: "items",
-      };
-    const paidGap = expectedPaidYen - paidTotalYen;
-    if (paidGap !== 0)
-      return {
-        ...base,
-        status: "mismatch",
-        mismatchStep: "subtotalTaxVsPaid",
-        differenceYen: paidGap,
-        focusTarget: "amountYen",
-      };
-    return { ...base, status: "matched" };
-  }
-
-  // 税込基準が未確定の明細（税抜かつ未配分、基準不明など）を支払額と比較しない
-  const uncertainItem = args.items.find((item) => itemComparableYen(item) === undefined);
-  if (uncertainItem || itemsComparableTotalYen === undefined) {
-    const uncertainItems = args.items.filter((item) => itemComparableYen(item) === undefined);
-    const summaryBlocked =
-      uncertainItems.length > 0 &&
-      uncertainItems.every(
-        (item) =>
-          item.taxAllocationStatus === "unallocated" &&
-          buildTaxContextFromReviewItem(item).status === "resolved" &&
-          summaries.some(
-            (summary) =>
-              summary.taxRatePercent === effectiveTaxRateOf(item, args.items) &&
-              summary.status !== undefined &&
-              !isVerifiedTaxSummaryStatus(summary.status),
-          ),
-      );
+  )
+    return buildUnverifiedExternalAmountCheck({ items, paidTotalYen, totals });
+  const { printedSubtotalYen, printedTaxYen, expectedPaidYen } =
+    calculatePrintedTaxTotals(summaries);
+  const base = {
+    variant,
+    paidTotalYen,
+    itemsPrintedTotalYen,
+    itemsComparableTotalYen,
+    printedSubtotalYen,
+    printedTaxYen,
+    expectedPaidYen,
+  } as const;
+  const subtotalGap = itemsPrintedTotalYen - printedSubtotalYen;
+  if (subtotalGap !== 0)
     return {
-      status: "uncomparable",
-      variant,
-      paidTotalYen,
-      itemsPrintedTotalYen,
-      reason: summaryBlocked
-        ? "税内訳が未検証のため、金額を比較できません"
-        : "税設定・登録額の確認が必要な明細があるため、支払額と比較できません",
-      blockerCode: summaryBlocked ? "unverified-tax-summary" : "unresolved-tax",
-      affectedItemIds: args.items
-        .filter((item) => itemComparableYen(item) === undefined)
-        .map((item) => item.id),
-      focusTarget: uncertainItem?.id,
+      ...base,
+      status: "mismatch",
+      mismatchStep: "itemsVsSubtotal",
+      differenceYen: subtotalGap,
+      focusTarget: "items",
     };
+  const paidGap = expectedPaidYen - paidTotalYen;
+  if (paidGap !== 0)
+    return {
+      ...base,
+      status: "mismatch",
+      mismatchStep: "subtotalTaxVsPaid",
+      differenceYen: paidGap,
+      focusTarget: "amountYen",
+    };
+  return { ...base, status: "matched" };
+}
+
+/** 税込換算できない明細があるときの比較不能結果を組み立てる。 */
+function buildUnresolvedDirectAmountCheck({
+  items,
+  paidTotalYen,
+  summaries,
+  totals,
+  uncertainItem,
+}: {
+  items: ReviewItemValues[];
+  paidTotalYen: number;
+  summaries: NonNullable<AmountCheckArgs["taxSummaries"]>;
+  totals: ItemAmountTotals;
+  uncertainItem: ReviewItemValues | undefined;
+}): ReviewAmountCheck {
+  const { itemsPrintedTotalYen } = totals;
+  const uncertainItems = items.filter((item) => itemComparableYen(item) === undefined);
+  const summaryBlocked =
+    uncertainItems.length > 0 &&
+    uncertainItems.every(
+      (item) =>
+        item.taxAllocationStatus === "unallocated" &&
+        buildTaxContextFromReviewItem(item).status === "resolved" &&
+        summaries.some(
+          (summary) =>
+            summary.taxRatePercent === effectiveTaxRateOf(item, items) &&
+            summary.status !== undefined &&
+            !isVerifiedTaxSummaryStatus(summary.status),
+        ),
+    );
+  return {
+    status: "uncomparable",
+    variant: "direct",
+    paidTotalYen,
+    itemsPrintedTotalYen,
+    reason: summaryBlocked
+      ? "税内訳が未検証のため、金額を比較できません"
+      : "税設定・登録額の確認が必要な明細があるため、支払額と比較できません",
+    blockerCode: summaryBlocked ? "unverified-tax-summary" : "unresolved-tax",
+    affectedItemIds: uncertainItems.map((item) => item.id),
+    focusTarget: uncertainItem?.id,
+  };
+}
+
+/** 税込換算済みの明細合計を支払額と直接比較する。 */
+function buildDirectAmountCheck({
+  items,
+  paidTotalYen,
+  summaries,
+  totals,
+}: {
+  items: ReviewItemValues[];
+  paidTotalYen: number;
+  summaries: NonNullable<AmountCheckArgs["taxSummaries"]>;
+  totals: ItemAmountTotals;
+}): ReviewAmountCheck {
+  const variant = "direct" as const;
+  const { itemsPrintedTotalYen, itemsComparableTotalYen } = totals;
+  // 税込基準が未確定の明細（税抜かつ未配分、基準不明など）を支払額と比較しない
+  const uncertainItem = items.find((item) => itemComparableYen(item) === undefined);
+  if (uncertainItem || itemsComparableTotalYen === undefined) {
+    return buildUnresolvedDirectAmountCheck({
+      items,
+      paidTotalYen,
+      summaries,
+      totals,
+      uncertainItem,
+    });
   }
 
   const differenceYen = itemsComparableTotalYen - paidTotalYen;
@@ -203,6 +295,25 @@ export function buildAmountCheck(args: {
       focusTarget: "items",
     };
   return { ...base, status: "matched" };
+}
+
+/** 明細合計とレシート税内訳・支払額の突き合わせ結果を組み立てる。 */
+export function buildAmountCheck(args: AmountCheckArgs): ReviewAmountCheck {
+  const summaries = args.taxSummaries ?? [];
+  const paidTotalYen = args.paidTotalYen;
+  const external = shouldUseExternalAmountCheck(args.items, summaries);
+  const variant: "external" | "direct" = external ? "external" : "direct";
+  const precomparisonFailure = findPrecomparisonFailure(args, variant, paidTotalYen, summaries);
+  if (precomparisonFailure) return precomparisonFailure;
+  const totals = calculateItemAmountTotals(args.items);
+  return external
+    ? buildExternalAmountCheck({
+        items: args.items,
+        paidTotalYen: paidTotalYen!,
+        summaries,
+        totals,
+      })
+    : buildDirectAmountCheck({ items: args.items, paidTotalYen: paidTotalYen!, summaries, totals });
 }
 
 /** 印字対象額が直接読み取れている証拠。無い場合は逆算由来の可能性として±1円を許容する。 */

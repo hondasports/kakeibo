@@ -32,31 +32,43 @@ function auxiliary(value: string): boolean {
   );
 }
 
-/** Join only adjacent printed support rows; retain original observations separately for review. */
-export function prepareReceiptItemEvidence(items: Item[], raw: ReceiptRawObservationLine[]) {
-  const lines = [...raw]
+/** raw行をソース順の編集用コピーへ変換する。 */
+function copyObservationLinesInSourceOrder(raw: ReceiptRawObservationLine[]) {
+  return [...raw]
     .sort((a, b) => a.sourceLineIndex - b.sourceLineIndex)
     .map((line) => ({ ...line }));
+}
+
+/** unknown行が抽出商品を裏付ける印字商品行か判定する。 */
+function shouldPromoteUnknownLineToItem(line: ReceiptRawObservationLine, items: Item[]): boolean {
+  if (!line.explicitlyPrinted || !line.lineRoleCandidates.every((role) => role === "unknown"))
+    return false;
+  if (
+    /(?:ポイント|クーポン|会員|残高|登録番号|伝票|レシートNo|TEL|電話|預り|釣り)/i.test(
+      line.rawText.normalize("NFKC"),
+    )
+  )
+    return false;
+  const classification = classifyReceiptLines([line])[0];
+  if (classification?.status === "classified") return false;
+  const name = receiptItemMatchName(withoutReceiptAmount(line));
+  if (name.length < 2 || auxiliary(withoutReceiptAmount(line))) return false;
+  return items.some((item) => receiptItemMatchName(item.itemName).includes(name));
+}
+
+/** 商品らしいunknown行をitem候補へ昇格させる。 */
+function promoteUnknownPrintedItemLines(lines: ReceiptRawObservationLine[], items: Item[]) {
   // Unknown is an AI guess, not a veto. Require corroborating extracted product text
   // and reject explicit structural labels before using such a row as item evidence.
   for (const line of lines) {
-    if (!line.explicitlyPrinted || !line.lineRoleCandidates.every((role) => role === "unknown"))
-      continue;
-    if (
-      /(?:ポイント|クーポン|会員|残高|登録番号|伝票|レシートNo|TEL|電話|預り|釣り)/i.test(
-        line.rawText.normalize("NFKC"),
-      )
-    )
-      continue;
-    const classification = classifyReceiptLines([line])[0];
-    if (classification?.status === "classified") continue;
-    const name = receiptItemMatchName(withoutReceiptAmount(line));
-    if (name.length < 2 || auxiliary(withoutReceiptAmount(line))) continue;
-    if (items.some((item) => receiptItemMatchName(item.itemName).includes(name))) {
-      line.lineRoleCandidates = ["item"];
-      line.roleConfidence = Math.max(line.roleConfidence, 0.8);
-    }
+    if (!shouldPromoteUnknownLineToItem(line, items)) continue;
+    line.lineRoleCandidates = ["item"];
+    line.roleConfidence = Math.max(line.roleConfidence, 0.8);
   }
+}
+
+/** 隣接する数量・単価行を前行の商品証拠へ畳み込み、畳んだ行番号を返す。 */
+function mergeAdjacentSupportLines(lines: ReceiptRawObservationLine[]) {
   const supportIndexes = new Set<number>();
   for (let i = 1; i < lines.length; i++) {
     const line = lines[i];
@@ -82,58 +94,83 @@ export function prepareReceiptItemEvidence(items: Item[], raw: ReceiptRawObserva
     }
     supportIndexes.add(line.sourceLineIndex);
   }
+  return supportIndexes;
+}
+
+/** support行そのものと誤認される抽出商品か判定する。 */
+function isExtractedSupportLineItem(
+  item: Item,
+  lines: ReceiptRawObservationLine[],
+  supportIndexes: Set<number>,
+) {
+  return lines.some(
+    (line) =>
+      supportIndexes.has(line.sourceLineIndex) &&
+      receiptItemMatchName(withoutReceiptAmount(line)) === receiptItemMatchName(item.itemName) &&
+      line.amountYen === item.printedAmountYen,
+  );
+}
+
+/** 複数商品へまたがるAI名を、対応する印字商品1件の名前へ絞り込む。 */
+function prepareItemFromContainedLines({
+  item,
+  items,
+  lines,
+  productLines,
+}: {
+  item: Item;
+  items: Item[];
+  lines: ReceiptRawObservationLine[];
+  productLines: ReceiptRawObservationLine[];
+}): Item | Item[] {
+  const name = receiptItemMatchName(item.itemName);
+  const containedText = lines.filter((line) => {
+    const rawName = receiptItemMatchName(withoutReceiptAmount(line));
+    return rawName.length >= 2 && name.includes(rawName);
+  });
+  const contained = productLines.filter(
+    (line) => containedText.includes(line) && line.lineRoleCandidates.includes("item"),
+  );
+  // A merged AI name spanning multiple printed products belongs only to its priced row.
+  const priced = contained.filter((line) => line.amountYen === item.printedAmountYen);
+  if (
+    new Set(containedText.map((line) => receiptItemMatchName(withoutReceiptAmount(line)))).size >
+      1 &&
+    priced.length === 1 &&
+    containedText.some((line) => line.amountYen !== priced[0].amountYen)
+  ) {
+    if (
+      items.some(
+        (other) =>
+          other !== item &&
+          receiptItemMatchName(other.itemName) ===
+            receiptItemMatchName(withoutReceiptAmount(priced[0])) &&
+          other.printedAmountYen === priced[0].amountYen,
+      )
+    )
+      return [];
+    return { ...item, itemName: withoutReceiptAmount(priced[0]) };
+  }
+  if (
+    new Set(contained.map((line) => receiptItemMatchName(withoutReceiptAmount(line)))).size > 1 &&
+    priced.length > 1 &&
+    !contained.some((line) => receiptItemMatchName(withoutReceiptAmount(line)) === name)
+  ) {
+    // Do not keep a merged AI candidate when its amount maps to multiple
+    // printed products; the candidate cannot be assigned uniquely.
+    return [];
+  }
+  return item;
+}
+
+/** Join only adjacent printed support rows; retain original observations separately for review. */
+export function prepareReceiptItemEvidence(items: Item[], raw: ReceiptRawObservationLine[]) {
+  const lines = copyObservationLinesInSourceOrder(raw);
+  promoteUnknownPrintedItemLines(lines, items);
+  const supportIndexes = mergeAdjacentSupportLines(lines);
   const productLines = lines.filter((line) => !supportIndexes.has(line.sourceLineIndex));
   const preparedItems = items
-    .filter(
-      (item) =>
-        !lines.some(
-          (line) =>
-            supportIndexes.has(line.sourceLineIndex) &&
-            receiptItemMatchName(withoutReceiptAmount(line)) ===
-              receiptItemMatchName(item.itemName) &&
-            line.amountYen === item.printedAmountYen,
-        ),
-    )
-    .flatMap((item) => {
-      const name = receiptItemMatchName(item.itemName);
-      const containedText = lines.filter((line) => {
-        const rawName = receiptItemMatchName(withoutReceiptAmount(line));
-        return rawName.length >= 2 && name.includes(rawName);
-      });
-      const contained = productLines.filter(
-        (line) => containedText.includes(line) && line.lineRoleCandidates.includes("item"),
-      );
-      // A merged AI name spanning multiple printed products belongs only to its priced row.
-      const priced = contained.filter((line) => line.amountYen === item.printedAmountYen);
-      if (
-        new Set(containedText.map((line) => receiptItemMatchName(withoutReceiptAmount(line))))
-          .size > 1 &&
-        priced.length === 1 &&
-        containedText.some((line) => line.amountYen !== priced[0].amountYen)
-      ) {
-        if (
-          items.some(
-            (other) =>
-              other !== item &&
-              receiptItemMatchName(other.itemName) ===
-                receiptItemMatchName(withoutReceiptAmount(priced[0])) &&
-              other.printedAmountYen === priced[0].amountYen,
-          )
-        )
-          return [];
-        return { ...item, itemName: withoutReceiptAmount(priced[0]) };
-      }
-      if (
-        new Set(contained.map((line) => receiptItemMatchName(withoutReceiptAmount(line)))).size >
-          1 &&
-        priced.length > 1 &&
-        !contained.some((line) => receiptItemMatchName(withoutReceiptAmount(line)) === name)
-      ) {
-        // Do not keep a merged AI candidate when its amount maps to multiple
-        // printed products; the candidate cannot be assigned uniquely.
-        return [];
-      }
-      return item;
-    });
+    .filter((item) => !isExtractedSupportLineItem(item, lines, supportIndexes))
+    .flatMap((item) => prepareItemFromContainedLines({ item, items, lines, productLines }));
   return { items: preparedItems, lines: productLines };
 }
