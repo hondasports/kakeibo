@@ -6,29 +6,11 @@ import type {
 import { getReviewSubmitErrorMessage } from "../../../../lib/domain/aiExpenseDrafts/reviewValidation";
 import { effectiveReviewMode } from "../../../../lib/domain/aiExpenseDrafts/reviewGuidance";
 
-/** レビューダイアログ内の開閉状態・ジャンプ・保存操作を管理する。 */
-export function useReviewDialogController({
-  dialogKey,
-  form,
-  items,
-  required,
-  onSubmit,
-}: {
-  dialogKey: string;
-  form: ReviewFormValues;
-  items: ReviewItemValues[];
-  required: Array<{ target: string }>;
-  onSubmit: (
-    registerAfterUpdate: boolean,
-    registrationModeOverride?: ReviewFormValues["registrationMode"],
-  ) => void;
-}) {
+/** ダイアログ切替時に開閉状態とローカルエラーを初期化する。 */
+function useReviewDialogDisclosure(dialogKey: string) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [taxDetails, setTaxDetails] = useState<Record<string, boolean>>({});
   const [localError, setLocalError] = useState("");
-  const sections = useRef(new Map<string, HTMLElement>());
-  const pendingJump = useRef<string | null>(null);
-  const lastDialogKey = useRef(dialogKey);
   const [resetDialogKey, setResetDialogKey] = useState(dialogKey);
   if (resetDialogKey !== dialogKey) {
     setResetDialogKey(dialogKey);
@@ -37,11 +19,39 @@ export function useReviewDialogController({
     setLocalError("");
   }
 
-  const goTo = (target: string) => {
+  const toggleExpanded = (key: string) =>
+    setExpanded((current) => ({ ...current, [key]: !current[key] }));
+  const openExpanded = (key: string) => setExpanded((current) => ({ ...current, [key]: true }));
+  const toggleDocument = (defaultOpen: boolean) =>
     setExpanded((current) => ({
       ...current,
-      [target]: true,
+      document: !(current.document ?? defaultOpen),
     }));
+  const toggleTaxDetail = (itemId: string) =>
+    setTaxDetails((current) => ({
+      ...current,
+      [itemId]: !current[itemId],
+    }));
+
+  return {
+    expanded,
+    localError,
+    openExpanded,
+    setLocalError,
+    taxDetails,
+    toggleDocument,
+    toggleExpanded,
+    toggleTaxDetail,
+  };
+}
+
+/** 対象セクションを開き、描画後にinvalid fieldへfocusを移す。 */
+function useReviewSectionJump(dialogKey: string) {
+  const sections = useRef(new Map<string, HTMLElement>());
+  const pendingJump = useRef<string | null>(null);
+  const lastDialogKey = useRef(dialogKey);
+
+  const goTo = (target: string) => {
     pendingJump.current = target;
   };
   useEffect(() => {
@@ -67,43 +77,80 @@ export function useReviewDialogController({
     if (node) sections.current.set(target, node);
     else sections.current.delete(target);
   };
-  const toggleExpanded = (key: string) =>
-    setExpanded((current) => ({ ...current, [key]: !current[key] }));
-  const openExpanded = (key: string) => setExpanded((current) => ({ ...current, [key]: true }));
-  const toggleDocument = (defaultOpen: boolean) =>
-    setExpanded((current) => ({
-      ...current,
-      document: !(current.document ?? defaultOpen),
-    }));
-  const toggleTaxDetail = (itemId: string) =>
-    setTaxDetails((current) => ({
-      ...current,
-      [itemId]: !current[itemId],
-    }));
-  const save = () => {
-    const validation = getReviewSubmitErrorMessage(
-      { ...form, registrationMode: effectiveReviewMode(form) },
-      items,
-    );
-    if (validation) {
-      setLocalError(validation);
-      goTo(required[0]?.target ?? "basics");
-      return;
-    }
-    setLocalError("");
-    onSubmit(false, effectiveReviewMode(form));
+
+  return { goTo, register };
+}
+
+/** 入力を検証し、エラー時は該当セクションへ移動、正常時は保存する。 */
+function submitValidatedDialogForm({
+  form,
+  goTo,
+  items,
+  onSubmit,
+  required,
+  setLocalError,
+}: {
+  form: ReviewFormValues;
+  goTo: (target: string) => void;
+  items: ReviewItemValues[];
+  onSubmit: (
+    registerAfterUpdate: boolean,
+    registrationModeOverride?: ReviewFormValues["registrationMode"],
+  ) => void;
+  required: Array<{ target: string }>;
+  setLocalError: (message: string) => void;
+}) {
+  const validation = getReviewSubmitErrorMessage(
+    { ...form, registrationMode: effectiveReviewMode(form) },
+    items,
+  );
+  if (validation) {
+    setLocalError(validation);
+    goTo(required[0]?.target ?? "basics");
+    return;
+  }
+  setLocalError("");
+  onSubmit(false, effectiveReviewMode(form));
+}
+
+/** レビューダイアログ内の開閉状態・ジャンプ・保存操作を管理する。 */
+export function useReviewDialogController({
+  dialogKey,
+  form,
+  items,
+  required,
+  onSubmit,
+}: {
+  dialogKey: string;
+  form: ReviewFormValues;
+  items: ReviewItemValues[];
+  required: Array<{ target: string }>;
+  onSubmit: (
+    registerAfterUpdate: boolean,
+    registrationModeOverride?: ReviewFormValues["registrationMode"],
+  ) => void;
+}) {
+  const disclosure = useReviewDialogDisclosure(dialogKey);
+  const { goTo: queueJump, register } = useReviewSectionJump(dialogKey);
+  const { setLocalError } = disclosure;
+
+  const goTo = (target: string) => {
+    disclosure.openExpanded(target);
+    queueJump(target);
   };
+  const save = () =>
+    submitValidatedDialogForm({ form, goTo, items, onSubmit, required, setLocalError });
 
   return {
-    expanded,
+    expanded: disclosure.expanded,
     goTo,
-    localError,
-    openExpanded,
+    localError: disclosure.localError,
+    openExpanded: disclosure.openExpanded,
     register,
     save,
-    taxDetails,
-    toggleDocument,
-    toggleExpanded,
-    toggleTaxDetail,
+    taxDetails: disclosure.taxDetails,
+    toggleDocument: disclosure.toggleDocument,
+    toggleExpanded: disclosure.toggleExpanded,
+    toggleTaxDetail: disclosure.toggleTaxDetail,
   };
 }
