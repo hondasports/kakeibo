@@ -26,6 +26,79 @@ type TargetUser = {
 
 type ReasonState = ReturnType<typeof useMembershipChangeReason>;
 
+type MembershipOperationDescriptionProps = {
+  currentRole?: GroupRole;
+  newRole?: GroupRole;
+  operation: SystemAdminRoleOperation;
+  sourceGroup?: MembershipDialogGroup;
+  sourceUser?: { id: string; displayName: string; email: string | null };
+  subject: string;
+  targetGroup?: MembershipDialogGroup;
+};
+
+/** メンバー除去の対象グループを表示する。 */
+function RemoveMembershipDescription({
+  operation,
+  sourceGroup,
+}: MembershipOperationDescriptionProps) {
+  if (operation !== "remove" || !sourceGroup) return null;
+  return `対象グループ: ${sourceGroup.name}（${sourceGroup.id}）`;
+}
+
+/** メンバー追加の追加先グループを表示する。 */
+function AddMembershipDescription({ operation, targetGroup }: MembershipOperationDescriptionProps) {
+  if (operation !== "add" || !targetGroup) return null;
+  return `追加先: ${targetGroup.name}（${targetGroup.id}）`;
+}
+
+/** メンバー移動の移動元グループを表示する。 */
+function TransferSourceDescription({
+  operation,
+  sourceGroup,
+}: MembershipOperationDescriptionProps) {
+  if (operation !== "transfer" || !sourceGroup) return null;
+  return `移動元: ${sourceGroup.name}（${sourceGroup.id}）`;
+}
+
+/** メンバー移動の移動先グループを表示する。 */
+function TransferTargetDescription({
+  operation,
+  targetGroup,
+}: MembershipOperationDescriptionProps) {
+  if (operation !== "transfer" || !targetGroup) return null;
+  return ` 移動先: ${targetGroup.name}（${targetGroup.id}）`;
+}
+
+/** active group変更の対象グループを表示する。 */
+function SetActiveGroupDescription({
+  operation,
+  targetGroup,
+}: MembershipOperationDescriptionProps) {
+  if (operation !== "set_active" || !targetGroup) return null;
+  return `対象: ${targetGroup.name}（${targetGroup.id}）`;
+}
+
+/** role変更の対象グループと変更前後roleを表示する。 */
+function RoleChangeDescription({
+  currentRole,
+  newRole,
+  operation,
+  sourceGroup,
+}: MembershipOperationDescriptionProps) {
+  if (operation !== "role_change") return null;
+  return `対象グループ: ${sourceGroup?.name ?? "-"}（${sourceGroup?.id ?? "-"}） / role: ${currentRole ? displayLabel(groupRoleLabels, currentRole) : "-"} → ${newRole ? displayLabel(groupRoleLabels, newRole) : "-"}`;
+}
+
+/** owner付替えの付替え元と付替え先を表示する。 */
+function OwnerTransferDescription({
+  operation,
+  sourceUser,
+  subject,
+}: MembershipOperationDescriptionProps) {
+  if (operation !== "owner_transfer" || !sourceUser) return null;
+  return `付替え元: ${sourceUser.displayName}（${sourceUser.id}） → 付替え先: ${subject}`;
+}
+
 /** 操作対象とグループ関係の説明を表示する。 */
 export function MembershipChangeDescription({
   actionLabel,
@@ -48,32 +121,27 @@ export function MembershipChangeDescription({
   target: TargetUser;
   targetGroup?: MembershipDialogGroup;
 }) {
+  const operationProps = {
+    currentRole,
+    newRole,
+    operation,
+    sourceGroup,
+    sourceUser,
+    subject,
+    targetGroup,
+  };
   return (
     <Typography id="system-admin-membership-dialog-description" variant="body2">
       {subject}（user document: {target?.id ?? "不明"}）に対して「{actionLabel}
       」を実行します。
       <br />
-      {operation === "remove" && sourceGroup
-        ? `対象グループ: ${sourceGroup.name}（${sourceGroup.id}）`
-        : null}
-      {operation === "add" && targetGroup
-        ? `追加先: ${targetGroup.name}（${targetGroup.id}）`
-        : null}
-      {operation === "transfer" && sourceGroup
-        ? `移動元: ${sourceGroup.name}（${sourceGroup.id}）`
-        : null}
-      {operation === "transfer" && targetGroup
-        ? ` 移動先: ${targetGroup.name}（${targetGroup.id}）`
-        : null}
-      {operation === "set_active" && targetGroup
-        ? `対象: ${targetGroup.name}（${targetGroup.id}）`
-        : null}
-      {operation === "role_change"
-        ? `対象グループ: ${sourceGroup?.name ?? "-"}（${sourceGroup?.id ?? "-"}） / role: ${currentRole ? displayLabel(groupRoleLabels, currentRole) : "-"} → ${newRole ? displayLabel(groupRoleLabels, newRole) : "-"}`
-        : null}
-      {operation === "owner_transfer" && sourceUser
-        ? `付替え元: ${sourceUser.displayName}（${sourceUser.id}） → 付替え先: ${subject}`
-        : null}
+      <RemoveMembershipDescription {...operationProps} />
+      <AddMembershipDescription {...operationProps} />
+      <TransferSourceDescription {...operationProps} />
+      <TransferTargetDescription {...operationProps} />
+      <SetActiveGroupDescription {...operationProps} />
+      <RoleChangeDescription {...operationProps} />
+      <OwnerTransferDescription {...operationProps} />
       <br />
       所属だけを変更し、家計データは移動しません。
     </Typography>
