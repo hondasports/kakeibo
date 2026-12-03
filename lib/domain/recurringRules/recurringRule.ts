@@ -41,7 +41,8 @@ export type RecurringRule = RecurringRuleInput & {
 
 export type RecurringRuleValidation = { success: true } | { success: false; message: string };
 
-export function validateRecurringRuleInput(input: RecurringRuleInput): RecurringRuleValidation {
+/** 定期定義へ転記する実績項目の制約を検証する。 */
+function validateRecurringEntryFields(input: RecurringRuleInput): RecurringRuleValidation {
   // 登録時に実績エントリへ転記するため、実績側の制約（タイトル100字・メモ500字・
   // 金額上限）と同じ条件で検証する。ここで受け入れないと「保存できるが登録できない」定義になる。
   const titleResult = validateExpenseTitle(input.title);
@@ -71,29 +72,51 @@ export function validateRecurringRuleInput(input: RecurringRuleInput): Recurring
   if (input.kind === "expense" && !input.categoryId) {
     return { success: false, message: "支出の定期定義にはカテゴリが必要です" };
   }
-  if (input.frequency === "weekly") {
-    if (
-      input.dayOfWeek === undefined ||
-      !Number.isInteger(input.dayOfWeek) ||
-      input.dayOfWeek < 0 ||
-      input.dayOfWeek > 6
-    ) {
-      return { success: false, message: "毎週の定期定義には曜日を指定してください" };
-    }
-  } else {
-    if (
-      input.dayOfMonth === undefined ||
-      !Number.isInteger(input.dayOfMonth) ||
-      input.dayOfMonth < 1 ||
-      input.dayOfMonth > 31
-    ) {
-      return {
-        success: false,
-        message: "毎月の定期定義には1〜31の日付を指定してください",
-      };
-    }
+  return { success: true };
+}
+
+/** 毎週の発生条件を検証する。 */
+function validateWeeklyRecurrence(input: RecurringRuleInput): RecurringRuleValidation {
+  if (
+    input.dayOfWeek === undefined ||
+    !Number.isInteger(input.dayOfWeek) ||
+    input.dayOfWeek < 0 ||
+    input.dayOfWeek > 6
+  ) {
+    return { success: false, message: "毎週の定期定義には曜日を指定してください" };
   }
   return { success: true };
+}
+
+/** 毎月の発生条件を検証する。 */
+function validateMonthlyRecurrence(input: RecurringRuleInput): RecurringRuleValidation {
+  if (
+    input.dayOfMonth === undefined ||
+    !Number.isInteger(input.dayOfMonth) ||
+    input.dayOfMonth < 1 ||
+    input.dayOfMonth > 31
+  ) {
+    return {
+      success: false,
+      message: "毎月の定期定義には1〜31の日付を指定してください",
+    };
+  }
+  return { success: true };
+}
+
+/** 頻度に応じた発生条件を検証する。 */
+function validateRecurrenceSchedule(input: RecurringRuleInput): RecurringRuleValidation {
+  return input.frequency === "weekly"
+    ? validateWeeklyRecurrence(input)
+    : validateMonthlyRecurrence(input);
+}
+
+export function validateRecurringRuleInput(input: RecurringRuleInput): RecurringRuleValidation {
+  const entryFields = validateRecurringEntryFields(input);
+  if (!entryFields.success) {
+    return entryFields;
+  }
+  return validateRecurrenceSchedule(input);
 }
 
 /** その月で有効な発生日（31日指定の2月は28/29日に丸める）。 */

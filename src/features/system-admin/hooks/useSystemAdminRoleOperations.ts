@@ -6,6 +6,56 @@ import type { GroupRole } from "../../../../lib/domain/groups/role";
 import { displayLabel, groupRoleLabels } from "../lib/displayLabels";
 import type { GroupDetailMember } from "./useSystemAdminGroupDetail";
 
+type RoleOperation = "role_change" | "owner_transfer";
+
+/** UIの操作種別をConvex mutationの操作名へ変換する。 */
+function toRoleMutationOperation(operation: RoleOperation): "change_role" | "transfer_owner" {
+  return operation === "role_change" ? "change_role" : "transfer_owner";
+}
+
+/** role操作mutationの引数を組み立てる。 */
+function buildRoleOperationMutationArgs({
+  groupId,
+  roleTarget,
+  roleOperation,
+  roleSource,
+  roleNewRole,
+  reason,
+}: {
+  groupId: string;
+  roleTarget: GroupDetailMember;
+  roleOperation: RoleOperation;
+  roleSource: GroupDetailMember | null;
+  roleNewRole: GroupRole | undefined;
+  reason: string;
+}) {
+  return {
+    operation: toRoleMutationOperation(roleOperation),
+    groupId: groupId as Id<"groups">,
+    targetUserId: roleTarget.userDocumentId as Id<"users">,
+    sourceOwnerUserId: roleSource?.userDocumentId as Id<"users"> | undefined,
+    newRole: roleNewRole,
+    reason,
+  };
+}
+
+/** role操作の完了メッセージを組み立てる。 */
+function buildRoleOperationSuccessMessage({
+  roleOperation,
+  roleSource,
+  roleTarget,
+  roleNewRole,
+}: {
+  roleOperation: RoleOperation;
+  roleSource: GroupDetailMember | null;
+  roleTarget: GroupDetailMember;
+  roleNewRole: GroupRole | undefined;
+}) {
+  return roleOperation === "owner_transfer"
+    ? `「${roleSource?.displayName ?? "ユーザー"}」から「${roleTarget.displayName ?? "ユーザー"}」へownerを付け替えました（監査ログに記録済み）`
+    : `「${roleTarget.displayName ?? "ユーザー"}」のroleを${displayLabel(groupRoleLabels, roleNewRole ?? "member")}に変更しました（監査ログに記録済み）`;
+}
+
 /** システム管理操作によるrole変更とowner譲渡を管理する。 */
 export function useSystemAdminRoleOperations({
   groupId,
@@ -18,7 +68,7 @@ export function useSystemAdminRoleOperations({
 }) {
   const roleOperate = useMutation(api.systemAdminRoleOperations.systemAdminRoleOperation);
   const [roleTarget, setRoleTarget] = useState<GroupDetailMember | null>(null);
-  const [roleOperation, setRoleOperation] = useState<"role_change" | "owner_transfer" | null>(null);
+  const [roleOperation, setRoleOperation] = useState<RoleOperation | null>(null);
   const [roleNewRole, setRoleNewRole] = useState<GroupRole>();
   const [roleSource, setRoleSource] = useState<GroupDetailMember | null>(null);
   const [roleError, setRoleError] = useState("");
@@ -26,7 +76,7 @@ export function useSystemAdminRoleOperations({
 
   const requestRoleChange = (
     member: GroupDetailMember,
-    operation: "role_change" | "owner_transfer",
+    operation: RoleOperation,
     newRole?: GroupRole,
   ) => {
     setRoleTarget(member);
@@ -50,19 +100,24 @@ export function useSystemAdminRoleOperations({
     setRoleSaving(true);
     setRoleError("");
     try {
-      await roleOperate({
-        operation: roleOperation === "role_change" ? "change_role" : "transfer_owner",
-        groupId: groupId as Id<"groups">,
-        targetUserId: roleTarget.userDocumentId as Id<"users">,
-        sourceOwnerUserId: roleSource?.userDocumentId as Id<"users"> | undefined,
-        newRole: roleNewRole,
-        reason,
-      });
+      await roleOperate(
+        buildRoleOperationMutationArgs({
+          groupId,
+          roleTarget,
+          roleOperation,
+          roleSource,
+          roleNewRole,
+          reason,
+        }),
+      );
       setRoleTarget(null);
       setSuccess(
-        roleOperation === "owner_transfer"
-          ? `「${roleSource?.displayName ?? "ユーザー"}」から「${roleTarget.displayName ?? "ユーザー"}」へownerを付け替えました（監査ログに記録済み）`
-          : `「${roleTarget.displayName ?? "ユーザー"}」のroleを${displayLabel(groupRoleLabels, roleNewRole ?? "member")}に変更しました（監査ログに記録済み）`,
+        buildRoleOperationSuccessMessage({
+          roleOperation,
+          roleSource,
+          roleTarget,
+          roleNewRole,
+        }),
       );
       await load();
     } catch (cause) {

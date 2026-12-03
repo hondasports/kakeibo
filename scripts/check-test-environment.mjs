@@ -131,61 +131,70 @@ function checkPackageDirectory(packageDirectory, failures, state) {
   }
 }
 
-function scanPnpmPackages(pnpmStorePath, failures, state) {
-  let packageVersions;
+/** ディレクトリ一覧を読み、失敗を記録する。 */
+function readDirectoryEntries(directoryPath, failures) {
   try {
-    packageVersions = fs.readdirSync(pnpmStorePath, { withFileTypes: true });
+    return fs.readdirSync(directoryPath, { withFileTypes: true });
   } catch (error) {
-    failures.push({ filePath: pnpmStorePath, reason: describeError(error) });
+    failures.push({ filePath: directoryPath, reason: describeError(error) });
+    return null;
+  }
+}
+
+/** scoped packageの配下にある実packageを検査する。 */
+function scanScopedPackageEntries(packageEntryPath, failures, state) {
+  const scopedEntries = readDirectoryEntries(packageEntryPath, failures);
+  if (scopedEntries === null) {
+    return;
+  }
+  for (const scopedEntry of scopedEntries) {
+    if (failures.length >= MAX_REPORTED_FAILURES) {
+      return;
+    }
+    if (!scopedEntry.isSymbolicLink() && scopedEntry.isDirectory()) {
+      checkPackageDirectory(path.join(packageEntryPath, scopedEntry.name), failures, state);
+    }
+  }
+}
+
+/** package entry 1件を種別に応じて検査する。 */
+function scanPackageEntry(packageEntry, packageNodeModulesPath, failures, state) {
+  if (packageEntry.isSymbolicLink()) {
+    return;
+  }
+  const packageEntryPath = path.join(packageNodeModulesPath, packageEntry.name);
+  if (packageEntry.name.startsWith("@") && packageEntry.isDirectory()) {
+    scanScopedPackageEntries(packageEntryPath, failures, state);
+  } else if (packageEntry.isDirectory()) {
+    checkPackageDirectory(packageEntryPath, failures, state);
+  }
+}
+
+/** pnpm store内のpackageを走査して依存破損を検査する。 */
+function scanPnpmPackages(pnpmStorePath, failures, state) {
+  const packageVersions = readDirectoryEntries(pnpmStorePath, failures);
+  if (packageVersions === null) {
     return;
   }
 
   for (const packageVersion of packageVersions) {
-    if (
-      failures.length >= MAX_REPORTED_FAILURES ||
-      packageVersion.name === "node_modules" ||
-      !packageVersion.isDirectory()
-    ) {
+    if (failures.length >= MAX_REPORTED_FAILURES) {
+      return;
+    }
+    if (packageVersion.name === "node_modules" || !packageVersion.isDirectory()) {
       continue;
     }
 
     const packageNodeModulesPath = path.join(pnpmStorePath, packageVersion.name, "node_modules");
-    let packageEntries;
-    try {
-      packageEntries = fs.readdirSync(packageNodeModulesPath, { withFileTypes: true });
-    } catch (error) {
-      failures.push({ filePath: packageNodeModulesPath, reason: describeError(error) });
+    const packageEntries = readDirectoryEntries(packageNodeModulesPath, failures);
+    if (packageEntries === null) {
       continue;
     }
-
     for (const packageEntry of packageEntries) {
       if (failures.length >= MAX_REPORTED_FAILURES) {
         return;
       }
-      if (packageEntry.isSymbolicLink()) {
-        continue;
-      }
-
-      const packageEntryPath = path.join(packageNodeModulesPath, packageEntry.name);
-      if (packageEntry.name.startsWith("@") && packageEntry.isDirectory()) {
-        let scopedEntries;
-        try {
-          scopedEntries = fs.readdirSync(packageEntryPath, { withFileTypes: true });
-        } catch (error) {
-          failures.push({ filePath: packageEntryPath, reason: describeError(error) });
-          continue;
-        }
-        for (const scopedEntry of scopedEntries) {
-          if (failures.length >= MAX_REPORTED_FAILURES) {
-            return;
-          }
-          if (!scopedEntry.isSymbolicLink() && scopedEntry.isDirectory()) {
-            checkPackageDirectory(path.join(packageEntryPath, scopedEntry.name), failures, state);
-          }
-        }
-      } else if (packageEntry.isDirectory()) {
-        checkPackageDirectory(packageEntryPath, failures, state);
-      }
+      scanPackageEntry(packageEntry, packageNodeModulesPath, failures, state);
     }
   }
 }

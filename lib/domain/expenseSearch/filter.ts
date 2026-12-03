@@ -263,50 +263,71 @@ function matchesSearchQuery(group: SearchableHistoryGroup, query: string): boole
     : matchesExpenseQuery(group, query);
 }
 
+/** 履歴グループが種別条件に合うか判定する。 */
+function matchesEntryTypeFilter(
+  group: SearchableHistoryGroup,
+  entryType: HistoryEntryType,
+): boolean {
+  return entryType === "all" || group.type === entryType;
+}
+
+/** 履歴グループがカテゴリ条件に合うか判定する。 */
+function matchesCategoryFilter(group: SearchableHistoryGroup, categoryId: string): boolean {
+  if (group.type === "income") {
+    return false;
+  }
+  return categoryId === UNCATEGORIZED_CATEGORY_ID
+    ? group.items.some((item) => item.categoryId.length === 0)
+    : group.items.some((item) => item.categoryId === categoryId);
+}
+
+/** 履歴グループが金額範囲に入るか判定する。 */
+function matchesAmountRangeFilter(
+  group: SearchableHistoryGroup,
+  filters: Pick<ExpenseSearchFilters, "minAmountYen" | "maxAmountYen">,
+): boolean {
+  if (filters.minAmountYen !== undefined && group.amountYen < filters.minAmountYen) {
+    return false;
+  }
+  if (filters.maxAmountYen !== undefined && group.amountYen > filters.maxAmountYen) {
+    return false;
+  }
+  return true;
+}
+
+/** 履歴グループが日付範囲に入るか判定する。 */
+function matchesDateRangeFilter(
+  group: SearchableHistoryGroup,
+  filters: Pick<ExpenseSearchFilters, "startDate" | "endDate">,
+): boolean {
+  if (filters.startDate !== undefined && group.date < filters.startDate) {
+    return false;
+  }
+  if (filters.endDate !== undefined && group.date > filters.endDate) {
+    return false;
+  }
+  return true;
+}
+
+/** 履歴グループが全検索条件に合うか判定する。 */
+function matchesHistoryFilters(
+  group: SearchableHistoryGroup,
+  filters: ExpenseSearchFilters,
+): boolean {
+  return (
+    matchesEntryTypeFilter(group, filters.entryType) &&
+    (filters.shopQuery === undefined || matchesSearchQuery(group, filters.shopQuery)) &&
+    (filters.categoryId === undefined || matchesCategoryFilter(group, filters.categoryId)) &&
+    matchesAmountRangeFilter(group, filters) &&
+    matchesDateRangeFilter(group, filters)
+  );
+}
+
 export function filterHistoryGroups(
   groups: SearchableHistoryGroup[],
   filters: ExpenseSearchFilters,
 ): SearchableHistoryGroup[] {
-  return groups.filter((group) => {
-    if (filters.entryType !== "all" && group.type !== filters.entryType) {
-      return false;
-    }
-
-    if (filters.shopQuery !== undefined && !matchesSearchQuery(group, filters.shopQuery)) {
-      return false;
-    }
-
-    if (filters.categoryId !== undefined) {
-      if (group.type === "income") {
-        return false;
-      }
-      const matchesCategory =
-        filters.categoryId === UNCATEGORIZED_CATEGORY_ID
-          ? group.items.some((item) => item.categoryId.length === 0)
-          : group.items.some((item) => item.categoryId === filters.categoryId);
-      if (!matchesCategory) {
-        return false;
-      }
-    }
-
-    if (filters.minAmountYen !== undefined && group.amountYen < filters.minAmountYen) {
-      return false;
-    }
-
-    if (filters.maxAmountYen !== undefined && group.amountYen > filters.maxAmountYen) {
-      return false;
-    }
-
-    if (filters.startDate !== undefined && group.date < filters.startDate) {
-      return false;
-    }
-
-    if (filters.endDate !== undefined && group.date > filters.endDate) {
-      return false;
-    }
-
-    return true;
-  });
+  return groups.filter((group) => matchesHistoryFilters(group, filters));
 }
 
 // 並び順ごとのキーセット順序。同値時のタイブレークは
