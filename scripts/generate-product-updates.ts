@@ -197,6 +197,65 @@ async function fetchMergedPullsForCommit(sha: string, token: string): Promise<nu
     .filter((number) => Number.isSafeInteger(number) && number > 0);
 }
 
+function releaseVersionFromTag(release: GitHubRelease): string {
+  return release.tag_name.slice("app-v".length);
+}
+
+async function loadReleaseUpdatesPayload(
+  release: GitHubRelease,
+  releaseVersion: string,
+  token: string,
+): Promise<ProductionProductUpdates> {
+  const asset = release.assets.find((a) => a.name === "product-updates.json");
+  if (!asset) {
+    throw new ProductUpdateValidationError(
+      `Release ${release.tag_name} does not have a product-updates.json asset`,
+    );
+  }
+
+  const text = await downloadAssetText(asset.id, token);
+  let payload: unknown;
+  try {
+    payload = JSON.parse(text);
+  } catch {
+    throw new ProductUpdateValidationError(
+      `Release ${release.tag_name} product-updates.json is not valid JSON`,
+    );
+  }
+
+  validateProductionProductUpdates(payload);
+  if (payload.version !== releaseVersion) {
+    throw new ProductUpdateValidationError(
+      `Release ${release.tag_name} version does not match asset version ${payload.version}`,
+    );
+  }
+  return payload;
+}
+
+function appendUniquePastUpdates(
+  payload: ProductionProductUpdates,
+  pastUpdates: ProductUpdate[],
+  seenIds: Map<string, string>,
+): void {
+  for (const update of payload.updates) {
+    const previousVersion = seenIds.get(update.id);
+    if (previousVersion) {
+      throw new ProductUpdateValidationError(
+        `ProductUpdate id ${update.id} is duplicated across releases (${previousVersion} and ${update.version})`,
+      );
+    }
+    seenIds.set(update.id, update.version);
+    pastUpdates.push(update);
+  }
+}
+
+function isOlderAppRelease(release: GitHubRelease, latestRelease: GitHubRelease | undefined) {
+  return (
+    !latestRelease ||
+    compareVersionStrings(releaseVersionFromTag(release), releaseVersionFromTag(latestRelease)) < 0
+  );
+}
+
 async function loadPastUpdates({
   appVersion,
   token,
@@ -224,59 +283,21 @@ async function loadPastUpdates({
       continue;
     }
 
-    const releaseVersion = release.tag_name.slice("app-v".length);
+    const releaseVersion = releaseVersionFromTag(release);
     if (releaseVersion === appVersion) {
       continue;
     }
 
     validateAppVersion(releaseVersion);
-
-    if (
-      !latestRelease ||
-      compareVersionStrings(releaseVersion, latestRelease.tag_name.slice("app-v".length)) < 0
-    ) {
+    if (isOlderAppRelease(release, latestRelease)) {
       latestRelease = release;
     }
 
-    const asset = release.assets.find((a) => a.name === "product-updates.json");
-    if (!asset) {
-      throw new ProductUpdateValidationError(
-        `Release ${release.tag_name} does not have a product-updates.json asset`,
-      );
-    }
-
-    const text = await downloadAssetText(asset.id, token);
-    let payload: unknown;
-    try {
-      payload = JSON.parse(text);
-    } catch {
-      throw new ProductUpdateValidationError(
-        `Release ${release.tag_name} product-updates.json is not valid JSON`,
-      );
-    }
-
-    validateProductionProductUpdates(payload);
-
+    const payload = await loadReleaseUpdatesPayload(release, releaseVersion, token);
     if (latestRelease?.tag_name === release.tag_name) {
       latestReleasePayload = payload;
     }
-
-    if (payload.version !== releaseVersion) {
-      throw new ProductUpdateValidationError(
-        `Release ${release.tag_name} version does not match asset version ${payload.version}`,
-      );
-    }
-
-    for (const update of payload.updates) {
-      const previousVersion = seenIds.get(update.id);
-      if (previousVersion) {
-        throw new ProductUpdateValidationError(
-          `ProductUpdate id ${update.id} is duplicated across releases (${previousVersion} and ${update.version})`,
-        );
-      }
-      seenIds.set(update.id, update.version);
-      pastUpdates.push(update);
-    }
+    appendUniquePastUpdates(payload, pastUpdates, seenIds);
   }
 
   return { pastUpdates, latestRelease, previousSourceSha: latestReleasePayload?.sourceSha };
@@ -287,125 +308,192 @@ function writeJsonFile(path: string, data: unknown): void {
   writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`);
 }
 
-async function main(): Promise<void> {
-  const appVersion = getRequiredEnv("APP_VERSION");
-  const publishedAt = getRequiredEnv("PUBLISHED_AT");
-  const token = getRequiredEnv("GITHUB_TOKEN");
+type ReleaseCollection = {
+  decisions: PullRequestDecision[];
+  generatedDrafts: typeof productUpdateDrafts;
+  collectionStatus: "collected" | "no_source_ref" | "initial_release";
+  boundaryNote?: string;
+};
 
+function collectPullRequestRefs(commits: Array<{ sha: string; subject: string }>) {
+  const classified = classifyCommitSubjects(commits);
+  const refsByNumber = new Map<number, ParsedPullRequestRef>();
+  const unresolvedCommits: Array<{ sha: string; subject: string }> = [];
+  for (const commit of classified) {
+    if (commit.kind === "pull_request") {
+      if (!refsByNumber.has(commit.number)) {
+        refsByNumber.set(commit.number, {
+          number: commit.number,
+          headRef: commit.headRef,
+        });
+      }
+    } else if (commit.kind === "unresolved") {
+      unresolvedCommits.push(commit);
+    }
+  }
+  return { refsByNumber, unresolvedCommits };
+}
+
+async function addPullRequestsForUnresolvedCommits({
+  unresolvedCommits,
+  refsByNumber,
+  token,
+}: {
+  unresolvedCommits: Array<{ sha: string; subject: string }>;
+  refsByNumber: Map<number, ParsedPullRequestRef>;
+  token: string;
+}): Promise<void> {
+  const collectionErrors: string[] = [];
+  for (const commit of unresolvedCommits) {
+    const associated = await fetchMergedPullsForCommit(commit.sha, token);
+    if (associated.length === 0) {
+      collectionErrors.push(
+        `コミット ${commit.sha.slice(0, 7)} (${commit.subject}) に紐付くマージ済みPRが見つかりません`,
+      );
+      continue;
+    }
+    for (const number of associated) {
+      if (!refsByNumber.has(number)) {
+        refsByNumber.set(number, { number });
+      }
+    }
+  }
+  if (collectionErrors.length > 0) {
+    throw new ProductUpdateValidationError(
+      `リリース範囲内にPRへ紐付けできないコミットがあります:\n${collectionErrors.join("\n")}`,
+    );
+  }
+}
+
+async function fetchPullRequestRecords(
+  refs: ParsedPullRequestRef[],
+  token: string,
+): Promise<SourcePullRequestRecord[]> {
+  const records: SourcePullRequestRecord[] = [];
+  for (const ref of refs.filter((target) => !isIntegrationHeadRef(target.headRef))) {
+    records.push(await fetchPullRequest(ref.number, token));
+  }
+  return records;
+}
+
+async function collectPullRequestUpdates({
+  boundarySha,
+  sourceSha,
+  pastUpdates,
+  token,
+}: {
+  boundarySha: string;
+  sourceSha: string;
+  pastUpdates: ProductUpdate[];
+  token: string;
+}) {
+  const commits = logCommits(`${boundarySha}..${sourceSha}`);
+  const { refsByNumber, unresolvedCommits } = collectPullRequestRefs(commits);
+  await addPullRequestsForUnresolvedCommits({ unresolvedCommits, refsByNumber, token });
+
+  const refs = [...refsByNumber.values()];
+  const records = await fetchPullRequestRecords(refs, token);
+  const unpublished = new Set(
+    filterUnpublishedPullRequests(records, pastUpdates).map((record) => record.number),
+  );
+  const collected = collectPullRequestDecisions(refs, records, unpublished);
+  if (collected.errors.length > 0) {
+    throw new ProductUpdateValidationError(
+      `リリース範囲内のPRの更新履歴欄に問題があります:\n${collected.errors.join("\n")}`,
+    );
+  }
+  return collected;
+}
+
+type CollectReleaseArtifactsInput = {
+  sourceSha: string | undefined;
+  previousSourceSha: string | undefined;
+  latestRelease: GitHubRelease | undefined;
+  pastUpdates: ProductUpdate[];
+  token: string;
+};
+
+async function collectReleaseArtifacts({
+  sourceSha,
+  previousSourceSha,
+  latestRelease,
+  pastUpdates,
+  token,
+}: CollectReleaseArtifactsInput): Promise<ReleaseCollection> {
+  const emptyCollection = {
+    decisions: [],
+    generatedDrafts: [],
+    collectionStatus: "no_source_ref" as const,
+  };
+  if (!sourceSha) {
+    return emptyCollection;
+  }
+
+  const boundary = resolveReleaseBoundary({
+    previousSourceSha,
+    latestReleaseTag: latestRelease?.tag_name,
+    sourceSha,
+    revParse: revParseCommit,
+    mergeBase: mergeBaseSha,
+  });
+  if (boundary.kind === "error") {
+    throw new ProductUpdateValidationError(boundary.reason);
+  }
+  if (boundary.kind === "initial_release") {
+    return {
+      ...emptyCollection,
+      collectionStatus: "initial_release",
+      boundaryNote: "過去の app-v リリースがないため初回リリースとして扱います",
+    };
+  }
+
+  const collected = await collectPullRequestUpdates({
+    boundarySha: boundary.boundarySha,
+    sourceSha,
+    pastUpdates,
+    token,
+  });
+  return {
+    decisions: collected.decisions,
+    generatedDrafts: collected.drafts,
+    collectionStatus: "collected",
+    boundaryNote: boundary.note,
+  };
+}
+
+function validateGenerationInputs(appVersion: string, publishedAt: string): void {
   validateAppVersion(appVersion);
-
   if (!PUBLISHED_AT_PATTERN.test(publishedAt)) {
     throw new ProductUpdateValidationError(`Invalid PUBLISHED_AT: ${publishedAt}`);
   }
+}
 
-  const { pastUpdates, latestRelease, previousSourceSha } = await loadPastUpdates({
-    appVersion,
-    token,
-  });
+type ReleaseArtifactPaths = {
+  generatedPath: string;
+  currentReleasePath: string;
+};
 
-  const sourceRef = process.env.SOURCE_REF;
-  const sourceSha = resolveSourceSha();
-  const sourceMergedAt = sourceSha ? commitTimestamp(sourceSha) : undefined;
-
-  const decisions: PullRequestDecision[] = [];
-  const generatedDrafts: typeof productUpdateDrafts = [];
-  let collectionStatus: "collected" | "no_source_ref" | "initial_release" = "no_source_ref";
-  let boundaryNote: string | undefined;
-
-  if (sourceSha) {
-    const boundary = resolveReleaseBoundary({
-      previousSourceSha,
-      latestReleaseTag: latestRelease?.tag_name,
-      sourceSha,
-      revParse: revParseCommit,
-      mergeBase: mergeBaseSha,
-    });
-    if (boundary.kind === "error") {
-      throw new ProductUpdateValidationError(boundary.reason);
-    }
-    if (boundary.kind === "initial_release") {
-      collectionStatus = "initial_release";
-      boundaryNote = "過去の app-v リリースがないため初回リリースとして扱います";
-    } else {
-      collectionStatus = "collected";
-      boundaryNote = boundary.note;
-
-      const commits = logCommits(`${boundary.boundarySha}..${sourceSha}`);
-      const classified = classifyCommitSubjects(commits);
-
-      const refsByNumber = new Map<number, ParsedPullRequestRef>();
-      const unresolvedCommits: Array<{ sha: string; subject: string }> = [];
-      for (const commit of classified) {
-        if (commit.kind === "pull_request") {
-          if (!refsByNumber.has(commit.number)) {
-            refsByNumber.set(commit.number, {
-              number: commit.number,
-              headRef: commit.headRef,
-            });
-          }
-        } else if (commit.kind === "unresolved") {
-          unresolvedCommits.push(commit);
-        }
-      }
-
-      const collectionErrors: string[] = [];
-      for (const commit of unresolvedCommits) {
-        const associated = await fetchMergedPullsForCommit(commit.sha, token);
-        if (associated.length === 0) {
-          collectionErrors.push(
-            `コミット ${commit.sha.slice(0, 7)} (${commit.subject}) に紐付くマージ済みPRが見つかりません`,
-          );
-          continue;
-        }
-        for (const number of associated) {
-          if (!refsByNumber.has(number)) {
-            refsByNumber.set(number, { number });
-          }
-        }
-      }
-      if (collectionErrors.length > 0) {
-        throw new ProductUpdateValidationError(
-          `リリース範囲内にPRへ紐付けできないコミットがあります:\n${collectionErrors.join("\n")}`,
-        );
-      }
-
-      const refs = [...refsByNumber.values()];
-      const fetchTargets = refs.filter((ref) => !isIntegrationHeadRef(ref.headRef));
-
-      const records: SourcePullRequestRecord[] = [];
-      for (const ref of fetchTargets) {
-        records.push(await fetchPullRequest(ref.number, token));
-      }
-
-      const unpublished = new Set(
-        filterUnpublishedPullRequests(records, pastUpdates).map((record) => record.number),
-      );
-      const collected = collectPullRequestDecisions(refs, records, unpublished);
-      decisions.push(...collected.decisions);
-      generatedDrafts.push(...collected.drafts);
-      if (collected.errors.length > 0) {
-        throw new ProductUpdateValidationError(
-          `リリース範囲内のPRの更新履歴欄に問題があります:\n${collected.errors.join("\n")}`,
-        );
-      }
-    }
-  }
-
-  const mergedDrafts = mergeGeneratedAndManualDrafts({
-    generated: generatedDrafts,
-    manual: productUpdateDrafts,
-  });
-
-  const { allUpdates, currentUpdates } = mergeProductUpdates({
-    pastUpdates,
-    drafts: mergedDrafts,
-    appVersion,
-    publishedAt,
-  });
-
+function writeReleaseArtifacts({
+  allUpdates,
+  currentUpdates,
+  appVersion,
+  publishedAt,
+  sourceRef,
+  sourceSha,
+  sourceMergedAt,
+  decisions,
+}: {
+  allUpdates: ProductUpdate[];
+  currentUpdates: ProductUpdate[];
+  appVersion: string;
+  publishedAt: string;
+  sourceRef: string | undefined;
+  sourceSha: string | undefined;
+  sourceMergedAt: string | undefined;
+  decisions: PullRequestDecision[];
+}): ReleaseArtifactPaths {
   const generatedPath = resolve(repoRoot, "src/generated/product-updates.json");
   writeJsonFile(generatedPath, allUpdates);
-
   const currentReleasePath = resolve(repoRoot, ".tmp/product-updates.current-release.json");
   writeJsonFile(currentReleasePath, {
     version: appVersion,
@@ -414,19 +502,104 @@ async function main(): Promise<void> {
     pullRequestDecisions: [...decisions].sort((a, b) => a.pullRequest - b.pullRequest),
     updates: currentUpdates,
   });
+  return { generatedPath, currentReleasePath };
+}
 
+function mergeReleaseUpdates({
+  collection,
+  pastUpdates,
+  appVersion,
+  publishedAt,
+}: {
+  collection: ReleaseCollection;
+  pastUpdates: ProductUpdate[];
+  appVersion: string;
+  publishedAt: string;
+}) {
+  const mergedDrafts = mergeGeneratedAndManualDrafts({
+    generated: collection.generatedDrafts,
+    manual: productUpdateDrafts,
+  });
+  return mergeProductUpdates({
+    pastUpdates,
+    drafts: mergedDrafts,
+    appVersion,
+    publishedAt,
+  });
+}
+
+function reportGeneratedRelease({
+  collection,
+  currentUpdates,
+  allUpdates,
+  generatedPath,
+  currentReleasePath,
+}: {
+  collection: ReleaseCollection;
+  currentUpdates: ProductUpdate[];
+  allUpdates: ProductUpdate[];
+  generatedPath: string;
+  currentReleasePath: string;
+}): void {
   printGenerationSummary({
-    decisions,
+    decisions: collection.decisions,
     updates: currentUpdates,
     manualCount: productUpdateDrafts.length,
-    collectionStatus,
-    boundaryNote,
+    collectionStatus: collection.collectionStatus,
+    boundaryNote: collection.boundaryNote,
   });
-
   console.log(`Generated ${generatedPath}`);
   console.log(`Generated ${currentReleasePath}`);
   console.log(`Total updates: ${allUpdates.length}`);
   console.log(`Current release updates: ${currentUpdates.length}`);
+}
+
+async function main(): Promise<void> {
+  const appVersion = getRequiredEnv("APP_VERSION");
+  const publishedAt = getRequiredEnv("PUBLISHED_AT");
+  const token = getRequiredEnv("GITHUB_TOKEN");
+  validateGenerationInputs(appVersion, publishedAt);
+
+  const { pastUpdates, latestRelease, previousSourceSha } = await loadPastUpdates({
+    appVersion,
+    token,
+  });
+  const sourceRef = process.env.SOURCE_REF;
+  const sourceSha = resolveSourceSha();
+  const sourceMergedAt = sourceSha ? commitTimestamp(sourceSha) : undefined;
+  const collection = await collectReleaseArtifacts({
+    sourceSha,
+    previousSourceSha,
+    latestRelease,
+    pastUpdates,
+    token,
+  });
+
+  const { allUpdates, currentUpdates } = mergeReleaseUpdates({
+    collection,
+    pastUpdates,
+    appVersion,
+    publishedAt,
+  });
+
+  const { generatedPath, currentReleasePath } = writeReleaseArtifacts({
+    allUpdates,
+    currentUpdates,
+    appVersion,
+    publishedAt,
+    sourceRef,
+    sourceSha,
+    sourceMergedAt,
+    decisions: collection.decisions,
+  });
+
+  reportGeneratedRelease({
+    collection,
+    currentUpdates,
+    allUpdates,
+    generatedPath,
+    currentReleasePath,
+  });
 }
 
 type SummaryInput = {
@@ -445,71 +618,75 @@ const OUTCOME_LABEL: Record<PullRequestDecision["outcome"], string> = {
   not_merged: "対象外(未マージ)",
 };
 
-function printGenerationSummary({
-  decisions,
-  updates,
-  manualCount,
-  collectionStatus,
-  boundaryNote,
-}: SummaryInput): void {
-  const publishedCount = decisions.filter((d) => d.outcome === "published").length;
+function appendCollectionNotes(lines: string[], input: SummaryInput): void {
+  if (input.boundaryNote) {
+    lines.push(`Boundary: ${input.boundaryNote}`, "");
+  }
+  if (input.collectionStatus === "no_source_ref") {
+    lines.push(
+      "SOURCE_REF が未設定のため元PR収集を行いませんでした。手動ドラフトのみが対象です。",
+      "",
+    );
+  }
+}
+
+function appendDecisionLines(lines: string[], decisions: PullRequestDecision[]): void {
+  if (decisions.length === 0) {
+    return;
+  }
+  lines.push("| PR | Outcome | Detail |", "| --- | --- | --- |");
+  for (const decision of [...decisions].sort((a, b) => a.pullRequest - b.pullRequest)) {
+    const detail = decision.updateId
+      ? `${decision.reason} → ${decision.updateId}`
+      : decision.reason;
+    lines.push(`| #${decision.pullRequest} | ${OUTCOME_LABEL[decision.outcome]} | ${detail} |`);
+  }
+  lines.push("");
+}
+
+function appendUpdateLines(lines: string[], updates: SummaryInput["updates"]): void {
+  if (updates.length === 0) {
+    lines.push(
+      "今回のリリースで掲載される更新履歴はありません。上記の対象PRと理由を確認してください。",
+      "",
+    );
+    return;
+  }
+  lines.push("### 掲載予定の更新履歴", "");
+  for (const update of updates) {
+    lines.push(`- ${update.id}: ${update.title}`);
+  }
+  lines.push("");
+}
+
+function buildGenerationSummary(input: SummaryInput): string {
+  const publishedCount = input.decisions.filter((d) => d.outcome === "published").length;
   const statusLabel = {
     collected: "collected",
     no_source_ref: "skipped (SOURCE_REF 未設定)",
     initial_release: "initial release (境界なし)",
-  }[collectionStatus];
-
+  }[input.collectionStatus];
   const lines = [
     "## Product update generation",
     "",
     "| Item | Value |",
     "| --- | --- |",
     `| Collection | ${statusLabel} |`,
-    `| In-range pull requests | ${decisions.length} |`,
+    `| In-range pull requests | ${input.decisions.length} |`,
     `| Published product updates | ${publishedCount} |`,
-    `| Manual drafts | ${manualCount} |`,
-    `| Updates in this release | ${updates.length} |`,
+    `| Manual drafts | ${input.manualCount} |`,
+    `| Updates in this release | ${input.updates.length} |`,
     "",
   ];
+  appendCollectionNotes(lines, input);
+  appendDecisionLines(lines, input.decisions);
+  appendUpdateLines(lines, input.updates);
+  return `${lines.join("\n")}\n`;
+}
 
-  if (boundaryNote) {
-    lines.push(`Boundary: ${boundaryNote}`, "");
-  }
-
-  if (collectionStatus === "no_source_ref") {
-    lines.push(
-      "SOURCE_REF が未設定のため元PR収集を行いませんでした。手動ドラフトのみが対象です。",
-      "",
-    );
-  }
-
-  if (decisions.length > 0) {
-    lines.push("| PR | Outcome | Detail |", "| --- | --- | --- |");
-    for (const decision of [...decisions].sort((a, b) => a.pullRequest - b.pullRequest)) {
-      const detail = decision.updateId
-        ? `${decision.reason} → ${decision.updateId}`
-        : decision.reason;
-      lines.push(`| #${decision.pullRequest} | ${OUTCOME_LABEL[decision.outcome]} | ${detail} |`);
-    }
-    lines.push("");
-  }
-
-  if (updates.length === 0) {
-    lines.push(
-      "今回のリリースで掲載される更新履歴はありません。上記の対象PRと理由を確認してください。",
-      "",
-    );
-  } else {
-    lines.push("### 掲載予定の更新履歴", "");
-    for (const update of updates) {
-      lines.push(`- ${update.id}: ${update.title}`);
-    }
-    lines.push("");
-  }
-
-  const summary = `${lines.join("\n")}\n`;
+function printGenerationSummary(input: SummaryInput): void {
+  const summary = buildGenerationSummary(input);
   console.log(summary);
-
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
   }
