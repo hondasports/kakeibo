@@ -65,76 +65,129 @@ function DeleteGroupDialogWithPreview(props: DeleteDialogProps) {
   );
 }
 
-export function GroupDangerZoneDialogs({
+/** メンバー除外の確認ダイアログを描画する。 */
+function RemoveMemberConfirmDialog({
   pendingRemoveMember,
+  savingTarget,
+  onConfirmRemoveMember,
+  onCancelRemoveMember,
+}: Pick<
+  GroupDangerZoneDialogsProps,
+  "pendingRemoveMember" | "savingTarget" | "onConfirmRemoveMember" | "onCancelRemoveMember"
+>) {
+  return (
+    <ConfirmDangerousActionDialog
+      confirmLabel="グループから外す"
+      confirming={pendingRemoveMember !== null && savingTarget === pendingRemoveMember.userId}
+      description={
+        pendingRemoveMember
+          ? `${pendingRemoveMember.displayLabel} をこのグループから外します。Clerk アカウント自体は削除されず、他のグループへの所属はそのままです。`
+          : ""
+      }
+      onCancel={onCancelRemoveMember}
+      onConfirm={onConfirmRemoveMember}
+      open={pendingRemoveMember !== null}
+      title="メンバーをグループから外しますか？"
+    />
+  );
+}
+
+/** オーナー権限譲渡の確認ダイアログを描画する。 */
+function OwnershipTransferConfirmDialog({
   pendingOwnershipTransfer,
+  savingTarget,
+  currentUserDisplayName,
+  onConfirmOwnershipTransfer,
+  onCancelOwnershipTransfer,
+}: Pick<
+  GroupDangerZoneDialogsProps,
+  | "pendingOwnershipTransfer"
+  | "savingTarget"
+  | "currentUserDisplayName"
+  | "onConfirmOwnershipTransfer"
+  | "onCancelOwnershipTransfer"
+>) {
+  return (
+    <ConfirmDangerousActionDialog
+      cancelLabel="戻る"
+      confirmLabel="オーナー権限を譲渡する"
+      confirming={
+        pendingOwnershipTransfer !== null && savingTarget === pendingOwnershipTransfer.userId
+      }
+      description={
+        pendingOwnershipTransfer
+          ? `現在のオーナー: ${currentUserDisplayName}。譲渡先: ${pendingOwnershipTransfer.displayLabel}。譲渡後のあなたのロール: ${formatGroupRoleLabel("member")}。譲渡後は管理操作を実行できなくなります。`
+          : ""
+      }
+      onCancel={onCancelOwnershipTransfer}
+      onConfirm={onConfirmOwnershipTransfer}
+      open={pendingOwnershipTransfer !== null}
+      title="オーナー権限を譲渡しますか？"
+    />
+  );
+}
+
+/** 削除previewのerror境界つきグループ削除ダイアログを描画する。 */
+function DeleteGroupDialogWithBoundary({
   pendingDeleteGroup,
   deleteConfirmationName,
   savingTarget,
-  currentUserDisplayName,
-  onConfirmRemoveMember,
-  onConfirmOwnershipTransfer,
-  onConfirmDeleteGroup,
-  onCancelRemoveMember,
-  onCancelOwnershipTransfer,
   onCancelDeleteGroup,
+  onConfirmDeleteGroup,
   onConfirmationNameChange,
-}: GroupDangerZoneDialogsProps) {
+}: DeleteDialogProps) {
+  return (
+    <PreviewErrorBoundary
+      key={pendingDeleteGroup ? "open" : "closed"}
+      fallback={
+        <ConfirmDeleteGroupDialog
+          confirmationName={deleteConfirmationName}
+          confirming={false}
+          onCancel={onCancelDeleteGroup}
+          onConfirm={onConfirmDeleteGroup}
+          onConfirmationNameChange={onConfirmationNameChange}
+          open={pendingDeleteGroup}
+          preview={null}
+          previewError
+        />
+      }
+    >
+      <DeleteGroupDialogWithPreview
+        deleteConfirmationName={deleteConfirmationName}
+        onCancelDeleteGroup={onCancelDeleteGroup}
+        onConfirmDeleteGroup={onConfirmDeleteGroup}
+        onConfirmationNameChange={onConfirmationNameChange}
+        pendingDeleteGroup={pendingDeleteGroup}
+        savingTarget={savingTarget}
+      />
+    </PreviewErrorBoundary>
+  );
+}
+
+export function GroupDangerZoneDialogs(props: GroupDangerZoneDialogsProps) {
   return (
     <>
-      <ConfirmDangerousActionDialog
-        confirmLabel="グループから外す"
-        confirming={pendingRemoveMember !== null && savingTarget === pendingRemoveMember.userId}
-        description={
-          pendingRemoveMember
-            ? `${pendingRemoveMember.displayLabel} をこのグループから外します。Clerk アカウント自体は削除されず、他のグループへの所属はそのままです。`
-            : ""
-        }
-        onCancel={onCancelRemoveMember}
-        onConfirm={onConfirmRemoveMember}
-        open={pendingRemoveMember !== null}
-        title="メンバーをグループから外しますか？"
+      <RemoveMemberConfirmDialog
+        pendingRemoveMember={props.pendingRemoveMember}
+        savingTarget={props.savingTarget}
+        onCancelRemoveMember={props.onCancelRemoveMember}
+        onConfirmRemoveMember={props.onConfirmRemoveMember}
       />
-      <ConfirmDangerousActionDialog
-        cancelLabel="戻る"
-        confirmLabel="オーナー権限を譲渡する"
-        confirming={
-          pendingOwnershipTransfer !== null && savingTarget === pendingOwnershipTransfer.userId
-        }
-        description={
-          pendingOwnershipTransfer
-            ? `現在のオーナー: ${currentUserDisplayName}。譲渡先: ${pendingOwnershipTransfer.displayLabel}。譲渡後のあなたのロール: ${formatGroupRoleLabel("member")}。譲渡後は管理操作を実行できなくなります。`
-            : ""
-        }
-        onCancel={onCancelOwnershipTransfer}
-        onConfirm={onConfirmOwnershipTransfer}
-        open={pendingOwnershipTransfer !== null}
-        title="オーナー権限を譲渡しますか？"
+      <OwnershipTransferConfirmDialog
+        currentUserDisplayName={props.currentUserDisplayName}
+        pendingOwnershipTransfer={props.pendingOwnershipTransfer}
+        savingTarget={props.savingTarget}
+        onCancelOwnershipTransfer={props.onCancelOwnershipTransfer}
+        onConfirmOwnershipTransfer={props.onConfirmOwnershipTransfer}
       />
-      <PreviewErrorBoundary
-        key={pendingDeleteGroup ? "open" : "closed"}
-        fallback={
-          <ConfirmDeleteGroupDialog
-            confirmationName={deleteConfirmationName}
-            confirming={false}
-            onCancel={onCancelDeleteGroup}
-            onConfirm={onConfirmDeleteGroup}
-            onConfirmationNameChange={onConfirmationNameChange}
-            open={pendingDeleteGroup}
-            preview={null}
-            previewError
-          />
-        }
-      >
-        <DeleteGroupDialogWithPreview
-          deleteConfirmationName={deleteConfirmationName}
-          onCancelDeleteGroup={onCancelDeleteGroup}
-          onConfirmDeleteGroup={onConfirmDeleteGroup}
-          onConfirmationNameChange={onConfirmationNameChange}
-          pendingDeleteGroup={pendingDeleteGroup}
-          savingTarget={savingTarget}
-        />
-      </PreviewErrorBoundary>
+      <DeleteGroupDialogWithBoundary
+        deleteConfirmationName={props.deleteConfirmationName}
+        pendingDeleteGroup={props.pendingDeleteGroup}
+        savingTarget={props.savingTarget}
+        onCancelDeleteGroup={props.onCancelDeleteGroup}
+        onConfirmDeleteGroup={props.onConfirmDeleteGroup}
+        onConfirmationNameChange={props.onConfirmationNameChange}
+      />
     </>
   );
 }
