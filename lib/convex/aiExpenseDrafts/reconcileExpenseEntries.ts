@@ -38,9 +38,34 @@ export async function reconcileDraftExpenseEntries(
     )
     .take(101);
 
-  let plan;
+  const plan = planReconciliationOrThrow(args, existing);
+  const resultIds: Id<"expenseEntries">[] = [];
+  for (const op of plan.ops) {
+    await assertExpenseCategoryBelongsToGroup(ctx, op.categoryId as Id<"categories">, args.groupId);
+    resultIds.push(await applyReconciliationOp(ctx, op));
+  }
+
+  for (const entryId of plan.deleteIds) {
+    await ctx.db.delete(entryId as Id<"expenseEntries">);
+  }
+  return resultIds;
+}
+
+type ReconcileArgs = {
+  draft: Doc<"aiExpenseDrafts">;
+  groupId: Id<"groups">;
+  userId: string;
+  items: RegistrationItem[];
+  memoUpdate?: { value?: string };
+  now: number;
+};
+/** 照合planを立てる。domain errorはConvexErrorへ変換し、それ以外はそのまま再送出する。 */
+function planReconciliationOrThrow(
+  args: ReconcileArgs,
+  existing: Doc<"expenseEntries">[],
+): ReturnType<typeof planExpenseEntryReconciliation> {
   try {
-    plan = planExpenseEntryReconciliation({
+    return planExpenseEntryReconciliation({
       existing,
       items: args.items,
       draftId: args.draft._id,
@@ -56,36 +81,33 @@ export async function reconcileDraftExpenseEntries(
     }
     throw error;
   }
+}
 
-  const resultIds: Id<"expenseEntries">[] = [];
-  for (const op of plan.ops) {
-    await assertExpenseCategoryBelongsToGroup(ctx, op.categoryId as Id<"categories">, args.groupId);
-    if (op.kind === "patch") {
-      const { memo, ...rest } = op.fields;
-      await ctx.db.patch(op.entryId as Id<"expenseEntries">, {
-        ...rest,
-        categoryId: op.fields.categoryId as Id<"categories">,
-        ...("memo" in op.fields ? { memo } : {}),
-      });
-      resultIds.push(op.entryId as Id<"expenseEntries">);
-      continue;
-    }
+type ReconciliationOp = ReturnType<typeof planExpenseEntryReconciliation>["ops"][number];
+
+/** planの1opをpatchまたはinsertで適用し、対象entryのidを返す。
+    memoはキーが存在するときだけ出す（undefinedとキー欠如を区別するため）。 */
+async function applyReconciliationOp(
+  ctx: Pick<MutationCtx, "db">,
+  op: ReconciliationOp,
+): Promise<Id<"expenseEntries">> {
+  if (op.kind === "patch") {
     const { memo, ...rest } = op.fields;
-    resultIds.push(
-      await ctx.db.insert("expenseEntries", {
-        ...rest,
-        groupId: op.fields.groupId as Id<"groups">,
-        aiExpenseDraftId: op.fields.aiExpenseDraftId as Id<"aiExpenseDrafts">,
-        categoryId: op.fields.categoryId as Id<"categories">,
-        ...("memo" in op.fields ? { memo } : {}),
-      }),
-    );
+    await ctx.db.patch(op.entryId as Id<"expenseEntries">, {
+      ...rest,
+      categoryId: op.fields.categoryId as Id<"categories">,
+      ...("memo" in op.fields ? { memo } : {}),
+    });
+    return op.entryId as Id<"expenseEntries">;
   }
-
-  for (const entryId of plan.deleteIds) {
-    await ctx.db.delete(entryId as Id<"expenseEntries">);
-  }
-  return resultIds;
+  const { memo, ...rest } = op.fields;
+  return await ctx.db.insert("expenseEntries", {
+    ...rest,
+    groupId: op.fields.groupId as Id<"groups">,
+    aiExpenseDraftId: op.fields.aiExpenseDraftId as Id<"aiExpenseDrafts">,
+    categoryId: op.fields.categoryId as Id<"categories">,
+    ...("memo" in op.fields ? { memo } : {}),
+  });
 }
 
 export type { AiExpenseRegistrationMode };
