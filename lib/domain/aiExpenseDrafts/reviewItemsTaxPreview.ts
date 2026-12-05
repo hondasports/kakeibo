@@ -92,29 +92,14 @@ export function buildReviewTaxEvidence(
   };
 }
 
-export function buildReviewTaxPreview(
+/** reinterpretDraftTax へ渡す証拠入力を組み立てる。 */
+function buildReinterpretInput(
   items: ReviewItemValues[],
   args: ReviewTaxPreviewArgs,
-): {
-  items: ReviewItemValues[];
-  taxSummaries: NonNullable<AiExpenseDraft["taxSummaries"]>;
-  receiptTotalConflict: boolean;
-} {
-  const unchanged = {
-    items,
-    taxSummaries: args.taxSummaries ?? [],
-    receiptTotalConflict: false,
-  };
-  const paidTotalYen = args.paidTotalYen;
-  if (paidTotalYen === undefined || !Number.isFinite(paidTotalYen) || paidTotalYen < 1) {
-    return unchanged;
-  }
-  if (!hasReceiptTaxMetadata(args, items)) {
-    return unchanged;
-  }
-
+  paidTotalYen: number,
+) {
   const sourceSummaries = toExtractedTaxSummaries(args.taxSummaries ?? []);
-  const { itemFields, interpretation, receiptTotalConflict } = reinterpretDraftTax({
+  return {
     useCalculatedRegistrationAmounts: true,
     itemLinks: items,
     amountYen: paidTotalYen,
@@ -136,9 +121,15 @@ export function buildReviewTaxPreview(
     receiptLineClassifications: args.receiptLineClassifications,
     rawObservationLines:
       args.rawObservation?.source === "ai_ocr" ? args.rawObservation.lines : undefined,
-  });
+  };
+}
 
-  const previewItems = items.map((item, index) => {
+/** 再解釈した税フィールドを明細へ反映する。 */
+function applyItemFieldsToPreviewItems(
+  items: ReviewItemValues[],
+  itemFields: ReturnType<typeof reinterpretDraftTax>["itemFields"],
+): ReviewItemValues[] {
+  return items.map((item, index) => {
     const fields = itemFields[index];
     if (!fields) {
       return item;
@@ -158,6 +149,34 @@ export function buildReviewTaxPreview(
       warnings: fields.warnings,
     };
   });
+}
+
+export function buildReviewTaxPreview(
+  items: ReviewItemValues[],
+  args: ReviewTaxPreviewArgs,
+): {
+  items: ReviewItemValues[];
+  taxSummaries: NonNullable<AiExpenseDraft["taxSummaries"]>;
+  receiptTotalConflict: boolean;
+} {
+  const unchanged = {
+    items,
+    taxSummaries: args.taxSummaries ?? [],
+    receiptTotalConflict: false,
+  };
+  const paidTotalYen = args.paidTotalYen;
+  if (paidTotalYen === undefined || !Number.isFinite(paidTotalYen) || paidTotalYen < 1) {
+    return unchanged;
+  }
+  if (!hasReceiptTaxMetadata(args, items)) {
+    return unchanged;
+  }
+
+  const { itemFields, interpretation, receiptTotalConflict } = reinterpretDraftTax(
+    buildReinterpretInput(items, args, paidTotalYen),
+  );
+
+  const previewItems = applyItemFieldsToPreviewItems(items, itemFields);
 
   const taxSummaries = interpretation.taxSummaries;
   return { items: previewItems, taxSummaries, receiptTotalConflict };

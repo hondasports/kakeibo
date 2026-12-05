@@ -182,14 +182,62 @@ type ReceiptDraftSnapshotSource<TCategoryId = string> = Omit<
   };
 };
 
+type SnapshotItemInput<TCategoryId> = ReceiptDraftItemSnapshot<TCategoryId> & {
+  id?: string;
+  _id?: string;
+  discountTargetItemId?: string;
+};
+
+/** 割引対象の明細indexを解決する。見つからなければ空を返す。 */
+function resolveDiscountTargetIndex<TCategoryId>(
+  items: readonly SnapshotItemInput<TCategoryId>[],
+  item: SnapshotItemInput<TCategoryId>,
+  options?: { includeDiscountTargets?: boolean },
+) {
+  if (!options?.includeDiscountTargets || !item.discountTargetItemId) {
+    return {};
+  }
+  const index = items.findIndex(
+    (target) => (target.id ?? target._id) === item.discountTargetItemId,
+  );
+  return index < 0 ? {} : { discountTargetItemIndex: index };
+}
+
+/** 明細1件をスナップショット形状へ射影する。 */
+function snapshotDraftItem<TCategoryId>(
+  items: readonly SnapshotItemInput<TCategoryId>[],
+  item: SnapshotItemInput<TCategoryId>,
+  options?: { includeDiscountTargets?: boolean },
+) {
+  return {
+    ...resolveDiscountTargetIndex(items, item, options),
+    itemName: item.itemName,
+    lineType: item.lineType,
+    amountYen: item.amountYen,
+    printedAmountYen: item.printedAmountYen,
+    amountBasis: item.amountBasis,
+    taxRatePercent: item.taxRatePercent,
+    markers: item.markers?.length ? item.markers : item.taxMarker ? [item.taxMarker] : item.markers,
+    allocatedTaxYen: item.allocatedTaxYen,
+    taxAllocationStatus: item.taxAllocationStatus,
+    normalizedAmountYen: item.normalizedAmountYen,
+    taxResolutionStatus: item.taxResolutionStatus,
+    taxResolutionSource: item.taxResolutionSource,
+    taxReviewReasons: item.taxReviewReasons,
+    taxConfirmedFields: item.taxConfirmedFields,
+    quantity: item.quantity,
+    unitPriceYen: item.unitPriceYen,
+    categoryName: item.categoryName,
+    categoryId: item.categoryId,
+    confidence: item.confidence,
+    warnings: item.warnings,
+  };
+}
+
 /** draft・明細からスナップショットを構築する純粋射影。 */
 export function snapshotReceiptDraftValues<TCategoryId>(
   draft: ReceiptDraftSnapshotSource<TCategoryId>,
-  items: readonly (ReceiptDraftItemSnapshot<TCategoryId> & {
-    id?: string;
-    _id?: string;
-    discountTargetItemId?: string;
-  })[],
+  items: readonly SnapshotItemInput<TCategoryId>[],
   options?: { includeDiscountTargets?: boolean },
 ): ReceiptDraftValueSnapshot<TCategoryId> {
   return {
@@ -211,40 +259,7 @@ export function snapshotReceiptDraftValues<TCategoryId>(
     confidence: draft.confidence,
     warnings: draft.warnings ?? [],
     reviewReasons: draft.reviewReasons,
-    items: items.map((item) => ({
-      ...(options?.includeDiscountTargets && item.discountTargetItemId
-        ? (() => {
-            const index = items.findIndex(
-              (target) => (target.id ?? target._id) === item.discountTargetItemId,
-            );
-            return index < 0 ? {} : { discountTargetItemIndex: index };
-          })()
-        : {}),
-      itemName: item.itemName,
-      lineType: item.lineType,
-      amountYen: item.amountYen,
-      printedAmountYen: item.printedAmountYen,
-      amountBasis: item.amountBasis,
-      taxRatePercent: item.taxRatePercent,
-      markers: item.markers?.length
-        ? item.markers
-        : item.taxMarker
-          ? [item.taxMarker]
-          : item.markers,
-      allocatedTaxYen: item.allocatedTaxYen,
-      taxAllocationStatus: item.taxAllocationStatus,
-      normalizedAmountYen: item.normalizedAmountYen,
-      taxResolutionStatus: item.taxResolutionStatus,
-      taxResolutionSource: item.taxResolutionSource,
-      taxReviewReasons: item.taxReviewReasons,
-      taxConfirmedFields: item.taxConfirmedFields,
-      quantity: item.quantity,
-      unitPriceYen: item.unitPriceYen,
-      categoryName: item.categoryName,
-      categoryId: item.categoryId,
-      confidence: item.confidence,
-      warnings: item.warnings,
-    })),
+    items: items.map((item) => snapshotDraftItem(items, item, options)),
   };
 }
 
