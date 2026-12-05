@@ -36,6 +36,36 @@ export async function applyReceiptTaxSettings(
   args: ApplyReceiptTaxSettingsUsecaseArgs,
 ): Promise<{ draft: AiExpenseDraftFields; items: AiExpenseDraftItemFields[] }> {
   const draft = await loadEditableDraft(deps, ctx.groupId, args.draftId);
+  const bulkOverride = deriveBulkOverrideOrThrow(draft, args);
+  const items = await loadItemsWithinWindow(deps, ctx.groupId, args.draftId);
+  const result = await deps.taxInterpretation.persistInterpretation({
+    draftId: args.draftId,
+    groupId: ctx.groupId,
+    draft: draft.persisted,
+    items,
+    bulkUnresolvedOverride: bulkOverride,
+  });
+  const updatedDraft = await deps.overrideSnapshots.persist({
+    draftId: args.draftId,
+    groupId: ctx.groupId,
+    fields: ["items", "receiptTotalResolution", "receiptTaxDecision"],
+    draft: result.draft,
+    items: result.items,
+  });
+  return { ...result, draft: updatedDraft };
+}
+
+type ApplySettingsArgs = {
+  taxRatePercent?: TaxRatePercent | null;
+  amountBasis?: AmountBasis;
+};
+type EditableDraft = Awaited<ReturnType<typeof loadEditableDraft>>;
+
+/** 単一税サマリ前提を検証し、一括適用する税率・価格区分を導出する。 */
+function deriveBulkOverrideOrThrow(
+  draft: EditableDraft,
+  args: ApplySettingsArgs,
+): { taxRatePercent: TaxRatePercent; amountBasis: AmountBasis } {
   try {
     draft.assertHasTaxInterpretationBasis();
   } catch (err) {
@@ -55,30 +85,28 @@ export async function applyReceiptTaxSettings(
   if (!settingsResult.success) {
     throw new ConvexError(getBulkTaxSettingsErrorMessage(settingsResult.error));
   }
+  return {
+    taxRatePercent: settingsResult.taxRatePercent as TaxRatePercent,
+    amountBasis: settingsResult.amountBasis,
+  };
+}
 
+type ApplySettingsDeps = {
+  draftItems: AiExpenseDraftItemReadRepository;
+};
+
+/** 判定ウィンドウ上限+1件まで明細を読み、上限超過ならConvexErrorを投げる。 */
+async function loadItemsWithinWindow(
+  deps: ApplySettingsDeps,
+  groupId: string,
+  draftId: string,
+): Promise<AiExpenseDraftItemFields[]> {
   const items = await deps.draftItems.listByDraftAsc(
-    ctx.groupId,
-    args.draftId,
+    groupId,
+    draftId,
     DRAFT_JUDGMENT_ITEM_LIMIT + 1,
   );
   if (items.length > DRAFT_JUDGMENT_ITEM_LIMIT)
     throw new ConvexError(getReviewItemReplaceErrorMessage("existing_items_exceed_window"));
-  const result = await deps.taxInterpretation.persistInterpretation({
-    draftId: args.draftId,
-    groupId: ctx.groupId,
-    draft: draft.persisted,
-    items,
-    bulkUnresolvedOverride: {
-      taxRatePercent: settingsResult.taxRatePercent as TaxRatePercent,
-      amountBasis: settingsResult.amountBasis,
-    },
-  });
-  const updatedDraft = await deps.overrideSnapshots.persist({
-    draftId: args.draftId,
-    groupId: ctx.groupId,
-    fields: ["items", "receiptTotalResolution", "receiptTaxDecision"],
-    draft: result.draft,
-    items: result.items,
-  });
-  return { ...result, draft: updatedDraft };
+  return items;
 }

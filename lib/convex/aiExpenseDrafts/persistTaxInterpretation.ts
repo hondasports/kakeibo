@@ -56,16 +56,7 @@ export async function persistDraftTaxInterpretation(
     throw new ConvexError(getTaxInterpretationEligibilityErrorMessage(eligibility.error));
   }
 
-  const items =
-    args.items !== undefined
-      ? args.items.map(draftItemFieldsToDoc)
-      : await ctx.db
-          .query("aiExpenseDraftItems")
-          .withIndex("by_group_id_and_draft_id", (q) =>
-            q.eq("groupId", args.groupId).eq("draftId", args.draftId),
-          )
-          .order("asc")
-          .collect();
+  const items = await loadItemDocs(ctx, args);
 
   const now = Date.now();
   const plan = planDraftTaxInterpretation(
@@ -75,31 +66,9 @@ export async function persistDraftTaxInterpretation(
     now,
   );
 
-  const itemDocsById = new Map(items.map((item) => [item._id, item]));
-  const itemDiffByItemId = new Map<string, Record<string, unknown>>();
-  for (const { itemId, patch } of plan.itemPatches) {
-    const id = itemId as Id<"aiExpenseDraftItems">;
-    const diff = diffRecordPatch(itemDocsById.get(id) ?? {}, patch);
-    if (diff !== null) {
-      itemDiffByItemId.set(itemId, diff);
-      await ctx.db.patch(id, diff);
-    }
-  }
-
-  const updatedDraft = applyRecordPatch(
-    draftDoc as unknown as Record<string, unknown>,
-    plan.draftPatch as Record<string, unknown>,
-  ) as unknown as Doc<"aiExpenseDrafts">;
-  const updatedItems = items.map((item) => {
-    const diff = itemDiffByItemId.get(item._id);
-    return diff === undefined
-      ? item
-      : (applyRecordPatch(
-          item as unknown as Record<string, unknown>,
-          diff,
-        ) as unknown as Doc<"aiExpenseDraftItems">);
-  });
-
+  const itemDiffByItemId = await applyItemPatchDiffs(ctx, items, plan.itemPatches);
+  const updatedDraft = applyDraftPatchLocally(draftDoc, plan.draftPatch);
+  const updatedItems = applyItemDiffsLocally(items, itemDiffByItemId);
   const listSummary = plan.listSummary;
   await ctx.db.patch(args.draftId, {
     ...plan.draftPatch,
@@ -108,4 +77,73 @@ export async function persistDraftTaxInterpretation(
     listSummary,
   });
   return { draft: { ...updatedDraft, listSummary }, items: updatedItems };
+}
+
+type PersistLoadArgs = {
+  draftId: Id<"aiExpenseDrafts">;
+  groupId: Id<"groups">;
+  items?: AiExpenseDraftItemFields[];
+};
+
+/** 明細docを読み込む。引数で fields が渡されていればDB再取得を省略する。 */
+async function loadItemDocs(
+  ctx: MutationCtx,
+  args: PersistLoadArgs,
+): Promise<Doc<"aiExpenseDraftItems">[]> {
+  if (args.items !== undefined) {
+    return args.items.map(draftItemFieldsToDoc);
+  }
+  return await ctx.db
+    .query("aiExpenseDraftItems")
+    .withIndex("by_group_id_and_draft_id", (q) =>
+      q.eq("groupId", args.groupId).eq("draftId", args.draftId),
+    )
+    .order("asc")
+    .collect();
+}
+
+/** planの明細patchを現行docとの差分だけDBへ適用し、itemIdごとの差分を返す。 */
+async function applyItemPatchDiffs(
+  ctx: MutationCtx,
+  items: Doc<"aiExpenseDraftItems">[],
+  itemPatches: Array<{ itemId: string; patch: Record<string, unknown> }>,
+): Promise<Map<string, Record<string, unknown>>> {
+  const itemDocsById = new Map(items.map((item) => [item._id, item]));
+  const itemDiffByItemId = new Map<string, Record<string, unknown>>();
+  for (const { itemId, patch } of itemPatches) {
+    const id = itemId as Id<"aiExpenseDraftItems">;
+    const diff = diffRecordPatch(itemDocsById.get(id) ?? {}, patch);
+    if (diff !== null) {
+      itemDiffByItemId.set(itemId, diff);
+      await ctx.db.patch(id, diff);
+    }
+  }
+  return itemDiffByItemId;
+}
+
+/** 下書きdocへplanのpatchをローカル適用した複製を返す。 */
+function applyDraftPatchLocally(
+  draftDoc: Doc<"aiExpenseDrafts"> | null,
+  draftPatch: Record<string, unknown>,
+): Doc<"aiExpenseDrafts"> {
+  return applyRecordPatch(
+    draftDoc as unknown as Record<string, unknown>,
+    draftPatch,
+  ) as unknown as Doc<"aiExpenseDrafts">;
+}
+
+/** 明細doc群へ適用済み差分をローカル反映した複製を返す。 */
+function applyItemDiffsLocally(
+  items: Doc<"aiExpenseDraftItems">[],
+  itemDiffByItemId: Map<string, Record<string, unknown>>,
+): Doc<"aiExpenseDraftItems">[] {
+  return items.map((item) => {
+    const diff = itemDiffByItemId.get(item._id);
+    return diff === undefined
+      ? item
+      : (applyRecordPatch(
+          item as unknown as Record<string, unknown>,
+          diff,
+        ) as unknown as Doc<"aiExpenseDraftItems">);
+  });
 }
