@@ -100,13 +100,13 @@ function hasPrintedSummaryAmounts(
   );
 }
 
-function resolveReconciledItemBases(
+/** 照合済みサマリが一意な明細へ価格区分を適用した候補を組み立てる。 */
+function buildReconciledBasisCandidates(
   items: ExtractedReceiptItem[],
   normalizedSources: ExtractedTaxSummary[],
   input: ReinterpretDraftTaxInput,
-  rawObservationLines: ReturnType<typeof resolveObservationAmounts>,
 ): ExtractedReceiptItem[] {
-  const candidates = items.map((item, index) => {
+  return items.map((item, index) => {
     if (
       item.amountBasis !== "unknown" ||
       getItemTaxConfirmedFields(input.items[index]).includes("amountBasis") ||
@@ -124,6 +124,43 @@ function resolveReconciledItemBases(
     if (matching.length !== 1) return item;
     return { ...item, amountBasis: matching[0].taxableAmountBasis };
   });
+}
+
+/** 候補から導出したサマリが既存サマリの証拠と一致するか判定する。 */
+function hasReconciledSummaryEvidence(
+  summary: ExtractedTaxSummary,
+  candidateSummaries: ReturnType<typeof deriveReceiptTaxSummaries>,
+  normalizedSources: ExtractedTaxSummary[],
+  input: ReinterpretDraftTaxInput,
+  rawObservationLines: ReturnType<typeof resolveObservationAmounts>,
+  basisChangedForRate: boolean,
+) {
+  const derived = candidateSummaries.find(
+    (entry) => entry.taxRatePercent === summary.taxRatePercent,
+  );
+  return (
+    derived &&
+    derived.warnings.length === 0 &&
+    derived.taxableAmountYen === summary.taxableAmountYen &&
+    derived.taxYen === summary.taxYen &&
+    derived.taxableAmountBasis === summary.taxableAmountBasis &&
+    hasPrintedSummaryAmounts(
+      summary,
+      normalizedSources,
+      input,
+      rawObservationLines,
+      basisChangedForRate,
+    )
+  );
+}
+
+function resolveReconciledItemBases(
+  items: ExtractedReceiptItem[],
+  normalizedSources: ExtractedTaxSummary[],
+  input: ReinterpretDraftTaxInput,
+  rawObservationLines: ReturnType<typeof resolveObservationAmounts>,
+): ExtractedReceiptItem[] {
+  const candidates = buildReconciledBasisCandidates(items, normalizedSources, input);
   if (!candidates.some((item, index) => item.amountBasis !== items[index].amountBasis))
     return items;
   const candidateSummaries = deriveReceiptTaxSummaries({
@@ -133,29 +170,20 @@ function resolveReconciledItemBases(
     classifications: input.receiptLineClassifications,
     correctedSummaries: input.correctedTaxSummaries,
   });
-  const hasMatchingEvidence = normalizedSources.every((summary) => {
-    const derived = candidateSummaries.find(
-      (entry) => entry.taxRatePercent === summary.taxRatePercent,
-    );
-    return (
-      derived &&
-      derived.warnings.length === 0 &&
-      derived.taxableAmountYen === summary.taxableAmountYen &&
-      derived.taxYen === summary.taxYen &&
-      derived.taxableAmountBasis === summary.taxableAmountBasis &&
-      hasPrintedSummaryAmounts(
-        summary,
-        normalizedSources,
-        input,
-        rawObservationLines,
-        candidates.some(
-          (item, index) =>
-            item.taxRatePercent === summary.taxRatePercent &&
-            item.amountBasis !== items[index].amountBasis,
-        ),
-      )
-    );
-  });
+  const hasMatchingEvidence = normalizedSources.every((summary) =>
+    hasReconciledSummaryEvidence(
+      summary,
+      candidateSummaries,
+      normalizedSources,
+      input,
+      rawObservationLines,
+      candidates.some(
+        (item, index) =>
+          item.taxRatePercent === summary.taxRatePercent &&
+          item.amountBasis !== items[index].amountBasis,
+      ),
+    ),
+  );
   return hasMatchingEvidence && candidateSummaries.length === normalizedSources.length
     ? candidates
     : items;

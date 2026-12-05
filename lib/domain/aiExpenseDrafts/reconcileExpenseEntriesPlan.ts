@@ -47,11 +47,7 @@ type ExpenseEntryReconciliationPlan = {
 
 const MAX_RECONCILED_ENTRIES = 100;
 
-/**
- * 下書きに紐づく支出エントリの upsert/delete 計画を立てる。
- * 既存エントリはカテゴリ一致を優先して再利用し、残りは削除する。
- */
-export function planExpenseEntryReconciliation(args: {
+type PlanExpenseEntryReconciliationArgs = {
   existing: ReconcilableExpenseEntry[];
   items: DraftRegistrationItem[];
   draftId: string;
@@ -60,7 +56,93 @@ export function planExpenseEntryReconciliation(args: {
   userId: string;
   memoUpdate?: { value?: string };
   now: number;
-}): ExpenseEntryReconciliationPlan {
+};
+
+/** カテゴリ一致を優先して再利用できる既存エントリを探す。 */
+function findReusableEntry(
+  existing: ReconcilableExpenseEntry[],
+  retainedIds: Set<string>,
+  categoryId: string,
+) {
+  return (
+    existing.find((entry) => entry.categoryId === categoryId && !retainedIds.has(entry._id)) ??
+    existing.find((entry) => !retainedIds.has(entry._id))
+  );
+}
+
+/** 既存エントリを再利用するpatch操作を組み立てる。 */
+function buildPatchOp(
+  entry: ReconcilableExpenseEntry,
+  item: DraftRegistrationItem,
+  args: PlanExpenseEntryReconciliationArgs,
+): ExpenseEntryReconciliationOp {
+  return {
+    kind: "patch",
+    entryId: entry._id,
+    categoryId: item.categoryId,
+    fields: {
+      date: args.draftDate,
+      amount: item.amountYen,
+      categoryId: item.categoryId,
+      title: item.itemName,
+      ...(args.memoUpdate === undefined ? {} : { memo: args.memoUpdate.value }),
+      entryType: "expense",
+      source: "ai_suggested",
+      updatedAt: args.now,
+    },
+  };
+}
+
+/** 再利用できない明細のinsert操作を組み立てる。 */
+function buildInsertOp(
+  item: DraftRegistrationItem,
+  args: PlanExpenseEntryReconciliationArgs,
+): ExpenseEntryReconciliationOp {
+  return {
+    kind: "insert",
+    categoryId: item.categoryId,
+    fields: {
+      groupId: args.groupId,
+      createdByUserId: args.userId,
+      aiExpenseDraftId: args.draftId,
+      date: args.draftDate,
+      amount: item.amountYen,
+      categoryId: item.categoryId,
+      title: item.itemName,
+      ...(args.memoUpdate?.value === undefined ? {} : { memo: args.memoUpdate.value }),
+      entryType: "expense",
+      source: "ai_suggested",
+      createdAt: args.now,
+      updatedAt: args.now,
+    },
+  };
+}
+
+/** 明細ごとのpatch/insert操作を計画し、再利用した既存エントリを記録する。 */
+function planUpsertOps(
+  args: PlanExpenseEntryReconciliationArgs,
+  retainedIds: Set<string>,
+): ExpenseEntryReconciliationOp[] {
+  const ops: ExpenseEntryReconciliationOp[] = [];
+  for (const item of args.items) {
+    const reusable = findReusableEntry(args.existing, retainedIds, item.categoryId);
+    if (reusable) {
+      retainedIds.add(reusable._id);
+      ops.push(buildPatchOp(reusable, item, args));
+      continue;
+    }
+    ops.push(buildInsertOp(item, args));
+  }
+  return ops;
+}
+
+/**
+ * 下書きに紐づく支出エントリの upsert/delete 計画を立てる。
+ * 既存エントリはカテゴリ一致を優先して再利用し、残りは削除する。
+ */
+export function planExpenseEntryReconciliation(
+  args: PlanExpenseEntryReconciliationArgs,
+): ExpenseEntryReconciliationPlan {
   if (args.existing.length > MAX_RECONCILED_ENTRIES) {
     throw new ReconcileExpenseEntriesDomainError(
       "Too many expense entries are linked to this draft",
@@ -68,50 +150,7 @@ export function planExpenseEntryReconciliation(args: {
   }
 
   const retainedIds = new Set<string>();
-  const ops: ExpenseEntryReconciliationOp[] = [];
-  for (const item of args.items) {
-    const reusable =
-      args.existing.find(
-        (entry) => entry.categoryId === item.categoryId && !retainedIds.has(entry._id),
-      ) ?? args.existing.find((entry) => !retainedIds.has(entry._id));
-    if (reusable) {
-      retainedIds.add(reusable._id);
-      ops.push({
-        kind: "patch",
-        entryId: reusable._id,
-        categoryId: item.categoryId,
-        fields: {
-          date: args.draftDate,
-          amount: item.amountYen,
-          categoryId: item.categoryId,
-          title: item.itemName,
-          ...(args.memoUpdate === undefined ? {} : { memo: args.memoUpdate.value }),
-          entryType: "expense",
-          source: "ai_suggested",
-          updatedAt: args.now,
-        },
-      });
-      continue;
-    }
-    ops.push({
-      kind: "insert",
-      categoryId: item.categoryId,
-      fields: {
-        groupId: args.groupId,
-        createdByUserId: args.userId,
-        aiExpenseDraftId: args.draftId,
-        date: args.draftDate,
-        amount: item.amountYen,
-        categoryId: item.categoryId,
-        title: item.itemName,
-        ...(args.memoUpdate?.value === undefined ? {} : { memo: args.memoUpdate.value }),
-        entryType: "expense",
-        source: "ai_suggested",
-        createdAt: args.now,
-        updatedAt: args.now,
-      },
-    });
-  }
+  const ops = planUpsertOps(args, retainedIds);
 
   // resultIds は patched（=retained）+ 新規 insert なので、既存エントリに対して
   // 「retained でない」だけで削除対象と一致する。

@@ -114,6 +114,63 @@ type DraftItemAggregationError =
   | "amount_mismatch"
   | "non_positive_category_total";
 
+/** 明細1件の集計可否エラーを判定する。 */
+function validateItemForAggregation(
+  item: DraftItemForAggregation,
+  isInvalidAmount: boolean,
+): DraftItemAggregationError | null {
+  if (isInvalidAmount) return "invalid_item_amount";
+  if (item.categoryId === undefined) return "missing_category";
+  if (hasLowConfidenceItem(item)) return "low_confidence";
+  return null;
+}
+
+/** 明細を検証しながらカテゴリごとの金額を集計する。 */
+function accumulateCategoryAmounts(
+  items: DraftItemForAggregation[],
+  arithmetic: ReturnType<typeof analyzeRegistrationAmounts>,
+): { categoryAmounts: Map<string, number> } | { error: DraftItemAggregationError } {
+  const categoryAmounts = new Map<string, number>();
+  for (const [index, item] of items.entries()) {
+    const error = validateItemForAggregation(item, arithmetic.invalidItems[index] ?? false);
+    if (error) return { error };
+    const registrationAmountYen = item.normalizedAmountYen ?? item.amountYen;
+    categoryAmounts.set(
+      item.categoryId as string,
+      (categoryAmounts.get(item.categoryId as string) ?? 0) + registrationAmountYen,
+    );
+  }
+  return { categoryAmounts };
+}
+
+/** カテゴリごとの明細名を収集する。 */
+function collectItemNamesByCategory(items: DraftItemForAggregation[]) {
+  const itemNamesByCategory = new Map<string, string[]>();
+  for (const item of items) {
+    if (item.categoryId === undefined) {
+      continue;
+    }
+    const itemNames = itemNamesByCategory.get(item.categoryId) ?? [];
+    itemNames.push(item.itemName.trim());
+    itemNamesByCategory.set(item.categoryId, itemNames);
+  }
+  return itemNamesByCategory;
+}
+
+/** カテゴリ集計から登録用の明細一覧を組み立てる。 */
+function buildAggregatedItems(
+  categoryAmounts: Map<string, number>,
+  itemNamesByCategory: Map<string, string[]>,
+  draft: DraftForAggregation,
+) {
+  return Array.from(categoryAmounts.entries()).map(([categoryId, amountYen]) => ({
+    itemName:
+      itemNamesByCategory.get(categoryId)?.join("、") ?? resolveReceiptShopNameFromDraft(draft),
+    amountYen,
+    categoryId,
+  }));
+}
+
 export function aggregateDraftItemsByCategory(
   draft: DraftForAggregation,
   items: DraftItemForAggregation[],
@@ -134,45 +191,17 @@ export function aggregateDraftItemsByCategory(
   }
 
   const arithmetic = analyzeRegistrationAmounts(draft.amountYen, items);
-  const categoryAmounts = new Map<string, number>();
-  for (const [index, item] of items.entries()) {
-    const registrationAmountYen = item.normalizedAmountYen ?? item.amountYen;
-    if (arithmetic.invalidItems[index]) return { success: false, error: "invalid_item_amount" };
-    if (item.categoryId === undefined) {
-      return { success: false, error: "missing_category" };
-    }
-    if (hasLowConfidenceItem(item)) {
-      return { success: false, error: "low_confidence" };
-    }
-
-    categoryAmounts.set(
-      item.categoryId,
-      (categoryAmounts.get(item.categoryId) ?? 0) + registrationAmountYen,
-    );
-  }
+  const accumulated = accumulateCategoryAmounts(items, arithmetic);
+  if ("error" in accumulated) return { success: false, error: accumulated.error };
 
   if (arithmetic.amountMismatch) return { success: false, error: "amount_mismatch" };
   if (arithmetic.nonPositiveCategoryTotal)
     return { success: false, error: "non_positive_category_total" };
 
-  const itemNamesByCategory = new Map<string, string[]>();
-  for (const item of items) {
-    if (item.categoryId === undefined) {
-      continue;
-    }
-    const itemNames = itemNamesByCategory.get(item.categoryId) ?? [];
-    itemNames.push(item.itemName.trim());
-    itemNamesByCategory.set(item.categoryId, itemNames);
-  }
-
+  const itemNamesByCategory = collectItemNamesByCategory(items);
   return {
     success: true,
-    items: Array.from(categoryAmounts.entries()).map(([categoryId, amountYen]) => ({
-      itemName:
-        itemNamesByCategory.get(categoryId)?.join("、") ?? resolveReceiptShopNameFromDraft(draft),
-      amountYen,
-      categoryId,
-    })),
+    items: buildAggregatedItems(accumulated.categoryAmounts, itemNamesByCategory, draft),
   };
 }
 

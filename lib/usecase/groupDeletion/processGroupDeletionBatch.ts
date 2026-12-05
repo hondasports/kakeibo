@@ -186,6 +186,41 @@ async function handleDeletionBatchFailure(
   await recordBatchRetry(deps, latestJob);
 }
 
+/** jobの現在stageに対応する処理へ振り分ける。 */
+async function dispatchDeletionStage(
+  deps: Deps,
+  job: DeletionJob,
+  groupId: string,
+  progress: StageProgress,
+  outcome: { groupDeleted: boolean },
+) {
+  if (job.stage === "recipientSnapshot") {
+    await processRecipientSnapshotStage(deps, job, groupId);
+    return;
+  }
+
+  if (job.stage === "startedEnqueue" || job.stage === "completedEnqueue") {
+    await processRecipientNotificationBatch(
+      deps,
+      job,
+      job.stage === "startedEnqueue" ? "started" : "completed",
+    );
+    return;
+  }
+
+  if (job.stage === "recipientCleanup") {
+    await processRecipientCleanupStage(deps, job);
+    return;
+  }
+
+  if (job.stage === "finalSweep") {
+    await processFinalSweepStage(deps, job, groupId, outcome);
+    return;
+  }
+
+  await processCurrentPurgeStage(deps, job, job.stage as PurgeStage, groupId, progress);
+}
+
 /** グループ削除jobの現在stageを1批分ディスパッチする。 */
 export async function processGroupDeletionBatch(
   deps: Deps,
@@ -214,32 +249,7 @@ export async function processGroupDeletionBatch(
     }
 
     await markDeletionJobRunning(deps, job);
-
-    if (job.stage === "recipientSnapshot") {
-      await processRecipientSnapshotStage(deps, job, groupId);
-      return null;
-    }
-
-    if (job.stage === "startedEnqueue" || job.stage === "completedEnqueue") {
-      await processRecipientNotificationBatch(
-        deps,
-        job,
-        job.stage === "startedEnqueue" ? "started" : "completed",
-      );
-      return null;
-    }
-
-    if (job.stage === "recipientCleanup") {
-      await processRecipientCleanupStage(deps, job);
-      return null;
-    }
-
-    if (job.stage === "finalSweep") {
-      await processFinalSweepStage(deps, job, groupId, outcome);
-      return null;
-    }
-
-    await processCurrentPurgeStage(deps, job, job.stage as PurgeStage, groupId, progress);
+    await dispatchDeletionStage(deps, job, groupId, progress, outcome);
   } catch {
     await handleDeletionBatchFailure(deps, job, progress, outcome.groupDeleted);
   }

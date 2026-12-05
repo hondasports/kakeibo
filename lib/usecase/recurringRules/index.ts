@@ -124,6 +124,48 @@ export type RegisterFromRuleResult =
   | { registered: true; date: string }
   | { registered: false; reason: "inactive" | "already_registered" };
 
+/** 発生日の実績エントリを種別に応じて1件作成する。 */
+async function createEntryForOccurrence(
+  ctx: UsecaseGroupContext,
+  deps: RegisterDeps,
+  rule: RecurringRuleRecord,
+  occurrence: string,
+): Promise<void> {
+  if (rule.kind === "income") {
+    // 収入エントリは title が「内容・メモ」兼用で memo フィールドを持たない
+    await createIncomeEntry(
+      ctx,
+      { expenseEntries: deps.expenseEntries },
+      { date: occurrence, amountYen: rule.amountYen, title: rule.title },
+    );
+    return;
+  }
+  if (rule.categoryId === undefined) {
+    throw new ConvexError("Recurring rule has no category");
+  }
+  await createExpenseEntries(
+    ctx,
+    {
+      expenseEntries: deps.expenseEntries,
+      sourceDocuments: deps.sourceDocuments,
+      categories: deps.categories,
+    },
+    {
+      date: occurrence,
+      shopName: rule.shopName,
+      sourceAmountYen: rule.shopName ? rule.amountYen : undefined,
+      items: [
+        {
+          categoryId: rule.categoryId,
+          amountYen: rule.amountYen,
+          title: rule.title,
+          memo: rule.memo,
+        },
+      ],
+    },
+  );
+}
+
 /**
  * 定期定義から実績を登録する。直近の発生日（JST基準・当日含む）で
  * 1件作成する。二重登録は発生日ではなく期間キー（monthlyは月、
@@ -144,39 +186,7 @@ export async function registerFromRecurringRule(
   if (isOccurrenceRegistered(rule, occurrence)) {
     return { registered: false, reason: "already_registered" };
   }
-  if (rule.kind === "income") {
-    // 収入エントリは title が「内容・メモ」兼用で memo フィールドを持たない
-    await createIncomeEntry(
-      ctx,
-      { expenseEntries: deps.expenseEntries },
-      { date: occurrence, amountYen: rule.amountYen, title: rule.title },
-    );
-  } else {
-    if (rule.categoryId === undefined) {
-      throw new ConvexError("Recurring rule has no category");
-    }
-    await createExpenseEntries(
-      ctx,
-      {
-        expenseEntries: deps.expenseEntries,
-        sourceDocuments: deps.sourceDocuments,
-        categories: deps.categories,
-      },
-      {
-        date: occurrence,
-        shopName: rule.shopName,
-        sourceAmountYen: rule.shopName ? rule.amountYen : undefined,
-        items: [
-          {
-            categoryId: rule.categoryId,
-            amountYen: rule.amountYen,
-            title: rule.title,
-            memo: rule.memo,
-          },
-        ],
-      },
-    );
-  }
+  await createEntryForOccurrence(ctx, deps, rule, occurrence);
   const registeredForDates = [...(rule.registeredForDates ?? []), occurrence].slice(
     -MAX_REGISTERED_DATES,
   );
