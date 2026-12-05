@@ -14,6 +14,54 @@ type EnqueueFailureEmail = (args: {
   businessDedupeKey: string;
 }) => Promise<void>;
 
+/** 失敗通知の処理済み状態とattempt数を保存する。 */
+async function markFailureNotificationHandled(
+  deps: Pick<GroupDeletionMutationDeps, "jobs">,
+  jobId: string,
+  attemptCount: number,
+) {
+  const now = Date.now();
+  await deps.jobs.patch(jobId, {
+    failureNotificationAttemptCount: attemptCount,
+    failureNotificationHandledAt: now,
+    updatedAt: now,
+  });
+}
+
+/** テスト差し替えを優先し、既定の失敗メールenqueueを返す。 */
+function resolveEnqueueFailureEmail(
+  deps: Pick<GroupDeletionMutationDeps, "emailQueue">,
+  enqueueFailureEmail?: EnqueueFailureEmail,
+): EnqueueFailureEmail {
+  return (
+    enqueueFailureEmail ??
+    ((emailArgs) =>
+      deps.emailQueue.deletionFailed({
+        groupName: emailArgs.groupName,
+        jobId: emailArgs.jobId,
+        recipientEmail: emailArgs.recipientEmail,
+        businessDedupeKey: emailArgs.businessDedupeKey,
+      }))
+  );
+}
+
+/** attempt数を進めて保存し、指数バックオフで失敗通知を再スケジュールする。 */
+async function rescheduleFailureNotification(
+  deps: Pick<GroupDeletionMutationDeps, "jobs" | "scheduler">,
+  jobId: string,
+  attemptCount: number,
+) {
+  const delayMs = Math.min(
+    60_000 * 2 ** Math.min(attemptCount - 1, 8),
+    FAILURE_NOTIFICATION_MAX_DELAY_MS,
+  );
+  await deps.jobs.patch(jobId, {
+    failureNotificationAttemptCount: attemptCount,
+    updatedAt: Date.now(),
+  });
+  await deps.scheduler.scheduleFailureNotification(jobId, delayMs);
+}
+
 export async function processGroupDeletionFailureNotification(
   deps: Pick<GroupDeletionMutationDeps, "jobs" | "users" | "emailQueue" | "scheduler">,
   args: { jobId: string },
@@ -32,24 +80,11 @@ export async function processGroupDeletionFailureNotification(
   const requester = await deps.users.findByUserId(job.actorUserIdSnapshot);
   const attemptCount = (job.failureNotificationAttemptCount ?? 0) + 1;
   if (!requester?.email) {
-    const now = Date.now();
-    await deps.jobs.patch(job.id, {
-      failureNotificationAttemptCount: attemptCount,
-      failureNotificationHandledAt: now,
-      updatedAt: now,
-    });
+    await markFailureNotificationHandled(deps, job.id, attemptCount);
     return null;
   }
 
-  const enqueue =
-    enqueueFailureEmail ??
-    ((emailArgs) =>
-      deps.emailQueue.deletionFailed({
-        groupName: emailArgs.groupName,
-        jobId: emailArgs.jobId,
-        recipientEmail: emailArgs.recipientEmail,
-        businessDedupeKey: emailArgs.businessDedupeKey,
-      }));
+  const enqueue = resolveEnqueueFailureEmail(deps, enqueueFailureEmail);
   try {
     await enqueue({
       groupName: job.targetGroupNameSnapshot,
@@ -57,22 +92,9 @@ export async function processGroupDeletionFailureNotification(
       recipientEmail: requester.email,
       businessDedupeKey: `${job.id}:failed:${job.actorUserIdSnapshot}`,
     });
-    const now = Date.now();
-    await deps.jobs.patch(job.id, {
-      failureNotificationAttemptCount: attemptCount,
-      failureNotificationHandledAt: now,
-      updatedAt: now,
-    });
+    await markFailureNotificationHandled(deps, job.id, attemptCount);
   } catch {
-    const delayMs = Math.min(
-      60_000 * 2 ** Math.min(attemptCount - 1, 8),
-      FAILURE_NOTIFICATION_MAX_DELAY_MS,
-    );
-    await deps.jobs.patch(job.id, {
-      failureNotificationAttemptCount: attemptCount,
-      updatedAt: Date.now(),
-    });
-    await deps.scheduler.scheduleFailureNotification(job.id, delayMs);
+    await rescheduleFailureNotification(deps, job.id, attemptCount);
   }
   return null;
 }

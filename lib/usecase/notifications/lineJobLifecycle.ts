@@ -79,39 +79,44 @@ async function evaluateSuppressionErrorCode(
   return null;
 }
 
-export async function claimLineNotificationJob(
+/** jobをfailed終端へ進める。 */
+async function failLineNotificationJob(
+  deps: Pick<LineNotificationClaimDeps, "jobs">,
+  jobId: string,
+  errorCode: string,
+  now: number,
+) {
+  await deps.jobs.patch(jobId, {
+    status: "failed",
+    errorCode,
+    leaseUntil: undefined,
+    nextRetryAt: undefined,
+    updatedAt: now,
+  });
+}
+
+/** jobをsuppressed終端へ進める。 */
+async function suppressLineNotificationJob(
+  deps: Pick<LineNotificationClaimDeps, "jobs">,
+  jobId: string,
+  errorCode: string,
+  now: number,
+) {
+  await deps.jobs.patch(jobId, {
+    status: "suppressed",
+    errorCode,
+    leaseUntil: undefined,
+    nextRetryAt: undefined,
+    updatedAt: now,
+  });
+}
+
+/** attemptを進めてprocessingリースを張り、リース回復をスケジュールする。 */
+async function transitionJobToProcessing(
   deps: LineNotificationClaimDeps,
+  job: LineNotificationJobRecord,
   args: ClaimLineNotificationJobArgs,
-): Promise<LineNotificationClaimResult> {
-  const job = await deps.jobs.getJob(args.jobId);
-  if (!job || !isLineNotificationJobDue(job, args.now)) {
-    return { claimed: false };
-  }
-
-  const exhaustionErrorCode = getLineNotificationExhaustionErrorCode(job, args.now);
-  if (exhaustionErrorCode !== null) {
-    await deps.jobs.patch(args.jobId, {
-      status: "failed",
-      errorCode: exhaustionErrorCode,
-      leaseUntil: undefined,
-      nextRetryAt: undefined,
-      updatedAt: args.now,
-    });
-    return { claimed: false };
-  }
-
-  const suppressionErrorCode = await evaluateSuppressionErrorCode(deps, job);
-  if (suppressionErrorCode !== null) {
-    await deps.jobs.patch(args.jobId, {
-      status: "suppressed",
-      errorCode: suppressionErrorCode,
-      leaseUntil: undefined,
-      nextRetryAt: undefined,
-      updatedAt: args.now,
-    });
-    return { claimed: false };
-  }
-
+) {
   const attemptCount = job.attemptCount + 1;
   const leaseUntil = args.now + args.leaseMs;
   const firstAttemptAt = job.firstAttemptAt ?? args.now;
@@ -128,74 +133,110 @@ export async function claimLineNotificationJob(
     updatedAt: args.now,
   });
   await deps.scheduler.scheduleLeaseRecovery(args.jobId, attemptCount, leaseUntil);
+  return { attemptCount, firstAttemptAt, leaseUntil, retryKey };
+}
 
+/** processing遷移済みjobの返却形を組み立てる。 */
+function buildClaimedProcessingJob(
+  job: LineNotificationJobRecord,
+  transition: Awaited<ReturnType<typeof transitionJobToProcessing>>,
+  now: number,
+) {
   return {
-    claimed: true,
-    job: {
-      ...job,
-      status: "processing",
-      attemptCount,
-      retryKey,
-      leaseUntil,
-      firstAttemptAt,
-      updatedAt: args.now,
-    },
+    ...job,
+    status: "processing" as const,
+    attemptCount: transition.attemptCount,
+    retryKey: transition.retryKey,
+    leaseUntil: transition.leaseUntil,
+    firstAttemptAt: transition.firstAttemptAt,
+    updatedAt: now,
   };
 }
 
-export async function authorizeLineNotificationSend(
+export async function claimLineNotificationJob(
   deps: LineNotificationClaimDeps,
-  args: {
-    jobId: string;
-    attemptCount: number;
-    retryKey: string;
-    leaseMs: number;
-    now: number;
-  },
+  args: ClaimLineNotificationJobArgs,
 ): Promise<LineNotificationClaimResult> {
   const job = await deps.jobs.getJob(args.jobId);
-  if (
-    !job ||
-    job.status !== "processing" ||
-    job.attemptCount !== args.attemptCount ||
-    job.retryKey !== args.retryKey ||
-    job.leaseUntil === undefined ||
-    job.leaseUntil <= args.now
-  ) {
+  if (!job || !isLineNotificationJobDue(job, args.now)) {
     return { claimed: false };
   }
 
-  const sendAuthorizationErrorCode = getLineNotificationSendAuthorizationErrorCode(job, args.now);
-  if (sendAuthorizationErrorCode !== null) {
-    await deps.jobs.patch(args.jobId, {
-      status: "failed",
-      errorCode: sendAuthorizationErrorCode,
-      leaseUntil: undefined,
-      nextRetryAt: undefined,
-      updatedAt: args.now,
-    });
+  const exhaustionErrorCode = getLineNotificationExhaustionErrorCode(job, args.now);
+  if (exhaustionErrorCode !== null) {
+    await failLineNotificationJob(deps, args.jobId, exhaustionErrorCode, args.now);
     return { claimed: false };
   }
 
   const suppressionErrorCode = await evaluateSuppressionErrorCode(deps, job);
   if (suppressionErrorCode !== null) {
-    await deps.jobs.patch(args.jobId, {
-      status: "suppressed",
-      errorCode: suppressionErrorCode,
-      leaseUntil: undefined,
-      nextRetryAt: undefined,
-      updatedAt: args.now,
-    });
+    await suppressLineNotificationJob(deps, args.jobId, suppressionErrorCode, args.now);
     return { claimed: false };
   }
 
+  const transition = await transitionJobToProcessing(deps, job, args);
+  return { claimed: true, job: buildClaimedProcessingJob(job, transition, args.now) };
+}
+
+type AuthorizeLineNotificationSendArgs = {
+  jobId: string;
+  attemptCount: number;
+  retryKey: string;
+  leaseMs: number;
+  now: number;
+};
+
+/** claim時のattempt・retryKey・リースがまだ有効なprocessing jobか判定する。 */
+function isValidProcessingClaim(
+  job: LineNotificationJobRecord | null,
+  args: AuthorizeLineNotificationSendArgs,
+): job is LineNotificationJobRecord {
+  return (
+    job !== null &&
+    job.status === "processing" &&
+    job.attemptCount === args.attemptCount &&
+    job.retryKey === args.retryKey &&
+    job.leaseUntil !== undefined &&
+    job.leaseUntil > args.now
+  );
+}
+
+/** processing jobのリースを延長し、リース回復をスケジュールし直す。 */
+async function extendProcessingLease(
+  deps: LineNotificationClaimDeps,
+  args: AuthorizeLineNotificationSendArgs,
+) {
   const leaseUntil = args.now + args.leaseMs;
   await deps.jobs.patch(args.jobId, {
     leaseUntil,
     updatedAt: args.now,
   });
   await deps.scheduler.scheduleLeaseRecovery(args.jobId, args.attemptCount, leaseUntil);
+  return leaseUntil;
+}
 
+export async function authorizeLineNotificationSend(
+  deps: LineNotificationClaimDeps,
+  args: AuthorizeLineNotificationSendArgs,
+): Promise<LineNotificationClaimResult> {
+  const job = await deps.jobs.getJob(args.jobId);
+  if (!isValidProcessingClaim(job, args)) {
+    return { claimed: false };
+  }
+
+  const sendAuthorizationErrorCode = getLineNotificationSendAuthorizationErrorCode(job, args.now);
+  if (sendAuthorizationErrorCode !== null) {
+    await failLineNotificationJob(deps, args.jobId, sendAuthorizationErrorCode, args.now);
+    return { claimed: false };
+  }
+
+  const suppressionErrorCode = await evaluateSuppressionErrorCode(deps, job);
+  if (suppressionErrorCode !== null) {
+    await suppressLineNotificationJob(deps, args.jobId, suppressionErrorCode, args.now);
+    return { claimed: false };
+  }
+
+  const leaseUntil = await extendProcessingLease(deps, args);
   return {
     claimed: true,
     job: {
@@ -268,13 +309,7 @@ export async function recoverLineNotificationLease(
 
   const exhaustionErrorCode = getLineNotificationExhaustionErrorCode(job, now);
   if (exhaustionErrorCode !== null) {
-    await deps.jobs.patch(args.jobId, {
-      status: "failed",
-      errorCode: exhaustionErrorCode,
-      leaseUntil: undefined,
-      nextRetryAt: undefined,
-      updatedAt: now,
-    });
+    await failLineNotificationJob(deps, args.jobId, exhaustionErrorCode, now);
     return;
   }
 
