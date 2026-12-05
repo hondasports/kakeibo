@@ -124,6 +124,120 @@ function reconcileEditedDiscountAndTax(
   });
 }
 
+/** 編集反映後の明細一覧を計算する。 */
+function computeEditedReviewItems({
+  current,
+  itemId,
+  field,
+  value,
+  receiptCategoryId,
+  recalculateItems,
+}: {
+  current: ReviewItemValues[];
+  itemId: string;
+  field: EditableReviewItemField;
+  value: string;
+  receiptCategoryId: string;
+  recalculateItems: (items: ReviewItemValues[]) => ReviewItemValues[];
+}) {
+  const targetItem = current.find((item) => item.id === itemId);
+  if (
+    field === "categoryId" &&
+    targetItem &&
+    !isDiscountLine(targetItem.itemName, targetItem.lineType)
+  ) {
+    return assignCategoryToItems(current, [itemId], value);
+  }
+  let updated = current.map((item) =>
+    item.id === itemId ? updateReviewItem(item, field, value, receiptCategoryId) : item,
+  );
+
+  if (field === "itemName" || field === "lineType") {
+    updated = reconcileEditedDiscountAndTax(updated, itemId, targetItem);
+  }
+
+  const editedItem = updated.find((item) => item.id === itemId);
+  if (editedItem?.amountYen.trim() === "") {
+    return updated;
+  }
+
+  return recalculateItems(updated);
+}
+
+/** 追加用の空明細を組み立てる。 */
+function buildNewReviewItem(categoryId: string, currentLength: number) {
+  return {
+    id: `new-${Date.now()}-${currentLength}`,
+    itemName: "",
+    amountYen: "",
+    categoryId,
+    usesReceiptCategory: true,
+  };
+}
+
+type ReviewItemHandlerDeps = {
+  setReviewItems: Dispatch<SetStateAction<ReviewItemValues[]>>;
+  recalculateItems: (items: ReviewItemValues[]) => ReviewItemValues[];
+};
+
+/** 明細の編集・追加・削除ハンドラをsetReviewItemsへ接続して作る。 */
+function createItemEditHandlers({
+  receiptCategoryId,
+  setReviewItems,
+  recalculateItems,
+}: ReviewItemHandlerDeps & { receiptCategoryId: string }) {
+  const handleReviewItemChange = (
+    itemId: string,
+    field: EditableReviewItemField,
+    value: string,
+  ) => {
+    setReviewItems((current) =>
+      computeEditedReviewItems({
+        current,
+        itemId,
+        field,
+        value,
+        receiptCategoryId,
+        recalculateItems,
+      }),
+    );
+  };
+
+  const handleAddReviewItem = () => {
+    setReviewItems((current) => [
+      ...current,
+      buildNewReviewItem(receiptCategoryId, current.length),
+    ]);
+  };
+
+  const handleRemoveReviewItem = (itemId: string) => {
+    setReviewItems((current) => {
+      const remaining = clearDiscountTargetsForItem(
+        current.filter((item) => item.id !== itemId),
+        itemId,
+      );
+      return recalculateItems(remaining);
+    });
+  };
+
+  return { handleReviewItemChange, handleAddReviewItem, handleRemoveReviewItem };
+}
+
+/** カテゴリ割当と割引参照の変更ハンドラを作る。 */
+function createItemAssignmentHandlers({ setReviewItems, recalculateItems }: ReviewItemHandlerDeps) {
+  const handleAssignCategoryToItems = (itemIds: string[], categoryId: string) => {
+    setReviewItems((current) => assignCategoryToItems(current, itemIds, categoryId));
+  };
+
+  const handleDiscountTargetChange = (discountItemId: string, targetItemId: string) => {
+    setReviewItems((current) =>
+      recalculateItems(assignDiscountTarget(current, discountItemId, targetItemId)),
+    );
+  };
+
+  return { handleAssignCategoryToItems, handleDiscountTargetChange };
+}
+
 /** レビュー明細の編集・追加・削除・割引参照操作を管理する。 */
 export function useReviewItemOperations({
   selectedReviewDraft,
@@ -140,76 +254,13 @@ export function useReviewItemOperations({
       paidTotalYen: Number(reviewForm.amountYen),
     });
 
-  const handleReviewItemChange = (
-    itemId: string,
-    field: EditableReviewItemField,
-    value: string,
-  ) => {
-    setReviewItems((current) => {
-      const targetItem = current.find((item) => item.id === itemId);
-      if (
-        field === "categoryId" &&
-        targetItem &&
-        !isDiscountLine(targetItem.itemName, targetItem.lineType)
-      ) {
-        return assignCategoryToItems(current, [itemId], value);
-      }
-      let updated = current.map((item) =>
-        item.id === itemId ? updateReviewItem(item, field, value, reviewForm.categoryId) : item,
-      );
-
-      if (field === "itemName" || field === "lineType") {
-        updated = reconcileEditedDiscountAndTax(updated, itemId, targetItem);
-      }
-
-      const editedItem = updated.find((item) => item.id === itemId);
-      if (editedItem?.amountYen.trim() === "") {
-        return updated;
-      }
-
-      return recalculateReviewItems(updated);
-    });
-  };
-
-  const handleAddReviewItem = () => {
-    setReviewItems((current) => [
-      ...current,
-      {
-        id: `new-${Date.now()}-${current.length}`,
-        itemName: "",
-        amountYen: "",
-        categoryId: reviewForm.categoryId,
-        usesReceiptCategory: true,
-      },
-    ]);
-  };
-
-  const handleRemoveReviewItem = (itemId: string) => {
-    setReviewItems((current) => {
-      const remaining = clearDiscountTargetsForItem(
-        current.filter((item) => item.id !== itemId),
-        itemId,
-      );
-      return recalculateReviewItems(remaining);
-    });
-  };
-
-  const handleAssignCategoryToItems = (itemIds: string[], categoryId: string) => {
-    setReviewItems((current) => assignCategoryToItems(current, itemIds, categoryId));
-  };
-
-  const handleDiscountTargetChange = (discountItemId: string, targetItemId: string) => {
-    setReviewItems((current) =>
-      recalculateReviewItems(assignDiscountTarget(current, discountItemId, targetItemId)),
-    );
-  };
-
   return {
     recalculateReviewItems,
-    handleReviewItemChange,
-    handleAddReviewItem,
-    handleRemoveReviewItem,
-    handleAssignCategoryToItems,
-    handleDiscountTargetChange,
+    ...createItemEditHandlers({
+      receiptCategoryId: reviewForm.categoryId,
+      setReviewItems,
+      recalculateItems: recalculateReviewItems,
+    }),
+    ...createItemAssignmentHandlers({ setReviewItems, recalculateItems: recalculateReviewItems }),
   };
 }

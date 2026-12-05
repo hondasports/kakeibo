@@ -203,15 +203,8 @@ function parseOptionalRawObservations(value: unknown): ReceiptRawObservationLine
   return value.map((line, index) => parseRawObservation(line, index));
 }
 
-function parseRawObservation(value: unknown, index: number): ReceiptRawObservationLine {
-  const field = `rawObservations[${index}]`;
-  if (typeof value !== "object" || value === null) {
-    throw new Error(`OpenAI レスポンスの ${field} がオブジェクトではありません`);
-  }
-  const line = value as Record<string, unknown>;
-  if (typeof line.rawText !== "string" || line.rawText.length > 500) {
-    throw new Error(`OpenAI レスポンスの ${field}.rawText が不正です`);
-  }
+/** rawObservation1件の金額フィールドを検証する。 */
+function assertValidObservationAmounts(line: Record<string, unknown>, field: string) {
   if (
     line.amountText !== null &&
     (typeof line.amountText !== "string" || line.amountText.length > 100)
@@ -226,6 +219,13 @@ function parseRawObservation(value: unknown, index: number): ReceiptRawObservati
   ) {
     throw new Error(`OpenAI レスポンスの ${field}.amountYen が不正です`);
   }
+}
+
+/** rawObservation1件の行役割候補を検証する。 */
+function assertValidLineRoleCandidates(
+  line: Record<string, unknown>,
+  field: string,
+): asserts line is Record<string, unknown> & { lineRoleCandidates: unknown[] } {
   if (
     !Array.isArray(line.lineRoleCandidates) ||
     line.lineRoleCandidates.some(
@@ -234,13 +234,19 @@ function parseRawObservation(value: unknown, index: number): ReceiptRawObservati
   ) {
     throw new Error(`OpenAI レスポンスの ${field}.lineRoleCandidates が不正です`);
   }
-  const roleConfidence = parseOptionalConfidenceScore(
-    line.roleConfidence,
-    `${field}.roleConfidence`,
-  );
+}
+
+/** roleConfidence を解析し、不正なら例外を投げる。 */
+function parseRequiredRoleConfidence(value: unknown, field: string) {
+  const roleConfidence = parseOptionalConfidenceScore(value, `${field}.roleConfidence`);
   if (roleConfidence === undefined) {
     throw new Error(`OpenAI レスポンスの ${field}.roleConfidence が不正です`);
   }
+  return roleConfidence;
+}
+
+/** rawObservation1件の印字フラグと行番号を検証する。 */
+function assertValidPrintFlags(line: Record<string, unknown>, field: string) {
   if (typeof line.explicitlyPrinted !== "boolean") {
     throw new Error(`OpenAI レスポンスの ${field}.explicitlyPrinted が不正です`);
   }
@@ -251,6 +257,21 @@ function parseRawObservation(value: unknown, index: number): ReceiptRawObservati
   ) {
     throw new Error(`OpenAI レスポンスの ${field}.sourceLineIndex が不正です`);
   }
+}
+
+function parseRawObservation(value: unknown, index: number): ReceiptRawObservationLine {
+  const field = `rawObservations[${index}]`;
+  if (typeof value !== "object" || value === null) {
+    throw new Error(`OpenAI レスポンスの ${field} がオブジェクトではありません`);
+  }
+  const line = value as Record<string, unknown>;
+  if (typeof line.rawText !== "string" || line.rawText.length > 500) {
+    throw new Error(`OpenAI レスポンスの ${field}.rawText が不正です`);
+  }
+  assertValidObservationAmounts(line, field);
+  assertValidLineRoleCandidates(line, field);
+  const roleConfidence = parseRequiredRoleConfidence(line.roleConfidence, field);
+  assertValidPrintFlags(line, field);
 
   return {
     rawText: line.rawText,
