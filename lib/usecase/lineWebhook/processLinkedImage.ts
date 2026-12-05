@@ -51,6 +51,51 @@ async function skipJob(
   return replyForImageSkipReason(skipReason);
 }
 
+type ImageProcessingContext = Awaited<
+  ReturnType<LineImageContextReader["loadImageProcessingContext"]>
+>;
+
+/** 連携・同意・グループ状態を検証し、処理可能ならgroupIdを、不可ならskip理由を返す。 */
+function resolveGroupContextOrSkip(
+  context: ImageProcessingContext,
+): { groupId: string } | { skipReason: LineImageSkipReason } {
+  if (!context.hasUniqueActiveLink) {
+    return { skipReason: "unlinked" };
+  }
+  if (!context.hasConsent) {
+    return { skipReason: "no_consent" };
+  }
+  if (context.groupStatus === "no_group") {
+    return { skipReason: "no_group" };
+  }
+  if (context.groupStatus !== "resolved" || context.groupId === undefined) {
+    return { skipReason: "unresolved_group" };
+  }
+  return { groupId: context.groupId };
+}
+
+/** 画像コンテンツを取得してdataUrlへ変換する。失敗種別ごとにskip理由を返す。 */
+async function loadImageDataUrlOrSkip(
+  deps: ProcessLinkedImageDeps,
+  messageId: string,
+): Promise<{ dataUrl: string } | { skipReason: LineImageSkipReason }> {
+  let content;
+  try {
+    content = await deps.contentReader.getMessageContent(messageId);
+  } catch (error) {
+    if (error instanceof LineImageContentTooLargeError) {
+      return { skipReason: "too_large" };
+    }
+    return { skipReason: "fetch_failed" };
+  }
+
+  const dataUrl = toImageDataUrl(content);
+  if (!dataUrl.ok) {
+    return { skipReason: dataUrl.error === "too_large" ? "too_large" : "invalid_image" };
+  }
+  return { dataUrl: dataUrl.dataUrl };
+}
+
 export async function buildLinkedImageReply(
   deps: ProcessLinkedImageDeps,
   args: ProcessLinkedImageArgs,
@@ -64,42 +109,20 @@ export async function buildLinkedImageReply(
   }
 
   const context = await deps.imageContext.loadImageProcessingContext(job.userId);
-  if (!context.hasUniqueActiveLink) {
-    return await skipJob(deps, args.webhookEventId, "unlinked");
-  }
-  if (!context.hasConsent) {
-    return await skipJob(deps, args.webhookEventId, "no_consent");
-  }
-  if (context.groupStatus === "no_group") {
-    return await skipJob(deps, args.webhookEventId, "no_group");
-  }
-  if (context.groupStatus !== "resolved" || context.groupId === undefined) {
-    return await skipJob(deps, args.webhookEventId, "unresolved_group");
+  const groupResolution = resolveGroupContextOrSkip(context);
+  if ("skipReason" in groupResolution) {
+    return await skipJob(deps, args.webhookEventId, groupResolution.skipReason);
   }
 
-  let content;
-  try {
-    content = await deps.contentReader.getMessageContent(job.messageId);
-  } catch (error) {
-    if (error instanceof LineImageContentTooLargeError) {
-      return await skipJob(deps, args.webhookEventId, "too_large");
-    }
-    return await skipJob(deps, args.webhookEventId, "fetch_failed");
-  }
-
-  const dataUrl = toImageDataUrl(content);
-  if (!dataUrl.ok) {
-    return await skipJob(
-      deps,
-      args.webhookEventId,
-      dataUrl.error === "too_large" ? "too_large" : "invalid_image",
-    );
+  const imageData = await loadImageDataUrlOrSkip(deps, job.messageId);
+  if ("skipReason" in imageData) {
+    return await skipJob(deps, args.webhookEventId, imageData.skipReason);
   }
 
   const draft = await deps.drafts.createDraftFromImage({
     userId: job.userId,
-    groupId: context.groupId,
-    imageDataUrl: dataUrl.dataUrl,
+    groupId: groupResolution.groupId,
+    imageDataUrl: imageData.dataUrl,
     categories: context.categories,
   });
   if (draft.status === "failed") {

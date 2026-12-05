@@ -57,13 +57,8 @@ async function assertReceiptAnalysisCapacity(
   }
 }
 
-export async function createReceiptAnalysisBatch(
-  store: ReceiptAnalysisStore,
-  groupId: string,
-  userId: string,
-  fileNames: string[],
-  now = Date.now(),
-): Promise<{ batch: ReceiptAnalysisBatchRecord; jobs: ReceiptAnalysisJobRecord[] }> {
+/** ファイル名リストの件数・名前長の入力条件を検証する。 */
+function validateBatchFileNames(fileNames: string[]): void {
   if (fileNames.length === 0)
     throw new ReceiptAnalysisJobDomainError("At least one image file is required");
   if (fileNames.length > MAX_RECEIPT_ANALYSIS_BATCH_FILES)
@@ -82,16 +77,16 @@ export async function createReceiptAnalysisBatch(
       `画像のファイル名は${MAX_RECEIPT_ANALYSIS_FILE_NAME_BYTES}バイト以内にしてください`,
     );
   }
-  await assertReceiptAnalysisCapacity(store, groupId, fileNames.length);
-  const batchId = await store.insertBatch({
-    groupId,
-    createdByUserId: userId,
-    totalCount: fileNames.length,
-    processedCount: 0,
-    status: "queued",
-    createdAt: now,
-    updatedAt: now,
-  });
+}
+
+/** batch配下のjobをファイル名順にqueuedで挿入し、挿入済みrecordを返す。 */
+async function insertQueuedJobs(
+  store: ReceiptAnalysisStore,
+  batchId: string,
+  groupId: string,
+  fileNames: string[],
+  now: number,
+): Promise<ReceiptAnalysisJobRecord[]> {
   const jobs: ReceiptAnalysisJobRecord[] = [];
   for (let imageIndex = 0; imageIndex < fileNames.length; imageIndex++) {
     const jobId = await store.insertJob({
@@ -106,6 +101,28 @@ export async function createReceiptAnalysisBatch(
     const job = await store.getJob(jobId);
     if (job) jobs.push(job);
   }
+  return jobs;
+}
+
+export async function createReceiptAnalysisBatch(
+  store: ReceiptAnalysisStore,
+  groupId: string,
+  userId: string,
+  fileNames: string[],
+  now = Date.now(),
+): Promise<{ batch: ReceiptAnalysisBatchRecord; jobs: ReceiptAnalysisJobRecord[] }> {
+  validateBatchFileNames(fileNames);
+  await assertReceiptAnalysisCapacity(store, groupId, fileNames.length);
+  const batchId = await store.insertBatch({
+    groupId,
+    createdByUserId: userId,
+    totalCount: fileNames.length,
+    processedCount: 0,
+    status: "queued",
+    createdAt: now,
+    updatedAt: now,
+  });
+  const jobs = await insertQueuedJobs(store, batchId, groupId, fileNames, now);
   const batch = await store.getBatch(batchId);
   if (!batch) throw new Error("Batch was not found after creation");
   return { batch, jobs };
