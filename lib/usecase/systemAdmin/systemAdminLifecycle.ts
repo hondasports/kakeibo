@@ -113,6 +113,48 @@ export async function listSystemAdmins(
   };
 }
 
+type SystemAdminAuditLogRecord = Awaited<
+  ReturnType<Pick<SystemAdminQueryDeps, "auditLogs">["auditLogs"]["paginate"]>
+>["page"][number];
+
+/** 監査ログ1件を表示用エントリへ写像する。 */
+function toSystemAdminAuditLogEntry(
+  log: SystemAdminAuditLogRecord,
+  actorDisplayName: string | null | undefined,
+) {
+  return {
+    id: log.id,
+    action: log.action,
+    actorType: log.actorType,
+    actorUserId: log.actorUserId,
+    actorDisplayName: actorDisplayName ?? null,
+    targetUserId: log.targetUserId,
+    targetId: log.targetId,
+    targetDisplayName: log.targetDisplayNameSnapshot,
+    sourceUserId: log.sourceUserId,
+    sourceUserDisplayName: log.sourceUserDisplayNameSnapshot,
+    reason: log.reason,
+    queryHash: log.queryHash,
+    resultCount: log.resultCount,
+    result: log.result ?? "success",
+    previousStatus: log.previousStatus,
+    newStatus: log.newStatus,
+    sourceGroupId: log.sourceGroupId,
+    sourceGroupNameSnapshot: log.sourceGroupNameSnapshot,
+    targetGroupId: log.targetGroupId,
+    targetGroupNameSnapshot: log.targetGroupNameSnapshot,
+    beforeMembershipStatus: log.beforeMembershipStatus,
+    afterMembershipStatus: log.afterMembershipStatus,
+    beforeActiveGroupId: log.beforeActiveGroupId,
+    afterActiveGroupId: log.afterActiveGroupId,
+    beforeOwnerCount: log.beforeOwnerCount,
+    afterOwnerCount: log.afterOwnerCount,
+    beforeNotificationEnabled: log.beforeNotificationEnabled,
+    afterNotificationEnabled: log.afterNotificationEnabled,
+    createdAt: log.createdAt,
+  };
+}
+
 export async function listSystemAdminAuditLogs(
   deps: Pick<SystemAdminQueryDeps, "admins" | "users" | "auditLogs">,
   args: {
@@ -145,37 +187,9 @@ export async function listSystemAdminAuditLogs(
   );
   return {
     ...page,
-    page: page.page.map((log, index) => ({
-      id: log.id,
-      action: log.action,
-      actorType: log.actorType,
-      actorUserId: log.actorUserId,
-      actorDisplayName: actors[index]?.displayName ?? null,
-      targetUserId: log.targetUserId,
-      targetId: log.targetId,
-      targetDisplayName: log.targetDisplayNameSnapshot,
-      sourceUserId: log.sourceUserId,
-      sourceUserDisplayName: log.sourceUserDisplayNameSnapshot,
-      reason: log.reason,
-      queryHash: log.queryHash,
-      resultCount: log.resultCount,
-      result: log.result ?? "success",
-      previousStatus: log.previousStatus,
-      newStatus: log.newStatus,
-      sourceGroupId: log.sourceGroupId,
-      sourceGroupNameSnapshot: log.sourceGroupNameSnapshot,
-      targetGroupId: log.targetGroupId,
-      targetGroupNameSnapshot: log.targetGroupNameSnapshot,
-      beforeMembershipStatus: log.beforeMembershipStatus,
-      afterMembershipStatus: log.afterMembershipStatus,
-      beforeActiveGroupId: log.beforeActiveGroupId,
-      afterActiveGroupId: log.afterActiveGroupId,
-      beforeOwnerCount: log.beforeOwnerCount,
-      afterOwnerCount: log.afterOwnerCount,
-      beforeNotificationEnabled: log.beforeNotificationEnabled,
-      afterNotificationEnabled: log.afterNotificationEnabled,
-      createdAt: log.createdAt,
-    })),
+    page: page.page.map((log, index) =>
+      toSystemAdminAuditLogEntry(log, actors[index]?.displayName),
+    ),
   };
 }
 
@@ -183,6 +197,62 @@ type AdminWriteDeps = Pick<
   SystemAdminMutationDeps,
   "admins" | "auditLogs" | "notifications" | "users"
 >;
+
+type AdminRecord = NonNullable<
+  Awaited<ReturnType<Pick<SystemAdminMutationDeps, "admins">["admins"]["findByUserDocId"]>>
+>;
+
+/** 管理者レコードをactive状態でinsertまたはpatchする。grantedByUserIdは操作主体がいる場合だけ書き込む。 */
+async function upsertActiveAdminRecord(
+  deps: Pick<SystemAdminMutationDeps, "admins">,
+  args: {
+    targetUserId: string;
+    existing: AdminRecord | null;
+    reason: string;
+    grantedByUserId?: string;
+  },
+) {
+  const now = Date.now();
+  const grantedBy =
+    args.grantedByUserId === undefined ? {} : { grantedByUserId: args.grantedByUserId };
+  if (!args.existing) {
+    await deps.admins.insert({
+      userId: args.targetUserId,
+      status: "active",
+      createdAt: now,
+      updatedAt: now,
+      grantedAt: now,
+      ...grantedBy,
+      grantReason: args.reason,
+    });
+    return;
+  }
+  await deps.admins.patch(args.existing.id, {
+    status: "active",
+    updatedAt: now,
+    grantedAt: now,
+    ...grantedBy,
+    grantReason: args.reason,
+    revokedAt: undefined,
+    revokedByUserId: undefined,
+    revokeReason: undefined,
+  });
+}
+
+/** 対象ユーザーの存在と管理者レコードの整合を確認し、現レコードを返す。 */
+async function loadValidatedTargetAdminRecord(
+  deps: Pick<SystemAdminMutationDeps, "admins" | "users">,
+  targetUserId: string,
+) {
+  const target = await deps.users.findByDocId(targetUserId);
+  if (!target) throw new ConvexError("対象ユーザーが存在しません");
+  try {
+    const existing = await deps.admins.findByUserDocId(targetUserId);
+    return { existing, target };
+  } catch {
+    throw new ConvexError("管理者レコードが不正です");
+  }
+}
 
 export async function grantSystemAdmin(
   deps: AdminWriteDeps,
@@ -196,38 +266,14 @@ export async function grantSystemAdmin(
   const actor = await requireSystemAdminActor(deps, args.tokenIdentifier);
   const reason = normalizeReason(args.reason);
   if (actor.user.docId === args.targetUserId) throw new ConvexError("自分自身は操作できません");
-  const target = await deps.users.findByDocId(args.targetUserId);
-  if (!target) throw new ConvexError("対象ユーザーが存在しません");
-  let existing = null;
-  try {
-    existing = await deps.admins.findByUserDocId(args.targetUserId);
-  } catch {
-    throw new ConvexError("管理者レコードが不正です");
-  }
+  const { existing, target } = await loadValidatedTargetAdminRecord(deps, args.targetUserId);
   if (existing?.status === "active") throw new ConvexError("既に管理者です");
-  const now = Date.now();
-  if (!existing) {
-    await deps.admins.insert({
-      userId: args.targetUserId,
-      status: "active",
-      createdAt: now,
-      updatedAt: now,
-      grantedAt: now,
-      grantedByUserId: actor.user.docId,
-      grantReason: reason,
-    });
-  } else {
-    await deps.admins.patch(existing.id, {
-      status: "active",
-      updatedAt: now,
-      grantedAt: now,
-      grantedByUserId: actor.user.docId,
-      grantReason: reason,
-      revokedAt: undefined,
-      revokedByUserId: undefined,
-      revokeReason: undefined,
-    });
-  }
+  await upsertActiveAdminRecord(deps, {
+    targetUserId: args.targetUserId,
+    existing,
+    reason,
+    grantedByUserId: actor.user.docId,
+  });
   const auditId = await deps.auditLogs.insert({
     action: "system_admin_granted",
     actorType: "system_admin",
@@ -349,27 +395,11 @@ export async function recoverSystemAdmin(
   const active = await deps.admins.takeByStatus("active", 1);
   if (active.length > 0) throw new ConvexError("active管理者が存在するため復旧できません");
   const existing = await deps.admins.findByUserDocId(args.targetUserId);
-  const now = Date.now();
-  if (!existing) {
-    await deps.admins.insert({
-      userId: args.targetUserId,
-      status: "active",
-      createdAt: now,
-      updatedAt: now,
-      grantedAt: now,
-      grantReason: reason,
-    });
-  } else {
-    await deps.admins.patch(existing.id, {
-      status: "active",
-      updatedAt: now,
-      grantedAt: now,
-      grantReason: reason,
-      revokedAt: undefined,
-      revokedByUserId: undefined,
-      revokeReason: undefined,
-    });
-  }
+  await upsertActiveAdminRecord(deps, {
+    targetUserId: args.targetUserId,
+    existing,
+    reason,
+  });
   const auditId = await deps.auditLogs.insert({
     action: "system_admin_recovered",
     actorType: "system",

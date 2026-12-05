@@ -54,6 +54,33 @@ export type InviteMemberResult = {
   clerkOrganizationId: string | null;
 };
 
+/** 予約済みレコードを削除し、作成済みならClerk側の招待もrevokeする。失敗はwarnに留めて元例外を優先する。 */
+async function rollbackReservedInvitation(
+  store: ClerkInvitationStore,
+  services: InviteClerkServices,
+  token: string,
+  invitation: { id: string } | undefined,
+) {
+  try {
+    await store.deletePendingGroupInvitationRecordByToken(token, invitation?.id);
+  } catch (cleanupError) {
+    services.warn(
+      "[groups.clerkInvitations.inviteMember] failed to clean up reserved invitation",
+      cleanupError instanceof Error ? cleanupError.name : "UnknownError",
+    );
+  }
+  if (invitation !== undefined) {
+    try {
+      await services.getClerk().invitations.revokeInvitation(invitation.id);
+    } catch (revokeError) {
+      services.warn(
+        "[groups.clerkInvitations.inviteMember] failed to revoke Clerk invitation",
+        revokeError instanceof Error ? revokeError.name : "UnknownError",
+      );
+    }
+  }
+}
+
 export async function inviteMember(
   store: ClerkInvitationStore,
   services: InviteClerkServices,
@@ -75,6 +102,7 @@ export async function inviteMember(
   };
   await store.createGroupInvitationRecord(buildGroupInvitationRecordInput(baseRecord));
 
+  // invitation は作成直後に代入する。record登録で失敗した場合でもrollbackがrevokeできるようにするため。
   let invitation: { id: string } | undefined;
   try {
     const clerk = services.getClerk();
@@ -88,24 +116,7 @@ export async function inviteMember(
       }),
     );
   } catch (caughtError) {
-    try {
-      await store.deletePendingGroupInvitationRecordByToken(token, invitation?.id);
-    } catch (cleanupError) {
-      services.warn(
-        "[groups.clerkInvitations.inviteMember] failed to clean up reserved invitation",
-        cleanupError instanceof Error ? cleanupError.name : "UnknownError",
-      );
-    }
-    if (invitation !== undefined) {
-      try {
-        await services.getClerk().invitations.revokeInvitation(invitation.id);
-      } catch (revokeError) {
-        services.warn(
-          "[groups.clerkInvitations.inviteMember] failed to revoke Clerk invitation",
-          revokeError instanceof Error ? revokeError.name : "UnknownError",
-        );
-      }
-    }
+    await rollbackReservedInvitation(store, services, token, invitation);
     throw caughtError;
   }
 

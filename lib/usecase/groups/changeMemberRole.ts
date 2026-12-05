@@ -9,19 +9,17 @@ import type { UsecaseGroupContext } from "../context";
 import { assertOwnedGroupLimit } from "./assertOwnedGroupLimit";
 import type { GroupMutationDeps } from "./deps";
 
-export async function changeMemberRole(
-  ctx: UsecaseGroupContext,
-  deps: Pick<
-    GroupMutationDeps,
-    "groups" | "memberships" | "users" | "auditLog" | "emailQueue" | "ownerTransition"
-  >,
-  args: { targetUserId: string; newRole: GroupRole },
-): Promise<void> {
-  const selfCheck = validateNotSelfOperator(ctx.userId, args.targetUserId);
-  if (!selfCheck.success) {
-    throw new ConvexError(getGroupAdminErrorMessage(selfCheck.error));
-  }
+type ChangeMemberRoleDeps = Pick<
+  GroupMutationDeps,
+  "groups" | "memberships" | "users" | "auditLog" | "emailQueue" | "ownerTransition"
+>;
 
+/** ロール変更対象のグループとmembershipを検証して返す。 */
+async function requireRoleChangeTarget(
+  deps: Pick<ChangeMemberRoleDeps, "groups" | "memberships">,
+  ctx: UsecaseGroupContext,
+  args: { targetUserId: string; newRole: GroupRole },
+) {
   const group = await deps.groups.get(ctx.groupId);
   if (group === null) {
     throw new ConvexError("グループが見つかりません");
@@ -36,19 +34,51 @@ export async function changeMemberRole(
     throw new ConvexError("指定されたメンバーが見つかりません");
   }
 
-  const currentRole = targetMembership.role;
-  if (currentRole === args.newRole) {
+  if (targetMembership.role === args.newRole) {
     throw new ConvexError("すでに同じロールです");
   }
 
-  if (currentRole === "owner" && args.newRole === "member") {
+  return { group, targetMembership };
+}
+
+/** 最終owner降格の防止と、昇格時のowner保持数上限を確認する。 */
+async function assertRoleChangeProtections(
+  deps: Pick<ChangeMemberRoleDeps, "memberships" | "ownerTransition" | "groups" | "users">,
+  ctx: UsecaseGroupContext,
+  targetMembership: { id: string; role: GroupRole },
+  args: { targetUserId: string; newRole: GroupRole },
+) {
+  if (targetMembership.role === "owner" && args.newRole === "member") {
     await deps.ownerTransition.assertAnotherOwnerRemains(ctx.groupId, targetMembership.id);
   }
 
   // 新たに owner を増やす昇格のみ、対象ユーザーの owner 保持数上限を確認する。
-  if (args.newRole === "owner" && currentRole !== "owner") {
+  if (args.newRole === "owner" && targetMembership.role !== "owner") {
     await assertOwnedGroupLimit(deps, args.targetUserId, { subject: "target" });
   }
+}
+
+/** 監査用の操作対象ラベルを表示名・メール・IDの優先順で解決する。 */
+function resolveTargetMemberLabel(
+  targetUser: { displayName?: string | null; email?: string | null } | null,
+  targetUserId: string,
+) {
+  return targetUser?.displayName?.trim() || targetUser?.email?.trim() || targetUserId;
+}
+
+export async function changeMemberRole(
+  ctx: UsecaseGroupContext,
+  deps: ChangeMemberRoleDeps,
+  args: { targetUserId: string; newRole: GroupRole },
+): Promise<void> {
+  const selfCheck = validateNotSelfOperator(ctx.userId, args.targetUserId);
+  if (!selfCheck.success) {
+    throw new ConvexError(getGroupAdminErrorMessage(selfCheck.error));
+  }
+
+  const { group, targetMembership } = await requireRoleChangeTarget(deps, ctx, args);
+  const currentRole = targetMembership.role;
+  await assertRoleChangeProtections(deps, ctx, targetMembership, args);
 
   const now = Date.now();
   await deps.memberships.patch(targetMembership.id, {
@@ -57,8 +87,6 @@ export async function changeMemberRole(
   });
 
   const targetUser = await deps.users.findByUserId(args.targetUserId);
-  const targetLabel =
-    targetUser?.displayName?.trim() || targetUser?.email?.trim() || args.targetUserId;
 
   await deps.auditLog.record({
     groupId: ctx.groupId,
@@ -66,7 +94,7 @@ export async function changeMemberRole(
     action: "member_role_changed",
     targetKind: "member",
     targetId: args.targetUserId,
-    targetLabel,
+    targetLabel: resolveTargetMemberLabel(targetUser, args.targetUserId),
     beforeValue: formatGroupRoleLabel(currentRole),
     afterValue: formatGroupRoleLabel(args.newRole),
   });
