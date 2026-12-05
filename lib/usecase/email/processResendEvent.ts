@@ -103,6 +103,27 @@ async function applyResendEvent(
     return;
   }
   const { statusUpdate, suppressionReason, suppressionSource } = resolved;
+  await applyWebhookStatusToJob(deps, job, statusUpdate, eventCreatedAt, now);
+  await recordSuppressionIfNeeded(deps, {
+    recipientEmail,
+    suppressionReason,
+    suppressionSource,
+    providerMessageId,
+    now,
+  });
+  await deps.events.markEventApplied(event.id, now);
+}
+
+type ResendJob = NonNullable<Awaited<ReturnType<ResendEventRunner["findJobByProviderMessageId"]>>>;
+
+/** webhookのstatus遷移をjobへ適用する。legacy stateは保持期限の延長だけ行い状態は書かない。 */
+async function applyWebhookStatusToJob(
+  deps: ProcessResendEventDeps,
+  job: ResendJob,
+  statusUpdate: Parameters<ResendEventRunner["updateJobStatusFromWebhook"]>[0]["status"],
+  eventCreatedAt: number,
+  now: number,
+): Promise<void> {
   const watermark = job.lastVerifiedProviderEventAt;
   const isLegacyState = watermark === undefined && job.lastProviderEventAt !== undefined;
   if (isLegacyState) {
@@ -120,7 +141,22 @@ async function applyResendEvent(
       updatedAt: now,
     });
   }
+}
 
+type ResolvedSuppression = NonNullable<ReturnType<typeof resolveStatusAndSuppression>>;
+
+/** suppression理由があるとき受信者メールアドレスを suppression へ記録する。 */
+async function recordSuppressionIfNeeded(
+  deps: ProcessResendEventDeps,
+  input: {
+    recipientEmail: string | undefined;
+    suppressionReason: ResolvedSuppression["suppressionReason"];
+    suppressionSource: ResolvedSuppression["suppressionSource"];
+    providerMessageId: string;
+    now: number;
+  },
+): Promise<void> {
+  const { recipientEmail, suppressionReason, suppressionSource, providerMessageId, now } = input;
   if (suppressionReason && recipientEmail) {
     await deps.runner.upsertSuppression({
       email: recipientEmail,
@@ -131,5 +167,4 @@ async function applyResendEvent(
       createdAt: now,
     });
   }
-  await deps.events.markEventApplied(event.id, now);
 }

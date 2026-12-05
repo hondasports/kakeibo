@@ -112,6 +112,101 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
+async function createRichMenu(
+  fetchImpl: LineFetch,
+  jsonHeaders: Record<string, string>,
+  menu: LineRichMenuObject,
+): Promise<string> {
+  const created = await lineRequest(fetchImpl, LINE_RICH_MENU_CREATE_ENDPOINT, {
+    method: "POST",
+    headers: jsonHeaders,
+    body: JSON.stringify(menu),
+  });
+  if (!created.ok) throw providerRejected();
+  return readRichMenuId(await readJson(created));
+}
+
+async function uploadRichMenuImage(
+  fetchImpl: LineFetch,
+  accessToken: string,
+  richMenuId: string,
+  imageBytes: Uint8Array,
+): Promise<void> {
+  const uploaded = await lineRequest(
+    fetchImpl,
+    `${LINE_RICH_MENU_CONTENT_ENDPOINT}/${richMenuId}/content`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "image/png",
+      },
+      body: toRequestBody(imageBytes),
+    },
+  );
+  if (!uploaded.ok) throw providerRejected();
+}
+
+async function setDefaultRichMenu(
+  fetchImpl: LineFetch,
+  accessToken: string,
+  richMenuId: string,
+): Promise<void> {
+  const setDefault = await lineRequest(
+    fetchImpl,
+    `${LINE_RICH_MENU_DEFAULT_ENDPOINT}/${richMenuId}`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}` },
+    },
+  );
+  if (!setDefault.ok) throw providerRejected();
+}
+
+async function deleteStaleRichMenus(
+  fetchImpl: LineFetch,
+  accessToken: string,
+  activeRichMenuId: string,
+): Promise<void> {
+  const listed = await lineRequest(fetchImpl, LINE_RICH_MENU_LIST_ENDPOINT, {
+    method: "GET",
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!listed.ok) throw providerRejected();
+  const staleMenus = readListedMenus(await readJson(listed)).filter(
+    (item) => item.name === LINE_RICH_MENU_NAME && item.richMenuId !== activeRichMenuId,
+  );
+  for (const stale of staleMenus) {
+    const deleted = await lineRequest(
+      fetchImpl,
+      `${LINE_RICH_MENU_CREATE_ENDPOINT}/${stale.richMenuId}`,
+      {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${accessToken}` },
+      },
+    );
+    if (!deleted.ok) throw providerRejected();
+  }
+}
+
+/** 実環境へリッチメニューを作成し、画像設定・デフォルト化・stale掃除まで行う。 */
+async function applyRichMenuToProvider(
+  fetchImpl: LineFetch,
+  accessToken: string,
+  menu: LineRichMenuObject,
+  imageBytes: Uint8Array,
+): Promise<string> {
+  const jsonHeaders = {
+    Authorization: `Bearer ${accessToken}`,
+    "Content-Type": "application/json",
+  };
+  const richMenuId = await createRichMenu(fetchImpl, jsonHeaders, menu);
+  await uploadRichMenuImage(fetchImpl, accessToken, richMenuId, imageBytes);
+  await setDefaultRichMenu(fetchImpl, accessToken, richMenuId);
+  await deleteStaleRichMenus(fetchImpl, accessToken, richMenuId);
+  return richMenuId;
+}
+
 export async function applyLineDefaultRichMenu(
   options: ApplyLineRichMenuOptions,
 ): Promise<ApplyLineRichMenuResult> {
@@ -131,62 +226,11 @@ export async function applyLineDefaultRichMenu(
 
   const fetchImpl = options.fetchImpl ?? fetch;
   const accessToken = readAccessToken();
-  const jsonHeaders = {
-    Authorization: `Bearer ${accessToken}`,
-    "Content-Type": "application/json",
-  };
-
-  const created = await lineRequest(fetchImpl, LINE_RICH_MENU_CREATE_ENDPOINT, {
-    method: "POST",
-    headers: jsonHeaders,
-    body: JSON.stringify(menu),
-  });
-  if (!created.ok) throw providerRejected();
-  const richMenuId = readRichMenuId(await readJson(created));
-
-  const uploaded = await lineRequest(
+  const richMenuId = await applyRichMenuToProvider(
     fetchImpl,
-    `${LINE_RICH_MENU_CONTENT_ENDPOINT}/${richMenuId}/content`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "image/png",
-      },
-      body: toRequestBody(options.imageBytes),
-    },
+    accessToken,
+    menu,
+    options.imageBytes,
   );
-  if (!uploaded.ok) throw providerRejected();
-
-  const setDefault = await lineRequest(
-    fetchImpl,
-    `${LINE_RICH_MENU_DEFAULT_ENDPOINT}/${richMenuId}`,
-    {
-      method: "POST",
-      headers: { Authorization: `Bearer ${accessToken}` },
-    },
-  );
-  if (!setDefault.ok) throw providerRejected();
-
-  const listed = await lineRequest(fetchImpl, LINE_RICH_MENU_LIST_ENDPOINT, {
-    method: "GET",
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
-  if (!listed.ok) throw providerRejected();
-  const staleMenus = readListedMenus(await readJson(listed)).filter(
-    (item) => item.name === LINE_RICH_MENU_NAME && item.richMenuId !== richMenuId,
-  );
-  for (const stale of staleMenus) {
-    const deleted = await lineRequest(
-      fetchImpl,
-      `${LINE_RICH_MENU_CREATE_ENDPOINT}/${stale.richMenuId}`,
-      {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${accessToken}` },
-      },
-    );
-    if (!deleted.ok) throw providerRejected();
-  }
-
   return { dryRun: false, mode: "real", richMenuId, menu };
 }

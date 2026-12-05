@@ -23,33 +23,65 @@ export async function finalizeLineLinkRequest(
 
   const existingLineLinks = await deps.accountLinks.listActiveByLineUserId(args.lineUserId);
   if (hasLineLinkConflict(existingLineLinks, args.userId)) {
-    await deps.requests.patch(args.requestId, {
-      status: "failed",
-      codeVerifier: "",
-      updatedAt: now,
-    });
-    await deps.audits.insert({
-      userId: args.userId,
-      action: "failed",
-      result: "failure",
-      reasonCode: "LINE_LINK_CONFLICT",
-      createdAt: now,
-    });
+    await recordLineLinkConflictFailure(deps, args, now);
     return { ok: false, reason: "LINE_LINK_CONFLICT" };
   }
 
   const existingUserLinks = await deps.accountLinks.listActiveByUserId(args.userId);
-  const revokeTargetIds = new Set(
-    [...existingUserLinks, ...existingLineLinks].map((link) => link.id),
-  );
+  await revokeActiveLinks(deps.accountLinks, [...existingUserLinks, ...existingLineLinks], now);
+  await completeLinkRequest(deps, args, now);
+  return { ok: true };
+}
+
+type FinalizeDeps = {
+  requests: LineLinkRequestStore;
+  accountLinks: LineAccountLinkStore;
+  audits: LineLinkAuditLogStore;
+};
+type FinalizeArgs = { requestId: string; userId: string; lineUserId: string; nonceHash: string };
+
+/** 競合時にrequestをfailedへ終端化し、監査ログへ理由つきで記録する。 */
+async function recordLineLinkConflictFailure(
+  deps: FinalizeDeps,
+  args: FinalizeArgs,
+  now: number,
+): Promise<void> {
+  await deps.requests.patch(args.requestId, {
+    status: "failed",
+    codeVerifier: "",
+    updatedAt: now,
+  });
+  await deps.audits.insert({
+    userId: args.userId,
+    action: "failed",
+    result: "failure",
+    reasonCode: "LINE_LINK_CONFLICT",
+    createdAt: now,
+  });
+}
+
+/** 既存のactive連携をすべてrevokedへ遷移させる。 */
+async function revokeActiveLinks(
+  accountLinks: LineAccountLinkStore,
+  links: Array<{ id: string }>,
+  now: number,
+): Promise<void> {
+  const revokeTargetIds = new Set(links.map((link) => link.id));
   for (const linkId of revokeTargetIds) {
-    await deps.accountLinks.patch(linkId, {
+    await accountLinks.patch(linkId, {
       status: "revoked",
       revokedAt: now,
       updatedAt: now,
     });
   }
+}
 
+/** 新しいactive連携を挿入し、requestをcompletedへ終端化して監査ログへ成功を記録する。 */
+async function completeLinkRequest(
+  deps: FinalizeDeps,
+  args: FinalizeArgs,
+  now: number,
+): Promise<void> {
   await deps.accountLinks.insert({
     userId: args.userId,
     lineUserId: args.lineUserId,
@@ -70,5 +102,4 @@ export async function finalizeLineLinkRequest(
     result: "success",
     createdAt: now,
   });
-  return { ok: true };
 }

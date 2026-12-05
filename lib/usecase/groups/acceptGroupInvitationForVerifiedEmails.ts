@@ -22,46 +22,75 @@ export async function acceptGroupInvitationForVerifiedEmails(
   await deps.invitationCleanup.assertIssuedAfterLastRemoval(invite.id, args.acceptedUserId);
   await deps.accountDeletion.assertNotInProgress(args.acceptedUserId);
   const user = await deps.users.findByUserId(args.acceptedUserId);
+  assertActiveGroupSwitchConsented(user, args, invite.groupId);
+
+  const now = Date.now();
+  await ensureMembershipCreated(deps, invite.groupId, args.acceptedUserId, now);
+  if (user !== null) {
+    await deps.users.setActiveGroup(user.docId, invite.groupId, now);
+  }
+  await markInvitationAccepted(deps, invite, args.acceptedUserId, now);
+
+  return invite.groupId;
+}
+
+type AcceptedUser = Awaited<ReturnType<GroupMutationDeps["users"]["findByUserId"]>>;
+
+/** 表示中グループと招待の同意条件を検証し、ずれていればConvexErrorを投げる。 */
+function assertActiveGroupSwitchConsented(
+  user: AcceptedUser,
+  args: InvitationRecipient & InvitationAcceptanceConsent,
+  inviteGroupId: string,
+): void {
   if (
     args.expectedActiveGroupId !== undefined &&
     user?.activeGroupId !== args.expectedActiveGroupId
   ) {
     throw new ConvexError("表示するグループが変わりました。招待内容を再確認してください");
   }
-  if (user?.activeGroupId && user.activeGroupId !== invite.groupId) {
+  if (user?.activeGroupId && user.activeGroupId !== inviteGroupId) {
     if (!args.switchActiveGroup || args.expectedActiveGroupId !== user.activeGroupId) {
       throw new ConvexError("表示するグループの切り替えを確認してください");
     }
   }
+}
 
-  const existingMembership = await deps.memberships.findByGroupAndUser(
-    invite.groupId,
-    args.acceptedUserId,
-  );
+type AcceptDeps = Pick<
+  GroupMutationDeps,
+  "invitations" | "groups" | "accountDeletion" | "memberships" | "users" | "invitationCleanup"
+>;
 
-  const now = Date.now();
+/** メンバーシップが無ければmemberロールで作成する。 */
+async function ensureMembershipCreated(
+  deps: AcceptDeps,
+  groupId: string,
+  userId: string,
+  now: number,
+): Promise<void> {
+  const existingMembership = await deps.memberships.findByGroupAndUser(groupId, userId);
   if (existingMembership === null) {
     await deps.memberships.insert({
-      groupId: invite.groupId,
-      userId: args.acceptedUserId,
+      groupId,
+      userId,
       role: "member",
       createdAt: now,
       updatedAt: now,
     });
   }
+}
 
-  if (user !== null) {
-    await deps.users.setActiveGroup(user.docId, invite.groupId, now);
-  }
-
+/** 招待をacceptedへ終端化し、同じメール宛ての他招待をrevokeする。 */
+async function markInvitationAccepted(
+  deps: AcceptDeps,
+  invite: { id: string; groupId: string; email: string },
+  acceptedUserId: string,
+  now: number,
+): Promise<void> {
   await deps.invitations.patch(invite.id, {
     status: "accepted",
-    acceptedByUserId: args.acceptedUserId,
+    acceptedByUserId: acceptedUserId,
     acceptedAt: now,
     updatedAt: now,
   });
-
   await deps.invitationCleanup.revokeForEmail(invite.groupId, invite.email);
-
-  return invite.groupId;
 }
