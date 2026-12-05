@@ -57,6 +57,41 @@ export async function assertGroupInvitationIssuedAfterLastRemoval(
   }
 }
 
+type StaleCheckInvitation = {
+  _id: Id<"groupInvitations">;
+  status: "pending" | "accepted" | "revoked" | "expired";
+  email: string;
+  acceptedByUserId?: string;
+};
+
+/** メール一致・stale判定・membership有無から、この招待を掃除対象に集めるかを判定する。 */
+async function isStaleInvitationForCollection(
+  ctx: Pick<QueryCtx, "db">,
+  groupId: Id<"groups">,
+  normalizedEmail: string,
+  invitation: StaleCheckInvitation,
+): Promise<boolean> {
+  if (!invitationEmailsMatch(normalizedEmail, invitation.email)) {
+    return false;
+  }
+  const assessment = assessGroupInvitationStaleness(invitation);
+  if (assessment === "stale") {
+    return true;
+  }
+  if (assessment === "keep") {
+    return false;
+  }
+
+  const membership = await readQueryDoc(
+    ctx.db
+      .query("groupMembers")
+      .withIndex("by_group_id_and_user_id", (q) =>
+        q.eq("groupId", groupId).eq("userId", invitation.acceptedByUserId!),
+      ),
+  );
+  return membership === null;
+}
+
 async function collectStaleGroupInvitationIdsForEmail(
   ctx: Pick<QueryCtx, "db">,
   groupId: Id<"groups">,
@@ -65,32 +100,8 @@ async function collectStaleGroupInvitationIdsForEmail(
   const normalizedEmail = normalizeEmail(email);
   const invitationIds = new Set<Id<"groupInvitations">>();
 
-  const considerInvitation = async (invitation: {
-    _id: Id<"groupInvitations">;
-    status: "pending" | "accepted" | "revoked" | "expired";
-    email: string;
-    acceptedByUserId?: string;
-  }) => {
-    if (!invitationEmailsMatch(normalizedEmail, invitation.email)) {
-      return;
-    }
-    const assessment = assessGroupInvitationStaleness(invitation);
-    if (assessment === "stale") {
-      invitationIds.add(invitation._id);
-      return;
-    }
-    if (assessment === "keep") {
-      return;
-    }
-
-    const membership = await readQueryDoc(
-      ctx.db
-        .query("groupMembers")
-        .withIndex("by_group_id_and_user_id", (q) =>
-          q.eq("groupId", groupId).eq("userId", invitation.acceptedByUserId!),
-        ),
-    );
-    if (membership === null) {
+  const considerInvitation = async (invitation: StaleCheckInvitation) => {
+    if (await isStaleInvitationForCollection(ctx, groupId, normalizedEmail, invitation)) {
       invitationIds.add(invitation._id);
     }
   };
