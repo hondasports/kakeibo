@@ -187,6 +187,11 @@ describe("SystemAdminInvitationsPage", () => {
       screen.getByRole("button", { name: "invitee@example.testへ招待メールを再送" }),
     );
     const dialog = screen.getByRole("dialog");
+    expect(
+      within(dialog).getByText(
+        /招待のリンクが変わる場合があり、その場合は以前に送ったメールのリンクは使えなくなります/,
+      ),
+    ).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText("操作理由"), "届かない");
     await user.click(within(dialog).getByRole("button", { name: "再送する" }));
 
