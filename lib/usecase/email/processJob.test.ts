@@ -88,6 +88,26 @@ describe("processEmailJob", () => {
     expect(deps.sender.send).not.toHaveBeenCalled();
   });
 
+  it("cancelRequestedAt付きでもリース期間内のprocessingジョブは送信中なので横取りしない", async () => {
+    const deps = createDeps({
+      job: {
+        ...queuedJob,
+        templateType: "group_invitation",
+        payloadJson: JSON.stringify({ groupName: "佐藤家", expiresInDays: 7 }),
+        status: "processing",
+        cancelRequestedAt: 199000,
+        updatedAt: 199000,
+      },
+      now: () => 200000,
+    });
+
+    await processEmailJob(deps, { jobId: "job-1" });
+
+    expect(deps.runner.markJobTerminal).not.toHaveBeenCalled();
+    expect(deps.runner.claimJobForSend).not.toHaveBeenCalled();
+    expect(deps.sender.send).not.toHaveBeenCalled();
+  });
+
   it("cancelRequestedAt付きの古いprocessing招待ジョブはテンプレートを組み立てずsuppressedで終える", async () => {
     const payload = {
       groupName: "佐藤家",
