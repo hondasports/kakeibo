@@ -10,6 +10,7 @@ import type {
   UpdateJobStatusFromWebhookFields,
 } from "../../domain/email/store";
 import {
+  isEmailJobRetryDue,
   isTerminalEmailJobStatus,
   type NewTransactionalEmailJobFields,
   type TerminalEmailJobStatus,
@@ -125,7 +126,7 @@ export function createEmailJobStore(ctx: Pick<MutationCtx, "db">): Transactional
       }
       const claimableStatus =
         job.status === "queued" ||
-        job.status === "retrying" ||
+        (job.status === "retrying" && isEmailJobRetryDue(job, args.updatedAt)) ||
         (job.status === "processing" && job.updatedAt <= args.staleBefore);
       if (!claimableStatus) return null;
       await ctx.db.patch(job._id, { status: "processing", updatedAt: args.updatedAt });

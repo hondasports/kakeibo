@@ -289,6 +289,32 @@ describe("processEmailJob", () => {
     expect(deps.scheduler.scheduleProcessJob).toHaveBeenCalledWith(60 * 1000, "job-1");
   });
 
+  it("再試行待ちのジョブは、nextRetryAt より前に起動されたら（送信時の監視など）判定も送信もしない", async () => {
+    const deps = createDeps({
+      job: { ...queuedJob, status: "retrying", attemptCount: 2, nextRetryAt: 360_000 },
+      now: () => 180_000,
+    });
+    await processEmailJob(deps, { jobId: "job-1" });
+
+    expect(deps.runner.findSuppression).not.toHaveBeenCalled();
+    expect(deps.runner.getNotificationDeliveryDecision).not.toHaveBeenCalled();
+    expect(deps.runner.claimJobForSend).not.toHaveBeenCalled();
+    expect(deps.sender.send).not.toHaveBeenCalled();
+    expect(deps.runner.markJobRetrying).not.toHaveBeenCalled();
+    expect(deps.runner.markJobTerminal).not.toHaveBeenCalled();
+  });
+
+  it("再試行待ちのジョブは、nextRetryAt に達した起動で送信する", async () => {
+    const deps = createDeps({
+      job: { ...queuedJob, status: "retrying", attemptCount: 2, nextRetryAt: 360_000 },
+      now: () => 360_000,
+    });
+    await processEmailJob(deps, { jobId: "job-1" });
+
+    expect(deps.runner.claimJobForSend).toHaveBeenCalledOnce();
+    expect(deps.sender.send).toHaveBeenCalledOnce();
+  });
+
   it("fails non-retryable send failures without rescheduling", async () => {
     const deps = createDeps({
       job: queuedJob,

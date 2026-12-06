@@ -4,6 +4,7 @@ import { isInvitationEmailType } from "../../domain/email/model";
 import type { TransactionalEmailJobRecord } from "../../domain/email/records";
 import {
   buildInvitationRedactionFields,
+  isEmailJobRetryDue,
   isTerminalEmailJobStatus,
   planSendFailure,
 } from "../../domain/email/rules";
@@ -248,6 +249,8 @@ export async function processEmailJob(
 
   // 別の処理が送信権を持っている最中は、通知判定や状態遷移で横取りしない。
   if (job.status === "processing" && job.updatedAt > now() - SEND_CLAIM_LEASE_MS) return;
+  // 送信時に積んだ監視の起動が、再試行の予定時刻より先に来ても送らない（予定時刻の起動が送る）。
+  if (!isEmailJobRetryDue(job, now())) return;
 
   if (job.cancelRequestedAt !== undefined) {
     await deps.runner.markJobTerminal({
