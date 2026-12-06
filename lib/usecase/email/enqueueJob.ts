@@ -9,6 +9,7 @@ export type EnqueueTransactionalEmailJobArgs = {
   payloadJson: string;
   recipientEmail: string;
   businessDedupeKey?: string;
+  invitationJobSequence?: number;
   recipientUserId?: string;
 };
 
@@ -51,6 +52,7 @@ export async function enqueueTransactionalEmailJob(
       normalizedRecipientEmail: normalized,
       subject: subject ?? "",
       businessDedupeKey: args.businessDedupeKey,
+      invitationJobSequence: args.invitationJobSequence,
       recipientUserId: args.recipientUserId,
       now,
     }),

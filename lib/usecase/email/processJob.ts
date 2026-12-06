@@ -130,22 +130,33 @@ async function parseJobPayload({
   }
 }
 
-/** テンプレートを組み立ててメール送信を実行する。 */
+const SEND_CLAIM_LEASE_MS = 2 * 60 * 1000;
+
+/** テンプレートを組み立て、送信権を取ってからメール送信を実行する。 */
 async function sendTransactionalEmail({
   deps,
   job,
   jobId,
   payload,
+  claimedAt,
 }: {
   deps: ProcessEmailJobDeps;
   job: EmailJob;
   jobId: string;
   payload: unknown;
+  claimedAt: number;
 }) {
   const built = await buildTransactionalEmail(job.templateType, payload as never);
-  // 送る直前にもう一度読む。取り消しなどで終了させられていたら送らない（読み取りから送信までの競合を縮める）。
-  const latest = await deps.runner.getJob(jobId);
-  if (!latest || isTerminalEmailJobStatus(latest.status)) return null;
+  // 送信権の取得と取り消しをConvexのmutationで調停する。取り消しが先ならここで null、
+  // ここで processing を取れた時点を送信開始済みとみなす。
+  const claimed = await deps.runner.claimJobForSend({
+    jobId,
+    updatedAt: claimedAt,
+    staleBefore: claimedAt - SEND_CLAIM_LEASE_MS,
+  });
+  if (!claimed) return null;
+  // actionが落ちたときは、古いprocessingを後続が回収できるように監視を1本足す。
+  await deps.scheduler.scheduleProcessJob(SEND_CLAIM_LEASE_MS, jobId);
   const result = await deps.sender.send({
     to: job.recipientEmail,
     subject: built.subject,
@@ -234,6 +245,8 @@ export async function processEmailJob(
   const now = deps.now ?? Date.now;
   const job = await deps.runner.getJob(jobId);
   if (!job || isTerminalEmailJobStatus(job.status)) return;
+  // 別の処理が送信権を持っている最中は、通知判定や状態遷移で横取りしない。
+  if (job.status === "processing" && job.updatedAt > now() - SEND_CLAIM_LEASE_MS) return;
 
   const suppression = await deps.runner.findSuppression(job.normalizedRecipientEmail);
   if (suppression) {
@@ -261,6 +274,7 @@ export async function processEmailJob(
     job,
     jobId,
     payload: parsed.payload,
+    claimedAt: now(),
   });
   if (sent === null) return;
   const { built, result } = sent;

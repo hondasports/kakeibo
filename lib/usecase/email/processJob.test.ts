@@ -24,6 +24,9 @@ function createDeps({
     getNotificationDeliveryDecision: deliveryDecisionError
       ? vi.fn().mockRejectedValue(deliveryDecisionError)
       : vi.fn().mockResolvedValue(deliveryDecision),
+    claimJobForSend: vi
+      .fn()
+      .mockImplementation(async () => (job === null ? null : { ...job, status: "processing" })),
     markJobSent: vi.fn().mockResolvedValue(undefined),
     markJobRetrying: vi.fn().mockResolvedValue(undefined),
     markJobTerminal: vi.fn().mockResolvedValue(undefined),
@@ -64,11 +67,9 @@ describe("processEmailJob", () => {
     );
   });
 
-  it("送る直前にジョブが終了させられていたら（取り消しなど）、送らず状態も書き換えない", async () => {
+  it("送信権を取る時点でジョブが終了させられていたら（取り消しなど）、送らず状態も書き換えない", async () => {
     const deps = createDeps({ job: queuedJob });
-    vi.mocked(deps.runner.getJob)
-      .mockResolvedValueOnce(queuedJob as never)
-      .mockResolvedValueOnce({ ...queuedJob, status: "suppressed" } as never);
+    vi.mocked(deps.runner.claimJobForSend).mockResolvedValue(null);
 
     await processEmailJob(deps, { jobId: "job-1" });
 
@@ -76,6 +77,15 @@ describe("processEmailJob", () => {
     expect(deps.runner.markJobSent).not.toHaveBeenCalled();
     expect(deps.runner.markJobRetrying).not.toHaveBeenCalled();
     expect(deps.runner.markJobTerminal).not.toHaveBeenCalled();
+  });
+
+  it("新しいprocessingのジョブは別処理が送信中なので何もしない", async () => {
+    const deps = createDeps({ job: { ...queuedJob, status: "processing", updatedAt: 5000 } });
+    await processEmailJob(deps, { jobId: "job-1" });
+
+    expect(deps.runner.findSuppression).not.toHaveBeenCalled();
+    expect(deps.runner.claimJobForSend).not.toHaveBeenCalled();
+    expect(deps.sender.send).not.toHaveBeenCalled();
   });
 
   it("returns early for terminal jobs without sending", async () => {
@@ -239,7 +249,7 @@ describe("processEmailJob", () => {
     expect(deps.runner.markJobTerminal).toHaveBeenCalledWith(
       expect.objectContaining({ status: "failed", errorCode: "invalid_request" }),
     );
-    expect(deps.scheduler.scheduleProcessJob).not.toHaveBeenCalled();
+    expect(deps.scheduler.scheduleProcessJob).not.toHaveBeenCalledWith(60 * 1000, "job-1");
   });
 });
 

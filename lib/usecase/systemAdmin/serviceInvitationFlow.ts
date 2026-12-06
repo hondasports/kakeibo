@@ -70,6 +70,16 @@ export type ServiceInvitationBackendPort = {
     previousClerkInvitationId?: string;
     recreated?: boolean;
   }): Promise<unknown>;
+  beginRevoke(args: {
+    operationId: string;
+    clerkInvitationId: string;
+    email: string;
+    reason: string;
+  }): Promise<{ operationId: string; status: string }>;
+  finalizeRevoke(args: { operationId: string }): Promise<unknown>;
+  findRevokeOperation(args: {
+    clerkInvitationId: string;
+  }): Promise<{ operationId: string; status: string } | null>;
   commitRevoke(args: {
     clerkInvitationId: string;
     email: string;
@@ -134,6 +144,26 @@ async function revokeQuietly(
     );
     return false;
   }
+}
+
+/** 開始済みの取り消し操作を確定する。冪等なので、障害時は同じoperationIdで再試行できる。 */
+async function finalizeRevokeOperationWithRetry(
+  deps: ServiceInvitationFlowDeps,
+  operationId: string,
+  clerkInvitationId: string,
+): Promise<boolean> {
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      await deps.backend.finalizeRevoke({ operationId });
+      return true;
+    } catch (error) {
+      deps.warn(
+        `[systemAdmin.serviceInvitation] finalizeRevoke failed (attempt ${attempt}) operationId=${operationId} id=${clerkInvitationId}`,
+        errorName(error),
+      );
+    }
+  }
+  return false;
 }
 
 /**
@@ -258,7 +288,24 @@ export async function revokeServiceInvitation(
 ): Promise<null> {
   const { reason } = await deps.backend.prepareOperation({ reason: args.reason });
   const invitation = await findClerkInvitation(deps, args.invitationId);
-  requirePending(invitation);
+  if (!isServiceInvitationStatus(invitation.status) || !canRevokeInvitation(invitation.status)) {
+    // Clerkでは取り消し済みだがConvex確定だけ残っている場合、同じoperationIdで回復する。
+    if (invitation.status === "revoked") {
+      const operation = await deps.backend.findRevokeOperation({
+        clerkInvitationId: invitation.id,
+      });
+      if (operation !== null) {
+        if (
+          operation.status === "completed" ||
+          (await finalizeRevokeOperationWithRetry(deps, operation.operationId, invitation.id))
+        ) {
+          return null;
+        }
+        throw new ConvexError(SERVICE_INVITATION_ERRORS.revokeAuditFailed);
+      }
+    }
+    throw new ConvexError(SERVICE_INVITATION_ERRORS.notPending);
+  }
 
   const origin = classifyInvitationOrigin(invitation.publicMetadata);
   if (origin.kind === "group" && origin.token) {
@@ -272,17 +319,23 @@ export async function revokeServiceInvitation(
     }
   }
 
+  const operation = await deps.backend.beginRevoke({
+    operationId: `revoke:${deps.createNonce()}`,
+    clerkInvitationId: invitation.id,
+    email: invitation.emailAddress,
+    reason,
+  });
   try {
     await deps.clerk.revokeInvitation(invitation.id);
   } catch (error) {
     deps.warn("[systemAdmin.serviceInvitation] revokeInvitation failed", errorName(error));
     throw new ConvexError(SERVICE_INVITATION_ERRORS.revokeFailed);
   }
-  const recorded = await recordClerkRevoked(deps, {
-    clerkInvitationId: invitation.id,
-    email: invitation.emailAddress,
-    reason,
-  });
+  const recorded = await finalizeRevokeOperationWithRetry(
+    deps,
+    operation.operationId,
+    invitation.id,
+  );
   if (!recorded) throw new ConvexError(SERVICE_INVITATION_ERRORS.revokeAuditFailed);
   return null;
 }
@@ -335,7 +388,8 @@ async function commitResendOrThrow(
   } catch (error) {
     if (
       error instanceof ConvexError &&
-      error.data === SERVICE_INVITATION_ERRORS.resendLimitReached
+      (error.data === SERVICE_INVITATION_ERRORS.resendLimitReached ||
+        error.data === SERVICE_INVITATION_ERRORS.revokedDuringResend)
     ) {
       throw error;
     }

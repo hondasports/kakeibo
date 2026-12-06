@@ -34,6 +34,19 @@ export const getJobByProviderMessageId = internalQuery({
   },
 });
 
+export const claimJobForSend = internalMutation({
+  args: {
+    jobId: v.id("transactionalEmailJobs"),
+    updatedAt: v.number(),
+    staleBefore: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const claimed = await createEmailJobStore(ctx).claimJobForSend(args);
+    if (!claimed) return null;
+    return await ctx.db.get(args.jobId);
+  },
+});
+
 export const updateJobForSend = internalMutation({
   args: {
     jobId: v.id("transactionalEmailJobs"),

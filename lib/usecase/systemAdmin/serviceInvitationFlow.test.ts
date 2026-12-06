@@ -36,6 +36,12 @@ function createDeps(overrides: Partial<ServiceInvitationFlowDeps> = {}) {
     assertDeliverable: vi.fn().mockResolvedValue(null),
     commitSend: vi.fn().mockResolvedValue(null),
     commitResend: vi.fn().mockResolvedValue(null),
+    beginRevoke: vi.fn().mockImplementation(async (args: { operationId: string }) => ({
+      operationId: args.operationId,
+      status: "started",
+    })),
+    finalizeRevoke: vi.fn().mockResolvedValue(null),
+    findRevokeOperation: vi.fn().mockResolvedValue(null),
     commitRevoke: vi.fn().mockResolvedValue(null),
     cancelEmailJobs: vi.fn().mockResolvedValue(null),
     recordRevokeFailure: vi.fn().mockResolvedValue(null),
@@ -208,11 +214,13 @@ describe("revokeServiceInvitation", () => {
     await revokeServiceInvitation(deps, { invitationId: "inv_1", reason: "誤送信" });
 
     expect(clerk.revokeInvitation).toHaveBeenCalledWith("inv_1");
-    expect(backend.commitRevoke).toHaveBeenCalledWith({
+    expect(backend.beginRevoke).toHaveBeenCalledWith({
+      operationId: "revoke:nonce-1",
       clerkInvitationId: "inv_1",
       email: "invitee@example.test",
       reason: "誤送信",
     });
+    expect(backend.finalizeRevoke).toHaveBeenCalledWith({ operationId: "revoke:nonce-1" });
     expect(backend.revokeGroupInvitation).not.toHaveBeenCalled();
   });
 
@@ -224,7 +232,7 @@ describe("revokeServiceInvitation", () => {
     });
     await revokeServiceInvitation(deps, { invitationId: "inv_1", reason: "不要" });
     expect(clerk.revokeInvitation).toHaveBeenCalledWith("inv_1");
-    expect(backend.commitRevoke).toHaveBeenCalled();
+    expect(backend.finalizeRevoke).toHaveBeenCalled();
   });
 
   it("グループからの招待は、Clerkを直接取り消さず既存のグループ招待取り消しへ回す", async () => {
@@ -261,7 +269,7 @@ describe("revokeServiceInvitation", () => {
     await revokeServiceInvitation(deps, { invitationId: "inv_1", reason: "整理" });
     expect(backend.revokeGroupInvitation).not.toHaveBeenCalled();
     expect(clerk.revokeInvitation).toHaveBeenCalledWith("inv_1");
-    expect(backend.commitRevoke).toHaveBeenCalled();
+    expect(backend.finalizeRevoke).toHaveBeenCalled();
   });
 
   it.each(["accepted", "revoked", "expired"])("%s の招待は取り消さない", async (status) => {
@@ -272,6 +280,21 @@ describe("revokeServiceInvitation", () => {
     ).rejects.toThrow("保留中の招待だけ");
     expect(clerk.revokeInvitation).not.toHaveBeenCalled();
     expect(backend.commitRevoke).not.toHaveBeenCalled();
+  });
+
+  it("Clerkでは取り消し済みで開始済み操作が残っていれば、同じ操作を確定して回復する", async () => {
+    const { deps, backend, clerk } = createDeps();
+    clerk.getInvitationList.mockResolvedValue({
+      data: [invitation({ status: "revoked" })],
+      totalCount: 1,
+    });
+    backend.findRevokeOperation.mockResolvedValue({ operationId: "op-1", status: "started" });
+
+    await expect(
+      revokeServiceInvitation(deps, { invitationId: "inv_1", reason: "誤送信" }),
+    ).resolves.toBeNull();
+    expect(clerk.revokeInvitation).not.toHaveBeenCalled();
+    expect(backend.finalizeRevoke).toHaveBeenCalledWith({ operationId: "op-1" });
   });
 
   it("一覧に無いIDは『見つかりません』にして何も変更しない", async () => {
@@ -524,29 +547,25 @@ describe("resendServiceInvitation", () => {
 describe("取り消し後の確定の失敗（P2-2）", () => {
   it("確定が1回失敗しても、再試行で監査を残せれば成功にする", async () => {
     const { deps, backend, clerk } = createDeps();
-    backend.commitRevoke.mockRejectedValueOnce(new Error("conflict"));
+    backend.finalizeRevoke.mockRejectedValueOnce(new Error("conflict"));
 
     await revokeServiceInvitation(deps, { invitationId: "inv_1", reason: "誤送信" });
 
     expect(clerk.revokeInvitation).toHaveBeenCalledTimes(1);
-    expect(backend.commitRevoke).toHaveBeenCalledTimes(2);
+    expect(backend.finalizeRevoke).toHaveBeenCalledTimes(2);
     expect(backend.recordRevokeFailure).not.toHaveBeenCalled();
   });
 
   it("再試行も失敗したら、失敗の監査を試み、取り消しは完了したと固定の文言で伝える。警告には招待IDだけを出す", async () => {
     const { deps, backend } = createDeps();
-    backend.commitRevoke.mockRejectedValue(new Error("db down"));
+    backend.finalizeRevoke.mockRejectedValue(new Error("db down"));
 
     await expect(
       revokeServiceInvitation(deps, { invitationId: "inv_1", reason: "誤送信" }),
     ).rejects.toThrow("取り消しは完了しましたが、監査の記録に失敗しました");
 
-    expect(backend.commitRevoke).toHaveBeenCalledTimes(2);
-    expect(backend.recordRevokeFailure).toHaveBeenCalledWith({
-      clerkInvitationId: "inv_1",
-      email: "invitee@example.test",
-      reason: "誤送信",
-    });
+    expect(backend.finalizeRevoke).toHaveBeenCalledTimes(2);
+    expect(backend.recordRevokeFailure).not.toHaveBeenCalled();
     const warnings = JSON.stringify(vi.mocked(deps.warn).mock.calls);
     expect(warnings).toContain("inv_1");
     expect(warnings).not.toContain("invitee@example.test");
@@ -554,7 +573,7 @@ describe("取り消し後の確定の失敗（P2-2）", () => {
 
   it("失敗の監査も残せなくても、同じ固定の文言を返す", async () => {
     const { deps, backend } = createDeps();
-    backend.commitRevoke.mockRejectedValue(new Error("db down"));
+    backend.finalizeRevoke.mockRejectedValue(new Error("db down"));
     backend.recordRevokeFailure.mockRejectedValue(new Error("db down"));
 
     await expect(

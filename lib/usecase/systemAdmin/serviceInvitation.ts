@@ -37,11 +37,43 @@ export type ServiceInvitationPrepareDeps = AuthDeps & {
 export type ServiceInvitationCommitDeps = AuthDeps & {
   auditLogs: Pick<SystemAdminAuditLogStore, "insert">;
   email: EnqueueJobDeps;
-  /** 取り消した招待の、まだ送られていない送信ジョブ（queued / retrying / processing）を終了させる。 */
+  /** 取り消した招待の、まだ送信開始前の送信ジョブ（queued / retrying）を終了させる。 */
   openEmailJobs: {
     cancelOpen(clerkInvitationId: string, now: number): Promise<number>;
     count(clerkInvitationId: string): Promise<number>;
+    nextSequence(clerkInvitationId: string, now: number): Promise<number>;
   };
+  /** Clerkへの取り消し要求とConvex確定の間を回復する操作記録。招待台帳ではない。 */
+  revocationOperations: {
+    findLatestRevocation(
+      clerkInvitationId: string,
+    ): Promise<ServiceInvitationRevocationOperation | null>;
+    findByOperationId(operationId: string): Promise<ServiceInvitationRevocationOperation | null>;
+    insertStarted(args: {
+      operationId: string;
+      clerkInvitationId: string;
+      email: string;
+      actorUserId: string;
+      reason: string;
+      now: number;
+    }): Promise<ServiceInvitationRevocationOperation>;
+    markCompleted(
+      operationId: string,
+      now: number,
+    ): Promise<ServiceInvitationRevocationOperation | null>;
+  };
+};
+
+export type ServiceInvitationRevocationOperation = {
+  operationId: string;
+  type: "revoke";
+  clerkInvitationId: string;
+  email: string;
+  actorUserId: string;
+  reason: string;
+  status: "started" | "completed";
+  createdAt: number;
+  updatedAt: number;
 };
 
 export type ServiceInvitationLookupDeps = AuthDeps & {
@@ -131,6 +163,10 @@ async function enqueueInvitationEmail(
     expiry: { expiresInDays: number } | { expiresAt: number } | "unknown";
   },
 ) {
+  const invitationJobSequence = await deps.openEmailJobs.nextSequence(
+    args.clerkInvitationId,
+    Date.now(),
+  );
   await enqueueTransactionalEmailJob(deps.email, {
     templateType: "service_invitation",
     payloadJson: JSON.stringify({
@@ -139,6 +175,7 @@ async function enqueueInvitationEmail(
     }),
     recipientEmail: args.email,
     businessDedupeKey: invitationEmailJobKey(args.clerkInvitationId, args.jobKeySuffix),
+    invitationJobSequence,
   });
 }
 
@@ -229,6 +266,11 @@ export async function commitServiceInvitationResend(
   if ((await deps.openEmailJobs.count(args.clerkInvitationId)) >= MAX_INVITATION_EMAIL_JOBS) {
     throw new ConvexError(SERVICE_INVITATION_ERRORS.resendLimitReached);
   }
+  // 取り消し操作の開始と再送ジョブの確定は同じConvex mutationで調停する。
+  // started/completed が既にあれば、この招待では新しい送信ジョブを作らない。
+  if (await deps.revocationOperations.findLatestRevocation(args.clerkInvitationId)) {
+    throw new ConvexError(SERVICE_INVITATION_ERRORS.revokedDuringResend);
+  }
   await enqueueInvitationEmail(deps, {
     email,
     invitationUrl: args.invitationUrl,
@@ -257,6 +299,55 @@ export async function commitServiceInvitationResend(
     email,
     reason,
   });
+  return null;
+}
+
+/** Clerkへ取り消しを出す前に、回復用の操作記録を開始する。同じ招待では既存の操作を使う。 */
+export async function beginServiceInvitationRevokeOperation(
+  deps: ServiceInvitationCommitDeps,
+  args: {
+    tokenIdentifier: string;
+    operationId: string;
+    clerkInvitationId: string;
+    email: string;
+    reason: string;
+  },
+): Promise<ServiceInvitationRevocationOperation> {
+  const actor = await requireSystemAdminActor(deps, args.tokenIdentifier);
+  const reason = requireNormalizedReason(args.reason);
+  const email = resolveEmailOrThrow(args.email);
+  const existing = await deps.revocationOperations.findLatestRevocation(args.clerkInvitationId);
+  if (existing) return existing;
+  return await deps.revocationOperations.insertStarted({
+    operationId: args.operationId,
+    clerkInvitationId: args.clerkInvitationId,
+    email,
+    actorUserId: actor.user.docId,
+    reason,
+    now: Date.now(),
+  });
+}
+
+/** 開始済みの取り消し操作を確定する。ジョブ停止・監査挿入・操作完了は同じmutationで行う。 */
+export async function finalizeServiceInvitationRevokeOperation(
+  deps: ServiceInvitationCommitDeps,
+  args: { tokenIdentifier: string; operationId: string },
+): Promise<null> {
+  await requireSystemAdminActor(deps, args.tokenIdentifier);
+  const operation = await deps.revocationOperations.findByOperationId(args.operationId);
+  if (!operation || operation.type !== "revoke")
+    throw new ConvexError("取り消し操作が見つかりません");
+  if (operation.status === "completed") return null;
+  const now = Date.now();
+  await deps.openEmailJobs.cancelOpen(operation.clerkInvitationId, now);
+  await insertInvitationAudit(deps, {
+    action: "system_admin_service_invitation_revoked",
+    actorUserId: operation.actorUserId,
+    clerkInvitationId: operation.clerkInvitationId,
+    email: operation.email,
+    reason: operation.reason,
+  });
+  await deps.revocationOperations.markCompleted(operation.operationId, now);
   return null;
 }
 

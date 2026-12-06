@@ -37,6 +37,10 @@ export function toEmailJobRecord(doc: Doc<"transactionalEmailJobs">): Transactio
     normalizedRecipientEmail: doc.normalizedRecipientEmail,
     subject: doc.subject,
     ...(doc.businessDedupeKey === undefined ? {} : { businessDedupeKey: doc.businessDedupeKey }),
+    ...(doc.invitationJobSequence === undefined
+      ? {}
+      : { invitationJobSequence: doc.invitationJobSequence }),
+    ...(doc.cancelRequestedAt === undefined ? {} : { cancelRequestedAt: doc.cancelRequestedAt }),
     ...(doc.recipientUserId === undefined ? {} : { recipientUserId: doc.recipientUserId }),
     ...(doc.html === undefined ? {} : { html: doc.html }),
     ...(doc.text === undefined ? {} : { text: doc.text }),
@@ -106,6 +110,27 @@ export function createEmailJobStore(ctx: Pick<MutationCtx, "db">): Transactional
     async insertJob(fields: NewTransactionalEmailJobFields) {
       return await ctx.db.insert("transactionalEmailJobs", fields);
     },
+    async claimJobForSend(args: { jobId: string; updatedAt: number; staleBefore: number }) {
+      const job = await ctx.db.get(args.jobId as Id<"transactionalEmailJobs">);
+      if (!job) return null;
+      if (job.cancelRequestedAt !== undefined) {
+        await ctx.db.patch(job._id, {
+          status: "suppressed",
+          errorMessage: "invitation revoked before delivery",
+          errorCode: "invitation_revoked",
+          nextRetryAt: undefined,
+          updatedAt: args.updatedAt,
+        });
+        return null;
+      }
+      const claimableStatus =
+        job.status === "queued" ||
+        job.status === "retrying" ||
+        (job.status === "processing" && job.updatedAt <= args.staleBefore);
+      if (!claimableStatus) return null;
+      await ctx.db.patch(job._id, { status: "processing", updatedAt: args.updatedAt });
+      return toEmailJobRecord({ ...job, status: "processing", updatedAt: args.updatedAt });
+    },
     async markJobSent(args: MarkJobSentFields) {
       const job = await ctx.db.get(args.jobId as Id<"transactionalEmailJobs">);
       if (job?.providerMessageId === args.providerMessageId) return;
@@ -136,6 +161,17 @@ export function createEmailJobStore(ctx: Pick<MutationCtx, "db">): Transactional
       const job = await ctx.db.get(args.jobId as Id<"transactionalEmailJobs">);
       // 終了済み（取り消しで suppressed になった等）のジョブを、再試行待ちへ戻さない。
       if (job && isTerminalEmailJobStatus(job.status)) return;
+      // 送信中に招待が取り消されていたら、今回の送信失敗を再試行へつながない。
+      if (job?.cancelRequestedAt !== undefined) {
+        await ctx.db.patch(job._id, {
+          status: "suppressed",
+          errorMessage: "invitation revoked before delivery",
+          errorCode: "invitation_revoked",
+          nextRetryAt: undefined,
+          updatedAt: args.updatedAt,
+        });
+        return;
+      }
       await ctx.db.patch(args.jobId as Id<"transactionalEmailJobs">, {
         status: args.status,
         attemptCount: args.attemptCount,

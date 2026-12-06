@@ -10,10 +10,12 @@ import {
   assertServiceInvitationRecipientDeliverable,
   cancelServiceInvitationEmailJobs,
   authorizeServiceInvitationAdmin,
+  beginServiceInvitationRevokeOperation,
   commitServiceInvitationResend,
   commitServiceInvitationRevoke,
   commitServiceInvitationSend,
   enrichServiceInvitationList,
+  finalizeServiceInvitationRevokeOperation,
   findPendingGroupInvitationForClerkInvitation,
   prepareServiceInvitationOperation,
   prepareServiceInvitationSend,
@@ -113,6 +115,60 @@ export const commitResend = internalMutation({
       tokenIdentifier,
       ...args,
     });
+  },
+});
+
+export const beginRevoke = internalMutation({
+  args: {
+    operationId: v.string(),
+    clerkInvitationId: v.string(),
+    email: v.string(),
+    reason: v.string(),
+  },
+  returns: v.object({ operationId: v.string(), status: v.string() }),
+  handler: async (ctx, args) => {
+    const tokenIdentifier = await requireTokenIdentifier(ctx);
+    const operation = await beginServiceInvitationRevokeOperation(
+      createServiceInvitationCommitDeps(ctx),
+      { tokenIdentifier, ...args },
+    );
+    return { operationId: operation.operationId, status: operation.status };
+  },
+});
+
+export const finalizeRevoke = internalMutation({
+  args: { operationId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const tokenIdentifier = await requireTokenIdentifier(ctx);
+    return await finalizeServiceInvitationRevokeOperation(createServiceInvitationCommitDeps(ctx), {
+      tokenIdentifier,
+      ...args,
+    });
+  },
+});
+
+export const findRevokeOperation = internalQuery({
+  args: { clerkInvitationId: v.string() },
+  returns: v.union(v.null(), v.object({ operationId: v.string(), status: v.string() })),
+  handler: async (ctx, args) => {
+    const tokenIdentifier = await requireTokenIdentifier(ctx);
+    await authorizeServiceInvitationAdmin(createServiceInvitationReadDeps(ctx), {
+      tokenIdentifier,
+    });
+    const operations = await ctx.db
+      .query("systemAdminInvitationOperations")
+      .withIndex("by_clerk_invitation_id_and_type", (q) =>
+        q.eq("clerkInvitationId", args.clerkInvitationId).eq("type", "revoke"),
+      )
+      .take(10);
+    const operation = operations.reduce<(typeof operations)[number] | null>(
+      (best, current) => (best === null || current.createdAt > best.createdAt ? current : best),
+      null,
+    );
+    return operation === null
+      ? null
+      : { operationId: operation.operationId, status: operation.status };
   },
 });
 

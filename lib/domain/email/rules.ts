@@ -91,6 +91,7 @@ export function buildNewEmailJobFields(args: {
   normalizedRecipientEmail: string;
   subject: string;
   businessDedupeKey?: string;
+  invitationJobSequence?: number;
   recipientUserId?: string;
   now: number;
 }): NewTransactionalEmailJobFields {
@@ -101,6 +102,9 @@ export function buildNewEmailJobFields(args: {
     normalizedRecipientEmail: args.normalizedRecipientEmail,
     subject: args.subject,
     ...(args.businessDedupeKey ? { businessDedupeKey: args.businessDedupeKey } : {}),
+    ...(args.invitationJobSequence === undefined
+      ? {}
+      : { invitationJobSequence: args.invitationJobSequence }),
     ...(args.recipientUserId ? { recipientUserId: args.recipientUserId } : {}),
     provider: EMAIL_PROVIDER_NAME,
     status: "queued",

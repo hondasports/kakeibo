@@ -97,6 +97,18 @@ describe("system admin service invitation (convex)", () => {
       ],
       ["enrichList", "query", { clerkInvitationIds: ["inv_1"], groupIds: [] }],
       ["cancelEmailJobs", "mutation", { clerkInvitationId: "inv_1" }],
+      ["findRevokeOperation", "query", { clerkInvitationId: "inv_1" }],
+      [
+        "beginRevoke",
+        "mutation",
+        {
+          operationId: "op-1",
+          clerkInvitationId: "inv_1",
+          email: "invitee@example.test",
+          reason: "招待",
+        },
+      ],
+      ["finalizeRevoke", "mutation", { operationId: "op-1" }],
       [
         "recordRevokeFailure",
         "mutation",
@@ -258,6 +270,13 @@ describe("system admin service invitation (convex)", () => {
         "service_invitation:inv_1:resend:a",
         "service_invitation:inv_1:resend:b",
       ]);
+      expect(
+        Object.fromEntries(jobs.map((job) => [job.businessDedupeKey, job.invitationJobSequence])),
+      ).toEqual({
+        "service_invitation:inv_1:initial": 1,
+        "service_invitation:inv_1:resend:a": 2,
+        "service_invitation:inv_1:resend:b": 3,
+      });
       expect(audits.map((audit) => audit.action)).toEqual([
         "system_admin_service_invitation_created",
         "system_admin_service_invitation_resent",
@@ -477,7 +496,12 @@ describe("system admin service invitation (convex)", () => {
       ]);
     });
 
-    async function insertJob(t: T, key: string, status: "queued" | "sent" | "bounced") {
+    async function insertJob(
+      t: T,
+      key: string,
+      status: "queued" | "sent" | "bounced",
+      invitationJobSequence?: number,
+    ) {
       await t.run((ctx) =>
         ctx.db.insert("transactionalEmailJobs", {
           templateType: "service_invitation",
@@ -492,6 +516,7 @@ describe("system admin service invitation (convex)", () => {
           createdAt: 1,
           status,
           businessDedupeKey: key,
+          ...(invitationJobSequence === undefined ? {} : { invitationJobSequence }),
         }),
       );
     }
@@ -522,6 +547,15 @@ describe("system admin service invitation (convex)", () => {
         "bounced",
       );
       expect(await latestStatus(t)).toBe("bounced");
+    });
+
+    it("sequenceがあるジョブは保存順ではなくsequenceの大きいほうを最新にする", async () => {
+      const t = convexTest(schema, convexTestModules);
+      await seed(t);
+      // 後から保存されても、sequenceが小さいジョブは最新にしない。
+      await insertJob(t, invitationEmailJobKey("inv_1", "resend:newer"), "sent", 2);
+      await insertJob(t, invitationEmailJobKey("inv_1", "resend:older"), "bounced", 1);
+      expect(await latestStatus(t)).toBe("sent");
     });
 
     it("nonceを作った順と保存した順が逆でも、後に保存した再送が最新", async () => {
@@ -632,5 +666,78 @@ describe("system admin service invitation (convex)", () => {
         find({ groupInvitationToken: "tok-1", clerkInvitationId: "inv_g" }),
       ).resolves.toBeNull();
     });
+  });
+});
+
+describe("system admin service invitation revocation operations", () => {
+  const base = {
+    clerkInvitationId: "inv_1",
+    email: "invitee@example.test",
+    invitationUrl: INVITATION_URL,
+    reason: "理由",
+  };
+
+  it("取り消し操作の開始が再送確定を止め、確定は冪等に監査とジョブ停止を行う", async () => {
+    const t = convexTest(schema, convexTestModules);
+    await seed(t);
+    const admin = t.withIdentity(identity("admin"));
+    await admin.mutation(internal.systemAdminInvitation.commitSend, base);
+
+    const started = await admin.mutation(internal.systemAdminInvitation.beginRevoke, {
+      operationId: "op-1",
+      clerkInvitationId: "inv_1",
+      email: base.email,
+      reason: "誤送信",
+    });
+    expect(started).toEqual({ operationId: "op-1", status: "started" });
+
+    await expect(
+      admin.mutation(internal.systemAdminInvitation.commitResend, { ...base, nonce: "r1" }),
+    ).rejects.toThrow("招待は取り消されています");
+
+    await admin.mutation(internal.systemAdminInvitation.finalizeRevoke, { operationId: "op-1" });
+    await admin.mutation(internal.systemAdminInvitation.finalizeRevoke, { operationId: "op-1" });
+
+    const state = await t.run(async (ctx) => ({
+      jobs: await ctx.db.query("transactionalEmailJobs").take(20),
+      audits: await ctx.db.query("systemAdminAuditLogs").take(20),
+      operation: await ctx.db
+        .query("systemAdminInvitationOperations")
+        .withIndex("by_operation_id", (q) => q.eq("operationId", "op-1"))
+        .unique(),
+    }));
+    expect(state.operation?.status).toBe("completed");
+    expect(state.jobs).toHaveLength(1);
+    expect(state.jobs[0]).toMatchObject({ status: "suppressed", errorCode: "invitation_revoked" });
+    expect(
+      state.audits.filter((audit) => audit.action === "system_admin_service_invitation_revoked"),
+    ).toHaveLength(1);
+    await expect(
+      admin.query(internal.systemAdminInvitation.findRevokeOperation, {
+        clerkInvitationId: "inv_1",
+      }),
+    ).resolves.toEqual({ operationId: "op-1", status: "completed" });
+  });
+
+  it("送信中のジョブは状態をprocessingのままにし、取り消し印とURL消去だけ残す", async () => {
+    const t = convexTest(schema, convexTestModules);
+    await seed(t);
+    const admin = t.withIdentity(identity("admin"));
+    await admin.mutation(internal.systemAdminInvitation.commitSend, base);
+    await t.run(async (ctx) => {
+      const [job] = await ctx.db.query("transactionalEmailJobs").take(1);
+      if (job) await ctx.db.patch(job._id, { status: "processing" });
+    });
+
+    await admin.mutation(internal.systemAdminInvitation.commitRevoke, {
+      clerkInvitationId: "inv_1",
+      email: base.email,
+      reason: "誤送信",
+    });
+
+    const [job] = await t.run((ctx) => ctx.db.query("transactionalEmailJobs").take(1));
+    expect(job?.status).toBe("processing");
+    expect(job?.cancelRequestedAt).toEqual(expect.any(Number));
+    expect(job?.payloadJson).not.toContain("secret-ticket");
   });
 });
