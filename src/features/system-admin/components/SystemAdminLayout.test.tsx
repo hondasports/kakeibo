@@ -28,4 +28,16 @@ describe("SystemAdminLayout", () => {
     expect(screen.getByText(/家計データは表示されません/)).toBeInTheDocument();
     expect(screen.getByRole("navigation")).toBeInTheDocument();
   });
+
+  it("管理者メニューに「招待」を出し、招待の画面へ遷移できる", () => {
+    render(
+      <MemoryRouter>
+        <SystemAdminLayout environment="preview" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "招待" })).toHaveAttribute(
+      "href",
+      "/admin/invitations",
+    );
+  });
 });

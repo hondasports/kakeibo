@@ -17,6 +17,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<TransactionalEmailType, string> = 
   group_deleted: "グループ削除の完了",
   ai_review_required: "AIレビュー依頼",
   account_deletion_completed: "退会完了",
+  service_invitation: "サービスへの招待",
 };
 
 export const NOTIFICATION_CHANNEL_LABELS: Record<NotificationChannel, string> = {

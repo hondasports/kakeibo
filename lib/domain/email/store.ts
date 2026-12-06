@@ -26,6 +26,8 @@ export type MarkJobSentFields = {
   status: "sent";
   html?: string;
   text?: string;
+  /** 指定すると payloadJson を置き換える（招待URLを消すときに使う）。 */
+  payloadJson?: string;
   updatedAt: number;
 };
 
@@ -44,6 +46,8 @@ export type MarkJobTerminalFields = {
   status: "failed" | "suppressed";
   errorMessage?: string;
   errorCode?: string;
+  /** 指定すると payloadJson を置き換える（招待URLを消すときに使う）。 */
+  payloadJson?: string;
   updatedAt: number;
 };
 
@@ -57,6 +61,12 @@ export type UpdateJobStatusFromWebhookFields = {
 
 export interface TransactionalEmailJobStore extends TransactionalEmailJobReader {
   insertJob(fields: NewTransactionalEmailJobFields): Promise<string>;
+  /** queued/retrying（または古いprocessing）から送信権を1回だけ取る。取れなければ null。 */
+  claimJobForSend(args: {
+    jobId: string;
+    updatedAt: number;
+    staleBefore: number;
+  }): Promise<TransactionalEmailJobRecord | null>;
   markJobSent(fields: MarkJobSentFields): Promise<void>;
   markJobRetrying(fields: MarkJobRetryingFields): Promise<void>;
   markJobTerminal(fields: MarkJobTerminalFields): Promise<void>;

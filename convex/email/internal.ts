@@ -34,6 +34,19 @@ export const getJobByProviderMessageId = internalQuery({
   },
 });
 
+export const claimJobForSend = internalMutation({
+  args: {
+    jobId: v.id("transactionalEmailJobs"),
+    updatedAt: v.number(),
+    staleBefore: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const claimed = await createEmailJobStore(ctx).claimJobForSend(args);
+    if (!claimed) return null;
+    return await ctx.db.get(args.jobId);
+  },
+});
+
 export const updateJobForSend = internalMutation({
   args: {
     jobId: v.id("transactionalEmailJobs"),
@@ -41,6 +54,7 @@ export const updateJobForSend = internalMutation({
     status: v.literal("sent"),
     html: v.optional(v.string()),
     text: v.optional(v.string()),
+    payloadJson: v.optional(v.string()),
     updatedAt: v.number(),
   },
   handler: async (ctx, args) => {
@@ -70,6 +84,7 @@ export const updateJobForFailure = internalMutation({
     status: v.union(...EMAIL_JOB_FAILURE_STATUSES.map((status) => v.literal(status))),
     errorMessage: v.optional(v.string()),
     errorCode: v.optional(v.string()),
+    payloadJson: v.optional(v.string()),
     updatedAt: v.number(),
   },
   handler: async (ctx, args) => {

@@ -24,6 +24,9 @@ export const SYSTEM_ADMIN_AUDIT_ACTIONS = [
   "system_admin_group_role_changed",
   "system_admin_group_owner_transferred",
   "system_admin_group_invitation_revoked",
+  "system_admin_service_invitation_created",
+  "system_admin_service_invitation_revoked",
+  "system_admin_service_invitation_resent",
   "system_admin_notification_setting_changed",
 ] as const;
 

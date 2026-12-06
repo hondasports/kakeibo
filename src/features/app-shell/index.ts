@@ -19,6 +19,7 @@ export {
   GROUP_INVITATION_ACCEPT_PATH,
   OAUTH_CALLBACK_PATH,
   PUBLIC_PATHS,
+  SERVICE_INVITATION_ACCEPT_PATH,
   isPublicPath,
   shouldUseRouterBeforeAuth,
 } from "./lib/publicPaths";

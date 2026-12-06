@@ -28,6 +28,14 @@ export function createEmailJobActionRunner(
         ...(args.userId === undefined ? {} : { userId: args.userId }),
       });
     },
+    async claimJobForSend(args) {
+      const doc = await ctx.runMutation(internal.email.internal.claimJobForSend, {
+        jobId: args.jobId as Id<"transactionalEmailJobs">,
+        updatedAt: args.updatedAt,
+        staleBefore: args.staleBefore,
+      });
+      return doc ? toEmailJobRecord(doc) : null;
+    },
     async markJobSent(args) {
       await ctx.runMutation(internal.email.internal.updateJobForSend, {
         jobId: args.jobId as Id<"transactionalEmailJobs">,
@@ -35,6 +43,7 @@ export function createEmailJobActionRunner(
         status: args.status,
         html: args.html,
         text: args.text,
+        ...(args.payloadJson === undefined ? {} : { payloadJson: args.payloadJson }),
         updatedAt: args.updatedAt,
       });
     },
@@ -55,6 +64,7 @@ export function createEmailJobActionRunner(
         status: args.status,
         errorMessage: args.errorMessage,
         errorCode: args.errorCode,
+        ...(args.payloadJson === undefined ? {} : { payloadJson: args.payloadJson }),
         updatedAt: args.updatedAt,
       });
     },

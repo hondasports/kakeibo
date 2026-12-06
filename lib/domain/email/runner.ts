@@ -24,6 +24,11 @@ export interface EmailJobActionRunner {
     channel: "email";
     userId?: string;
   }): Promise<{ enabled: boolean; reason?: string }>;
+  claimJobForSend(args: {
+    jobId: string;
+    updatedAt: number;
+    staleBefore: number;
+  }): Promise<TransactionalEmailJobRecord | null>;
   markJobSent(fields: MarkJobSentFields): Promise<void>;
   markJobRetrying(fields: MarkJobRetryingFields): Promise<void>;
   markJobTerminal(fields: MarkJobTerminalFields): Promise<void>;

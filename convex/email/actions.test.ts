@@ -35,7 +35,9 @@ function createActionCtx({
         return null;
       },
     );
-  const runMutation = vi.fn().mockResolvedValue(mutationResult);
+  const runMutation = vi
+    .fn()
+    .mockResolvedValue(mutationResult === undefined ? job : mutationResult);
   const schedulerRunAfter = vi.fn().mockResolvedValue(undefined);
 
   return {

@@ -14,6 +14,10 @@ export type TransactionalEmailJobRecord = {
   normalizedRecipientEmail: string;
   subject: string;
   businessDedupeKey?: string;
+  /** 招待メールの、同一招待内でのコミット順。招待メール以外や既存データには無い。 */
+  invitationJobSequence?: number;
+  /** 送信中に取り消しが確定した時刻。状態はprocessingのままだが、再試行はしない。 */
+  cancelRequestedAt?: number;
   recipientUserId?: string;
   html?: string;
   text?: string;
