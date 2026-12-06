@@ -28,6 +28,17 @@ describe("compact test runner arguments", () => {
     );
   });
 
+  it("drops the leading pnpm separator so file filters still narrow the run", () => {
+    expect(parseArguments(["vitest", "--", "src/example.test.ts", "-t", "--"])).toEqual({
+      help: false,
+      mode: "vitest",
+      forwardedArgs: ["src/example.test.ts", "-t", "--"],
+    });
+    expect(parseArguments(["e2e", "--", "e2e/example.spec.ts"]).forwardedArgs).toEqual([
+      "e2e/example.spec.ts",
+    ]);
+  });
+
   it("keeps E2E environment sync before the compact Playwright command", () => {
     const commands = buildCommands("e2e", ["--grep", "@smoke"]);
 
