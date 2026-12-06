@@ -26,6 +26,7 @@ import EmailOutlinedIcon from "@mui/icons-material/EmailOutlined";
 import { useTheme } from "@mui/material/styles";
 
 import type { AppEnvironment } from "../../../../lib/domain/systemAdmin/environment";
+import { SystemAdminAccountMenu } from "./SystemAdminAccountMenu";
 
 const DRAWER_WIDTH = 248;
 const navItems = [
@@ -107,7 +108,7 @@ export function SystemAdminLayout({ environment }: { environment: AppEnvironment
                 <MenuIcon />
               </IconButton>
             ) : null}
-            <Typography component="h1" sx={{ flexGrow: 1, fontWeight: 700 }}>
+            <Typography component="h1" sx={{ flexGrow: 1, fontWeight: 700, minWidth: 0 }}>
               システム管理者として操作
             </Typography>
             <Chip
@@ -115,6 +116,7 @@ export function SystemAdminLayout({ environment }: { environment: AppEnvironment
               label={`環境: ${environmentLabel[environment]}`}
               size="small"
             />
+            <SystemAdminAccountMenu />
           </Toolbar>
         </AppBar>
         <Box sx={{ px: { xs: 2, md: 4 }, py: 2 }}>
