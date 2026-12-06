@@ -8,7 +8,11 @@ const { useAuthMock, useConvexAuthMock, useQueryMock } = vi.hoisted(() => ({
   useQueryMock: vi.fn(),
 }));
 
-vi.mock("@clerk/react", () => ({ useAuth: useAuthMock }));
+vi.mock("@clerk/react", () => ({
+  useAuth: useAuthMock,
+  useClerk: () => ({ signOut: vi.fn(), openUserProfile: vi.fn() }),
+  useUser: () => ({ user: null }),
+}));
 vi.mock("convex/react", () => ({
   useConvexAuth: useConvexAuthMock,
   useQuery: useQueryMock,
