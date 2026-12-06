@@ -1,0 +1,108 @@
+/**
+ * 管理者画面から送るシステム招待のドメイン規則。
+ * 招待の状態の正本はClerk。Convexには台帳を持たず、ここは判定・文言・キーの規則だけを置く。
+ */
+export const SERVICE_INVITATION_EXPIRES_IN_DAYS = 7;
+/** 管理者が作った招待に付ける publicMetadata.source の値。 */
+export const SERVICE_INVITATION_SOURCE = "system_admin";
+
+export const SERVICE_INVITATION_STATUSES = ["pending", "accepted", "revoked", "expired"] as const;
+export type ServiceInvitationStatus = (typeof SERVICE_INVITATION_STATUSES)[number];
+
+export function isServiceInvitationStatus(value: unknown): value is ServiceInvitationStatus {
+  return (SERVICE_INVITATION_STATUSES as readonly unknown[]).includes(value);
+}
+
+/**
+ * 招待元。管理者=publicMetadata.source、グループ=publicMetadata.groupId、
+ * どちらも無ければ Clerk Dashboard など管理者画面以外で作られた招待（unknown）。
+ */
+export type ServiceInvitationOrigin =
+  | { kind: "system_admin" }
+  | { kind: "group"; groupId: string; token: string | null }
+  | { kind: "unknown" };
+
+export function classifyInvitationOrigin(
+  publicMetadata: Record<string, unknown> | null | undefined,
+): ServiceInvitationOrigin {
+  if (publicMetadata && typeof publicMetadata.groupId === "string" && publicMetadata.groupId) {
+    return {
+      kind: "group",
+      groupId: publicMetadata.groupId,
+      token: typeof publicMetadata.token === "string" ? publicMetadata.token : null,
+    };
+  }
+  if (publicMetadata?.source === SERVICE_INVITATION_SOURCE) return { kind: "system_admin" };
+  return { kind: "unknown" };
+}
+
+/** 再送できる招待か。pending だけで、グループ由来は対象外（グループ招待の送信は別の経路）。 */
+export function canResendInvitation(
+  status: ServiceInvitationStatus,
+  origin: ServiceInvitationOrigin,
+): boolean {
+  return status === "pending" && origin.kind !== "group";
+}
+
+export function canRevokeInvitation(status: ServiceInvitationStatus): boolean {
+  return status === "pending";
+}
+
+/**
+ * 招待メールの送信ジョブを招待IDで突き合わせるための businessDedupeKey。
+ * suffix は初回=`initial`、再送=`resend:<時刻>`。前方一致（invitationEmailJobKeyPrefix）で最新を探す。
+ */
+export function invitationEmailJobKeyPrefix(clerkInvitationId: string): string {
+  return `service_invitation:${clerkInvitationId}:`;
+}
+
+export function invitationEmailJobKey(clerkInvitationId: string, suffix: string): string {
+  return `${invitationEmailJobKeyPrefix(clerkInvitationId)}${suffix}`;
+}
+
+export const SERVICE_INVITATION_ERRORS = {
+  suppressed:
+    "このメールアドレスには配信できません（過去の配信失敗・苦情による配信停止中のため）。別のアドレスを指定してください",
+  alreadyRegistered: "このメールアドレスはすでに登録されています",
+  alreadyInvited:
+    "このメールアドレスにはすでに保留中の招待があります。一覧から再送または取り消しをしてください",
+  createFailed: "招待を作成できませんでした。時間をおいてもう一度お試しください",
+  notFound: "招待が見つかりません。一覧を更新してください",
+  notPending: "保留中の招待だけを操作できます。一覧を更新してください",
+  groupResendUnsupported: "グループからの招待はここから再送できません",
+  revokeFailed: "Clerk招待の取消に失敗しました。状態は保留中のままです",
+  resendFailed: "招待メールを再送できませんでした。時間をおいてもう一度お試しください",
+  missingUrl: "招待URLを取得できなかったため、招待を作成しませんでした",
+  enqueueFailed:
+    "招待メールの送信準備に失敗したため、招待を作成しませんでした。時間をおいてもう一度お試しください",
+  recreateFailed:
+    "古い招待は取り消しましたが、新しい招待を作成できませんでした。招待の送信からやり直してください",
+} as const;
+
+type ClerkErrorShape = {
+  errors?: Array<{ code?: unknown; message?: unknown; longMessage?: unknown }>;
+};
+
+function clerkErrorEntries(error: unknown) {
+  const errors = (error as ClerkErrorShape | null)?.errors;
+  return Array.isArray(errors) ? errors : [];
+}
+
+/**
+ * Clerkの createInvitation が返したエラーを、利用者向けの日本語へ変換する。
+ * 既知の「登録済み」「招待済み」以外は固定の文言にし、Clerkの生メッセージは画面へ出さない。
+ */
+export function describeClerkCreateInvitationError(error: unknown): string {
+  const entries = clerkErrorEntries(error);
+  const codes = entries.map((entry) => (typeof entry.code === "string" ? entry.code : ""));
+  if (codes.includes("form_identifier_exists")) return SERVICE_INVITATION_ERRORS.alreadyRegistered;
+  const text = entries
+    .flatMap((entry) => [entry.message, entry.longMessage])
+    .filter((value): value is string => typeof value === "string")
+    .join(" ")
+    .toLowerCase();
+  if (codes.includes("duplicate_record") || /already.*invit|invit.*already/.test(text)) {
+    return SERVICE_INVITATION_ERRORS.alreadyInvited;
+  }
+  return SERVICE_INVITATION_ERRORS.createFailed;
+}

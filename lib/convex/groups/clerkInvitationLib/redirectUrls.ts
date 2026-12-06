@@ -4,6 +4,7 @@ import {
   isAllowedRedirectOrigin as isAllowedRedirectOriginDomain,
   buildInvitationRedirectUrl as buildInvitationRedirectUrlDomain,
   buildClerkInvitationParams as buildClerkInvitationParamsDomain,
+  buildServiceInvitationRedirectUrl as buildServiceInvitationRedirectUrlDomain,
   getInvitationRedirectErrorMessage,
   parseAllowedRedirectOrigins,
 } from "../../../domain/groups/clerkInvitations";
@@ -52,4 +53,16 @@ export function buildClerkInvitationParams(
   token: string,
 ) {
   return buildClerkInvitationParamsDomain(emailAddress, redirectUrl, groupId, token);
+}
+
+export function buildServiceInvitationRedirectUrl(rawRedirectUrl: string) {
+  const result = buildServiceInvitationRedirectUrlDomain(
+    rawRedirectUrl,
+    getConfiguredRedirectOrigins(),
+    getInvitationRedirectOptions(),
+  );
+  if (!result.success) {
+    throw new ConvexError(getInvitationRedirectErrorMessage(result.error));
+  }
+  return result.redirectUrl;
 }
