@@ -266,7 +266,7 @@ describe("admin notification settings", () => {
     const result = await t
       .withIdentity(identity("admin-1"))
       .query(api.notificationSettings.getNotificationSettings, {});
-    expect(result.items).toHaveLength(11);
+    expect(result.items).toHaveLength(12);
     expect(result.items.filter((i) => i.channel === "line").map((i) => i.type)).toEqual([
       "ai_review_required",
     ]);

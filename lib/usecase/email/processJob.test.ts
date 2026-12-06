@@ -228,3 +228,93 @@ describe("processEmailJob", () => {
     expect(deps.scheduler.scheduleProcessJob).not.toHaveBeenCalled();
   });
 });
+
+describe("processEmailJob: 招待メールの本文とURLの消去", () => {
+  const invitationUrl = "https://clerk.example/v1/tickets/accept?ticket=secret-ticket";
+  const invitationJob = {
+    ...queuedJob,
+    templateType: "service_invitation",
+    payloadJson: JSON.stringify({ invitationUrl, expiresInDays: 7 }),
+  };
+
+  it("送信成功で html / text を保存せず、payloadJson から招待URLを消す", async () => {
+    const deps = createDeps({ job: invitationJob });
+    await processEmailJob(deps, { jobId: "job-1" });
+
+    expect(deps.sender.send).toHaveBeenCalledWith(
+      expect.objectContaining({ html: expect.stringContaining("secret-ticket") }),
+    );
+    const sent = vi.mocked(deps.runner.markJobSent).mock.calls[0]?.[0];
+    expect(sent).toMatchObject({ jobId: "job-1", status: "sent", providerMessageId: "msg-1" });
+    expect(sent).not.toHaveProperty("html");
+    expect(sent).not.toHaveProperty("text");
+    expect(JSON.parse(sent?.payloadJson ?? "")).toEqual({ expiresInDays: 7 });
+    expect(JSON.stringify(sent)).not.toContain("secret-ticket");
+  });
+
+  it("再試行できない送信失敗（終了）で payloadJson から招待URLを消す", async () => {
+    const deps = createDeps({
+      job: invitationJob,
+      sendResult: {
+        ok: false,
+        error: new EmailProviderError("invalid_request", "bad", false, "resend"),
+      },
+    });
+    await processEmailJob(deps, { jobId: "job-1" });
+
+    const terminal = vi.mocked(deps.runner.markJobTerminal).mock.calls[0]?.[0];
+    expect(terminal).toMatchObject({ status: "failed" });
+    expect(JSON.stringify(terminal)).not.toContain("secret-ticket");
+    expect(JSON.parse(terminal?.payloadJson ?? "")).toEqual({ expiresInDays: 7 });
+  });
+
+  it("再試行待ちの間はURLを残す（payloadJsonを書き換えない）", async () => {
+    const deps = createDeps({
+      job: invitationJob,
+      sendResult: {
+        ok: false,
+        error: new EmailProviderError("server_error", "boom", true, "resend"),
+      },
+    });
+    await processEmailJob(deps, { jobId: "job-1" });
+
+    const retrying = vi.mocked(deps.runner.markJobRetrying).mock.calls[0]?.[0];
+    expect(retrying).toMatchObject({ status: "retrying" });
+    expect(retrying).not.toHaveProperty("payloadJson");
+    expect(deps.runner.markJobTerminal).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["suppression済みの宛先", { suppression: { id: "sup-1" } }],
+    ["通知設定で無効", { deliveryDecision: { enabled: false, reason: "globally_disabled" } }],
+  ] as const)("%sで終了するときも招待URLを消す", async (_name, overrides) => {
+    const deps = createDeps({ job: invitationJob, ...overrides });
+    await processEmailJob(deps, { jobId: "job-1" });
+
+    const terminal = vi.mocked(deps.runner.markJobTerminal).mock.calls[0]?.[0];
+    expect(terminal).toMatchObject({ status: "suppressed" });
+    expect(JSON.parse(terminal?.payloadJson ?? "")).toEqual({ expiresInDays: 7 });
+  });
+
+  it("通知可否の判定が上限まで失敗して終了するときも招待URLを消す", async () => {
+    const deps = createDeps({
+      job: { ...invitationJob, attemptCount: 5 },
+      deliveryDecisionError: new Error("unavailable"),
+    });
+    await processEmailJob(deps, { jobId: "job-1" });
+
+    const terminal = vi.mocked(deps.runner.markJobTerminal).mock.calls[0]?.[0];
+    expect(terminal).toMatchObject({ status: "failed" });
+    expect(JSON.parse(terminal?.payloadJson ?? "")).toEqual({ expiresInDays: 7 });
+  });
+
+  it("招待メール以外は従来どおり html / text を保存し、payloadJson を書き換えない", async () => {
+    const deps = createDeps({ job: queuedJob });
+    await processEmailJob(deps, { jobId: "job-1" });
+
+    const sent = vi.mocked(deps.runner.markJobSent).mock.calls[0]?.[0];
+    expect(sent?.html).toContain("test@example.com");
+    expect(sent?.text).toContain("test@example.com");
+    expect(sent).not.toHaveProperty("payloadJson");
+  });
+});

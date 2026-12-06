@@ -113,6 +113,7 @@ export function createEmailJobStore(ctx: Pick<MutationCtx, "db">): Transactional
         status: args.status,
         html: args.html,
         text: args.text,
+        ...(args.payloadJson === undefined ? {} : { payloadJson: args.payloadJson }),
         updatedAt: args.updatedAt,
         nextRetryAt: undefined,
         errorMessage: undefined,
@@ -134,6 +135,7 @@ export function createEmailJobStore(ctx: Pick<MutationCtx, "db">): Transactional
         status: args.status,
         errorMessage: args.errorMessage,
         errorCode: args.errorCode,
+        ...(args.payloadJson === undefined ? {} : { payloadJson: args.payloadJson }),
         nextRetryAt: undefined,
         updatedAt: args.updatedAt,
       });

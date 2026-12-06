@@ -41,6 +41,7 @@ export const updateJobForSend = internalMutation({
     status: v.literal("sent"),
     html: v.optional(v.string()),
     text: v.optional(v.string()),
+    payloadJson: v.optional(v.string()),
     updatedAt: v.number(),
   },
   handler: async (ctx, args) => {
@@ -70,6 +71,7 @@ export const updateJobForFailure = internalMutation({
     status: v.union(...EMAIL_JOB_FAILURE_STATUSES.map((status) => v.literal(status))),
     errorMessage: v.optional(v.string()),
     errorCode: v.optional(v.string()),
+    payloadJson: v.optional(v.string()),
     updatedAt: v.number(),
   },
   handler: async (ctx, args) => {

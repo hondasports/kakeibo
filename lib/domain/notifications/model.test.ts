@@ -10,8 +10,8 @@ import {
 } from "./model";
 
 describe("notification catalog", () => {
-  it("covers all 10 email types with ai_review_required as the only LINE type", () => {
-    expect(NOTIFICATION_CATALOG).toHaveLength(10);
+  it("covers all 11 email types with ai_review_required as the only LINE type", () => {
+    expect(NOTIFICATION_CATALOG).toHaveLength(11);
     expect(NOTIFICATION_CATALOG.filter((entry) => entry.lineSupported).map((e) => e.type)).toEqual([
       "ai_review_required",
     ]);

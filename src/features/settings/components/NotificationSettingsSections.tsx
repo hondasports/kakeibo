@@ -9,6 +9,7 @@ import {
   Switch,
   Typography,
 } from "@mui/material";
+import { isInvitationEmailType } from "../../../../lib/domain/email/model";
 import { NOTIFICATION_CATALOG } from "../../../../lib/domain/notifications/model";
 
 type Channel = "email" | "line";
@@ -20,7 +21,10 @@ type NotificationSettings = {
   lineLinked: boolean;
 };
 
-const mandatoryEmailNotifications = NOTIFICATION_CATALOG.filter((entry) => entry.mandatory);
+// 招待メールは登録前の人へ送るため、登録済みユーザーの通知設定には載せない。
+const mandatoryEmailNotifications = NOTIFICATION_CATALOG.filter(
+  (entry) => entry.mandatory && !isInvitationEmailType(entry.type),
+);
 
 /** 通知設定の読み込みplaceholderを表示する。 */
 export function NotificationSettingsLoading() {

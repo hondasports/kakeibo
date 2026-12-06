@@ -35,6 +35,7 @@ export function createEmailJobActionRunner(
         status: args.status,
         html: args.html,
         text: args.text,
+        ...(args.payloadJson === undefined ? {} : { payloadJson: args.payloadJson }),
         updatedAt: args.updatedAt,
       });
     },
@@ -55,6 +56,7 @@ export function createEmailJobActionRunner(
         status: args.status,
         errorMessage: args.errorMessage,
         errorCode: args.errorCode,
+        ...(args.payloadJson === undefined ? {} : { payloadJson: args.payloadJson }),
         updatedAt: args.updatedAt,
       });
     },

@@ -4,7 +4,7 @@ import {
   calculateRetryDelayMs,
   isMaxRetryAttemptsReached,
 } from "../common/retry";
-import { EMAIL_WEBHOOK_EVENT_TYPES } from "./model";
+import { EMAIL_WEBHOOK_EVENT_TYPES, isInvitationEmailType } from "./model";
 import type {
   EmailWebhookEventType,
   TransactionalEmailJobStatus,
@@ -29,6 +29,37 @@ export function isTerminalEmailJobStatus(
   status: TransactionalEmailJobStatus,
 ): status is TerminalEmailJobStatus {
   return (TERMINAL_EMAIL_JOB_STATUSES as readonly TransactionalEmailJobStatus[]).includes(status);
+}
+
+/** 招待メールのpayloadJsonに入る、招待URLのキー。送信が終わったジョブから消す。 */
+const INVITATION_URL_PAYLOAD_KEYS = ["invitationUrl"] as const;
+
+/**
+ * 招待URLを取り除いたpayloadJsonを返す。JSONとして読めないときは空objectにする（URLを残さない）。
+ */
+export function redactInvitationPayloadJson(payloadJson: string): string {
+  let payload: unknown;
+  try {
+    payload = JSON.parse(payloadJson);
+  } catch {
+    return "{}";
+  }
+  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) return "{}";
+  const rest: Record<string, unknown> = { ...payload };
+  for (const key of INVITATION_URL_PAYLOAD_KEYS) delete rest[key];
+  return JSON.stringify(rest);
+}
+
+/**
+ * 送信が終わった（成功・終了失敗）ジョブへ書き込むときに、招待URLを消すための追加フィールド。
+ * 招待メール以外は何も変えない。
+ */
+export function buildInvitationRedactionFields(
+  job: Pick<TransactionalEmailJobRecord, "templateType" | "payloadJson">,
+): { payloadJson?: string } {
+  return isInvitationEmailType(job.templateType)
+    ? { payloadJson: redactInvitationPayloadJson(job.payloadJson) }
+    : {};
 }
 
 export const EMAIL_CLEANUP_BATCH_SIZE = 100;
