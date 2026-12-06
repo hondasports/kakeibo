@@ -86,7 +86,7 @@ task worktreeを作ったら、最初の編集前にworktree rootで次を実行
 pnpm run setup:worktree
 ```
 
-`scripts/setup-worktree.mjs` が `mise install`（miseがあれば）→ `pnpm install` → `pnpm exec husky` → `pnpm run e2e:env-sync -- --copy-only` → `indexion digest build .`（indexionがあれば）→ `node scripts/check-task-worktree.mjs --require-clean` を順に実行し、失敗した手順で止まる。最終行が `SETUP_WORKTREE status: PASS` なら編集を始めてよい。
+`scripts/setup-worktree.mjs` が `mise install`（miseがあれば）→ `pnpm install` → `pnpm exec husky` → `pnpm run e2e:env-sync -- --copy-only` → `indexion digest build .`（indexionがあれば）→ `node scripts/check-task-worktree.mjs --require-clean` を順に実行し、失敗した手順で止まる。最終行が `SETUP_WORKTREE status: PASS` なら編集を始めてよい。`.env.local` はdevサーバーとローカルE2Eの事前条件で、編集とpush前ゲートには要らない。同期できる正本（[3. `.env.local` とローカル環境](#3-envlocal-とローカル環境)）が無いcheckout（preview worktreeの無いclone、cloudのAgent環境等）では、この手順だけを警告つきで飛ばす。`KAKEIBO_E2E_ENV_CANONICAL` を指定したときは常に同期し、指定先が無ければ失敗する。
 
 - `pnpm exec husky`: `pnpm-workspace.yaml` の `ignoreScripts: true` で `prepare` が走らないため、hookを手動で有効にする。`core.hooksPath` は `.husky/_` を指すので、`.husky/_` が無いworktreeでは `pre-commit` / `pre-push` が実行されないままcommit・pushが通る。preflight（`--require-clean`）は `.husky/_/pre-push` と `node_modules` が無ければFAILにする。
 - `e2e:env-sync -- --copy-only`: `.env.local` がlocal Convexを選択していなければ正本からコピーし、選択済みならそのまま維持する（[3. `.env.local` とローカル環境](#3-envlocal-とローカル環境)）。
@@ -104,7 +104,7 @@ repository fileを変更するtaskは、**最初の編集前**にtask worktree r
 
 `preview` worktreeの `.env.local` をローカルE2E用の正本とする。`KAKEIBO_E2E_ENV_CANONICAL` が設定されていればそのpathを正本とし、指定先に無ければ同期は失敗する（`scripts/sync-e2e-env.mjs`）。
 
-初回bootstrap時、preview側に無ければclone元の `.env.local` からコピーできる。どちらにも無い場合は環境を復旧するまで進めない。
+初回bootstrap時、preview側に無ければclone元の `.env.local` からコピーできる。どちらにも無い場合は、devサーバー・ローカルE2Eが要る作業を、環境を復旧するまで進めない。
 
 ```bash
 if [ ! -f ../kakeibo-worktrees/preview/.env.local ]; then
