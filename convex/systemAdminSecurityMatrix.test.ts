@@ -7,6 +7,72 @@ import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { convexTestModules } from "./test.setup";
 
+type RegisteredFunction = {
+  isPublic: boolean;
+  isMutation?: boolean;
+  isQuery?: boolean;
+  exportArgs: () => string;
+};
+
+function isRegisteredFunction(value: unknown): value is RegisteredFunction {
+  return (
+    value !== null &&
+    (typeof value === "object" || typeof value === "function") &&
+    typeof (value as { exportArgs?: unknown }).exportArgs === "function"
+  );
+}
+
+const REVERIFIED_SYSTEM_ADMIN_WRITE_ENDPOINTS = [
+  "systemAdminWriteActions:grantSystemAdmin",
+  "systemAdminWriteActions:revokeSystemAdmin",
+  "systemAdminWriteActions:systemAdminMembershipOperation",
+  "systemAdminWriteActions:systemAdminRoleOperation",
+  "systemAdminWriteActions:recoverOwnerlessGroup",
+  "systemAdminWriteActions:resumeGroupDeletion",
+  "systemAdminWriteActions:updateNotificationSetting",
+  "systemAdminPendingInvitationAction:systemAdminPendingInvitationRevoke",
+  "systemAdminInvitationAction:systemAdminServiceInvitationSend",
+  "systemAdminInvitationAction:systemAdminServiceInvitationRevoke",
+  "systemAdminInvitationAction:systemAdminServiceInvitationResend",
+] as const;
+
+const READ_ONLY_SYSTEM_ADMIN_ENDPOINTS = [
+  "systemAdmins:getMySystemAdminContext",
+  "systemAdmins:listSystemAdmins",
+  "systemAdmins:listSystemAdminAuditLogs",
+  "systemAdminGroupDeletion:listGroupDeletionJobs",
+  "systemAdminSearch:searchUsers",
+  "systemAdminSearch:searchGroups",
+  "systemAdminSearch:getUserDetail",
+  "systemAdminSearch:getGroupDetail",
+  "systemAdminInvitationAction:systemAdminServiceInvitationList",
+  "notificationSettings:getNotificationSettings",
+] as const;
+
+async function listSystemAdminPublicFunctions() {
+  const rows: { endpoint: string; kind: "query" | "mutation" | "action" }[] = [];
+  for (const [moduleFile, load] of Object.entries(convexTestModules)) {
+    const modulePath = moduleFile.replace(/^\.\//, "").replace(/\.ts$/, "");
+    const isSystemAdminModule =
+      modulePath.startsWith("systemAdmin") || modulePath === "notificationSettings";
+    if (
+      !isSystemAdminModule ||
+      moduleFile.endsWith(".test.ts") ||
+      moduleFile.endsWith("test.setup.ts")
+    )
+      continue;
+    const mod = (await load()) as Record<string, unknown>;
+    for (const [exportName, value] of Object.entries(mod)) {
+      if (!isRegisteredFunction(value) || !value.isPublic) continue;
+      rows.push({
+        endpoint: `${modulePath}:${exportName}`,
+        kind: value.isMutation ? "mutation" : value.isQuery ? "query" : "action",
+      });
+    }
+  }
+  return rows.sort((a, b) => a.endpoint.localeCompare(b.endpoint));
+}
+
 const identity = (userId: string) => ({
   tokenIdentifier: userId,
   subject: `clerk-${userId}`,
@@ -53,6 +119,22 @@ describe("system admin security matrix", () => {
         true,
       );
     }
+  });
+
+  it("管理系モジュールの公開入口は、再認証つき11入口か閲覧許可リストだけに限定する", async () => {
+    const rows = await listSystemAdminPublicFunctions();
+    const endpoints = rows.map((row) => row.endpoint);
+
+    expect(REVERIFIED_SYSTEM_ADMIN_WRITE_ENDPOINTS).toHaveLength(11);
+    for (const endpoint of REVERIFIED_SYSTEM_ADMIN_WRITE_ENDPOINTS) {
+      expect(endpoints, `missing reverified endpoint ${endpoint}`).toContain(endpoint);
+    }
+    const allowed = new Set<string>([
+      ...REVERIFIED_SYSTEM_ADMIN_WRITE_ENDPOINTS,
+      ...READ_ONLY_SYSTEM_ADMIN_ENDPOINTS,
+    ]);
+    expect(rows.filter((row) => !allowed.has(row.endpoint))).toEqual([]);
+    expect(rows.filter((row) => row.kind === "mutation")).toEqual([]);
   });
 
   // APP_ENV 未設定は fail-closed のため、環境ラベルを明示して検証する

@@ -202,11 +202,43 @@ function writeCalls(f: Fixture, sessionToken: string) {
   ] as const;
 }
 
+function serviceInvitationWriteCalls(sessionToken: string) {
+  return [
+    [
+      api.systemAdminInvitationAction.systemAdminServiceInvitationSend,
+      {
+        email: "new@example.test",
+        reason: "招待",
+        redirectUrl: "https://app.example.test/invitations/accept",
+        sessionToken,
+      },
+    ],
+    [
+      api.systemAdminInvitationAction.systemAdminServiceInvitationRevoke,
+      { invitationId: "inv_1", reason: "取消", sessionToken },
+    ],
+    [
+      api.systemAdminInvitationAction.systemAdminServiceInvitationResend,
+      {
+        invitationId: "inv_1",
+        reason: "再送",
+        redirectUrl: "https://app.example.test/invitations/accept",
+        sessionToken,
+      },
+    ],
+  ] as const;
+}
+
+function allReverifiedWriteCalls(f: Fixture, sessionToken: string) {
+  return [...writeCalls(f, sessionToken), ...serviceInvitationWriteCalls(sessionToken)];
+}
+
 async function writeState(t: ReturnType<typeof convexTest>) {
   return await t.run(async (ctx) => ({
     admins: await ctx.db.query("systemAdmins").collect(),
     members: await ctx.db.query("groupMembers").collect(),
     jobs: await ctx.db.query("groupDeletionJobs").collect(),
+    emailJobs: await ctx.db.query("transactionalEmailJobs").collect(),
     settings: await ctx.db.query("notificationSettings").collect(),
     invitations: await ctx.db.query("groupInvitations").collect(),
     audits: await ctx.db.query("systemAdminAuditLogs").collect(),
@@ -236,7 +268,9 @@ describe("system admin write actions reverification", () => {
     const t = convexTest(schema, convexTestModules);
     const f = await seed(t);
     const before = await writeState(t);
-    for (const [ref, args] of writeCalls(f, "invalid-session")) {
+    const calls = allReverifiedWriteCalls(f, "invalid-session");
+    expect(calls).toHaveLength(11);
+    for (const [ref, args] of calls) {
       let thrown: unknown;
       try {
         await t.withIdentity(identity("admin")).action(ref as never, args as never);

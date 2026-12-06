@@ -2,10 +2,12 @@
 /// <reference types="vite/client" />
 
 import { convexTest } from "convex-test";
+import { ConvexError } from "convex/values";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { convexTestModules } from "./test.setup";
+import { SYSTEM_ADMIN_REAUTHENTICATION_FAILED_CODE } from "../lib/domain/systemAdmin/reverification";
 
 /**
  * 公開 action を、Clerk だけをモックして通しで確かめる（認可・Clerk引数・送信ジョブ・監査・グループ招待の取り消し）。
@@ -28,7 +30,7 @@ vi.mock("../lib/convex/auth/clerkSessionTokenVerifier", () => ({
   createClerkSessionTokenVerifier: () => ({
     async verify(sessionToken: string) {
       const now = Math.floor(Date.now() / 1000);
-      if (sessionToken === "valid-session") {
+      if (sessionToken === "valid-session" || sessionToken === "stale-session") {
         return {
           kind: "verified",
           claims: {
@@ -36,7 +38,7 @@ vi.mock("../lib/convex/auth/clerkSessionTokenVerifier", () => ({
             sub: "clerk-admin",
             sid: "session-id",
             iat: now,
-            fva: [0, -1],
+            fva: sessionToken === "valid-session" ? [0, -1] : [10, -1],
           },
         };
       }
@@ -153,6 +155,125 @@ describe("system admin service invitation actions", () => {
     }));
     expect(stored.jobs).toHaveLength(0);
     expect(stored.audits).toHaveLength(0);
+  });
+
+  async function seedPendingGroupInvitation(t: ReturnType<typeof convexTest>) {
+    return await t.run(async (ctx) => {
+      const groupId = await ctx.db.insert("groups", {
+        name: "山田家",
+        status: "active",
+        createdAt: 1,
+        updatedAt: 1,
+      });
+      const invitationId = await ctx.db.insert("groupInvitations", {
+        groupId,
+        email: "invitee@example.test",
+        token: "tok-1",
+        status: "pending",
+        invitedByUserId: "owner",
+        clerkInvitationId: "inv_1",
+        createdAt: 1,
+        updatedAt: 1,
+      });
+      return { groupId, invitationId };
+    });
+  }
+
+  async function invitationWriteState(t: ReturnType<typeof convexTest>) {
+    return await t.run(async (ctx) => ({
+      jobs: await ctx.db.query("transactionalEmailJobs").collect(),
+      audits: await ctx.db.query("systemAdminAuditLogs").collect(),
+      groupInvitations: await ctx.db.query("groupInvitations").collect(),
+    }));
+  }
+
+  function serviceInvitationWriteCalls(sessionToken: string) {
+    return [
+      [
+        "send",
+        api.systemAdminInvitationAction.systemAdminServiceInvitationSend,
+        {
+          email: "new@example.test",
+          reason: "招待",
+          redirectUrl: REDIRECT,
+          sessionToken,
+        },
+      ],
+      [
+        "revoke",
+        api.systemAdminInvitationAction.systemAdminServiceInvitationRevoke,
+        { invitationId: "inv_1", reason: "取消", sessionToken },
+      ],
+      [
+        "resend",
+        api.systemAdminInvitationAction.systemAdminServiceInvitationResend,
+        {
+          invitationId: "inv_1",
+          reason: "再送",
+          redirectUrl: REDIRECT,
+          sessionToken,
+        },
+      ],
+    ] as const;
+  }
+
+  function expectNoClerkOrDbWrite(before: unknown, after: unknown) {
+    expect(clerk.createInvitation).not.toHaveBeenCalled();
+    expect(clerk.revokeInvitation).not.toHaveBeenCalled();
+    expect(clerk.getInvitationList).not.toHaveBeenCalled();
+    expect(after).toEqual(before);
+  }
+
+  it("送信・取り消し・再送: strict不足ならhintを返し、ClerkとDBへ一切書かない（受入条件7）", async () => {
+    const t = convexTest(schema, convexTestModules);
+    await seedAdmin(t);
+    await seedPendingGroupInvitation(t);
+    clerk.getInvitationList.mockResolvedValue({
+      data: [clerkInvitation({ publicMetadata: { groupId: "g", token: "tok-1" } })],
+      totalCount: 1,
+    });
+    const before = await invitationWriteState(t);
+
+    for (const [, ref, args] of serviceInvitationWriteCalls("stale-session")) {
+      await expect(
+        t.withIdentity(identity("admin")).action(ref as never, args as never),
+      ).resolves.toEqual({
+        clerk_error: {
+          type: "forbidden",
+          reason: "reverification-error",
+          metadata: { reverification: "strict" },
+        },
+      });
+    }
+
+    expectNoClerkOrDbWrite(before, await invitationWriteState(t));
+  });
+
+  it("送信・取り消し・再送: 不正tokenなら再認証失敗で拒否し、ClerkとDBへ一切書かない（受入条件7）", async () => {
+    const t = convexTest(schema, convexTestModules);
+    await seedAdmin(t);
+    await seedPendingGroupInvitation(t);
+    clerk.getInvitationList.mockResolvedValue({
+      data: [clerkInvitation({ publicMetadata: { groupId: "g", token: "tok-1" } })],
+      totalCount: 1,
+    });
+    const before = await invitationWriteState(t);
+
+    for (const [, ref, args] of serviceInvitationWriteCalls("invalid-session")) {
+      let thrown: unknown;
+      try {
+        await t.withIdentity(identity("admin")).action(ref as never, args as never);
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown).toBeInstanceOf(ConvexError);
+      expect((thrown as ConvexError<{ code: string }>).data).toEqual({
+        code: SYSTEM_ADMIN_REAUTHENTICATION_FAILED_CODE,
+      });
+      expect(String(thrown)).not.toContain("invalid-session");
+    }
+
+    expectNoClerkOrDbWrite(before, await invitationWriteState(t));
   });
 
   it("送信: Clerkへ notify:false・expiresInDays:7で作り、送信ジョブと監査ログを残す（受入条件1, 4, 6, 9）", async () => {
