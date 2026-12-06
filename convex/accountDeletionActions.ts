@@ -10,8 +10,8 @@ import { ConvexError, v } from "convex/values";
 import { classifyClerkDeletionError } from "../lib/domain/accountDeletion/clerkError";
 import { ACCOUNT_DELETION_REAUTHENTICATION_FAILED_CODE } from "../lib/domain/accountDeletion/reverification";
 import { verifySessionTokenReverification } from "../lib/domain/auth/sessionTokenReverification";
-import { createClerkSessionTokenVerifier } from "../lib/convex/accountDeletion/clerkSessionTokenVerifier";
-import type { SessionTokenVerifier } from "../lib/domain/accountDeletion/sessionTokenVerifier";
+import { createClerkSessionTokenVerifier } from "../lib/convex/auth/clerkSessionTokenVerifier";
+import type { SessionTokenVerifier } from "../lib/domain/auth/sessionTokenVerifier";
 
 const reverificationHintValidator = v.object({
   clerk_error: v.object({

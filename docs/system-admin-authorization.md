@@ -199,7 +199,7 @@ systemAdminNotifications: defineTable({
 
 管理書き込み操作は `requireSystemAdmin` に加えて strict 再認証を必須とする。公開入口は action、
 状態変更は internal mutation とし、session token の検証条件・再認証ヒント・失敗応答の正本は
-`docs/auth-guard.md` の「システム管理書き込みの strict 再認証」を参照する。
+`docs/auth-guard.md` の「本人再認証（strict）の判定」を参照する。
 
 ## 5. 初期管理者の登録（bootstrap）
 
