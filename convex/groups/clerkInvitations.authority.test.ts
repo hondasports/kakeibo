@@ -146,21 +146,28 @@ describe("招待の予約・確定の認可", () => {
     );
     const createInvitation = vi.fn(async () => ({ id: "clerk-invite" }));
 
-    await expect(
-      inviteMemberHandler(
-        { runQuery: s.authed.query, runMutation: s.authed.mutation },
-        {
-          email: s.record.email,
-          redirectUrl: "http://localhost:5173/group/invitations/accept",
-        },
-        {
-          createToken: () => token,
-          getClerkClient: () => ({
-            invitations: { createInvitation, revokeInvitation: s.revokeInvitation },
-          }),
-        },
-      ),
-    ).rejects.toThrow("配信できません");
+    const error = await inviteMemberHandler(
+      { runQuery: s.authed.query, runMutation: s.authed.mutation },
+      {
+        email: s.record.email,
+        redirectUrl: "http://localhost:5173/group/invitations/accept",
+      },
+      {
+        createToken: () => token,
+        getClerkClient: () => ({
+          invitations: { createInvitation, revokeInvitation: s.revokeInvitation },
+        }),
+      },
+    ).then(
+      () => null,
+      (caught: unknown) => caught,
+    );
+    const message = error instanceof Error ? error.message : String(error);
+    expect(message).toContain(
+      "このメールアドレスには招待メールを送れません。別のアドレスを指定してください",
+    );
+    expect(message).not.toContain("配信失敗");
+    expect(message).not.toContain("苦情");
 
     expect(createInvitation).not.toHaveBeenCalled();
     expect(await s.listInvitations()).toEqual([

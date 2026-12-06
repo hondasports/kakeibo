@@ -1,4 +1,3 @@
-import { INVITATION_EMAIL_SUPPRESSED_ERROR } from "../email/errors";
 import { CLERK_INVITATION_EXPIRES_IN_DAYS } from "../groups/clerkInvitations";
 
 export {
@@ -63,7 +62,8 @@ export function buildResendNonce(now: number, uuid: string): string {
 }
 
 export const SERVICE_INVITATION_ERRORS = {
-  suppressed: INVITATION_EMAIL_SUPPRESSED_ERROR,
+  suppressed:
+    "このメールアドレスには配信できません（過去の配信失敗・苦情による配信停止中のため）。別のアドレスを指定してください",
   alreadyRegistered: "このメールアドレスはすでに登録されています",
   alreadyInvited:
     "このメールアドレスにはすでに保留中の招待があります。一覧から再送または取り消しをしてください",

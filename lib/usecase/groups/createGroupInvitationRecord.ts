@@ -6,12 +6,14 @@
 import type { GroupInvitationRepository } from "../../domain/groups/groupInvitationRepository";
 import type { GroupInvitationCleanupService } from "../../domain/groups/groupServices";
 import { ConvexError } from "convex/values";
-import { MAX_PENDING_GROUP_INVITATIONS } from "../../domain/groups/groupInvitation";
+import {
+  GROUP_INVITATION_EMAIL_SUPPRESSED_ERROR,
+  MAX_PENDING_GROUP_INVITATIONS,
+} from "../../domain/groups/groupInvitation";
 import { normalizeEmailOrThrow } from "./validation";
 import { assertEmailCanBeInvitedToGroup } from "./assertEmailCanBeInvitedToGroup";
 import type { GroupMembershipReadRepository } from "../../domain/groups/groupMembershipRepository";
 import type { UserDirectoryRead } from "../../domain/groups/userDirectory";
-import { INVITATION_EMAIL_SUPPRESSED_ERROR } from "../../domain/email/errors";
 import type { EmailSuppressionStore } from "../../domain/email/store";
 import { defaultNotificationEnabled } from "../../domain/notifications/model";
 import type { NotificationSettingReader } from "../../domain/notifications/store";
@@ -86,7 +88,7 @@ async function assertGroupInvitationDeliveryEnabled(
   email: string,
 ): Promise<void> {
   if (await deps.suppressions.findByNormalizedEmail(email)) {
-    throw new ConvexError(INVITATION_EMAIL_SUPPRESSED_ERROR);
+    throw new ConvexError(GROUP_INVITATION_EMAIL_SUPPRESSED_ERROR);
   }
   const setting = await deps.notificationSettings.findByTypeAndChannel("group_invitation", "email");
   const enabled = setting?.enabled ?? defaultNotificationEnabled("group_invitation", "email");

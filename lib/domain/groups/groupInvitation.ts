@@ -18,6 +18,10 @@ export const MAX_PENDING_GROUP_INVITATIONS = 20;
  */
 export const MAX_OWNED_GROUPS_PER_USER = 10;
 
+/** グループ招待の宛先が配信停止中のときの利用者向けエラー。停止理由は一般ユーザーに返さない。 */
+export const GROUP_INVITATION_EMAIL_SUPPRESSED_ERROR =
+  "このメールアドレスには招待メールを送れません。別のアドレスを指定してください";
+
 /** groupInvitations ドキュメントのフィールド（書き込み用。id は採番前のため含まない）。 */
 export type GroupInvitationFields = {
   groupId: string;
