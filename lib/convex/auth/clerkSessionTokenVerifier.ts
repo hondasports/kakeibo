@@ -1,5 +1,5 @@
 import { verifyToken } from "@clerk/backend";
-import type { SessionTokenVerifier } from "../../domain/accountDeletion/sessionTokenVerifier";
+import type { SessionTokenVerifier } from "../../domain/auth/sessionTokenVerifier";
 
 type ClerkSessionTokenVerifierOptions = {
   secretKey: string | undefined;

@@ -23,6 +23,10 @@ import {
 } from "../lib/usecase/systemAdmin/serviceInvitationFlow";
 import { systemAdminPendingInvitationRevokeHandler } from "./systemAdminPendingInvitationAction";
 import { transactionalEmailJobStatusValidator } from "./email/model";
+import {
+  runSystemAdminReverifiedOperation,
+  systemAdminReverificationHintValidator,
+} from "./systemAdminReverification";
 
 type Ctx = Pick<ActionCtx, "runQuery" | "runMutation">;
 
@@ -136,25 +140,44 @@ export const systemAdminServiceInvitationList = action({
 });
 
 export const systemAdminServiceInvitationSend = action({
-  args: { email: v.string(), reason: v.string(), redirectUrl: v.string() },
-  returns: v.object({ clerkInvitationId: v.string() }),
-  handler: async (ctx, args) => {
-    return await sendServiceInvitation(createServiceInvitationFlowDeps(ctx), args);
+  args: {
+    email: v.string(),
+    reason: v.string(),
+    redirectUrl: v.string(),
+    sessionToken: v.string(),
   },
+  returns: v.union(
+    v.object({ clerkInvitationId: v.string() }),
+    systemAdminReverificationHintValidator,
+  ),
+  handler: async (ctx, args) =>
+    await runSystemAdminReverifiedOperation(ctx, args, async (writeArgs) =>
+      sendServiceInvitation(createServiceInvitationFlowDeps(ctx), writeArgs),
+    ),
 });
 
 export const systemAdminServiceInvitationRevoke = action({
-  args: { invitationId: v.string(), reason: v.string() },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    return await revokeServiceInvitation(createServiceInvitationFlowDeps(ctx), args);
-  },
+  args: { invitationId: v.string(), reason: v.string(), sessionToken: v.string() },
+  returns: v.union(v.null(), systemAdminReverificationHintValidator),
+  handler: async (ctx, args) =>
+    await runSystemAdminReverifiedOperation(ctx, args, async (writeArgs) =>
+      revokeServiceInvitation(createServiceInvitationFlowDeps(ctx), writeArgs),
+    ),
 });
 
 export const systemAdminServiceInvitationResend = action({
-  args: { invitationId: v.string(), reason: v.string(), redirectUrl: v.string() },
-  returns: v.object({ clerkInvitationId: v.string(), recreated: v.boolean() }),
-  handler: async (ctx, args) => {
-    return await resendServiceInvitation(createServiceInvitationFlowDeps(ctx), args);
+  args: {
+    invitationId: v.string(),
+    reason: v.string(),
+    redirectUrl: v.string(),
+    sessionToken: v.string(),
   },
+  returns: v.union(
+    v.object({ clerkInvitationId: v.string(), recreated: v.boolean() }),
+    systemAdminReverificationHintValidator,
+  ),
+  handler: async (ctx, args) =>
+    await runSystemAdminReverifiedOperation(ctx, args, async (writeArgs) =>
+      resendServiceInvitation(createServiceInvitationFlowDeps(ctx), writeArgs),
+    ),
 });

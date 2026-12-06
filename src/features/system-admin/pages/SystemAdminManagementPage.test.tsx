@@ -1,17 +1,34 @@
 import { api } from "../../../../convex/_generated/api";
+import { getFunctionName } from "convex/server";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { useActionMock, useMutationMock, useQueryMock } = vi.hoisted(() => ({
+const {
+  useActionMock,
+  useMutationMock,
+  useQueryMock,
+  useReverificationMock,
+  isReverificationCancelledErrorMock,
+} = vi.hoisted(() => ({
   useActionMock: vi.fn(),
   useMutationMock: vi.fn(),
   useQueryMock: vi.fn(),
+  useReverificationMock: vi.fn(),
+  isReverificationCancelledErrorMock: vi.fn(),
 }));
 vi.mock("convex/react", () => ({
   useAction: useActionMock,
   useMutation: useMutationMock,
   useQuery: useQueryMock,
+}));
+vi.mock("@clerk/react", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@clerk/react")>()),
+  useAuth: () => ({ getToken: async () => "test-session-token" }),
+  useReverification: useReverificationMock,
+}));
+vi.mock("@clerk/react/errors", () => ({
+  isReverificationCancelledError: isReverificationCancelledErrorMock,
 }));
 
 import { SystemAdminManagementPage } from "./SystemAdminManagementPage";
@@ -22,6 +39,9 @@ describe("SystemAdminManagementPage", () => {
   const revokeMock = vi.fn();
 
   beforeEach(() => {
+    useReverificationMock.mockImplementation((fetcher: unknown) => fetcher);
+    isReverificationCancelledErrorMock.mockReturnValue(false);
+    grantMock.mockReset().mockResolvedValue({ status: "active", regranted: false });
     actionMock.mockResolvedValue({
       page: [
         {
@@ -37,10 +57,12 @@ describe("SystemAdminManagementPage", () => {
       isDone: true,
       continueCursor: "",
     });
-    useActionMock.mockReturnValue(actionMock);
-    useMutationMock.mockImplementation((reference: unknown) =>
-      reference === api.systemAdmins.revokeSystemAdmin ? revokeMock : grantMock,
-    );
+    useActionMock.mockImplementation((reference: Parameters<typeof getFunctionName>[0]) => {
+      const name = getFunctionName(reference);
+      if (name.endsWith(":grantSystemAdmin")) return grantMock;
+      if (name.endsWith(":revokeSystemAdmin")) return revokeMock;
+      return actionMock;
+    });
     useQueryMock.mockImplementation((reference: unknown) => {
       if (reference === api.systemAdmins.getMySystemAdminContext) {
         return { status: "active", environment: "preview", userId: "owner-doc" };
@@ -73,7 +95,49 @@ describe("SystemAdminManagementPage", () => {
     await user.click(await screen.findByRole("button", { name: "このユーザーを付与" }));
     await user.type(screen.getByRole("textbox", { name: "操作理由" }), "運用委任");
     await user.click(screen.getByRole("button", { name: "付与する" }));
-    expect(grantMock).toHaveBeenCalledWith({ targetUserId: "target-doc", reason: "運用委任" });
+    expect(grantMock).toHaveBeenCalledWith({
+      targetUserId: "target-doc",
+      reason: "運用委任",
+      sessionToken: "test-session-token",
+    });
+  });
+
+  it("本人確認キャンセル時は実行せず、理由入力を残して案内する", async () => {
+    const user = userEvent.setup();
+    useReverificationMock.mockImplementation(() => async () => {
+      throw new Error("reverification cancelled");
+    });
+    isReverificationCancelledErrorMock.mockReturnValue(true);
+    render(<SystemAdminManagementPage />);
+    await user.click(screen.getByRole("button", { name: "候補を検索" }));
+    await user.click(await screen.findByRole("button", { name: "このユーザーを付与" }));
+    await user.type(screen.getByRole("textbox", { name: "操作理由" }), "運用委任");
+    await user.click(screen.getByRole("button", { name: "付与する" }));
+
+    expect(await screen.findByText(/本人確認を完了できなかったため/)).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "操作理由" })).toHaveValue("運用委任");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(grantMock).not.toHaveBeenCalled();
+  });
+
+  it("strict再認証ヒントが残った場合も実行済みにせず、理由入力を残して案内する", async () => {
+    const user = userEvent.setup();
+    grantMock.mockResolvedValue({
+      clerk_error: {
+        type: "forbidden",
+        reason: "reverification-error",
+        metadata: { reverification: "strict" },
+      },
+    });
+    render(<SystemAdminManagementPage />);
+    await user.click(screen.getByRole("button", { name: "候補を検索" }));
+    await user.click(await screen.findByRole("button", { name: "このユーザーを付与" }));
+    await user.type(screen.getByRole("textbox", { name: "操作理由" }), "運用委任");
+    await user.click(screen.getByRole("button", { name: "付与する" }));
+
+    expect(await screen.findByText(/本人確認を完了できなかったため/)).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "操作理由" })).toHaveValue("運用委任");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("検索条件が未入力でも付与候補を検索する", async () => {

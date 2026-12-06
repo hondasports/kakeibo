@@ -262,12 +262,12 @@ const PUBLIC_FUNCTION_COVERAGE: Record<string, { classification: Classification;
       reason: "認証済み本人のデータだけを扱う",
     },
     "notificationSettings:getNotificationSettings": {
-      classification: "self",
-      reason: "認証済み本人のデータだけを扱う",
+      classification: "system_admin",
+      reason: "system admin 権限の境界は systemAdminSecurityMatrix 等で確認する",
     },
-    "notificationSettings:updateNotificationSetting": {
-      classification: "self",
-      reason: "認証済み本人のデータだけを扱う",
+    "systemAdminWriteActions:updateNotificationSetting": {
+      classification: "system_admin",
+      reason: "system admin 権限の境界は systemAdminSecurityMatrix 等で確認する",
     },
     "notifications/mutations:updateMyNotificationPreference": {
       classification: "self",
@@ -373,7 +373,7 @@ const PUBLIC_FUNCTION_COVERAGE: Record<string, { classification: Classification;
       classification: "system_admin",
       reason: "system admin 権限の境界は systemAdminSecurityMatrix 等で確認する",
     },
-    "systemAdminGroupDeletion:resumeGroupDeletion": {
+    "systemAdminWriteActions:resumeGroupDeletion": {
       classification: "system_admin",
       reason: "system admin 権限の境界は systemAdminSecurityMatrix 等で確認する",
     },
@@ -397,11 +397,11 @@ const PUBLIC_FUNCTION_COVERAGE: Record<string, { classification: Classification;
       reason:
         "system admin 権限の境界は systemAdminInvitation.test.ts / systemAdminInvitationAction.test.ts で確認する",
     },
-    "systemAdminMembership:systemAdminMembershipOperation": {
+    "systemAdminWriteActions:systemAdminMembershipOperation": {
       classification: "system_admin",
       reason: "system admin 権限の境界は systemAdminSecurityMatrix 等で確認する",
     },
-    "systemAdminOwnerlessGroupRecovery:recoverOwnerlessGroup": {
+    "systemAdminWriteActions:recoverOwnerlessGroup": {
       classification: "system_admin",
       reason: "system admin 権限の境界は systemAdminSecurityMatrix 等で確認する",
     },
@@ -409,7 +409,7 @@ const PUBLIC_FUNCTION_COVERAGE: Record<string, { classification: Classification;
       classification: "system_admin",
       reason: "system admin 権限の境界は systemAdminSecurityMatrix 等で確認する",
     },
-    "systemAdminRoleOperations:systemAdminRoleOperation": {
+    "systemAdminWriteActions:systemAdminRoleOperation": {
       classification: "system_admin",
       reason: "system admin 権限の境界は systemAdminSecurityMatrix 等で確認する",
     },
@@ -433,7 +433,7 @@ const PUBLIC_FUNCTION_COVERAGE: Record<string, { classification: Classification;
       classification: "system_admin",
       reason: "system admin 権限の境界は systemAdminSecurityMatrix 等で確認する",
     },
-    "systemAdmins:grantSystemAdmin": {
+    "systemAdminWriteActions:grantSystemAdmin": {
       classification: "system_admin",
       reason: "system admin 権限の境界は systemAdminSecurityMatrix 等で確認する",
     },
@@ -445,7 +445,7 @@ const PUBLIC_FUNCTION_COVERAGE: Record<string, { classification: Classification;
       classification: "system_admin",
       reason: "system admin 権限の境界は systemAdminSecurityMatrix 等で確認する",
     },
-    "systemAdmins:revokeSystemAdmin": {
+    "systemAdminWriteActions:revokeSystemAdmin": {
       classification: "system_admin",
       reason: "system admin 権限の境界は systemAdminSecurityMatrix 等で確認する",
     },

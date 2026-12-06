@@ -1,9 +1,9 @@
 import { ConvexError, v } from "convex/values";
-import { mutation } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
 import { createSystemAdminMutationDeps } from "../lib/convex/systemAdmin/systemAdminDeps";
 import { recoverOwnerlessGroup as recoverOwnerlessGroupUsecase } from "../lib/usecase/systemAdmin";
 
-export const recoverOwnerlessGroup = mutation({
+export const recoverOwnerlessGroup = internalMutation({
   args: {
     groupId: v.id("groups"),
     targetUserId: v.id("users"),

@@ -12,6 +12,11 @@ vi.mock("convex/react", () => ({
   useMutation: vi.fn(),
   useQuery: useQueryMock,
 }));
+vi.mock("@clerk/react", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@clerk/react")>()),
+  useAuth: () => ({ getToken: async () => "test-session-token" }),
+  useReverification: (fetcher: unknown) => fetcher,
+}));
 
 import { SystemAdminInvitationsPage } from "./SystemAdminInvitationsPage";
 
@@ -204,6 +209,7 @@ describe("SystemAdminInvitationsPage", () => {
       email: "new@example.test",
       reason: "家族を招待",
       redirectUrl: `${window.location.origin}/invitations/accept`,
+      sessionToken: "test-session-token",
     });
     expect(
       await screen.findByText(
@@ -245,7 +251,11 @@ describe("SystemAdminInvitationsPage", () => {
     await user.type(within(dialog).getByLabelText("操作理由"), "誤送信");
     await user.click(within(dialog).getByRole("button", { name: "取り消す" }));
 
-    expect(revoke).toHaveBeenCalledWith({ invitationId: "inv_1", reason: "誤送信" });
+    expect(revoke).toHaveBeenCalledWith({
+      invitationId: "inv_1",
+      reason: "誤送信",
+      sessionToken: "test-session-token",
+    });
     expect(await screen.findByText(/への招待を取り消しました/)).toBeInTheDocument();
     expect(list).toHaveBeenCalledTimes(2);
   });
@@ -272,6 +282,7 @@ describe("SystemAdminInvitationsPage", () => {
       invitationId: "inv_1",
       reason: "届かない",
       redirectUrl: `${window.location.origin}/invitations/accept`,
+      sessionToken: "test-session-token",
     });
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("再送できませんでした");
     expect(screen.getByRole("dialog")).toBeInTheDocument();

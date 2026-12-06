@@ -2,7 +2,7 @@
 
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
-import { api } from "./_generated/api";
+import { internal } from "./_generated/api";
 import schema from "./schema";
 import { convexTestModules } from "./test.setup";
 
@@ -98,7 +98,7 @@ describe("system admin membership operations", () => {
       await expect(
         t
           .withIdentity(identity("admin"))
-          .mutation(api.systemAdminMembership.systemAdminMembershipOperation, {
+          .mutation(internal.systemAdminMembership.systemAdminMembershipOperation, {
             targetUserId: fixture.admin,
             operation,
             sourceGroupId: operation === "transfer" ? fixture.groupA : undefined,
@@ -131,7 +131,7 @@ describe("system admin membership operations", () => {
       await expect(
         t
           .withIdentity(identity("admin"))
-          .mutation(api.systemAdminMembership.systemAdminMembershipOperation, {
+          .mutation(internal.systemAdminMembership.systemAdminMembershipOperation, {
             targetUserId: fixture.admin,
             operation,
             sourceGroupId: operation === "remove" ? fixture.groupA : undefined,
@@ -177,14 +177,14 @@ describe("system admin membership operations", () => {
     const admin = t.withIdentity(identity("admin"));
 
     await expect(
-      admin.mutation(api.systemAdminMembership.systemAdminMembershipOperation, {
+      admin.mutation(internal.systemAdminMembership.systemAdminMembershipOperation, {
         targetUserId: fixture.admin,
         operation: "remove",
         sourceGroupId: fixture.groupA,
         reason: "所属を整理",
       }),
     ).rejects.toThrow("ownerの所属解除はこの操作ではできません");
-    await admin.mutation(api.systemAdminMembership.systemAdminMembershipOperation, {
+    await admin.mutation(internal.systemAdminMembership.systemAdminMembershipOperation, {
       targetUserId: fixture.admin,
       operation: "clear_active",
       reason: "選択を解除",
@@ -202,7 +202,7 @@ describe("system admin membership operations", () => {
     await expect(
       t
         .withIdentity(identity("admin"))
-        .mutation(api.systemAdminMembership.systemAdminMembershipOperation, {
+        .mutation(internal.systemAdminMembership.systemAdminMembershipOperation, {
           targetUserId: fixture.target,
           operation: "set_active",
           targetGroupId: fixture.groupA,
@@ -235,7 +235,7 @@ describe("system admin membership operations", () => {
     await expect(
       t
         .withIdentity(identity("admin"))
-        .mutation(api.systemAdminMembership.systemAdminMembershipOperation, {
+        .mutation(internal.systemAdminMembership.systemAdminMembershipOperation, {
           targetUserId: fixture.target,
           operation: "transfer",
           sourceGroupId: fixture.groupA,
@@ -282,7 +282,7 @@ describe("system admin membership operations", () => {
     await expect(
       t
         .withIdentity(identity("admin"))
-        .mutation(api.systemAdminMembership.systemAdminMembershipOperation, {
+        .mutation(internal.systemAdminMembership.systemAdminMembershipOperation, {
           targetUserId: fixture.target,
           operation: "add",
           targetGroupId: fixture.groupB,
@@ -292,7 +292,7 @@ describe("system admin membership operations", () => {
     await expect(
       t
         .withIdentity(identity("admin"))
-        .mutation(api.systemAdminMembership.systemAdminMembershipOperation, {
+        .mutation(internal.systemAdminMembership.systemAdminMembershipOperation, {
           targetUserId: fixture.target,
           operation: "add",
           targetGroupId: fixture.groupB,
@@ -310,7 +310,7 @@ describe("system admin membership operations", () => {
     const admin = t.withIdentity(identity("admin"));
 
     await expect(
-      admin.mutation(api.systemAdminMembership.systemAdminMembershipOperation, {
+      admin.mutation(internal.systemAdminMembership.systemAdminMembershipOperation, {
         targetUserId: fixture.target,
         operation: "set_active",
         targetGroupId: fixture.groupB,
@@ -325,7 +325,7 @@ describe("system admin membership operations", () => {
     await expect(
       t
         .withIdentity(identity("admin"))
-        .mutation(api.systemAdminMembership.systemAdminMembershipOperation, {
+        .mutation(internal.systemAdminMembership.systemAdminMembershipOperation, {
           targetUserId: fixture.target,
           operation: "set_active",
           targetGroupId: fixture.groupA,
@@ -338,13 +338,13 @@ describe("system admin membership operations", () => {
     const t = convexTest(schema, convexTestModules);
     const fixture = await seedFixture(t);
     const admin = t.withIdentity(identity("admin"));
-    await admin.mutation(api.systemAdminMembership.systemAdminMembershipOperation, {
+    await admin.mutation(internal.systemAdminMembership.systemAdminMembershipOperation, {
       targetUserId: fixture.target,
       operation: "clear_active",
       reason: "解除",
     });
     await expect(
-      admin.mutation(api.systemAdminMembership.systemAdminMembershipOperation, {
+      admin.mutation(internal.systemAdminMembership.systemAdminMembershipOperation, {
         targetUserId: fixture.target,
         operation: "clear_active",
         reason: "重複",
@@ -367,7 +367,7 @@ describe("system admin membership operations", () => {
     });
     await t
       .withIdentity(identity("admin"))
-      .mutation(api.systemAdminMembership.systemAdminMembershipOperation, {
+      .mutation(internal.systemAdminMembership.systemAdminMembershipOperation, {
         targetUserId: fixture.target,
         operation: "remove",
         sourceGroupId: fixture.groupA,
@@ -377,7 +377,7 @@ describe("system admin membership operations", () => {
 
     await t
       .withIdentity(identity("admin"))
-      .mutation(api.systemAdminMembership.systemAdminMembershipOperation, {
+      .mutation(internal.systemAdminMembership.systemAdminMembershipOperation, {
         targetUserId: fixture.target,
         operation: "remove",
         sourceGroupId: fixture.groupB,
@@ -401,7 +401,7 @@ describe("system admin membership operations", () => {
     await expect(
       t
         .withIdentity(identity("admin"))
-        .mutation(api.systemAdminMembership.systemAdminMembershipOperation, {
+        .mutation(internal.systemAdminMembership.systemAdminMembershipOperation, {
           targetUserId: fixture.target,
           operation: "remove",
           sourceGroupId: fixture.groupA,
@@ -425,7 +425,7 @@ describe("system admin membership operations", () => {
     await expect(
       t
         .withIdentity(identity("admin"))
-        .mutation(api.systemAdminMembership.systemAdminMembershipOperation, {
+        .mutation(internal.systemAdminMembership.systemAdminMembershipOperation, {
           targetUserId: fixture.target,
           operation: "transfer",
           sourceGroupId: fixture.groupA,
@@ -444,7 +444,7 @@ describe("system admin membership operations", () => {
     await expect(
       t
         .withIdentity(identity("admin"))
-        .mutation(api.systemAdminMembership.systemAdminMembershipOperation, {
+        .mutation(internal.systemAdminMembership.systemAdminMembershipOperation, {
           targetUserId: fixture.target,
           operation: "add",
           targetGroupId: fixture.groupB,
@@ -454,7 +454,7 @@ describe("system admin membership operations", () => {
     await expect(
       t
         .withIdentity(identity("admin"))
-        .mutation(api.systemAdminMembership.systemAdminMembershipOperation, {
+        .mutation(internal.systemAdminMembership.systemAdminMembershipOperation, {
           targetUserId: fixture.target,
           operation: "add",
           targetGroupId: fixture.groupB,
@@ -483,7 +483,7 @@ describe("system admin membership operations", () => {
     await expect(
       t
         .withIdentity(identity("admin"))
-        .mutation(api.systemAdminMembership.systemAdminMembershipOperation, {
+        .mutation(internal.systemAdminMembership.systemAdminMembershipOperation, {
           targetUserId: fixture.target,
           operation: "add",
           targetGroupId: fixture.groupB,
@@ -493,7 +493,7 @@ describe("system admin membership operations", () => {
     await expect(
       t
         .withIdentity(identity("unknown"))
-        .mutation(api.systemAdminMembership.systemAdminMembershipOperation, {
+        .mutation(internal.systemAdminMembership.systemAdminMembershipOperation, {
           targetUserId: fixture.target,
           operation: "clear_active",
           reason: "解除",

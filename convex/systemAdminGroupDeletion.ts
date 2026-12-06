@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Infer } from "convex/values";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, query } from "./_generated/server";
 import {
   groupDeletionCountsValidator,
   groupDeletionSourceValidator,
@@ -63,7 +63,7 @@ export const listGroupDeletionJobs = query({
   },
 });
 
-export const resumeGroupDeletion = mutation({
+export const resumeGroupDeletion = internalMutation({
   args: { jobId: v.id("groupDeletionJobs"), reason: v.string() },
   returns: v.null(),
   handler: async (ctx, args) => {

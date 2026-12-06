@@ -1,12 +1,12 @@
 import { ConvexError, v } from "convex/values";
-import { mutation } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
 import { createSystemAdminMutationDeps } from "../lib/convex/systemAdmin/systemAdminDeps";
 import { systemAdminRoleOperation as systemAdminRoleOperationUsecase } from "../lib/usecase/systemAdmin";
 import { groupRoleValidator } from "./groups/validators";
 
 import { systemAdminRoleOperationValidator as operationValidator } from "../lib/convex/systemAdmin/validators";
 
-export const systemAdminRoleOperation = mutation({
+export const systemAdminRoleOperation = internalMutation({
   args: {
     operation: operationValidator,
     groupId: v.id("groups"),

@@ -6,7 +6,16 @@ const { useMutationMock, useQueryMock } = vi.hoisted(() => ({
   useMutationMock: vi.fn(),
   useQueryMock: vi.fn(),
 }));
-vi.mock("convex/react", () => ({ useMutation: useMutationMock, useQuery: useQueryMock }));
+vi.mock("convex/react", () => ({
+  useAction: useMutationMock,
+  useMutation: useMutationMock,
+  useQuery: useQueryMock,
+}));
+vi.mock("@clerk/react", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@clerk/react")>()),
+  useAuth: () => ({ getToken: async () => "test-session-token" }),
+  useReverification: (fetcher: unknown) => fetcher,
+}));
 
 import { SystemAdminNotificationSettingsPage } from "./SystemAdminNotificationSettingsPage";
 
@@ -88,6 +97,7 @@ describe("SystemAdminNotificationSettingsPage", () => {
       enabled: false,
       reason: "停止の検証",
       confirmMandatoryEmailDisable: true,
+      sessionToken: "test-session-token",
     });
     expect(await screen.findByText("通知設定を更新しました")).toBeInTheDocument();
   });
@@ -110,6 +120,7 @@ describe("SystemAdminNotificationSettingsPage", () => {
       channel: "line",
       enabled: true,
       reason: "有効化",
+      sessionToken: "test-session-token",
     });
   });
 

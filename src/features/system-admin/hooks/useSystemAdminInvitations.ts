@@ -3,6 +3,12 @@ import { useCallback, useEffect, useState } from "react";
 import { useAction, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { getConvexErrorMessage } from "../../auth";
+import {
+  getSystemAdminWriteErrorMessage,
+  isSystemAdminReverificationHint,
+  SYSTEM_ADMIN_REVERIFICATION_GUIDANCE,
+  useSystemAdminReverifiedAction,
+} from "./useSystemAdminReverifiedAction";
 import { SERVICE_INVITATION_ACCEPT_PATH } from "../../../../lib/domain/groups/clerkInvitations";
 import type { ServiceInvitationStatus } from "../../../../lib/domain/systemAdmin/serviceInvitation";
 
@@ -26,13 +32,13 @@ export function useSystemAdminInvitations() {
   const listInvitations = useAction(
     api.systemAdminInvitationAction.systemAdminServiceInvitationList,
   );
-  const sendInvitation = useAction(
+  const sendInvitation = useSystemAdminReverifiedAction(
     api.systemAdminInvitationAction.systemAdminServiceInvitationSend,
   );
-  const revokeInvitation = useAction(
+  const revokeInvitation = useSystemAdminReverifiedAction(
     api.systemAdminInvitationAction.systemAdminServiceInvitationRevoke,
   );
-  const resendInvitation = useAction(
+  const resendInvitation = useSystemAdminReverifiedAction(
     api.systemAdminInvitationAction.systemAdminServiceInvitationResend,
   );
   const context = useQuery(api.systemAdmins.getMySystemAdminContext);
@@ -106,18 +112,27 @@ export function useSystemAdminInvitations() {
     setSendError("");
     setNotice("");
     try {
-      await sendInvitation({
+      const result: unknown = await sendInvitation({
         email: sendEmail,
         reason: sendReason,
         redirectUrl: buildRedirectUrl(),
       });
+      if (isSystemAdminReverificationHint(result)) {
+        setSendError(SYSTEM_ADMIN_REVERIFICATION_GUIDANCE);
+        return;
+      }
       setNotice(`「${sendEmail.trim()}」へ招待を送信しました（監査ログに記録済み）`);
       setSendEmail("");
       setSendReason("");
       setPage(0);
       reload();
     } catch (cause) {
-      setSendError(getConvexErrorMessage(cause, "招待を送信できませんでした"));
+      setSendError(
+        getSystemAdminWriteErrorMessage(
+          cause,
+          getConvexErrorMessage(cause, "招待を送信できませんでした"),
+        ),
+      );
     } finally {
       setSending(false);
     }
@@ -141,26 +156,37 @@ export function useSystemAdminInvitations() {
     setOperationError("");
     try {
       const { invitation } = operation;
-      if (operation.kind === "revoke") {
-        await revokeInvitation({ invitationId: invitation.id, reason });
-        setNotice(`「${invitation.email}」への招待を取り消しました（監査ログに記録済み）`);
-      } else {
-        await resendInvitation({
-          invitationId: invitation.id,
-          reason,
-          redirectUrl: buildRedirectUrl(),
-        });
-        setNotice(`「${invitation.email}」へ招待メールを再送しました（監査ログに記録済み）`);
+      const result: unknown =
+        operation.kind === "revoke"
+          ? await revokeInvitation({ invitationId: invitation.id, reason })
+          : await resendInvitation({
+              invitationId: invitation.id,
+              reason,
+              redirectUrl: buildRedirectUrl(),
+            });
+      if (isSystemAdminReverificationHint(result)) {
+        setOperationError(SYSTEM_ADMIN_REVERIFICATION_GUIDANCE);
+        return;
       }
+      setNotice(
+        operation.kind === "revoke"
+          ? `「${invitation.email}」への招待を取り消しました（監査ログに記録済み）`
+          : `「${invitation.email}」へ招待メールを再送しました（監査ログに記録済み）`,
+      );
       setOperation(null);
       reload();
     } catch (cause) {
       // 失敗してもClerk側の状態は変わっていることがある（再送で旧招待を取り消した後の失敗など）。一覧を取り直す。
       reload();
       setOperationError(
-        getConvexErrorMessage(
+        getSystemAdminWriteErrorMessage(
           cause,
-          operation.kind === "revoke" ? "招待を取り消せませんでした" : "招待を再送できませんでした",
+          getConvexErrorMessage(
+            cause,
+            operation.kind === "revoke"
+              ? "招待を取り消せませんでした"
+              : "招待を再送できませんでした",
+          ),
         ),
       );
     } finally {

@@ -1,6 +1,11 @@
 import { api } from "../../../../convex/_generated/api";
 import { useState } from "react";
-import { useMutation } from "convex/react";
+import {
+  getSystemAdminWriteErrorMessage,
+  isSystemAdminReverificationHint,
+  SYSTEM_ADMIN_REVERIFICATION_GUIDANCE,
+  useSystemAdminReverifiedAction,
+} from "./useSystemAdminReverifiedAction";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import type { MembershipOperation } from "../../../../lib/domain/systemAdmin/membershipOperation";
 import type { MembershipDialogGroup } from "../components/SystemAdminMembershipChangeDialog";
@@ -40,7 +45,9 @@ export function useSystemAdminMembershipOperationDialog({
   detail: UserDetail | null | undefined;
   load: () => Promise<void>;
 }) {
-  const operate = useMutation(api.systemAdminMembership.systemAdminMembershipOperation);
+  const operate = useSystemAdminReverifiedAction(
+    api.systemAdminWriteActions.systemAdminMembershipOperation,
+  );
   const [selectedSource, setSelectedSource] = useState<MembershipDialogGroup | undefined>();
   const [dialog, setDialog] = useState<DialogState>(null);
   const [confirming, setConfirming] = useState(false);
@@ -71,19 +78,23 @@ export function useSystemAdminMembershipOperationDialog({
     setConfirming(true);
     setOperationError(undefined);
     try {
-      await operate({
+      const result: unknown = await operate({
         targetUserId: detail.id as Id<"users">,
         operation: dialog.operation,
         sourceGroupId: dialog.sourceGroup?.id as Id<"groups"> | undefined,
         targetGroupId: dialog.targetGroup?.id as Id<"groups"> | undefined,
         reason,
       });
+      if (isSystemAdminReverificationHint(result)) {
+        setOperationError(SYSTEM_ADMIN_REVERIFICATION_GUIDANCE);
+        return;
+      }
       setDialog(null);
       setSelectedSource(undefined);
       setSuccess(buildMembershipOperationSuccessMessage(dialog.operation, detail, dialog));
       await load();
     } catch (cause) {
-      setOperationError(cause instanceof Error ? cause.message : "操作に失敗しました");
+      setOperationError(getSystemAdminWriteErrorMessage(cause, "操作に失敗しました"));
     } finally {
       setConfirming(false);
     }

@@ -1,6 +1,12 @@
 import { api } from "../../../../convex/_generated/api";
 import { useState } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
+import {
+  getSystemAdminWriteErrorMessage,
+  isSystemAdminReverificationHint,
+  SYSTEM_ADMIN_REVERIFICATION_GUIDANCE,
+  useSystemAdminReverifiedAction,
+} from "./useSystemAdminReverifiedAction";
 import type { GroupDeletionJobStatus } from "../../../../lib/domain/groupDeletion/groupDeletionJob";
 import { normalizeSystemAdminReason } from "../../../../lib/domain/systemAdmin/reason";
 import type { AppEnvironment } from "../types";
@@ -29,7 +35,7 @@ export function useSystemAdminGroupDeletion() {
     paginationOpts: { numItems: 20, cursor },
     status: status || undefined,
   });
-  const resume = useMutation(api.systemAdminGroupDeletion.resumeGroupDeletion);
+  const resume = useSystemAdminReverifiedAction(api.systemAdminWriteActions.resumeGroupDeletion);
 
   const selected = list?.page.find((job) => job.jobId === selectedJobId);
   const environment = (list?.environment ?? "development") as AppEnvironment;
@@ -46,13 +52,17 @@ export function useSystemAdminGroupDeletion() {
     setSaving(true);
     setError("");
     try {
-      await resume({ jobId: selected.jobId, reason: reasonResult.reason });
+      const result: unknown = await resume({ jobId: selected.jobId, reason: reasonResult.reason });
+      if (isSystemAdminReverificationHint(result)) {
+        setError(SYSTEM_ADMIN_REVERIFICATION_GUIDANCE);
+        return;
+      }
       closeDialog();
       setSuccess(
         `「${selected.targetGroupNameSnapshot}」の削除ジョブの再開を受け付けました（監査ログに記録済み）`,
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "再開に失敗しました");
+      setError(getSystemAdminWriteErrorMessage(err, "再開に失敗しました"));
     } finally {
       setSaving(false);
     }
