@@ -115,6 +115,79 @@ describe("SystemAdminInvitationsPage", () => {
     expect(screen.getByText("招待: 保留中")).toBeInTheDocument();
   });
 
+  it("取り消し済みの招待には、メールの状況のチップだけを出し、「取り消されていません」の警告は出さない", async () => {
+    list.mockResolvedValue({
+      items: [
+        {
+          ...bounced,
+          status: "revoked",
+          canResend: false,
+          canRevoke: false,
+        },
+      ],
+      totalCount: 1,
+    });
+    render(<SystemAdminInvitationsPage />);
+    expect(await screen.findByText("メール: バウンス")).toBeInTheDocument();
+    expect(screen.getByText("招待: 取消済み")).toBeInTheDocument();
+    expect(screen.queryByText(/招待は取り消されていません/)).not.toBeInTheDocument();
+  });
+
+  it("件数が減って表示中のページが範囲外になったら、最後のページへ戻して取り直す", async () => {
+    const user = userEvent.setup();
+    list.mockResolvedValue({ items: [pendingAdmin], totalCount: 25 });
+    render(<SystemAdminInvitationsPage />);
+    await screen.findByText("invitee@example.test");
+    list.mockResolvedValue({ items: [pendingAdmin], totalCount: 25 });
+    await user.click(screen.getByRole("button", { name: "次へ" }));
+    expect(list).toHaveBeenLastCalledWith({ limit: 20, offset: 20 });
+
+    // 2ページ目の最後の1件を取り消した後、20件になった想定（offset=20 は範囲外）
+    list.mockImplementation(async ({ offset }: { offset: number }) =>
+      offset === 0 ? { items: [pendingAdmin], totalCount: 20 } : { items: [], totalCount: 20 },
+    );
+    await user.click(
+      screen.getByRole("button", { name: "invitee@example.testへの招待を取り消す" }),
+    );
+    const dialog = screen.getByRole("dialog");
+    await user.type(within(dialog).getByLabelText("操作理由"), "整理");
+    await user.click(within(dialog).getByRole("button", { name: "取り消す" }));
+
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ limit: 20, offset: 0 }));
+    expect(await screen.findByText("20件中 1〜1件")).toBeInTheDocument();
+    expect(screen.queryByText("条件に合う招待はありません。")).not.toBeInTheDocument();
+  });
+
+  it("同じ検索条件で「検索」を押しても、一覧を取り直す", async () => {
+    const user = userEvent.setup();
+    render(<SystemAdminInvitationsPage />);
+    await screen.findByText("invitee@example.test");
+    expect(list).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole("button", { name: "検索" }));
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+  });
+
+  it("取り消し・再送が失敗したら、Clerk側の状態が変わっていることがあるので一覧を取り直す", async () => {
+    const user = userEvent.setup();
+    resend.mockRejectedValueOnce(
+      new Error("招待は取り消されました。招待の送信からやり直してください"),
+    );
+    render(<SystemAdminInvitationsPage />);
+    await screen.findByText("invitee@example.test");
+    expect(list).toHaveBeenCalledTimes(1);
+
+    await user.click(
+      screen.getByRole("button", { name: "invitee@example.testへ招待メールを再送" }),
+    );
+    const dialog = screen.getByRole("dialog");
+    await user.type(within(dialog).getByLabelText("操作理由"), "届かない");
+    await user.click(within(dialog).getByRole("button", { name: "再送する" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("やり直してください");
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+  });
+
   it("メールと理由を入れて送ると、招待の戻り先URL付きで送信し、入力を空にして一覧を読み直す（受入条件1）", async () => {
     const user = userEvent.setup();
     render(<SystemAdminInvitationsPage />);

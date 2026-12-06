@@ -1,7 +1,8 @@
+import { SERVICE_INVITATION_ACCEPT_PATH } from "../../../../lib/domain/groups/clerkInvitations";
 export const OAUTH_CALLBACK_PATH = "/sso-callback";
 export const GROUP_INVITATION_ACCEPT_PATH = "/group/invitations/accept";
 /** 管理者がシステムへ招待した人の受け入れ画面。グループ招待（GROUP_INVITATION_ACCEPT_PATH）とは別。 */
-export const SERVICE_INVITATION_ACCEPT_PATH = "/invitations/accept";
+export { SERVICE_INVITATION_ACCEPT_PATH };
 export const UPDATES_PATH = "/updates";
 /** E2E専用: AppErrorBoundary の fallback UI 検証用（開発時のみ） */
 export const E2E_APP_ERROR_BOUNDARY_PATH = "/__e2e__/app-error-boundary";

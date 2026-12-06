@@ -92,7 +92,9 @@ function InvitationRow({
             ? ` / 有効期限: ${formatDateTimeForDisplay(invitation.expiresAt)}`
             : ""}
         </Typography>
-        {emailStatus && DELIVERY_PROBLEM_STATUSES.has(emailStatus.status) ? (
+        {emailStatus &&
+        DELIVERY_PROBLEM_STATUSES.has(emailStatus.status) &&
+        (invitation.canResend || invitation.canRevoke) ? (
           <Alert severity="warning" variant="outlined">
             招待メールを届けられていません。招待は取り消されていません。再送するか、取り消してください。
           </Alert>

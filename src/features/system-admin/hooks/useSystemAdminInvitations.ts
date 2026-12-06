@@ -64,14 +64,19 @@ export function useSystemAdminInvitations() {
       offset: page * INVITATION_PAGE_SIZE,
     })
       .then((response) => {
-        if (!cancelled) {
-          setResult({
-            key: requestKey,
-            items: response.items,
-            totalCount: response.totalCount,
-            error: "",
-          });
+        if (cancelled) return;
+        // 取り消しなどで件数が減り、表示中のページが範囲外になったら、最後の有効なページへ戻して取り直す。
+        const lastPage = Math.max(Math.ceil(response.totalCount / INVITATION_PAGE_SIZE) - 1, 0);
+        if (page > lastPage) {
+          setPage(lastPage);
+          return;
         }
+        setResult({
+          key: requestKey,
+          items: response.items,
+          totalCount: response.totalCount,
+          error: "",
+        });
       })
       .catch((cause: unknown) => {
         if (!cancelled) {
@@ -150,6 +155,8 @@ export function useSystemAdminInvitations() {
       setOperation(null);
       reload();
     } catch (cause) {
+      // 失敗してもClerk側の状態は変わっていることがある（再送で旧招待を取り消した後の失敗など）。一覧を取り直す。
+      reload();
       setOperationError(
         getConvexErrorMessage(
           cause,
@@ -173,6 +180,8 @@ export function useSystemAdminInvitations() {
     applyQuery: () => {
       setAppliedQuery(queryInput.trim());
       setPage(0);
+      // 条件が同じでも最新の状態（メールの送信状況など）を取り直す。
+      reload();
     },
     page,
     setPage,
