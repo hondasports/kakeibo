@@ -56,6 +56,14 @@ export function invitationEmailJobKeyPrefix(clerkInvitationId: string): string {
   return `service_invitation:${clerkInvitationId}:`;
 }
 
+/**
+ * 再送の送信ジョブに付ける nonce。時刻を固定長で先頭に置き、キーの降順で最新の再送を先頭に取れるようにする
+ * （初回の `initial` は `resend:` より前に並ぶ）。一意性は uuid が担う。
+ */
+export function buildResendNonce(now: number, uuid: string): string {
+  return `${String(Math.trunc(now)).padStart(15, "0")}-${uuid}`;
+}
+
 export function invitationEmailJobKey(clerkInvitationId: string, suffix: string): string {
   return `${invitationEmailJobKeyPrefix(clerkInvitationId)}${suffix}`;
 }

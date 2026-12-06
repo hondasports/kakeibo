@@ -11,6 +11,7 @@ import { createSystemAdminAuditLogStore } from "./convexSystemAdminAuditLogStore
 import {
   createGroupNameReader,
   createInvitationEmailStatusReader,
+  createInvitationOpenEmailJobCanceller,
 } from "./convexServiceInvitationStores";
 
 /** 認可・検証だけを行う query 向け。 */
@@ -32,5 +33,6 @@ export function createServiceInvitationCommitDeps(ctx: Pick<MutationCtx, "db" | 
     users: createUserDirectoryRead(ctx),
     auditLogs: createSystemAdminAuditLogStore(ctx),
     email: createEnqueueJobDeps(ctx),
+    openEmailJobs: createInvitationOpenEmailJobCanceller(ctx),
   };
 }

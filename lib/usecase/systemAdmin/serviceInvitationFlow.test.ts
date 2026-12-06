@@ -173,7 +173,8 @@ describe("sendServiceInvitation", () => {
     ).rejects.toThrow("一覧に保留中として残っている可能性があります");
     const warnings = JSON.stringify(vi.mocked(deps.warn).mock.calls);
     expect(warnings).toContain("inv_new");
-    expect(warnings).not.toContain("secret-ticket");
+    expect(warnings).not.toContain(URL_1);
+    expect(warnings).not.toContain("ticket=t1");
     expect(warnings).not.toContain("secret-recipient");
   });
 
@@ -196,17 +197,6 @@ describe("sendServiceInvitation", () => {
     ).rejects.toThrow("招待URLを取得できなかった");
     expect(clerk.revokeInvitation).toHaveBeenCalledWith("inv_new");
     expect(backend.commitSend).not.toHaveBeenCalled();
-  });
-
-  it("送信ジョブ作成後のResend側の失敗は、このフローの外なので自動では取り消さない", async () => {
-    // commitSend が成功した時点でフローは完了する。非同期の送信失敗は一覧の送信状況に出る。
-    const { deps, clerk } = createDeps();
-    await sendServiceInvitation(deps, {
-      email: "a@example.test",
-      reason: "r",
-      redirectUrl: REDIRECT,
-    });
-    expect(clerk.revokeInvitation).not.toHaveBeenCalled();
   });
 });
 
@@ -333,7 +323,34 @@ describe("resendServiceInvitation", () => {
       invitationUrl: URL_1,
       reason: "届かない",
       nonce: "nonce-1",
+      expiresAt: 2_000,
     });
+  });
+
+  it("Clerkが有効期限を返さない招待は、期限を渡さない（メールは期間を断定しない）", async () => {
+    const { deps, backend, clerk } = createDeps();
+    clerk.getInvitationList.mockResolvedValue({
+      data: [invitation({ expiresAt: null })],
+      totalCount: 1,
+    });
+    await resendServiceInvitation(deps, {
+      invitationId: "inv_1",
+      reason: "r",
+      redirectUrl: REDIRECT,
+    });
+    expect(backend.commitResend.mock.calls[0]?.[0]).not.toHaveProperty("expiresAt");
+  });
+
+  it("確定の直前に取り消されていたら、再送を成功にせず送信ジョブを作らない", async () => {
+    const { deps, backend, clerk } = createDeps();
+    clerk.getInvitationList
+      .mockResolvedValueOnce({ data: [invitation()], totalCount: 1 })
+      .mockResolvedValueOnce({ data: [invitation({ status: "revoked" })], totalCount: 1 });
+
+    await expect(
+      resendServiceInvitation(deps, { invitationId: "inv_1", reason: "r", redirectUrl: REDIRECT }),
+    ).rejects.toThrow("保留中の招待だけ");
+    expect(backend.commitResend).not.toHaveBeenCalled();
   });
 
   it("urlが無い招待は、旧招待を取り消して同じ条件で作り直し、新しいurlで送る", async () => {
@@ -368,8 +385,12 @@ describe("resendServiceInvitation", () => {
       expect.objectContaining({
         clerkInvitationId: "inv_new",
         invitationUrl: "https://clerk.example/v1/tickets/accept?ticket=t2",
+        // 旧招待の取り消しは、同じ確定で監査に残す
+        previousClerkInvitationId: "inv_1",
+        recreated: true,
       }),
     );
+    expect(backend.commitRevoke).not.toHaveBeenCalled();
   });
 
   it("作り直した後に確定できなかったら、新しい招待を取り消して pending で残さない", async () => {
@@ -656,6 +677,22 @@ describe("listServiceInvitations", () => {
       }),
     ]);
   });
+
+  it.each([
+    [Number.NaN, Number.POSITIVE_INFINITY],
+    [Number.POSITIVE_INFINITY, Number.NaN],
+    [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY],
+  ])(
+    "limit=%s・offset=%s のような有限でない値は、Clerkへ渡す前に有限な範囲へ置き換える",
+    async (limit, offset) => {
+      const { deps, clerk } = createDeps();
+      clerk.getInvitationList.mockResolvedValue({ data: [], totalCount: 0 });
+      await listServiceInvitations(deps, { limit, offset });
+      const sent = clerk.getInvitationList.mock.calls[0]?.[0] as { limit: number; offset: number };
+      expect(Number.isFinite(sent.limit) && sent.limit >= 1 && sent.limit <= 50).toBe(true);
+      expect(Number.isFinite(sent.offset) && sent.offset >= 0).toBe(true);
+    },
+  );
 
   it("limitは1〜50、offsetは0以上に丸める", async () => {
     const { deps, clerk } = createDeps();

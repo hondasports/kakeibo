@@ -66,6 +66,9 @@ export type ServiceInvitationBackendPort = {
     invitationUrl: string;
     reason: string;
     nonce: string;
+    expiresAt?: number;
+    previousClerkInvitationId?: string;
+    recreated?: boolean;
   }): Promise<unknown>;
   commitRevoke(args: {
     clerkInvitationId: string;
@@ -300,11 +303,14 @@ export async function resendServiceInvitation(
   await deps.backend.assertDeliverable({ email: invitation.emailAddress });
 
   if (invitation.url) {
+    // 取り消しとの競合を狭めるため、確定の直前にもう一度 pending か確認する。
+    requirePending(await findClerkInvitation(deps, invitation.id));
     await commitResendOrThrow(deps, {
       clerkInvitationId: invitation.id,
       email: invitation.emailAddress,
       invitationUrl: invitation.url,
       reason,
+      ...(invitation.expiresAt === null ? {} : { expiresAt: invitation.expiresAt }),
     });
     return { clerkInvitationId: invitation.id, recreated: false };
   }
@@ -314,7 +320,13 @@ export async function resendServiceInvitation(
 /** 既存の url で送信ジョブを確定する。失敗しても招待には触れない。 */
 async function commitResendOrThrow(
   deps: ServiceInvitationFlowDeps,
-  args: { clerkInvitationId: string; email: string; invitationUrl: string; reason: string },
+  args: {
+    clerkInvitationId: string;
+    email: string;
+    invitationUrl: string;
+    reason: string;
+    expiresAt?: number;
+  },
 ) {
   try {
     await deps.backend.commitResend({ ...args, nonce: deps.createNonce() });
@@ -375,6 +387,9 @@ async function recreateAndResend(
       invitationUrl: created.url,
       reason,
       nonce: deps.createNonce(),
+      // 旧招待の取り消しも、この確定で監査に残す。
+      previousClerkInvitationId: invitation.id,
+      recreated: true,
     });
   } catch (error) {
     deps.warn(
@@ -404,6 +419,7 @@ export type ServiceInvitationListItem = {
 };
 
 const MAX_LIST_LIMIT = 50;
+const DEFAULT_LIST_LIMIT = 20;
 
 /** Clerkの招待を一覧にし、招待元のグループ名と送信ジョブの状況を足す。 */
 export async function listServiceInvitations(
@@ -411,8 +427,11 @@ export async function listServiceInvitations(
   args: { status?: ServiceInvitationStatus; query?: string; limit: number; offset: number },
 ): Promise<{ items: ServiceInvitationListItem[]; totalCount: number }> {
   await deps.backend.authorize();
-  const limit = Math.min(Math.max(Math.trunc(args.limit), 1), MAX_LIST_LIMIT);
-  const offset = Math.max(Math.trunc(args.offset), 0);
+  // NaN・Infinity は v.number() を通るため、Clerkへ渡す前に有限な範囲へ丸める。
+  const limit = Number.isFinite(args.limit)
+    ? Math.min(Math.max(Math.trunc(args.limit), 1), MAX_LIST_LIMIT)
+    : DEFAULT_LIST_LIMIT;
+  const offset = Number.isFinite(args.offset) ? Math.max(Math.trunc(args.offset), 0) : 0;
   const query = args.query?.trim();
   const { data, totalCount } = await deps.clerk.getInvitationList({
     ...(args.status === undefined ? {} : { status: args.status }),

@@ -55,7 +55,10 @@ export type AccountDeletionCompletedPayload = {
 export type ServiceInvitationPayload = {
   /** Clerkが返した招待URL。送信後は送信ジョブのpayloadJsonから消える。 */
   invitationUrl: string;
-  expiresInDays: number;
+  /** 新しく作った招待の有効日数。 */
+  expiresInDays?: number;
+  /** 既存の招待を再送するときの、実際の有効期限（Unixミリ秒）。分かるときは日数より優先して案内する。 */
+  expiresAt?: number;
 };
 
 export type TransactionalEmailPayload = {

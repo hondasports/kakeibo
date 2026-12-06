@@ -7,6 +7,7 @@ import {
   describeClerkCreateInvitationError,
   invitationEmailJobKey,
   invitationEmailJobKeyPrefix,
+  buildResendNonce,
 } from "./serviceInvitation";
 
 describe("classifyInvitationOrigin", () => {
@@ -86,5 +87,18 @@ describe("invitationEmailJobKey", () => {
     expect(
       invitationEmailJobKey("inv_10", "initial").startsWith(invitationEmailJobKeyPrefix("inv_1")),
     ).toBe(false);
+  });
+});
+
+describe("buildResendNonce", () => {
+  it("時刻順にキーが並び、初回（initial）より後ろになる。同時刻でもuuidで一意", () => {
+    const keys = [
+      invitationEmailJobKey("inv_1", "initial"),
+      invitationEmailJobKey("inv_1", `resend:${buildResendNonce(9, "b")}`),
+      invitationEmailJobKey("inv_1", `resend:${buildResendNonce(10, "a")}`),
+      invitationEmailJobKey("inv_1", `resend:${buildResendNonce(1_700_000_000_000, "a")}`),
+    ];
+    expect([...keys].sort()).toEqual(keys);
+    expect(buildResendNonce(5, "x")).not.toBe(buildResendNonce(5, "y"));
   });
 });

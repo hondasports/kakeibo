@@ -36,6 +36,8 @@ export type ServiceInvitationPrepareDeps = AuthDeps & {
 export type ServiceInvitationCommitDeps = AuthDeps & {
   auditLogs: Pick<SystemAdminAuditLogStore, "insert">;
   email: EnqueueJobDeps;
+  /** 取り消した招待の、まだ送られていない送信ジョブ（queued / retrying / processing）を終了させる。 */
+  openEmailJobs: { cancelOpen(clerkInvitationId: string, now: number): Promise<number> };
 };
 
 export type ServiceInvitationLookupDeps = AuthDeps & {
@@ -116,13 +118,20 @@ export async function assertServiceInvitationRecipientDeliverable(
 
 async function enqueueInvitationEmail(
   deps: ServiceInvitationCommitDeps,
-  args: { email: string; invitationUrl: string; clerkInvitationId: string; jobKeySuffix: string },
+  args: {
+    email: string;
+    invitationUrl: string;
+    clerkInvitationId: string;
+    jobKeySuffix: string;
+    /** メールに案内する期限。新規なら有効日数、既存の再送なら実際の期限、不明なら期間を案内しない。 */
+    expiry: { expiresInDays: number } | { expiresAt: number } | "unknown";
+  },
 ) {
   await enqueueTransactionalEmailJob(deps.email, {
     templateType: "service_invitation",
     payloadJson: JSON.stringify({
       invitationUrl: args.invitationUrl,
-      expiresInDays: SERVICE_INVITATION_EXPIRES_IN_DAYS,
+      ...(args.expiry === "unknown" ? {} : args.expiry),
     }),
     recipientEmail: args.email,
     businessDedupeKey: invitationEmailJobKey(args.clerkInvitationId, args.jobKeySuffix),
@@ -178,6 +187,7 @@ export async function commitServiceInvitationSend(
     invitationUrl: args.invitationUrl,
     clerkInvitationId: args.clerkInvitationId,
     jobKeySuffix: "initial",
+    expiry: { expiresInDays: SERVICE_INVITATION_EXPIRES_IN_DAYS },
   });
   await insertInvitationAudit(deps, {
     action: "system_admin_service_invitation_created",
@@ -198,8 +208,14 @@ export async function commitServiceInvitationResend(
     email: string;
     invitationUrl: string;
     reason: string;
-    /** 再送ごとに一意な値。同じ招待を複数回再送しても送信ジョブが重複扱いにならないようにする。 */
+    /** 再送ごとに一意な値。同じ招待を複数回再送しても送信ジョブが重複扱いにならないようにする（buildResendNonce）。 */
     nonce: string;
+    /** 既存のurlを再送するときの実際の有効期限（Unixミリ秒）。分からなければ省略し、メールは期間を案内しない。 */
+    expiresAt?: number;
+    /** urlが無く作り直したときの、取り消した旧招待のID。旧招待の取り消しを同じ確定で監査に残す。 */
+    previousClerkInvitationId?: string;
+    /** 作り直した新しい招待か（新規の有効日数を案内する）。 */
+    recreated?: boolean;
   },
 ): Promise<null> {
   const actor = await requireSystemAdminActor(deps, args.tokenIdentifier);
@@ -210,7 +226,22 @@ export async function commitServiceInvitationResend(
     invitationUrl: args.invitationUrl,
     clerkInvitationId: args.clerkInvitationId,
     jobKeySuffix: `resend:${args.nonce}`,
+    expiry: args.recreated
+      ? { expiresInDays: SERVICE_INVITATION_EXPIRES_IN_DAYS }
+      : args.expiresAt === undefined
+        ? "unknown"
+        : { expiresAt: args.expiresAt },
   });
+  if (args.previousClerkInvitationId) {
+    await deps.openEmailJobs.cancelOpen(args.previousClerkInvitationId, Date.now());
+    await insertInvitationAudit(deps, {
+      action: "system_admin_service_invitation_revoked",
+      actorUserId: actor.user.docId,
+      clerkInvitationId: args.previousClerkInvitationId,
+      email,
+      reason,
+    });
+  }
   await insertInvitationAudit(deps, {
     action: "system_admin_service_invitation_resent",
     actorUserId: actor.user.docId,
@@ -223,11 +254,13 @@ export async function commitServiceInvitationResend(
 
 /** 管理者・不明な出所の招待の取り消しを確定する（Clerkの取り消し後に監査ログを残す）。 */
 export async function commitServiceInvitationRevoke(
-  deps: Pick<ServiceInvitationCommitDeps, "admins" | "users" | "auditLogs">,
+  deps: Pick<ServiceInvitationCommitDeps, "admins" | "users" | "auditLogs" | "openEmailJobs">,
   args: { tokenIdentifier: string; clerkInvitationId: string; email: string; reason: string },
 ): Promise<null> {
   const actor = await requireSystemAdminActor(deps, args.tokenIdentifier);
   const reason = requireNormalizedReason(args.reason);
+  // 取り消した招待のメールが、再試行で後から届かないようにする（無効なリンクを送らない）。
+  await deps.openEmailJobs.cancelOpen(args.clerkInvitationId, Date.now());
   await insertInvitationAudit(deps, {
     action: "system_admin_service_invitation_revoked",
     actorUserId: actor.user.docId,

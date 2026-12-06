@@ -103,7 +103,12 @@ export const serviceInvitationPayloadSchema = v.object({
     v.url("invitationUrl must be a URL"),
     v.check((url) => /^https?:\/\//i.test(url), "invitationUrl must be http or https"),
   ),
-  expiresInDays: v.pipe(v.number(), v.integer(), v.minValue(1, "expiresInDays must be at least 1")),
+  expiresInDays: v.optional(
+    v.pipe(v.number(), v.integer(), v.minValue(1, "expiresInDays must be at least 1")),
+  ),
+  expiresAt: v.optional(
+    v.pipe(v.number(), v.integer(), v.minValue(1, "expiresAt must be positive")),
+  ),
 });
 
 export const templateDefinitions: TemplateMetadata[] = [

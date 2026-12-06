@@ -8,7 +8,10 @@ import type { ActionCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { getClerkClient } from "../lib/convex/groups/clerkInvitationLib/inviteActions";
 import { buildServiceInvitationRedirectUrl } from "../lib/convex/groups/clerkInvitationLib/redirectUrls";
-import { SERVICE_INVITATION_STATUSES } from "../lib/domain/systemAdmin/serviceInvitation";
+import {
+  SERVICE_INVITATION_STATUSES,
+  buildResendNonce,
+} from "../lib/domain/systemAdmin/serviceInvitation";
 import {
   listServiceInvitations,
   resendServiceInvitation,
@@ -87,7 +90,7 @@ export function createServiceInvitationFlowDeps(
     backend: createBackendPort(ctx),
     clerk: overrides.clerk ?? createClerkPort(),
     buildRedirectUrl: buildServiceInvitationRedirectUrl,
-    createNonce: randomUUID,
+    createNonce: () => buildResendNonce(Date.now(), randomUUID()),
     warn: (message, errorName) => console.warn(message, errorName),
   };
 }

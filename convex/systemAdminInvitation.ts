@@ -101,6 +101,9 @@ export const commitResend = internalMutation({
     invitationUrl: v.string(),
     reason: v.string(),
     nonce: v.string(),
+    expiresAt: v.optional(v.number()),
+    previousClerkInvitationId: v.optional(v.string()),
+    recreated: v.optional(v.boolean()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {

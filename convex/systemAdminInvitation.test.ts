@@ -6,6 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "./_generated/api";
 import schema from "./schema";
 import { convexTestModules } from "./test.setup";
+import {
+  buildResendNonce,
+  invitationEmailJobKey,
+} from "../lib/domain/systemAdmin/serviceInvitation";
 
 type T = ReturnType<typeof convexTest>;
 
@@ -288,6 +292,110 @@ describe("system admin service invitation (convex)", () => {
     });
   });
 
+  describe("取り消し・再送で、まだ送られていないメールを止める", () => {
+    const base = {
+      clerkInvitationId: "inv_1",
+      email: "invitee@example.test",
+      invitationUrl: INVITATION_URL,
+      reason: "理由",
+    };
+
+    async function jobsOf(t: T) {
+      return t.run((ctx) => ctx.db.query("transactionalEmailJobs").take(50));
+    }
+
+    it("取り消すと、再試行待ち・送信待ちのジョブを終了させ、招待URLを消す。送信済みは変えない", async () => {
+      const t = convexTest(schema, convexTestModules);
+      await seed(t);
+      const admin = t.withIdentity(identity("admin"));
+      await admin.mutation(internal.systemAdminInvitation.commitSend, base);
+      await admin.mutation(internal.systemAdminInvitation.commitResend, { ...base, nonce: "a" });
+      await admin.mutation(internal.systemAdminInvitation.commitSend, {
+        ...base,
+        clerkInvitationId: "inv_2",
+      });
+      await t.run(async (ctx) => {
+        for (const job of await ctx.db.query("transactionalEmailJobs").take(10)) {
+          if (job.businessDedupeKey === "service_invitation:inv_1:initial") {
+            await ctx.db.patch(job._id, { status: "retrying" });
+          }
+          if (job.businessDedupeKey === "service_invitation:inv_1:resend:a") {
+            await ctx.db.patch(job._id, { status: "sent", payloadJson: "{}" });
+          }
+        }
+      });
+
+      await admin.mutation(internal.systemAdminInvitation.commitRevoke, {
+        clerkInvitationId: "inv_1",
+        email: base.email,
+        reason: "誤送信",
+      });
+
+      const byKey = Object.fromEntries(
+        (await jobsOf(t)).map((job) => [job.businessDedupeKey, job]),
+      );
+      expect(byKey["service_invitation:inv_1:initial"]).toMatchObject({
+        status: "suppressed",
+        errorCode: "invitation_revoked",
+      });
+      expect(byKey["service_invitation:inv_1:initial"]?.payloadJson).not.toContain("secret-ticket");
+      expect(byKey["service_invitation:inv_1:resend:a"]?.status).toBe("sent");
+      // 別の招待のジョブは触らない
+      expect(byKey["service_invitation:inv_2:initial"]?.status).toBe("queued");
+      expect(byKey["service_invitation:inv_2:initial"]?.payloadJson).toContain("secret-ticket");
+    });
+
+    it("作り直した再送は、旧招待の取り消しを同じ確定で監査に残し、旧招待のジョブを止める", async () => {
+      const t = convexTest(schema, convexTestModules);
+      await seed(t);
+      const admin = t.withIdentity(identity("admin"));
+      await admin.mutation(internal.systemAdminInvitation.commitSend, base);
+      await admin.mutation(internal.systemAdminInvitation.commitResend, {
+        ...base,
+        clerkInvitationId: "inv_new",
+        nonce: "n1",
+        previousClerkInvitationId: "inv_1",
+        recreated: true,
+      });
+
+      const { audits } = await readAll(t);
+      expect(audits.map((a) => [a.action, a.targetId])).toEqual([
+        ["system_admin_service_invitation_created", "inv_1"],
+        ["system_admin_service_invitation_revoked", "inv_1"],
+        ["system_admin_service_invitation_resent", "inv_new"],
+      ]);
+      const jobs = await jobsOf(t);
+      expect(
+        jobs.find((j) => j.businessDedupeKey === "service_invitation:inv_1:initial")?.status,
+      ).toBe("suppressed");
+      const fresh = jobs.find(
+        (j) => j.businessDedupeKey === "service_invitation:inv_new:resend:n1",
+      );
+      expect(fresh?.status).toBe("queued");
+      expect(JSON.parse(fresh?.payloadJson ?? "")).toMatchObject({ expiresInDays: 7 });
+    });
+
+    it("既存のurlの再送は、実際の期限（expiresAt）を送信ジョブに持たせ、日数は持たせない。期限不明なら何も持たせない", async () => {
+      const t = convexTest(schema, convexTestModules);
+      await seed(t);
+      const admin = t.withIdentity(identity("admin"));
+      await admin.mutation(internal.systemAdminInvitation.commitResend, {
+        ...base,
+        nonce: "a",
+        expiresAt: 1_800_000_000_000,
+      });
+      await admin.mutation(internal.systemAdminInvitation.commitResend, { ...base, nonce: "b" });
+      const jobs = await jobsOf(t);
+      const payload = (suffix: string) =>
+        JSON.parse(jobs.find((j) => j.businessDedupeKey?.endsWith(suffix))?.payloadJson ?? "{}");
+      expect(payload(":resend:a")).toEqual({
+        invitationUrl: INVITATION_URL,
+        expiresAt: 1_800_000_000_000,
+      });
+      expect(payload(":resend:b")).toEqual({ invitationUrl: INVITATION_URL });
+    });
+  });
+
   describe("取り消し後に確定できなかったときの監査（P2-2）", () => {
     it("拒否（denied）の監査を1件残し、メールアドレスとClerk招待IDを記録する", async () => {
       const t = convexTest(schema, convexTestModules);
@@ -321,6 +429,7 @@ describe("system admin service invitation (convex)", () => {
         invitationUrl: INVITATION_URL,
         reason: "招待",
       };
+      vi.setSystemTime(1_000);
       await admin.mutation(internal.systemAdminInvitation.commitSend, base);
       vi.setSystemTime(10_000);
       await admin.mutation(internal.systemAdminInvitation.commitResend, { ...base, nonce: "a" });
@@ -349,6 +458,50 @@ describe("system admin service invitation (convex)", () => {
       expect(result.emailStatuses).toEqual([
         { clerkInvitationId: "inv_1", status: "bounced", errorCode: "bounce", updatedAt: 20_000 },
         expect.objectContaining({ clerkInvitationId: "inv_10", status: "queued" }),
+      ]);
+    });
+
+    it("再送が50回を超えても、最新の再送ジョブの状況を返す（時刻順のnonce）", async () => {
+      const t = convexTest(schema, convexTestModules);
+      await seed(t);
+      await t.run(async (ctx) => {
+        const fields = {
+          templateType: "service_invitation" as const,
+          payloadJson: "{}",
+          recipientEmail: "invitee@example.test",
+          normalizedRecipientEmail: "invitee@example.test",
+          subject: "s",
+          provider: "resend",
+          attemptCount: 0,
+          maxAttempts: 6,
+          updatedAt: 1,
+        };
+        await ctx.db.insert("transactionalEmailJobs", {
+          ...fields,
+          status: "queued",
+          createdAt: 1,
+          businessDedupeKey: invitationEmailJobKey("inv_1", "initial"),
+        });
+        for (let i = 1; i <= 60; i += 1) {
+          await ctx.db.insert("transactionalEmailJobs", {
+            ...fields,
+            status: i === 60 ? "bounced" : "sent",
+            createdAt: i + 1,
+            businessDedupeKey: invitationEmailJobKey(
+              "inv_1",
+              `resend:${buildResendNonce(i * 1000, i % 2 ? "zzz" : "aaa")}`,
+            ),
+          });
+        }
+      });
+      const result = await t
+        .withIdentity(identity("admin"))
+        .query(internal.systemAdminInvitation.enrichList, {
+          clerkInvitationIds: ["inv_1"],
+          groupIds: [],
+        });
+      expect(result.emailStatuses).toEqual([
+        expect.objectContaining({ clerkInvitationId: "inv_1", status: "bounced" }),
       ]);
     });
 
