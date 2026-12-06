@@ -72,6 +72,12 @@ export type ServiceInvitationBackendPort = {
     email: string;
     reason: string;
   }): Promise<unknown>;
+  /** Clerkの取り消し後に確定できなかったことを、拒否（denied）の監査として残す。 */
+  recordRevokeFailure(args: {
+    clerkInvitationId: string;
+    email: string;
+    reason: string;
+  }): Promise<unknown>;
   findPendingGroupInvitation(args: {
     groupInvitationToken: string;
     clerkInvitationId: string;
@@ -105,16 +111,55 @@ export type ServiceInvitationFlowDeps = {
 
 const errorName = (error: unknown) => (error instanceof Error ? error.name : "UnknownError");
 
-/** Clerkで作った招待を取り消す。失敗しても元のエラーを優先し、警告だけ残す。 */
-async function revokeQuietly(deps: ServiceInvitationFlowDeps, clerkInvitationId: string) {
+/**
+ * Clerkで作った招待を取り消す。失敗しても例外は投げず、成否を返す。
+ * 警告には招待IDだけを出す（招待URL・メールアドレスは出さない）。
+ */
+async function revokeQuietly(
+  deps: ServiceInvitationFlowDeps,
+  clerkInvitationId: string,
+): Promise<boolean> {
   try {
     await deps.clerk.revokeInvitation(clerkInvitationId);
+    return true;
   } catch (error) {
     deps.warn(
-      "[systemAdmin.serviceInvitation] failed to revoke Clerk invitation",
+      `[systemAdmin.serviceInvitation] failed to revoke Clerk invitation id=${clerkInvitationId}`,
+      errorName(error),
+    );
+    return false;
+  }
+}
+
+/**
+ * Clerkの取り消しが済んだ事実を監査に残す。確定を1回だけ再試行し、それでも失敗したら
+ * 拒否（denied）の監査を試みる（既存のグループ招待取り消しの recordRevokeFailure と同じ考え方）。
+ * 成功の監査を残せたときだけ true。
+ */
+async function recordClerkRevoked(
+  deps: ServiceInvitationFlowDeps,
+  args: { clerkInvitationId: string; email: string; reason: string },
+): Promise<boolean> {
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      await deps.backend.commitRevoke(args);
+      return true;
+    } catch (error) {
+      deps.warn(
+        `[systemAdmin.serviceInvitation] commitRevoke failed (attempt ${attempt}) id=${args.clerkInvitationId}`,
+        errorName(error),
+      );
+    }
+  }
+  try {
+    await deps.backend.recordRevokeFailure(args);
+  } catch (error) {
+    deps.warn(
+      `[systemAdmin.serviceInvitation] failed to record revoke failure id=${args.clerkInvitationId}`,
       errorName(error),
     );
   }
+  return false;
 }
 
 /** Clerkに招待を作る。Clerkのエラーは日本語へ変換し、URLが無ければ作らなかったことにする。 */
@@ -137,8 +182,10 @@ async function createClerkInvitation(
     throw new ConvexError(describeClerkCreateInvitationError(error));
   }
   if (!created.url) {
-    await revokeQuietly(deps, created.id);
-    throw new ConvexError(SERVICE_INVITATION_ERRORS.missingUrl);
+    const revoked = await revokeQuietly(deps, created.id);
+    throw new ConvexError(
+      revoked ? SERVICE_INVITATION_ERRORS.missingUrl : SERVICE_INVITATION_ERRORS.rollbackFailed,
+    );
   }
   return { id: created.id, url: created.url };
 }
@@ -188,8 +235,10 @@ export async function sendServiceInvitation(
       "[systemAdmin.serviceInvitation] commit failed after createInvitation",
       errorName(error),
     );
-    await revokeQuietly(deps, created.id);
-    throw new ConvexError(SERVICE_INVITATION_ERRORS.enqueueFailed);
+    const revoked = await revokeQuietly(deps, created.id);
+    throw new ConvexError(
+      revoked ? SERVICE_INVITATION_ERRORS.enqueueFailed : SERVICE_INVITATION_ERRORS.rollbackFailed,
+    );
   }
   return { clerkInvitationId: created.id };
 }
@@ -224,11 +273,12 @@ export async function revokeServiceInvitation(
     deps.warn("[systemAdmin.serviceInvitation] revokeInvitation failed", errorName(error));
     throw new ConvexError(SERVICE_INVITATION_ERRORS.revokeFailed);
   }
-  await deps.backend.commitRevoke({
+  const recorded = await recordClerkRevoked(deps, {
     clerkInvitationId: invitation.id,
     email: invitation.emailAddress,
     reason,
   });
+  if (!recorded) throw new ConvexError(SERVICE_INVITATION_ERRORS.revokeAuditFailed);
   return null;
 }
 
@@ -249,43 +299,95 @@ export async function resendServiceInvitation(
   }
   await deps.backend.assertDeliverable({ email: invitation.emailAddress });
 
-  let target = { id: invitation.id, url: invitation.url };
-  let recreated = false;
-  if (!target.url) {
-    const redirectUrl = deps.buildRedirectUrl(args.redirectUrl);
-    try {
-      await deps.clerk.revokeInvitation(invitation.id);
-    } catch (error) {
-      deps.warn("[systemAdmin.serviceInvitation] revoke before recreate failed", errorName(error));
-      throw new ConvexError(SERVICE_INVITATION_ERRORS.resendFailed);
-    }
-    try {
-      target = await createClerkInvitation(deps, { email: invitation.emailAddress, redirectUrl });
-    } catch (error) {
-      if (error instanceof ConvexError) {
-        throw new ConvexError(
-          `${SERVICE_INVITATION_ERRORS.recreateFailed}（${String(error.data)}）`,
-        );
-      }
-      throw error;
-    }
-    recreated = true;
+  if (invitation.url) {
+    await commitResendOrThrow(deps, {
+      clerkInvitationId: invitation.id,
+      email: invitation.emailAddress,
+      invitationUrl: invitation.url,
+      reason,
+    });
+    return { clerkInvitationId: invitation.id, recreated: false };
   }
+  return await recreateAndResend(deps, { invitation, reason, redirectUrl: args.redirectUrl });
+}
 
+/** 既存の url で送信ジョブを確定する。失敗しても招待には触れない。 */
+async function commitResendOrThrow(
+  deps: ServiceInvitationFlowDeps,
+  args: { clerkInvitationId: string; email: string; invitationUrl: string; reason: string },
+) {
+  try {
+    await deps.backend.commitResend({ ...args, nonce: deps.createNonce() });
+  } catch (error) {
+    deps.warn(
+      `[systemAdmin.serviceInvitation] commit failed after resend id=${args.clerkInvitationId}`,
+      errorName(error),
+    );
+    throw new ConvexError(SERVICE_INVITATION_ERRORS.resendFailed);
+  }
+}
+
+/**
+ * url が無い招待の再送。旧招待を取り消してから同じ条件で作り直し、新しい url で送る。
+ * （ignoreExisting:false のため、同じアドレスの pending が残っていると作成を拒否されうるので、取り消しが先。）
+ * 取り消した後の失敗では、取り消した事実を監査に残し、やり直しを案内する。
+ */
+async function recreateAndResend(
+  deps: ServiceInvitationFlowDeps,
+  args: { invitation: ClerkInvitationSnapshot; reason: string; redirectUrl: string },
+): Promise<{ clerkInvitationId: string; recreated: boolean }> {
+  const { invitation, reason } = args;
+  const redirectUrl = deps.buildRedirectUrl(args.redirectUrl);
+  try {
+    await deps.clerk.revokeInvitation(invitation.id);
+  } catch (error) {
+    deps.warn(
+      `[systemAdmin.serviceInvitation] revoke before recreate failed id=${invitation.id}`,
+      errorName(error),
+    );
+    throw new ConvexError(SERVICE_INVITATION_ERRORS.resendFailed);
+  }
+  const recordOldRevoked = () =>
+    recordClerkRevoked(deps, {
+      clerkInvitationId: invitation.id,
+      email: invitation.emailAddress,
+      reason,
+    });
+
+  let created: { id: string; url: string };
+  try {
+    created = await createClerkInvitation(deps, { email: invitation.emailAddress, redirectUrl });
+  } catch (error) {
+    await recordOldRevoked();
+    // 作成直後のURL欠落で、作った招待の取り消しにも失敗したときは、新しい招待が残りうる。
+    const mayRemain =
+      error instanceof ConvexError && error.data === SERVICE_INVITATION_ERRORS.rollbackFailed;
+    throw new ConvexError(
+      mayRemain
+        ? SERVICE_INVITATION_ERRORS.rollbackFailed
+        : SERVICE_INVITATION_ERRORS.recreateFailed,
+    );
+  }
   try {
     await deps.backend.commitResend({
-      clerkInvitationId: target.id,
+      clerkInvitationId: created.id,
       email: invitation.emailAddress,
-      invitationUrl: target.url as string,
+      invitationUrl: created.url,
       reason,
       nonce: deps.createNonce(),
     });
   } catch (error) {
-    deps.warn("[systemAdmin.serviceInvitation] commit failed after resend", errorName(error));
-    if (recreated) await revokeQuietly(deps, target.id);
-    throw new ConvexError(SERVICE_INVITATION_ERRORS.resendFailed);
+    deps.warn(
+      `[systemAdmin.serviceInvitation] commit failed after recreate id=${created.id}`,
+      errorName(error),
+    );
+    await recordOldRevoked();
+    const revoked = await revokeQuietly(deps, created.id);
+    throw new ConvexError(
+      revoked ? SERVICE_INVITATION_ERRORS.recreateFailed : SERVICE_INVITATION_ERRORS.rollbackFailed,
+    );
   }
-  return { clerkInvitationId: target.id, recreated };
+  return { clerkInvitationId: created.id, recreated: true };
 }
 
 export type ServiceInvitationListItem = {

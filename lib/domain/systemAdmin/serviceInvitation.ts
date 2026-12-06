@@ -75,8 +75,10 @@ export const SERVICE_INVITATION_ERRORS = {
   missingUrl: "招待URLを取得できなかったため、招待を作成しませんでした",
   enqueueFailed:
     "招待メールの送信準備に失敗したため、招待を作成しませんでした。時間をおいてもう一度お試しください",
-  recreateFailed:
-    "古い招待は取り消しましたが、新しい招待を作成できませんでした。招待の送信からやり直してください",
+  recreateFailed: "招待は取り消されました。招待の送信からやり直してください",
+  rollbackFailed:
+    "招待メールの送信準備に失敗し、作成した招待の取り消しにも失敗しました。一覧に保留中として残っている可能性があります。一覧で確認して取り消してください",
+  revokeAuditFailed: "取り消しは完了しましたが、監査の記録に失敗しました",
 } as const;
 
 type ClerkErrorShape = {

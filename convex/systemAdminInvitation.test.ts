@@ -91,6 +91,11 @@ describe("system admin service invitation (convex)", () => {
         { groupInvitationToken: "tok", clerkInvitationId: "inv_1" },
       ],
       ["enrichList", "query", { clerkInvitationIds: ["inv_1"], groupIds: [] }],
+      [
+        "recordRevokeFailure",
+        "mutation",
+        { clerkInvitationId: "inv_1", email: "invitee@example.test", reason: "招待" },
+      ],
       ["commitSend", "mutation", sendArgs],
       ["commitResend", "mutation", { ...sendArgs, nonce: "n1" }],
       [
@@ -279,6 +284,28 @@ describe("system admin service invitation (convex)", () => {
         targetDisplayNameSnapshot: "invitee@example.test",
         reason: "誤送信",
         result: "success",
+      });
+    });
+  });
+
+  describe("取り消し後に確定できなかったときの監査（P2-2）", () => {
+    it("拒否（denied）の監査を1件残し、メールアドレスとClerk招待IDを記録する", async () => {
+      const t = convexTest(schema, convexTestModules);
+      await seed(t);
+      await t
+        .withIdentity(identity("admin"))
+        .mutation(internal.systemAdminInvitation.recordRevokeFailure, {
+          clerkInvitationId: "inv_1",
+          email: "Invitee@example.test",
+          reason: "誤送信",
+        });
+      const { audits } = await readAll(t);
+      expect(audits).toHaveLength(1);
+      expect(audits[0]).toMatchObject({
+        action: "system_admin_service_invitation_revoked",
+        targetId: "inv_1",
+        targetDisplayNameSnapshot: "invitee@example.test",
+        result: "denied",
       });
     });
   });

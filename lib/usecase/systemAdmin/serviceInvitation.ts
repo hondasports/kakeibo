@@ -140,6 +140,7 @@ async function insertInvitationAudit(
     clerkInvitationId: string;
     email: string;
     reason: string;
+    result?: "success" | "denied";
   },
 ) {
   await deps.auditLogs.insert({
@@ -150,7 +151,7 @@ async function insertInvitationAudit(
     targetId: args.clerkInvitationId,
     targetDisplayNameSnapshot: args.email,
     reason: args.reason,
-    result: "success",
+    result: args.result ?? "success",
     createdAt: Date.now(),
   });
 }
@@ -233,6 +234,26 @@ export async function commitServiceInvitationRevoke(
     clerkInvitationId: args.clerkInvitationId,
     email: resolveEmailOrThrow(args.email),
     reason,
+  });
+  return null;
+}
+
+/**
+ * Clerkの取り消し後にConvexで確定できなかったことを、拒否（denied）の監査として残す。
+ * 既存のグループ招待取り消し（recordRevokeFailure）と同じく、失敗の事実を残す目的。
+ */
+export async function recordServiceInvitationRevokeFailure(
+  deps: Pick<ServiceInvitationCommitDeps, "admins" | "users" | "auditLogs">,
+  args: { tokenIdentifier: string; clerkInvitationId: string; email: string; reason: string },
+): Promise<null> {
+  const actor = await requireSystemAdminActor(deps, args.tokenIdentifier);
+  await insertInvitationAudit(deps, {
+    action: "system_admin_service_invitation_revoked",
+    actorUserId: actor.user.docId,
+    clerkInvitationId: args.clerkInvitationId,
+    email: resolveEmailOrThrow(args.email),
+    reason: requireNormalizedReason(args.reason),
+    result: "denied",
   });
   return null;
 }

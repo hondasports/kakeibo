@@ -36,6 +36,7 @@ function createDeps(overrides: Partial<ServiceInvitationFlowDeps> = {}) {
     commitSend: vi.fn().mockResolvedValue(null),
     commitResend: vi.fn().mockResolvedValue(null),
     commitRevoke: vi.fn().mockResolvedValue(null),
+    recordRevokeFailure: vi.fn().mockResolvedValue(null),
     findPendingGroupInvitation: vi.fn().mockResolvedValue(null),
     revokeGroupInvitation: vi.fn().mockResolvedValue(null),
     enrichList: vi.fn().mockResolvedValue({ groupNames: [], emailStatuses: [] }),
@@ -158,15 +159,32 @@ describe("sendServiceInvitation", () => {
     expect(clerk.revokeInvitation).toHaveBeenCalledWith("inv_new");
   });
 
-  it("取り消しにも失敗しても、元のエラーを返す（警告だけ残す）", async () => {
+  it("取り消しにも失敗したら、保留中の招待が残りうると伝え、警告には招待IDだけを出す", async () => {
     const { deps, backend, clerk } = createDeps();
     backend.commitSend.mockRejectedValue(new Error("enqueue failed"));
     clerk.revokeInvitation.mockRejectedValue(new Error("clerk down"));
 
     await expect(
+      sendServiceInvitation(deps, {
+        email: "secret-recipient@example.test",
+        reason: "r",
+        redirectUrl: REDIRECT,
+      }),
+    ).rejects.toThrow("一覧に保留中として残っている可能性があります");
+    const warnings = JSON.stringify(vi.mocked(deps.warn).mock.calls);
+    expect(warnings).toContain("inv_new");
+    expect(warnings).not.toContain("secret-ticket");
+    expect(warnings).not.toContain("secret-recipient");
+  });
+
+  it("urlが無く、作った招待の取り消しにも失敗したら、保留中の招待が残りうると伝える", async () => {
+    const { deps, clerk } = createDeps();
+    clerk.createInvitation.mockResolvedValue({ id: "inv_new" });
+    clerk.revokeInvitation.mockRejectedValue(new Error("clerk down"));
+
+    await expect(
       sendServiceInvitation(deps, { email: "a@example.test", reason: "r", redirectUrl: REDIRECT }),
-    ).rejects.toThrow("招待を作成しませんでした");
-    expect(deps.warn).toHaveBeenCalled();
+    ).rejects.toThrow("一覧に保留中として残っている可能性があります");
   });
 
   it("Clerkがurlを返さなかったら、招待を取り消して送信ジョブを作らない", async () => {
@@ -364,8 +382,14 @@ describe("resendServiceInvitation", () => {
 
     await expect(
       resendServiceInvitation(deps, { invitationId: "inv_1", reason: "r", redirectUrl: REDIRECT }),
-    ).rejects.toThrow("再送できませんでした");
+    ).rejects.toThrow("招待は取り消されました。招待の送信からやり直してください");
     expect(clerk.revokeInvitation).toHaveBeenCalledWith("inv_new");
+    // 旧招待を取り消した事実を監査に残す
+    expect(backend.commitRevoke).toHaveBeenCalledWith({
+      clerkInvitationId: "inv_1",
+      email: "invitee@example.test",
+      reason: "r",
+    });
   });
 
   it("urlがある招待の確定に失敗しても、既存の招待は取り消さない", async () => {
@@ -421,6 +445,133 @@ describe("resendServiceInvitation", () => {
       resendServiceInvitation(deps, { invitationId: "inv_1", reason: "r", redirectUrl: REDIRECT }),
     ).rejects.toThrow("システム管理者権限が必要です");
     expect(clerk.getInvitationList).not.toHaveBeenCalled();
+  });
+});
+
+describe("取り消し後の確定の失敗（P2-2）", () => {
+  it("確定が1回失敗しても、再試行で監査を残せれば成功にする", async () => {
+    const { deps, backend, clerk } = createDeps();
+    backend.commitRevoke.mockRejectedValueOnce(new Error("conflict"));
+
+    await revokeServiceInvitation(deps, { invitationId: "inv_1", reason: "誤送信" });
+
+    expect(clerk.revokeInvitation).toHaveBeenCalledTimes(1);
+    expect(backend.commitRevoke).toHaveBeenCalledTimes(2);
+    expect(backend.recordRevokeFailure).not.toHaveBeenCalled();
+  });
+
+  it("再試行も失敗したら、失敗の監査を試み、取り消しは完了したと固定の文言で伝える。警告には招待IDだけを出す", async () => {
+    const { deps, backend } = createDeps();
+    backend.commitRevoke.mockRejectedValue(new Error("db down"));
+
+    await expect(
+      revokeServiceInvitation(deps, { invitationId: "inv_1", reason: "誤送信" }),
+    ).rejects.toThrow("取り消しは完了しましたが、監査の記録に失敗しました");
+
+    expect(backend.commitRevoke).toHaveBeenCalledTimes(2);
+    expect(backend.recordRevokeFailure).toHaveBeenCalledWith({
+      clerkInvitationId: "inv_1",
+      email: "invitee@example.test",
+      reason: "誤送信",
+    });
+    const warnings = JSON.stringify(vi.mocked(deps.warn).mock.calls);
+    expect(warnings).toContain("inv_1");
+    expect(warnings).not.toContain("invitee@example.test");
+  });
+
+  it("失敗の監査も残せなくても、同じ固定の文言を返す", async () => {
+    const { deps, backend } = createDeps();
+    backend.commitRevoke.mockRejectedValue(new Error("db down"));
+    backend.recordRevokeFailure.mockRejectedValue(new Error("db down"));
+
+    await expect(
+      revokeServiceInvitation(deps, { invitationId: "inv_1", reason: "誤送信" }),
+    ).rejects.toThrow("監査の記録に失敗しました");
+  });
+});
+
+describe("再送で作り直す経路の失敗（P2-3）", () => {
+  const noUrl = () => ({ data: [invitation({ url: undefined })], totalCount: 1 });
+  const resend = (deps: ServiceInvitationFlowDeps) =>
+    resendServiceInvitation(deps, {
+      invitationId: "inv_1",
+      reason: "届かない",
+      redirectUrl: REDIRECT,
+    });
+
+  it("旧招待を取り消した後に再作成が失敗したら、やり直しを案内し、旧招待の取り消しを監査に残す", async () => {
+    const { deps, backend, clerk } = createDeps();
+    clerk.getInvitationList.mockResolvedValue(noUrl());
+    clerk.createInvitation.mockRejectedValue({ errors: [{ code: "duplicate_record" }] });
+
+    const error = await resend(deps).catch((caught: unknown) => caught);
+    expect(String((error as ConvexError<string>).data)).toBe(
+      "招待は取り消されました。招待の送信からやり直してください",
+    );
+    expect(String((error as ConvexError<string>).data)).not.toContain("時間をおいて");
+    expect(backend.commitRevoke).toHaveBeenCalledWith({
+      clerkInvitationId: "inv_1",
+      email: "invitee@example.test",
+      reason: "届かない",
+    });
+    expect(backend.commitResend).not.toHaveBeenCalled();
+  });
+
+  it("再作成のurl欠落で新しい招待の取り消しにも失敗したら、保留中が残りうると伝える", async () => {
+    const { deps, clerk } = createDeps();
+    clerk.getInvitationList.mockResolvedValue(noUrl());
+    clerk.createInvitation.mockResolvedValue({ id: "inv_new" });
+    clerk.revokeInvitation.mockImplementation(async (id: string) => {
+      if (id === "inv_new") throw new Error("clerk down");
+    });
+
+    await expect(resend(deps)).rejects.toThrow("一覧に保留中として残っている可能性があります");
+  });
+
+  it("再作成後の確定に失敗したら、新しい招待を取り消し、旧招待の取り消しを監査に残してやり直しを案内する", async () => {
+    const { deps, backend, clerk } = createDeps();
+    clerk.getInvitationList.mockResolvedValue(noUrl());
+    backend.commitResend.mockRejectedValue(new Error("enqueue failed"));
+
+    await expect(resend(deps)).rejects.toThrow("招待の送信からやり直してください");
+    expect(clerk.revokeInvitation).toHaveBeenCalledWith("inv_1");
+    expect(clerk.revokeInvitation).toHaveBeenCalledWith("inv_new");
+    expect(backend.commitRevoke).toHaveBeenCalledWith(
+      expect.objectContaining({ clerkInvitationId: "inv_1" }),
+    );
+  });
+
+  it("再作成後の確定に失敗し、新しい招待の取り消しにも失敗したら、保留中が残りうると伝える", async () => {
+    const { deps, backend, clerk } = createDeps();
+    clerk.getInvitationList.mockResolvedValue(noUrl());
+    backend.commitResend.mockRejectedValue(new Error("enqueue failed"));
+    clerk.revokeInvitation.mockImplementation(async (id: string) => {
+      if (id === "inv_new") throw new Error("clerk down");
+    });
+
+    await expect(resend(deps)).rejects.toThrow("一覧に保留中として残っている可能性があります");
+  });
+
+  it("旧招待の取り消しの監査を確定できなければ、失敗の監査を試みる（エラー文言は変えない）", async () => {
+    const { deps, backend, clerk } = createDeps();
+    clerk.getInvitationList.mockResolvedValue(noUrl());
+    clerk.createInvitation.mockRejectedValue(new Error("clerk down"));
+    backend.commitRevoke.mockRejectedValue(new Error("db down"));
+
+    await expect(resend(deps)).rejects.toThrow("招待の送信からやり直してください");
+    expect(backend.recordRevokeFailure).toHaveBeenCalledWith(
+      expect.objectContaining({ clerkInvitationId: "inv_1" }),
+    );
+  });
+
+  it("旧招待の取り消し自体に失敗したら、何も変わっていないので再試行を案内する", async () => {
+    const { deps, backend, clerk } = createDeps();
+    clerk.getInvitationList.mockResolvedValue(noUrl());
+    clerk.revokeInvitation.mockRejectedValue(new Error("clerk down"));
+
+    await expect(resend(deps)).rejects.toThrow("再送できませんでした");
+    expect(backend.commitRevoke).not.toHaveBeenCalled();
+    expect(clerk.createInvitation).not.toHaveBeenCalled();
   });
 });
 

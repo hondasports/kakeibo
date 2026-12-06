@@ -16,6 +16,7 @@ import {
   findPendingGroupInvitationForClerkInvitation,
   prepareServiceInvitationOperation,
   prepareServiceInvitationSend,
+  recordServiceInvitationRevokeFailure,
 } from "../lib/usecase/systemAdmin/serviceInvitation";
 import { transactionalEmailJobStatusValidator } from "./email/model";
 
@@ -117,6 +118,18 @@ export const commitRevoke = internalMutation({
   handler: async (ctx, args) => {
     const tokenIdentifier = await requireTokenIdentifier(ctx);
     return await commitServiceInvitationRevoke(createServiceInvitationCommitDeps(ctx), {
+      tokenIdentifier,
+      ...args,
+    });
+  },
+});
+
+export const recordRevokeFailure = internalMutation({
+  args: { clerkInvitationId: v.string(), email: v.string(), reason: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const tokenIdentifier = await requireTokenIdentifier(ctx);
+    return await recordServiceInvitationRevokeFailure(createServiceInvitationCommitDeps(ctx), {
       tokenIdentifier,
       ...args,
     });
