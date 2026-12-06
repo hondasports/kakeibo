@@ -68,6 +68,7 @@ export type ServiceInvitationBackendPort = {
     nonce: string;
     expiresAt?: number;
     previousClerkInvitationId?: string;
+    revokeOperationId?: string;
     recreated?: boolean;
   }): Promise<unknown>;
   beginRevoke(args: {
@@ -80,19 +81,8 @@ export type ServiceInvitationBackendPort = {
   findRevokeOperation(args: {
     clerkInvitationId: string;
   }): Promise<{ operationId: string; status: string } | null>;
-  commitRevoke(args: {
-    clerkInvitationId: string;
-    email: string;
-    reason: string;
-  }): Promise<unknown>;
   /** 招待の未送信の送信ジョブを終了させる（再送の確定後に取り消しが分かったとき）。 */
   cancelEmailJobs(args: { clerkInvitationId: string }): Promise<unknown>;
-  /** Clerkの取り消し後に確定できなかったことを、拒否（denied）の監査として残す。 */
-  recordRevokeFailure(args: {
-    clerkInvitationId: string;
-    email: string;
-    reason: string;
-  }): Promise<unknown>;
   findPendingGroupInvitation(args: {
     groupInvitationToken: string;
     clerkInvitationId: string;
@@ -162,37 +152,6 @@ async function finalizeRevokeOperationWithRetry(
         errorName(error),
       );
     }
-  }
-  return false;
-}
-
-/**
- * Clerkの取り消しが済んだ事実を監査に残す。確定を1回だけ再試行し、それでも失敗したら
- * 拒否（denied）の監査を試みる（既存のグループ招待取り消しの recordRevokeFailure と同じ考え方）。
- * 成功の監査を残せたときだけ true。
- */
-async function recordClerkRevoked(
-  deps: ServiceInvitationFlowDeps,
-  args: { clerkInvitationId: string; email: string; reason: string },
-): Promise<boolean> {
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
-    try {
-      await deps.backend.commitRevoke(args);
-      return true;
-    } catch (error) {
-      deps.warn(
-        `[systemAdmin.serviceInvitation] commitRevoke failed (attempt ${attempt}) id=${args.clerkInvitationId}`,
-        errorName(error),
-      );
-    }
-  }
-  try {
-    await deps.backend.recordRevokeFailure(args);
-  } catch (error) {
-    deps.warn(
-      `[systemAdmin.serviceInvitation] failed to record revoke failure id=${args.clerkInvitationId}`,
-      errorName(error),
-    );
   }
   return false;
 }
@@ -442,6 +401,12 @@ async function recreateAndResend(
 ): Promise<{ clerkInvitationId: string; recreated: boolean }> {
   const { invitation, reason } = args;
   const redirectUrl = deps.buildRedirectUrl(args.redirectUrl);
+  const operation = await deps.backend.beginRevoke({
+    operationId: `revoke:${deps.createNonce()}`,
+    clerkInvitationId: invitation.id,
+    email: invitation.emailAddress,
+    reason,
+  });
   try {
     await deps.clerk.revokeInvitation(invitation.id);
   } catch (error) {
@@ -452,11 +417,7 @@ async function recreateAndResend(
     throw new ConvexError(SERVICE_INVITATION_ERRORS.resendFailed);
   }
   const recordOldRevoked = () =>
-    recordClerkRevoked(deps, {
-      clerkInvitationId: invitation.id,
-      email: invitation.emailAddress,
-      reason,
-    });
+    finalizeRevokeOperationWithRetry(deps, operation.operationId, invitation.id);
 
   let created: { id: string; url: string };
   try {
@@ -481,6 +442,7 @@ async function recreateAndResend(
       nonce: deps.createNonce(),
       // 旧招待の取り消しも、この確定で監査に残す。
       previousClerkInvitationId: invitation.id,
+      revokeOperationId: operation.operationId,
       recreated: true,
     });
   } catch (error) {

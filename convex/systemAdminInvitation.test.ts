@@ -109,18 +109,8 @@ describe("system admin service invitation (convex)", () => {
         },
       ],
       ["finalizeRevoke", "mutation", { operationId: "op-1" }],
-      [
-        "recordRevokeFailure",
-        "mutation",
-        { clerkInvitationId: "inv_1", email: "invitee@example.test", reason: "招待" },
-      ],
       ["commitSend", "mutation", sendArgs],
       ["commitResend", "mutation", { ...sendArgs, nonce: "n1" }],
-      [
-        "commitRevoke",
-        "mutation",
-        { clerkInvitationId: "inv_1", email: "invitee@example.test", reason: "招待" },
-      ],
     ] as const;
 
     it.each(calls)(
@@ -292,13 +282,14 @@ describe("system admin service invitation (convex)", () => {
     it("取り消しは監査ログ（取り消し）を1件だけ残す", async () => {
       const t = convexTest(schema, convexTestModules);
       await seed(t);
-      await t
-        .withIdentity(identity("admin"))
-        .mutation(internal.systemAdminInvitation.commitRevoke, {
-          clerkInvitationId: "inv_1",
-          email: "invitee@example.test",
-          reason: "誤送信",
-        });
+      const admin = t.withIdentity(identity("admin"));
+      await admin.mutation(internal.systemAdminInvitation.beginRevoke, {
+        operationId: "op-1",
+        clerkInvitationId: "inv_1",
+        email: "invitee@example.test",
+        reason: "誤送信",
+      });
+      await admin.mutation(internal.systemAdminInvitation.finalizeRevoke, { operationId: "op-1" });
       const { jobs, audits } = await readAll(t);
       expect(jobs).toHaveLength(0);
       expect(audits).toHaveLength(1);
@@ -346,11 +337,13 @@ describe("system admin service invitation (convex)", () => {
         }
       });
 
-      await admin.mutation(internal.systemAdminInvitation.commitRevoke, {
+      await admin.mutation(internal.systemAdminInvitation.beginRevoke, {
+        operationId: "op-1",
         clerkInvitationId: "inv_1",
         email: base.email,
         reason: "誤送信",
       });
+      await admin.mutation(internal.systemAdminInvitation.finalizeRevoke, { operationId: "op-1" });
 
       const byKey = Object.fromEntries(
         (await jobsOf(t)).map((job) => [job.businessDedupeKey, job]),
@@ -364,6 +357,26 @@ describe("system admin service invitation (convex)", () => {
       // 別の招待のジョブは触らない
       expect(byKey["service_invitation:inv_2:initial"]?.status).toBe("queued");
       expect(byKey["service_invitation:inv_2:initial"]?.payloadJson).toContain("secret-ticket");
+    });
+
+    it("作り直しの再送は、旧招待の取り消し操作がなければ確定しない", async () => {
+      const t = convexTest(schema, convexTestModules);
+      await seed(t);
+      const admin = t.withIdentity(identity("admin"));
+
+      await expect(
+        admin.mutation(internal.systemAdminInvitation.commitResend, {
+          ...base,
+          clerkInvitationId: "inv_new",
+          nonce: "n1",
+          previousClerkInvitationId: "inv_1",
+          recreated: true,
+        }),
+      ).rejects.toThrow("取り消し操作が見つかりません");
+
+      const { jobs, audits } = await readAll(t);
+      expect(jobs).toHaveLength(0);
+      expect(audits).toHaveLength(0);
     });
 
     it("cancelEmailJobs は未送信のジョブだけを終了させ、監査は残さない", async () => {
@@ -385,15 +398,29 @@ describe("system admin service invitation (convex)", () => {
       await seed(t);
       const admin = t.withIdentity(identity("admin"));
       await admin.mutation(internal.systemAdminInvitation.commitSend, base);
+      await admin.mutation(internal.systemAdminInvitation.beginRevoke, {
+        operationId: "op-recreate",
+        clerkInvitationId: "inv_1",
+        email: base.email,
+        reason: base.reason,
+      });
       await admin.mutation(internal.systemAdminInvitation.commitResend, {
         ...base,
         clerkInvitationId: "inv_new",
         nonce: "n1",
         previousClerkInvitationId: "inv_1",
+        revokeOperationId: "op-recreate",
         recreated: true,
       });
 
       const { audits } = await readAll(t);
+      const operation = await t.run((ctx) =>
+        ctx.db
+          .query("systemAdminInvitationOperations")
+          .withIndex("by_operation_id", (q) => q.eq("operationId", "op-recreate"))
+          .unique(),
+      );
+      expect(operation?.status).toBe("completed");
       expect(audits.map((a) => [a.action, a.targetId])).toEqual([
         ["system_admin_service_invitation_created", "inv_1"],
         ["system_admin_service_invitation_revoked", "inv_1"],
@@ -428,28 +455,6 @@ describe("system admin service invitation (convex)", () => {
         expiresAt: 1_800_000_000_000,
       });
       expect(payload(":resend:b")).toEqual({ invitationUrl: INVITATION_URL });
-    });
-  });
-
-  describe("取り消し後に確定できなかったときの監査（P2-2）", () => {
-    it("拒否（denied）の監査を1件残し、メールアドレスとClerk招待IDを記録する", async () => {
-      const t = convexTest(schema, convexTestModules);
-      await seed(t);
-      await t
-        .withIdentity(identity("admin"))
-        .mutation(internal.systemAdminInvitation.recordRevokeFailure, {
-          clerkInvitationId: "inv_1",
-          email: "Invitee@example.test",
-          reason: "誤送信",
-        });
-      const { audits } = await readAll(t);
-      expect(audits).toHaveLength(1);
-      expect(audits[0]).toMatchObject({
-        action: "system_admin_service_invitation_revoked",
-        targetId: "inv_1",
-        targetDisplayNameSnapshot: "invitee@example.test",
-        result: "denied",
-      });
     });
   });
 
@@ -729,11 +734,13 @@ describe("system admin service invitation revocation operations", () => {
       if (job) await ctx.db.patch(job._id, { status: "processing" });
     });
 
-    await admin.mutation(internal.systemAdminInvitation.commitRevoke, {
+    await admin.mutation(internal.systemAdminInvitation.beginRevoke, {
+      operationId: "op-1",
       clerkInvitationId: "inv_1",
       email: base.email,
       reason: "誤送信",
     });
+    await admin.mutation(internal.systemAdminInvitation.finalizeRevoke, { operationId: "op-1" });
 
     const [job] = await t.run((ctx) => ctx.db.query("transactionalEmailJobs").take(1));
     expect(job?.status).toBe("processing");

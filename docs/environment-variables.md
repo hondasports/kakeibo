@@ -470,7 +470,7 @@ pnpm exec convex env set OPENAI_API_KEY sk-...
 ### 招待の運用
 
 - 招待はClerk Dashboardではなく、管理者画面（`/admin/invitations`）から送る。Clerkの `createInvitation` を `notify: false`・`expiresInDays: 7` で呼び、返った招待URLをResend（`service_invitation`）のメールで送る。Clerk Dashboardからの招待も技術的には止められないが、メールはClerkの文面で送られ、一覧では「不明（Dashboard作成）」と表示される。
-- 招待の状態（`pending` / `accepted` / `revoked` / `expired`）の正本はClerk。Convexに招待の台帳は持たない。ただし、管理者が取り消しを開始してからConvexの監査確定までの部分失敗を回復するため、`systemAdminInvitationOperations` に取り消し操作の開始/完了だけを記録する。これは招待状態の正本ではなく、Clerkが `revoked` のときに同じ操作IDで確定を再試行するための記録。
+- 招待の状態（`pending` / `accepted` / `revoked` / `expired`）の正本はClerk。Convexに招待の台帳は持たない。ただし、管理者が取り消しを開始してからConvexの監査確定までの部分失敗を回復するため、`systemAdminInvitationOperations` に取り消し操作の開始/完了だけを記録する。これは招待状態の正本ではなく、Clerkが `revoked` のときに同じ操作IDで確定を再試行するための記録。招待URLを作り直す再送でも同じ操作を使い、新しい送信ジョブの確定と同じmutationで旧招待の取り消しを完了する。
 - 同じ招待の送信ジョブは `invitationJobSequence` をコミット順に採番し、一覧の送信状況はこの sequence が最大のジョブから読む。sequence を持たない既存ジョブ同士だけ、保存順（`_creationTime`）で比べる。
 - 招待を取り消したとき、送信開始前（`queued` / `retrying`）の送信ジョブは `suppressed` にして招待URLを消す。送信中（`processing`）のジョブは送信結果を上書きしないが、`cancelRequestedAt` を残して再試行を止め、招待URLは消す。
 - 招待メールの送信ジョブは、送信成功・送信失敗（終了）になった時点で、招待URLを含む本文（`html` / `text`）を保存せず、`payloadJson` からも招待URLを消す。`pending`・`retrying` の間は再試行のため `payloadJson` にURLが残る。Resend側に残るメール本文は、この仕組みの対象外。

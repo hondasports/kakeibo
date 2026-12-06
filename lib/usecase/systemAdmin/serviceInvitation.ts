@@ -255,6 +255,8 @@ export async function commitServiceInvitationResend(
     expiresAt?: number;
     /** urlが無く作り直したときの、取り消した旧招待のID。旧招待の取り消しを同じ確定で監査に残す。 */
     previousClerkInvitationId?: string;
+    /** 旧招待の取り消し操作。指定時は操作完了も同じmutationで確定する。 */
+    revokeOperationId?: string;
     /** 作り直した新しい招待か（新規の有効日数を案内する）。 */
     recreated?: boolean;
   },
@@ -283,14 +285,23 @@ export async function commitServiceInvitationResend(
         : { expiresAt: args.expiresAt },
   });
   if (args.previousClerkInvitationId) {
-    await deps.openEmailJobs.cancelOpen(args.previousClerkInvitationId, Date.now());
-    await insertInvitationAudit(deps, {
-      action: "system_admin_service_invitation_revoked",
-      actorUserId: actor.user.docId,
-      clerkInvitationId: args.previousClerkInvitationId,
-      email,
-      reason,
-    });
+    if (!args.revokeOperationId) throw new ConvexError("取り消し操作が見つかりません");
+    const operation = await deps.revocationOperations.findByOperationId(args.revokeOperationId);
+    if (!operation || operation.clerkInvitationId !== args.previousClerkInvitationId) {
+      throw new ConvexError("取り消し操作が見つかりません");
+    }
+    if (operation.status === "started") {
+      const now = Date.now();
+      await deps.openEmailJobs.cancelOpen(operation.clerkInvitationId, now);
+      await insertInvitationAudit(deps, {
+        action: "system_admin_service_invitation_revoked",
+        actorUserId: operation.actorUserId,
+        clerkInvitationId: operation.clerkInvitationId,
+        email: operation.email,
+        reason: operation.reason,
+      });
+      await deps.revocationOperations.markCompleted(operation.operationId, now);
+    }
   }
   await insertInvitationAudit(deps, {
     action: "system_admin_service_invitation_resent",
@@ -351,25 +362,6 @@ export async function finalizeServiceInvitationRevokeOperation(
   return null;
 }
 
-/** 管理者・不明な出所の招待の取り消しを確定する（Clerkの取り消し後に監査ログを残す）。 */
-export async function commitServiceInvitationRevoke(
-  deps: Pick<ServiceInvitationCommitDeps, "admins" | "users" | "auditLogs" | "openEmailJobs">,
-  args: { tokenIdentifier: string; clerkInvitationId: string; email: string; reason: string },
-): Promise<null> {
-  const actor = await requireSystemAdminActor(deps, args.tokenIdentifier);
-  const reason = requireNormalizedReason(args.reason);
-  // 取り消した招待のメールが、再試行で後から届かないようにする（無効なリンクを送らない）。
-  await deps.openEmailJobs.cancelOpen(args.clerkInvitationId, Date.now());
-  await insertInvitationAudit(deps, {
-    action: "system_admin_service_invitation_revoked",
-    actorUserId: actor.user.docId,
-    clerkInvitationId: args.clerkInvitationId,
-    email: resolveEmailOrThrow(args.email),
-    reason,
-  });
-  return null;
-}
-
 /**
  * 再送の確定後に、招待が取り消されていたと分かったとき、今作った未送信の送信ジョブを終了させる
  * （取り消しの処理が、再送より先に未送信ジョブを止めていた場合の取りこぼしを閉じる）。監査は残さない。
@@ -380,26 +372,6 @@ export async function cancelServiceInvitationEmailJobs(
 ): Promise<null> {
   await requireSystemAdminActor(deps, args.tokenIdentifier);
   await deps.openEmailJobs.cancelOpen(args.clerkInvitationId, Date.now());
-  return null;
-}
-
-/**
- * Clerkの取り消し後にConvexで確定できなかったことを、拒否（denied）の監査として残す。
- * 既存のグループ招待取り消し（recordRevokeFailure）と同じく、失敗の事実を残す目的。
- */
-export async function recordServiceInvitationRevokeFailure(
-  deps: Pick<ServiceInvitationCommitDeps, "admins" | "users" | "auditLogs">,
-  args: { tokenIdentifier: string; clerkInvitationId: string; email: string; reason: string },
-): Promise<null> {
-  const actor = await requireSystemAdminActor(deps, args.tokenIdentifier);
-  await insertInvitationAudit(deps, {
-    action: "system_admin_service_invitation_revoked",
-    actorUserId: actor.user.docId,
-    clerkInvitationId: args.clerkInvitationId,
-    email: resolveEmailOrThrow(args.email),
-    reason: requireNormalizedReason(args.reason),
-    result: "denied",
-  });
   return null;
 }
 

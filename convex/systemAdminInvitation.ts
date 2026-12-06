@@ -12,14 +12,12 @@ import {
   authorizeServiceInvitationAdmin,
   beginServiceInvitationRevokeOperation,
   commitServiceInvitationResend,
-  commitServiceInvitationRevoke,
   commitServiceInvitationSend,
   enrichServiceInvitationList,
   finalizeServiceInvitationRevokeOperation,
   findPendingGroupInvitationForClerkInvitation,
   prepareServiceInvitationOperation,
   prepareServiceInvitationSend,
-  recordServiceInvitationRevokeFailure,
 } from "../lib/usecase/systemAdmin/serviceInvitation";
 import { transactionalEmailJobStatusValidator } from "./email/model";
 
@@ -106,6 +104,7 @@ export const commitResend = internalMutation({
     nonce: v.string(),
     expiresAt: v.optional(v.number()),
     previousClerkInvitationId: v.optional(v.string()),
+    revokeOperationId: v.optional(v.string()),
     recreated: v.optional(v.boolean()),
   },
   returns: v.null(),
@@ -172,36 +171,12 @@ export const findRevokeOperation = internalQuery({
   },
 });
 
-export const commitRevoke = internalMutation({
-  args: { clerkInvitationId: v.string(), email: v.string(), reason: v.string() },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const tokenIdentifier = await requireTokenIdentifier(ctx);
-    return await commitServiceInvitationRevoke(createServiceInvitationCommitDeps(ctx), {
-      tokenIdentifier,
-      ...args,
-    });
-  },
-});
-
 export const cancelEmailJobs = internalMutation({
   args: { clerkInvitationId: v.string() },
   returns: v.null(),
   handler: async (ctx, args) => {
     const tokenIdentifier = await requireTokenIdentifier(ctx);
     return await cancelServiceInvitationEmailJobs(createServiceInvitationCommitDeps(ctx), {
-      tokenIdentifier,
-      ...args,
-    });
-  },
-});
-
-export const recordRevokeFailure = internalMutation({
-  args: { clerkInvitationId: v.string(), email: v.string(), reason: v.string() },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const tokenIdentifier = await requireTokenIdentifier(ctx);
-    return await recordServiceInvitationRevokeFailure(createServiceInvitationCommitDeps(ctx), {
       tokenIdentifier,
       ...args,
     });
