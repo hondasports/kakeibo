@@ -1,4 +1,6 @@
 export const INVITATION_ACCEPT_PATH = "/group/invitations/accept";
+/** 管理者がシステムへ招待した人の受け入れ画面。グループ招待の受け入れ画面とは別。 */
+export const SERVICE_INVITATION_ACCEPT_PATH = "/invitations/accept";
 
 type InvitationRedirectError = "invalid_url" | "invalid_protocol" | "invalid_path" | "not_allowed";
 
@@ -56,6 +58,40 @@ export function buildInvitationRedirectUrl(
   }
 
   url.searchParams.set("token", token);
+  return { success: true, redirectUrl: url.toString() };
+}
+
+/**
+ * システム招待の戻り先URLを検証して返す。グループ招待と同じ origin 制限を使い、パスだけが異なる。
+ * tokenは付けない（招待の特定はClerkのticketが行う）。
+ */
+export function buildServiceInvitationRedirectUrl(
+  rawRedirectUrl: string,
+  configuredOrigins: string[],
+  options: InvitationRedirectOptions = {},
+): BuildInvitationRedirectUrlResult {
+  let url: URL;
+  try {
+    url = new URL(rawRedirectUrl);
+  } catch {
+    return { success: false, error: "invalid_url" };
+  }
+
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    return { success: false, error: "invalid_protocol" };
+  }
+  if (
+    url.username ||
+    url.password ||
+    url.hash ||
+    url.search ||
+    url.pathname !== SERVICE_INVITATION_ACCEPT_PATH
+  ) {
+    return { success: false, error: "invalid_path" };
+  }
+  if (!isAllowedRedirectOrigin(url, configuredOrigins, options)) {
+    return { success: false, error: "not_allowed" };
+  }
   return { success: true, redirectUrl: url.toString() };
 }
 

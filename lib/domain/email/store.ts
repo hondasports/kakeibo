@@ -26,6 +26,8 @@ export type MarkJobSentFields = {
   status: "sent";
   html?: string;
   text?: string;
+  /** 指定すると payloadJson を置き換える（招待URLを消すときに使う）。 */
+  payloadJson?: string;
   updatedAt: number;
 };
 
@@ -44,6 +46,8 @@ export type MarkJobTerminalFields = {
   status: "failed" | "suppressed";
   errorMessage?: string;
   errorCode?: string;
+  /** 指定すると payloadJson を置き換える（招待URLを消すときに使う）。 */
+  payloadJson?: string;
   updatedAt: number;
 };
 

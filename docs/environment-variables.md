@@ -61,7 +61,7 @@ Clerk Dashboard の JWT template `convex` には `email`（`{{user.primary_email
 
 通常のローカル開発は `pnpm run dev` でlocal deploymentを自動作成・選択し、Convex watcherとViteを起動する。Convexだけを起動する場合は `pnpm run convex:dev` を使う。クラウドのdev deploymentを使う必要がある場合だけ `pnpm run convex:dev:cloud` と `pnpm run e2e:env-sync:cloud` を明示的に実行する。
 
-### グループ招待リンク関連
+### 招待リンク関連（グループ招待・システム招待）
 
 | 変数名                         | 用途                                                                  | Local | DEV/PR Preview | PREVIEW RC | PROD | Secret扱い | 設定場所         |
 | ------------------------------ | --------------------------------------------------------------------- | ----- | -------------- | ---------- | ---- | ---------- | ---------------- |
@@ -69,6 +69,7 @@ Clerk Dashboard の JWT template `convex` には `email`（`{{user.primary_email
 
 - 招待メールのリンク先（`redirectUrl`）は、この変数に列挙した origin と完全一致する場合だけ許可する。ワイルドカードやサブドメイン一致は使わない。
 - 既定で許可される origin は無い。本番ドメイン・Preview ドメインとも設定が必須（未設定だと招待が「戻り先URLが許可されていません」で失敗する）。
+- システム招待（管理者画面 `/admin/invitations`）の戻り先 `/invitations/accept` も同じ変数で検証する。
 - `localhost` / `127.0.0.1` は `APP_ENV=development` の deployment でのみ許可する。`APP_ENV` が `production` や未設定の場合は拒否する。
 - 値は `https://preview.suzumemo.jp,https://www.suzumemo.jp` のように scheme と host（必要ならport）だけを書く。パスは含めない。
 - fixed Preview の `https://preview.suzumemo.jp` は `preview-deploy.yml` と `production-release.yml`（RC）が staging Convex に設定する。PROD は手動で設定する。
@@ -464,12 +465,18 @@ pnpm exec convex env set OPENAI_API_KEY sk-...
 ### Clerk Dashboard設定
 
 - **Restricted mode**: 有効化 (公開範囲制限)
-- **Invitation**: 招待制でユーザー登録を制限
 - **Allowlist**: 使用しない (envで管理しない)
+
+### 招待の運用
+
+- 招待はClerk Dashboardではなく、管理者画面（`/admin/invitations`）から送る。Clerkの `createInvitation` を `notify: false`・`expiresInDays: 7` で呼び、返った招待URLをResend（`service_invitation`）のメールで送る。Clerk Dashboardからの招待も技術的には止められないが、メールはClerkの文面で送られ、一覧では「不明（Dashboard作成）」と表示される。
+- 招待の状態（`pending` / `accepted` / `revoked` / `expired`）の正本はClerk。Convexに招待の台帳は持たない。
+- 招待メールの送信ジョブは、送信成功・送信失敗（終了）になった時点で、招待URLを含む本文（`html` / `text`）を保存せず、`payloadJson` からも招待URLを消す。`pending`・`retrying` の間は再試行のため `payloadJson` にURLが残る。Resend側に残るメール本文は、この仕組みの対象外。
+- 管理者画面から送る招待は、`CLERK_SECRET_KEY`（Convex側）と `INVITATION_REDIRECT_ORIGINS` の設定が必要。
 
 ### 注意事項
 
-- Restricted modeとinvitationはClerk Dashboardの運用設定として扱う
+- Restricted modeはClerk Dashboardの運用設定として扱う
 - invitation対象メールは `.env.local`、Vercel env、アプリコードに持たせない
 - Allowlist用envは作らない方針とする
 

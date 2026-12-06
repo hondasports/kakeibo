@@ -377,6 +377,26 @@ const PUBLIC_FUNCTION_COVERAGE: Record<string, { classification: Classification;
       classification: "system_admin",
       reason: "system admin 権限の境界は systemAdminSecurityMatrix 等で確認する",
     },
+    "systemAdminInvitationAction:systemAdminServiceInvitationList": {
+      classification: "system_admin",
+      reason:
+        "system admin 権限の境界は systemAdminInvitation.test.ts / systemAdminInvitationAction.test.ts で確認する",
+    },
+    "systemAdminInvitationAction:systemAdminServiceInvitationResend": {
+      classification: "system_admin",
+      reason:
+        "system admin 権限の境界は systemAdminInvitation.test.ts / systemAdminInvitationAction.test.ts で確認する",
+    },
+    "systemAdminInvitationAction:systemAdminServiceInvitationRevoke": {
+      classification: "system_admin",
+      reason:
+        "system admin 権限の境界は systemAdminInvitation.test.ts / systemAdminInvitationAction.test.ts で確認する",
+    },
+    "systemAdminInvitationAction:systemAdminServiceInvitationSend": {
+      classification: "system_admin",
+      reason:
+        "system admin 権限の境界は systemAdminInvitation.test.ts / systemAdminInvitationAction.test.ts で確認する",
+    },
     "systemAdminMembership:systemAdminMembershipOperation": {
       classification: "system_admin",
       reason: "system admin 権限の境界は systemAdminSecurityMatrix 等で確認する",

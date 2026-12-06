@@ -1,0 +1,308 @@
+/**
+ * 管理者画面からのシステム招待のうち、Convex（query / mutation）側で行う処理。
+ * Clerkの呼び出しは serviceInvitationFlow.ts（action側）が行い、ここは認可・検証・送信ジョブ作成・監査ログを担当する。
+ * 招待の状態の正本はClerkで、ここには台帳を持たない。
+ */
+import { ConvexError } from "convex/values";
+import type { UserDirectoryRead } from "../../domain/groups/userDirectory";
+import type { GroupInvitationReadRepository } from "../../domain/groups/groupInvitationRepository";
+import {
+  ClerkInvitationDomainError,
+  resolveInvitationEmail,
+} from "../../domain/groups/invitationFlow";
+import type { EmailSuppressionStore } from "../../domain/email/store";
+import type { TransactionalEmailJobStatus } from "../../domain/email/model";
+import type { SystemAdminAuditLogStore } from "../../domain/systemAdmin/auditLog";
+import type { SystemAdminReadStore } from "../../domain/systemAdmin/systemAdminStore";
+import {
+  SERVICE_INVITATION_ERRORS,
+  SERVICE_INVITATION_EXPIRES_IN_DAYS,
+  invitationEmailJobKey,
+} from "../../domain/systemAdmin/serviceInvitation";
+import { normalizeEmail } from "../../email/model";
+import { enqueueTransactionalEmailJob, type EnqueueJobDeps } from "../email/enqueueJob";
+import { requireSystemAdminActor } from "./actor";
+import { requireNormalizedReason } from "./reason";
+
+type AuthDeps = {
+  admins: Pick<SystemAdminReadStore, "findByUserDocId">;
+  users: Pick<UserDirectoryRead, "findByUserId" | "findByEmail">;
+};
+
+export type ServiceInvitationPrepareDeps = AuthDeps & {
+  suppressions: Pick<EmailSuppressionStore, "findByNormalizedEmail">;
+};
+
+export type ServiceInvitationCommitDeps = AuthDeps & {
+  auditLogs: Pick<SystemAdminAuditLogStore, "insert">;
+  email: EnqueueJobDeps;
+};
+
+export type ServiceInvitationLookupDeps = AuthDeps & {
+  invitations: Pick<GroupInvitationReadRepository, "findByToken">;
+  groupNames: { findName(groupId: string): Promise<string | null> };
+  emailStatuses: {
+    findLatest(clerkInvitationId: string): Promise<{
+      status: TransactionalEmailJobStatus;
+      errorCode?: string;
+      updatedAt: number;
+    } | null>;
+  };
+};
+
+/** 招待先メールアドレスを検証して正規化する（Clerk呼び出しより前）。 */
+function resolveEmailOrThrow(email: string): string {
+  try {
+    return resolveInvitationEmail(email);
+  } catch (error) {
+    if (error instanceof ClerkInvitationDomainError) throw new ConvexError(error.message);
+    throw error;
+  }
+}
+
+/** Convexに登録済み、または配信停止中のアドレスを拒否する。 */
+async function assertRecipientAvailable(
+  deps: Pick<ServiceInvitationPrepareDeps, "users" | "suppressions">,
+  email: string,
+  options: { checkRegistered: boolean },
+) {
+  if (options.checkRegistered && (await deps.users.findByEmail(email))) {
+    throw new ConvexError(SERVICE_INVITATION_ERRORS.alreadyRegistered);
+  }
+  if (await deps.suppressions.findByNormalizedEmail(normalizeEmail(email))) {
+    throw new ConvexError(SERVICE_INVITATION_ERRORS.suppressed);
+  }
+}
+
+/** システム管理者であることを確認する（一覧の取得前に使う）。 */
+export async function authorizeServiceInvitationAdmin(
+  deps: AuthDeps,
+  args: { tokenIdentifier: string },
+): Promise<null> {
+  await requireSystemAdminActor(deps, args.tokenIdentifier);
+  return null;
+}
+
+/** 送信の前提を確認する。Clerkの招待を作る前に、メール形式・理由・登録済み・配信停止を検査する。 */
+export async function prepareServiceInvitationSend(
+  deps: ServiceInvitationPrepareDeps,
+  args: { tokenIdentifier: string; email: string; reason: string },
+): Promise<{ email: string; reason: string }> {
+  await requireSystemAdminActor(deps, args.tokenIdentifier);
+  const reason = requireNormalizedReason(args.reason);
+  const email = resolveEmailOrThrow(args.email);
+  await assertRecipientAvailable(deps, email, { checkRegistered: true });
+  return { email, reason };
+}
+
+/** 取り消し・再送の前提を確認する（管理者であることと理由）。 */
+export async function prepareServiceInvitationOperation(
+  deps: AuthDeps,
+  args: { tokenIdentifier: string; reason: string },
+): Promise<{ reason: string }> {
+  await requireSystemAdminActor(deps, args.tokenIdentifier);
+  return { reason: requireNormalizedReason(args.reason) };
+}
+
+/** 再送先（Clerkの招待のメールアドレス）が配信停止でないことを確認する。 */
+export async function assertServiceInvitationRecipientDeliverable(
+  deps: ServiceInvitationPrepareDeps,
+  args: { tokenIdentifier: string; email: string },
+): Promise<null> {
+  await requireSystemAdminActor(deps, args.tokenIdentifier);
+  await assertRecipientAvailable(deps, resolveEmailOrThrow(args.email), { checkRegistered: false });
+  return null;
+}
+
+async function enqueueInvitationEmail(
+  deps: ServiceInvitationCommitDeps,
+  args: { email: string; invitationUrl: string; clerkInvitationId: string; jobKeySuffix: string },
+) {
+  await enqueueTransactionalEmailJob(deps.email, {
+    templateType: "service_invitation",
+    payloadJson: JSON.stringify({
+      invitationUrl: args.invitationUrl,
+      expiresInDays: SERVICE_INVITATION_EXPIRES_IN_DAYS,
+    }),
+    recipientEmail: args.email,
+    businessDedupeKey: invitationEmailJobKey(args.clerkInvitationId, args.jobKeySuffix),
+  });
+}
+
+async function insertInvitationAudit(
+  deps: Pick<ServiceInvitationCommitDeps, "auditLogs">,
+  args: {
+    action:
+      | "system_admin_service_invitation_created"
+      | "system_admin_service_invitation_revoked"
+      | "system_admin_service_invitation_resent";
+    actorUserId: string;
+    clerkInvitationId: string;
+    email: string;
+    reason: string;
+    result?: "success" | "denied";
+  },
+) {
+  await deps.auditLogs.insert({
+    action: args.action,
+    actorType: "system_admin",
+    actorUserId: args.actorUserId,
+    targetKind: "invitation",
+    targetId: args.clerkInvitationId,
+    targetDisplayNameSnapshot: args.email,
+    reason: args.reason,
+    result: args.result ?? "success",
+    createdAt: Date.now(),
+  });
+}
+
+/**
+ * 送信を確定する。送信ジョブの作成と監査ログを1つのmutationで行い、ジョブを作れなければ監査も残さない。
+ * 失敗時の Clerk 招待の取り消しは呼び出し側（action）が行う。
+ */
+export async function commitServiceInvitationSend(
+  deps: ServiceInvitationCommitDeps,
+  args: {
+    tokenIdentifier: string;
+    clerkInvitationId: string;
+    email: string;
+    invitationUrl: string;
+    reason: string;
+  },
+): Promise<null> {
+  const actor = await requireSystemAdminActor(deps, args.tokenIdentifier);
+  const reason = requireNormalizedReason(args.reason);
+  const email = resolveEmailOrThrow(args.email);
+  await enqueueInvitationEmail(deps, {
+    email,
+    invitationUrl: args.invitationUrl,
+    clerkInvitationId: args.clerkInvitationId,
+    jobKeySuffix: "initial",
+  });
+  await insertInvitationAudit(deps, {
+    action: "system_admin_service_invitation_created",
+    actorUserId: actor.user.docId,
+    clerkInvitationId: args.clerkInvitationId,
+    email,
+    reason,
+  });
+  return null;
+}
+
+/** 再送を確定する。メールだけを再度送る送信ジョブと監査ログを作る。 */
+export async function commitServiceInvitationResend(
+  deps: ServiceInvitationCommitDeps,
+  args: {
+    tokenIdentifier: string;
+    clerkInvitationId: string;
+    email: string;
+    invitationUrl: string;
+    reason: string;
+    /** 再送ごとに一意な値。同じ招待を複数回再送しても送信ジョブが重複扱いにならないようにする。 */
+    nonce: string;
+  },
+): Promise<null> {
+  const actor = await requireSystemAdminActor(deps, args.tokenIdentifier);
+  const reason = requireNormalizedReason(args.reason);
+  const email = resolveEmailOrThrow(args.email);
+  await enqueueInvitationEmail(deps, {
+    email,
+    invitationUrl: args.invitationUrl,
+    clerkInvitationId: args.clerkInvitationId,
+    jobKeySuffix: `resend:${args.nonce}`,
+  });
+  await insertInvitationAudit(deps, {
+    action: "system_admin_service_invitation_resent",
+    actorUserId: actor.user.docId,
+    clerkInvitationId: args.clerkInvitationId,
+    email,
+    reason,
+  });
+  return null;
+}
+
+/** 管理者・不明な出所の招待の取り消しを確定する（Clerkの取り消し後に監査ログを残す）。 */
+export async function commitServiceInvitationRevoke(
+  deps: Pick<ServiceInvitationCommitDeps, "admins" | "users" | "auditLogs">,
+  args: { tokenIdentifier: string; clerkInvitationId: string; email: string; reason: string },
+): Promise<null> {
+  const actor = await requireSystemAdminActor(deps, args.tokenIdentifier);
+  const reason = requireNormalizedReason(args.reason);
+  await insertInvitationAudit(deps, {
+    action: "system_admin_service_invitation_revoked",
+    actorUserId: actor.user.docId,
+    clerkInvitationId: args.clerkInvitationId,
+    email: resolveEmailOrThrow(args.email),
+    reason,
+  });
+  return null;
+}
+
+/**
+ * Clerkの取り消し後にConvexで確定できなかったことを、拒否（denied）の監査として残す。
+ * 既存のグループ招待取り消し（recordRevokeFailure）と同じく、失敗の事実を残す目的。
+ */
+export async function recordServiceInvitationRevokeFailure(
+  deps: Pick<ServiceInvitationCommitDeps, "admins" | "users" | "auditLogs">,
+  args: { tokenIdentifier: string; clerkInvitationId: string; email: string; reason: string },
+): Promise<null> {
+  const actor = await requireSystemAdminActor(deps, args.tokenIdentifier);
+  await insertInvitationAudit(deps, {
+    action: "system_admin_service_invitation_revoked",
+    actorUserId: actor.user.docId,
+    clerkInvitationId: args.clerkInvitationId,
+    email: resolveEmailOrThrow(args.email),
+    reason: requireNormalizedReason(args.reason),
+    result: "denied",
+  });
+  return null;
+}
+
+/**
+ * Clerkの招待に付いた token から、対応する pending の groupInvitations を探す。
+ * 取り消しを既存のグループ招待取り消し（groupInvitationsも閉じる）へ回すために使う。
+ */
+export async function findPendingGroupInvitationForClerkInvitation(
+  deps: Pick<ServiceInvitationLookupDeps, "admins" | "users" | "invitations">,
+  args: { tokenIdentifier: string; groupInvitationToken: string; clerkInvitationId: string },
+): Promise<{ groupId: string; invitationId: string } | null> {
+  await requireSystemAdminActor(deps, args.tokenIdentifier);
+  const invitation = await deps.invitations.findByToken(args.groupInvitationToken);
+  if (
+    !invitation ||
+    invitation.status !== "pending" ||
+    invitation.clerkInvitationId !== args.clerkInvitationId
+  ) {
+    return null;
+  }
+  return { groupId: invitation.groupId, invitationId: invitation.id };
+}
+
+export type ServiceInvitationListEnrichment = {
+  groupNames: Array<{ groupId: string; name: string }>;
+  emailStatuses: Array<{
+    clerkInvitationId: string;
+    status: TransactionalEmailJobStatus;
+    errorCode?: string;
+    updatedAt: number;
+  }>;
+};
+
+/** 一覧に出すグループ名と、招待メールの送信状況（送信ジョブ）をまとめて引く。 */
+export async function enrichServiceInvitationList(
+  deps: ServiceInvitationLookupDeps,
+  args: { tokenIdentifier: string; clerkInvitationIds: string[]; groupIds: string[] },
+): Promise<ServiceInvitationListEnrichment> {
+  await requireSystemAdminActor(deps, args.tokenIdentifier);
+  const groupNames: ServiceInvitationListEnrichment["groupNames"] = [];
+  for (const groupId of new Set(args.groupIds)) {
+    const name = await deps.groupNames.findName(groupId);
+    if (name !== null) groupNames.push({ groupId, name });
+  }
+  const emailStatuses: ServiceInvitationListEnrichment["emailStatuses"] = [];
+  for (const clerkInvitationId of new Set(args.clerkInvitationIds)) {
+    const latest = await deps.emailStatuses.findLatest(clerkInvitationId);
+    if (latest) emailStatuses.push({ clerkInvitationId, ...latest });
+  }
+  return { groupNames, emailStatuses };
+}

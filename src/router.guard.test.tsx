@@ -25,6 +25,7 @@ vi.mock("react-router-dom", async (importOriginal) => ({
 vi.mock("./features/group-admin", () => ({
   useGroupMembership: useGroupMembershipMock,
   GroupInvitationAcceptPage: Page,
+  ServiceInvitationAcceptPage: Page,
   GroupDeletionStatusPage: Page,
   GroupSelectPage: Page,
   GroupSetupPage: Page,
@@ -67,6 +68,7 @@ vi.mock("./features/system-admin", () => ({
   SystemAdminGroupDeletionPage: Page,
   SystemAdminGroupSearchPage: Page,
   SystemAdminHomePage: Page,
+  SystemAdminInvitationsPage: Page,
   SystemAdminAuditLogPage: Page,
   SystemAdminManagementPage: Page,
   SystemAdminNotificationSettingsPage: Page,

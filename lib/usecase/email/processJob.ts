@@ -1,7 +1,12 @@
 import type { EmailJobActionRunner, EmailSender } from "../../domain/email/runner";
 import type { EmailProviderError } from "../../email/model";
+import { isInvitationEmailType } from "../../domain/email/model";
 import type { TransactionalEmailJobRecord } from "../../domain/email/records";
-import { isTerminalEmailJobStatus, planSendFailure } from "../../domain/email/rules";
+import {
+  buildInvitationRedactionFields,
+  isTerminalEmailJobStatus,
+  planSendFailure,
+} from "../../domain/email/rules";
 import type { EmailJobScheduler } from "../../domain/email/store";
 import { buildTransactionalEmail } from "../../email/templateFactory";
 
@@ -17,11 +22,12 @@ type EmailJob = TransactionalEmailJobRecord;
 /** 抑制対象のジョブを終了状態へ記録する。 */
 async function markJobSuppressed(
   deps: ProcessEmailJobDeps,
-  args: { jobId: string; updatedAt: number; reason?: string },
+  args: { job: EmailJob; jobId: string; updatedAt: number; reason?: string },
 ) {
   await deps.runner.markJobTerminal({
     jobId: args.jobId,
     status: "suppressed",
+    ...buildInvitationRedactionFields(args.job),
     ...(args.reason === undefined
       ? {}
       : { errorMessage: args.reason, errorCode: "notification_disabled" }),
@@ -54,6 +60,7 @@ async function handleDeliveryDecisionFailure({
     await deps.runner.markJobTerminal({
       jobId,
       status: "failed",
+      ...buildInvitationRedactionFields(job),
       errorMessage: "Notification delivery decision unavailable",
       errorCode: "notification_decision_unavailable",
       updatedAt: failedAt,
@@ -114,6 +121,7 @@ async function parseJobPayload({
     await deps.runner.markJobTerminal({
       jobId,
       status: "failed",
+      ...buildInvitationRedactionFields(job),
       errorMessage: "Invalid payload JSON",
       errorCode: "invalid_request",
       updatedAt: now(),
@@ -149,22 +157,26 @@ async function sendTransactionalEmail({
 async function markSuccessfulSend({
   built,
   deps,
+  job,
   jobId,
   providerMessageId,
   sentAt,
 }: {
   built: { html: string; text: string };
   deps: ProcessEmailJobDeps;
+  job: EmailJob;
   jobId: string;
   providerMessageId: string;
   sentAt: number;
 }) {
+  // 招待メールは本文に招待URLを含むため、送信後は本文を保存せずpayloadJsonからもURLを消す。
+  const isInvitation = isInvitationEmailType(job.templateType);
   await deps.runner.markJobSent({
     jobId,
     providerMessageId,
     status: "sent",
-    html: built.html,
-    text: built.text,
+    ...(isInvitation ? {} : { html: built.html, text: built.text }),
+    ...buildInvitationRedactionFields(job),
     updatedAt: sentAt,
   });
 }
@@ -190,6 +202,7 @@ async function recordSendFailure({
     await deps.runner.markJobTerminal({
       jobId,
       status: "failed",
+      ...buildInvitationRedactionFields(job),
       errorMessage: error.message,
       errorCode: error.code,
       updatedAt: sentAt,
@@ -221,7 +234,7 @@ export async function processEmailJob(
 
   const suppression = await deps.runner.findSuppression(job.normalizedRecipientEmail);
   if (suppression) {
-    await markJobSuppressed(deps, { jobId, updatedAt: now() });
+    await markJobSuppressed(deps, { job, jobId, updatedAt: now() });
     return;
   }
 
@@ -229,6 +242,7 @@ export async function processEmailJob(
   if (!deliveryDecision) return;
   if (!deliveryDecision.enabled) {
     await markJobSuppressed(deps, {
+      job,
       jobId,
       reason: deliveryDecision.reason ?? "notification_disabled",
       updatedAt: now(),
@@ -250,6 +264,7 @@ export async function processEmailJob(
     await markSuccessfulSend({
       built,
       deps,
+      job,
       jobId,
       providerMessageId: result.providerMessageId,
       sentAt,

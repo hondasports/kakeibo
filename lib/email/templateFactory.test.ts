@@ -21,6 +21,29 @@ describe("templateFactory", () => {
     expect(built.text).toContain("user@example.com");
   });
 
+  it("builds service_invitation email with the invitation URL and expiry", async () => {
+    const invitationUrl = "https://clerk.example/v1/tickets/accept?ticket=abc";
+    const built = await buildTransactionalEmail("service_invitation", {
+      invitationUrl,
+      expiresInDays: 7,
+    });
+    expect(built.subject).toBe("Suzumemoへのご招待");
+    expect(built.html).toContain("ticket=abc");
+    expect(built.html).toContain("招待を受け入れる");
+    expect(built.html).toContain("7");
+    expect(built.text).toContain(invitationUrl);
+    expect(built.text).not.toContain("通知設定");
+  });
+
+  it.each([
+    ["URLでない文字列", { invitationUrl: "not a url", expiresInDays: 7 }],
+    ["http/https以外のURL", { invitationUrl: "javascript:alert(1)", expiresInDays: 7 }],
+    ["有効日数が0", { invitationUrl: "https://clerk.example/x", expiresInDays: 0 }],
+    ["URLが無い", { expiresInDays: 7 }],
+  ])("rejects an invalid service_invitation payload: %s", (_name, payload) => {
+    expect(validatePayloadForTemplate("service_invitation", payload).success).toBe(false);
+  });
+
   it("validates email_delivery_test payload", () => {
     const valid = validatePayloadForTemplate("email_delivery_test", { to: "user@example.com" });
     expect(valid.success).toBe(true);

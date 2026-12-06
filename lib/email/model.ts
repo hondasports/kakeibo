@@ -52,6 +52,12 @@ export type AccountDeletionCompletedPayload = {
   deletedGroupCount: number;
 };
 
+export type ServiceInvitationPayload = {
+  /** Clerkが返した招待URL。送信後は送信ジョブのpayloadJsonから消える。 */
+  invitationUrl: string;
+  expiresInDays: number;
+};
+
 export type TransactionalEmailPayload = {
   email_delivery_test: EmailDeliveryTestPayload;
   group_membership_removed: GroupMembershipRemovedPayload;
@@ -63,6 +69,7 @@ export type TransactionalEmailPayload = {
   group_deleted: GroupDeletedPayload;
   ai_review_required: AiReviewRequiredPayload;
   account_deletion_completed: AccountDeletionCompletedPayload;
+  service_invitation: ServiceInvitationPayload;
 };
 
 export type BuiltEmail = {

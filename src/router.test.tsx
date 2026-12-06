@@ -25,10 +25,25 @@ describe("system admin route tree", () => {
       "groups/:groupId",
       "audit-logs",
       "system-admins",
+      "invitations",
       "group-deletion",
       "notifications",
     ]);
     expect(groupGuardRoute?.children?.some((route) => route.path === "/admin")).toBe(false);
+  });
+});
+
+describe("service invitation accept route", () => {
+  it("/invitations/accept は GroupRouteGuard の外（top-level）にあり、未所属の人でも開ける", () => {
+    const acceptRoute = router.routes.find((route) => route.path === "/invitations/accept");
+    const groupGuardRoute = router.routes.find((route) =>
+      route.children?.some((child) => child.path === "/"),
+    );
+
+    expect(acceptRoute).toBeDefined();
+    expect(groupGuardRoute?.children?.some((route) => route.path === "/invitations/accept")).toBe(
+      false,
+    );
   });
 });
 

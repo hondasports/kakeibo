@@ -26,7 +26,7 @@ export function toEmailSuppressionRecord(doc: Doc<"emailSuppressions">): EmailSu
   };
 }
 
-function createEmailSuppressionReader(
+export function createEmailSuppressionReader(
   ctx: Pick<QueryCtx, "db">,
 ): Pick<EmailSuppressionStore, "findByNormalizedEmail" | "listByNormalizedEmail"> {
   return {

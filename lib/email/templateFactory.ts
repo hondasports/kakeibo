@@ -13,6 +13,7 @@ import { renderGroupOwnershipReceived } from "./templates/groupOwnershipReceived
 import { renderGroupOwnershipTransferred } from "./templates/groupOwnershipTransferredTemplate";
 import { renderGroupRoleChanged } from "./templates/groupRoleChangedTemplate";
 import { renderAccountDeletionCompleted } from "./templates/accountDeletionCompletedTemplate";
+import { renderServiceInvitation } from "./templates/serviceInvitationTemplate";
 import {
   renderGroupDeletionFailed,
   renderGroupDeletionStarted,
@@ -45,6 +46,8 @@ const renderers: Record<TransactionalEmailType, (payload: unknown) => Promise<Bu
     renderAccountDeletionCompleted(
       payload as TransactionalEmailPayload["account_deletion_completed"],
     ),
+  service_invitation: (payload) =>
+    renderServiceInvitation(payload as TransactionalEmailPayload["service_invitation"]),
 };
 
 export async function buildTransactionalEmail<T extends TransactionalEmailType>(
