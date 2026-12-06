@@ -228,12 +228,20 @@ describe("グループ招待メール送信ジョブ", () => {
     expect(JSON.stringify(result.job)).not.toContain("secret-ticket");
   });
 
-  it("招待者情報を解決できなければ確定patchもジョブも残さない", async () => {
+  it("表示名が空でも招待を確定し、payloadに招待者名も招待者メールアドレスも入れない", async () => {
     const t = convexTest(schema, convexTestModules);
+    const ownerEmail = "owner-secret@example.test";
     const { groupId, invitationId } = await t.run(async (ctx) => {
       const groupId = await ctx.db.insert("groups", {
         name: "佐藤家",
         status: "active",
+        createdAt: 1,
+        updatedAt: 1,
+      });
+      await ctx.db.insert("users", {
+        userId: owner,
+        displayName: "  ",
+        email: ownerEmail,
         createdAt: 1,
         updatedAt: 1,
       });
@@ -256,25 +264,27 @@ describe("グループ招待メール送信ジョブ", () => {
       return { groupId, invitationId };
     });
 
-    await expect(
-      t
-        .withIdentity(identity(owner))
-        .mutation(internal.groups.invitations.completeGroupInvitationWithEmail, {
-          groupId,
-          email: "invitee@example.test",
-          token: "invite-token",
-          invitedByUserId: owner,
-          clerkInvitationId: "clerk-invite-1",
-          invitationUrl,
-        }),
-    ).rejects.toThrow("招待者情報を取得できません");
+    await t
+      .withIdentity(identity(owner))
+      .mutation(internal.groups.invitations.completeGroupInvitationWithEmail, {
+        groupId,
+        email: "invitee@example.test",
+        token: "invite-token",
+        invitedByUserId: owner,
+        clerkInvitationId: "clerk-invite-1",
+        invitationUrl,
+      });
 
     const result = await t.run(async (ctx) => ({
       invitation: await ctx.db.get(invitationId),
       jobs: await ctx.db.query("transactionalEmailJobs").collect(),
     }));
-    expect(result.invitation?.clerkInvitationId).toBeUndefined();
-    expect(result.jobs).toEqual([]);
+    expect(result.invitation?.clerkInvitationId).toBe("clerk-invite-1");
+    expect(result.jobs).toHaveLength(1);
+    const payload = JSON.parse(result.jobs[0]?.payloadJson ?? "") as Record<string, unknown>;
+    expect(payload).not.toHaveProperty("inviterName");
+    expect(JSON.stringify(payload)).not.toContain(ownerEmail);
+    expect(JSON.stringify(payload)).not.toContain("undefined");
   });
 
   it("memberは招待確定mutationを呼べず、ジョブも作られない", async () => {

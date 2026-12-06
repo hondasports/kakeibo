@@ -118,7 +118,9 @@ export const serviceInvitationPayloadSchema = v.object({
 export const groupInvitationPayloadSchema = v.object({
   invitationUrl: invitationUrlSchema,
   groupName: v.pipe(v.string(), v.trim(), v.minLength(1, "groupName is required")),
-  inviterName: v.pipe(v.string(), v.trim(), v.minLength(1, "inviterName is required")),
+  inviterName: v.optional(
+    v.pipe(v.string(), v.trim(), v.minLength(1, "inviterName must not be empty")),
+  ),
   expiresInDays: v.pipe(v.number(), v.integer(), v.minValue(1, "expiresInDays must be at least 1")),
 });
 

@@ -81,6 +81,27 @@ describe("templateFactory", () => {
     expect(built.text).toContain("佐藤太郎");
   });
 
+  it("builds group_invitation email without inviter name when it is absent", async () => {
+    const invitationUrl = "https://clerk.example/group/ticket?ticket=abc";
+    const built = await buildTransactionalEmail("group_invitation", {
+      invitationUrl,
+      groupName: "佐藤家",
+      expiresInDays: 7,
+    });
+
+    expect(built.subject).toBe("Suzumemoのグループへのご招待");
+    expect(built.html).toContain(
+      "Suzumemo（スズメモ）のグループ「佐藤家」への招待が届いています。",
+    );
+    expect(built.text).toContain(
+      "Suzumemo（スズメモ）のグループ「佐藤家」への招待が届いています。",
+    );
+    expect(built.html).not.toContain("undefined");
+    expect(built.text).not.toContain("undefined");
+    expect(built.html).not.toContain("owner-secret@example.test");
+    expect(built.text).not.toContain("owner-secret@example.test");
+  });
+
   it("escapes group and inviter names in group_invitation HTML", async () => {
     const built = await buildTransactionalEmail("group_invitation", {
       invitationUrl: "https://clerk.example/group/ticket?ticket=abc",

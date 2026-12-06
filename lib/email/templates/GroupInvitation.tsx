@@ -14,8 +14,13 @@ import type { GroupInvitationPayload } from "../model";
 
 export function GroupInvitation(payload: GroupInvitationPayload) {
   const { invitationUrl, groupName, inviterName, expiresInDays } = payload;
-  const preview = `${inviterName}さんから${groupName}への招待が届いています`;
-  const invitationLine = `${inviterName}さんから、Suzumemo（スズメモ）のグループ「${groupName}」への招待が届いています。`;
+  const groupInvitationLine = `Suzumemo（スズメモ）のグループ「${groupName}」への招待が届いています。`;
+  const preview = inviterName
+    ? `${inviterName}さんから${groupName}への招待が届いています`
+    : groupInvitationLine;
+  const invitationLine = inviterName
+    ? `${inviterName}さんから、${groupInvitationLine}`
+    : groupInvitationLine;
   const expiryLine = `下のボタンから招待を確認してください。招待の有効期限は${expiresInDays}日間です。`;
   return (
     <Html lang="ja">

@@ -41,10 +41,7 @@ export async function completeGroupInvitationWithEmail(
   if (!group) {
     throw new ConvexError("招待を作成する権限がありません");
   }
-  const inviterName = inviter?.displayName?.trim() || inviter?.email?.trim();
-  if (!inviterName) {
-    throw new ConvexError("招待者情報を取得できません");
-  }
+  const inviterName = inviter?.displayName?.trim();
 
   await enqueueTransactionalEmailJob(deps.email, {
     templateType: "group_invitation",
@@ -53,7 +50,7 @@ export async function completeGroupInvitationWithEmail(
     payloadJson: JSON.stringify({
       invitationUrl: args.invitationUrl,
       groupName: group.name,
-      inviterName,
+      ...(inviterName ? { inviterName } : {}),
       expiresInDays: CLERK_INVITATION_EXPIRES_IN_DAYS,
     }),
   });

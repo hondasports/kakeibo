@@ -65,7 +65,8 @@ export type GroupInvitationPayload = {
   /** Clerkが返した招待URL。送信後は送信ジョブのpayloadJsonから消える。 */
   invitationUrl: string;
   groupName: string;
-  inviterName: string;
+  /** 招待者の表示名。無いときは名前を出さない文面にし、メールアドレスでは代用しない。 */
+  inviterName?: string;
   expiresInDays: number;
 };
 
