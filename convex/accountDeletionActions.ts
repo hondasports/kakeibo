@@ -8,10 +8,8 @@ import type { Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { ConvexError, v } from "convex/values";
 import { classifyClerkDeletionError } from "../lib/domain/accountDeletion/clerkError";
-import {
-  ACCOUNT_DELETION_REAUTHENTICATION_FAILED_CODE,
-  evaluateStrictReverification,
-} from "../lib/domain/accountDeletion/reverification";
+import { ACCOUNT_DELETION_REAUTHENTICATION_FAILED_CODE } from "../lib/domain/accountDeletion/reverification";
+import { verifySessionTokenReverification } from "../lib/domain/auth/sessionTokenReverification";
 import { createClerkSessionTokenVerifier } from "../lib/convex/accountDeletion/clerkSessionTokenVerifier";
 import type { SessionTokenVerifier } from "../lib/domain/accountDeletion/sessionTokenVerifier";
 
@@ -59,26 +57,11 @@ export async function handleRequestAccountDeletion(
   const verifier =
     deps.sessionTokenVerifier ??
     createClerkSessionTokenVerifier({ secretKey: process.env.CLERK_SECRET_KEY });
-  let verification;
-  try {
-    verification = await verifier.verify(args.sessionToken);
-  } catch {
-    throwReauthenticationFailed();
-  }
-  if (verification.kind !== "verified") {
-    throwReauthenticationFailed();
-  }
-  if (
-    typeof verification.claims.sid !== "string" ||
-    verification.claims.sid.length === 0 ||
-    verification.claims.iss !== identity.issuer ||
-    verification.claims.sub !== identity.subject
-  ) {
-    throwReauthenticationFailed();
-  }
-  const reverificationEvaluation = evaluateStrictReverification({
-    fva: verification.claims.fva,
-    iat: verification.claims.iat,
+  const reverificationEvaluation = await verifySessionTokenReverification({
+    verifier,
+    sessionToken: args.sessionToken,
+    identity,
+    requirement: "strict",
     nowInSeconds: Date.now() / 1000,
   });
   if (reverificationEvaluation === "invalid") {
