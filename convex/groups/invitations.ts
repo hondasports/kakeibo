@@ -6,6 +6,8 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 import { assertEmailCanBeInvitedToGroup as assertEmailCanBeInvitedToGroupUsecase } from "../../lib/usecase/groups/assertEmailCanBeInvitedToGroup";
 import { createGroupInvitationRecord as createGroupInvitationRecordUsecase } from "../../lib/usecase/groups/createGroupInvitationRecord";
+import { completeGroupInvitationWithEmail as completeGroupInvitationWithEmailUsecase } from "../../lib/usecase/groups/completeGroupInvitationWithEmail";
+import { createEnqueueJobDeps } from "../../lib/convex/email/emailDeps";
 import { deletePendingGroupInvitationRecordByToken as deletePendingGroupInvitationRecordByTokenUsecase } from "../../lib/usecase/groups/deletePendingGroupInvitationRecordByToken";
 import {
   createGroupMutationDeps,
@@ -64,6 +66,29 @@ export async function createGroupInvitationRecordHandler(
   return invitationId as Id<"groupInvitations">;
 }
 
+export async function completeGroupInvitationWithEmailHandler(
+  ctx: MutationCtx,
+  args: {
+    groupId: Id<"groups">;
+    email: string;
+    token: string;
+    invitedByUserId: string;
+    clerkInvitationId: string;
+    invitationUrl: string;
+  },
+) {
+  const membership = await requireGroupMembershipForGroup(ctx, args.groupId);
+  assertGroupOwnerRole(membership.role);
+  if (membership.userId !== args.invitedByUserId || (await ctx.db.get(args.groupId)) === null) {
+    throw new ConvexError("招待を作成する権限がありません");
+  }
+  const invitationId = await completeGroupInvitationWithEmailUsecase(
+    { ...createGroupMutationDeps(ctx), email: createEnqueueJobDeps(ctx) },
+    args,
+  );
+  return invitationId as Id<"groupInvitations">;
+}
+
 export async function deletePendingGroupInvitationRecordByTokenHandler(
   ctx: MutationCtx,
   args: { token: string; clerkInvitationId?: string },
@@ -95,6 +120,18 @@ export const createGroupInvitationRecord = internalMutation({
     clerkInvitationId: v.optional(v.string()),
   },
   handler: createGroupInvitationRecordHandler,
+});
+
+export const completeGroupInvitationWithEmail = internalMutation({
+  args: {
+    groupId: v.id("groups"),
+    email: v.string(),
+    token: v.string(),
+    invitedByUserId: v.string(),
+    clerkInvitationId: v.string(),
+    invitationUrl: v.string(),
+  },
+  handler: completeGroupInvitationWithEmailHandler,
 });
 
 export const deletePendingGroupInvitationRecordByToken = internalMutation({

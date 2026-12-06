@@ -100,6 +100,12 @@ function matchesIndexedDoc(
   if (indexName === "by_token" && "token" in doc) {
     return doc.token === filters.token;
   }
+  if (indexName === "by_normalized_email" && "normalizedEmail" in doc) {
+    return doc.normalizedEmail === filters.normalizedEmail;
+  }
+  if (indexName === "by_type_and_channel" && "type" in doc && "channel" in doc) {
+    return doc.type === filters.type && doc.channel === filters.channel;
+  }
   return false;
 }
 
@@ -215,6 +221,15 @@ function isSupportedMockIndex(tableName: string, indexName: string): boolean {
   if (tableName === "accountDeletionRequests") {
     return indexName === "by_user_id";
   }
+  if (tableName === "transactionalEmailJobs") {
+    return indexName === "by_business_dedupe_key";
+  }
+  if (tableName === "emailSuppressions") {
+    return indexName === "by_normalized_email";
+  }
+  if (tableName === "notificationSettings") {
+    return indexName === "by_type_and_channel";
+  }
   if (tableName === "systemAdminAuditLogs") {
     return indexName === "by_source_group_id_and_target_user_id_and_action_and_result";
   }
@@ -267,6 +282,8 @@ function createMockQuery(collections: MockCollections) {
           filters[field] = value;
           return q;
         }),
+        gte: vi.fn(() => q),
+        lt: vi.fn(() => q),
       };
       builder(q);
       if (!isSupportedMockIndex(tableName, indexName)) {

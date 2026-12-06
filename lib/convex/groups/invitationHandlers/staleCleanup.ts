@@ -7,6 +7,7 @@ import {
 } from "../../../../convex/groups/lib/groupEmailMatching";
 import { readQueryDoc, readQueryDocs } from "../../../../convex/groups/lib/groupQueryHelpers";
 import { assessGroupInvitationStaleness } from "../../../domain/groups/groupInvitation";
+import { createInvitationOpenEmailJobCanceller } from "../../email/invitationEmailJobs";
 
 export async function assertGroupInvitationIssuedAfterLastRemoval(
   ctx: Pick<QueryCtx, "db">,
@@ -140,7 +141,12 @@ export async function revokeGroupInvitationsForEmailInGroup(
   const now = Date.now();
   const invitationIds = await collectStaleGroupInvitationIdsForEmail(ctx, groupId, email);
 
+  const openEmailJobs = createInvitationOpenEmailJobCanceller(ctx, "group_invitation");
   for (const invitationId of invitationIds) {
+    const invitation = await ctx.db.get(invitationId);
     await ctx.db.patch(invitationId, { status: "revoked", updatedAt: now });
+    if (invitation?.clerkInvitationId) {
+      await openEmailJobs.cancelOpen(invitation.clerkInvitationId, now);
+    }
   }
 }

@@ -1,3 +1,6 @@
+/** Clerk invitation に共通の有効日数。Clerk側のnotifyは無効化し、同じ期限をResend側の案内にも使う。 */
+export const CLERK_INVITATION_EXPIRES_IN_DAYS = 7;
+
 export const INVITATION_ACCEPT_PATH = "/group/invitations/accept";
 /** 管理者がシステムへ招待した人の受け入れ画面。グループ招待の受け入れ画面とは別。 */
 export const SERVICE_INVITATION_ACCEPT_PATH = "/invitations/accept";
@@ -124,6 +127,8 @@ export function buildClerkInvitationParams(
     emailAddress,
     redirectUrl,
     ignoreExisting: true,
+    notify: false,
+    expiresInDays: CLERK_INVITATION_EXPIRES_IN_DAYS,
     publicMetadata: {
       groupId,
       token,

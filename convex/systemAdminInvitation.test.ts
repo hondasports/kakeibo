@@ -509,7 +509,9 @@ describe("system admin service invitation (convex)", () => {
     ) {
       await t.run((ctx) =>
         ctx.db.insert("transactionalEmailJobs", {
-          templateType: "service_invitation",
+          templateType: key.startsWith("group_invitation:")
+            ? "group_invitation"
+            : "service_invitation",
           payloadJson: "{}",
           recipientEmail: "invitee@example.test",
           normalizedRecipientEmail: "invitee@example.test",
@@ -535,6 +537,13 @@ describe("system admin service invitation (convex)", () => {
         });
       return result.emailStatuses[0]?.status;
     }
+
+    it("グループ招待の送信ジョブもClerkの招待IDで送信状況を返す", async () => {
+      const t = convexTest(schema, convexTestModules);
+      await seed(t);
+      await insertJob(t, invitationEmailJobKey("inv_1", "initial", "group_invitation"), "queued");
+      expect(await latestStatus(t)).toBe("queued");
+    });
 
     it("最新は保存した順で決める。nonceが同時刻で辞書順が逆でも、後に保存した再送が最新", async () => {
       const t = convexTest(schema, convexTestModules);

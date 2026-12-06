@@ -61,6 +61,15 @@ export type ServiceInvitationPayload = {
   expiresAt?: number;
 };
 
+export type GroupInvitationPayload = {
+  /** Clerkが返した招待URL。送信後は送信ジョブのpayloadJsonから消える。 */
+  invitationUrl: string;
+  groupName: string;
+  /** 招待者の表示名。無いときは名前を出さない文面にし、メールアドレスでは代用しない。 */
+  inviterName?: string;
+  expiresInDays: number;
+};
+
 export type TransactionalEmailPayload = {
   email_delivery_test: EmailDeliveryTestPayload;
   group_membership_removed: GroupMembershipRemovedPayload;
@@ -73,6 +82,7 @@ export type TransactionalEmailPayload = {
   ai_review_required: AiReviewRequiredPayload;
   account_deletion_completed: AccountDeletionCompletedPayload;
   service_invitation: ServiceInvitationPayload;
+  group_invitation: GroupInvitationPayload;
 };
 
 export type BuiltEmail = {

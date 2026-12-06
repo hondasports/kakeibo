@@ -10,6 +10,7 @@ export const TRANSACTIONAL_EMAIL_TYPES = [
   "ai_review_required",
   "account_deletion_completed",
   "service_invitation",
+  "group_invitation",
 ] as const;
 
 export type TransactionalEmailType = (typeof TRANSACTIONAL_EMAIL_TYPES)[number];
@@ -20,7 +21,10 @@ export type TransactionalEmailType = (typeof TRANSACTIONAL_EMAIL_TYPES)[number];
  */
 export const INVITATION_EMAIL_TYPES = [
   "service_invitation",
+  "group_invitation",
 ] as const satisfies readonly TransactionalEmailType[];
+
+export type InvitationEmailType = (typeof INVITATION_EMAIL_TYPES)[number];
 
 export function isInvitationEmailType(type: TransactionalEmailType): boolean {
   return (INVITATION_EMAIL_TYPES as readonly TransactionalEmailType[]).includes(type);

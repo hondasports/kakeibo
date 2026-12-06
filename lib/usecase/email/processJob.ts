@@ -245,8 +245,21 @@ export async function processEmailJob(
   const now = deps.now ?? Date.now;
   const job = await deps.runner.getJob(jobId);
   if (!job || isTerminalEmailJobStatus(job.status)) return;
+
   // 別の処理が送信権を持っている最中は、通知判定や状態遷移で横取りしない。
   if (job.status === "processing" && job.updatedAt > now() - SEND_CLAIM_LEASE_MS) return;
+
+  if (job.cancelRequestedAt !== undefined) {
+    await deps.runner.markJobTerminal({
+      jobId,
+      status: "suppressed",
+      ...buildInvitationRedactionFields(job),
+      errorMessage: "invitation revoked before delivery",
+      errorCode: "invitation_revoked",
+      updatedAt: now(),
+    });
+    return;
+  }
 
   const suppression = await deps.runner.findSuppression(job.normalizedRecipientEmail);
   if (suppression) {

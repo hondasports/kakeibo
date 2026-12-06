@@ -6,17 +6,25 @@
 import type { GroupInvitationRepository } from "../../domain/groups/groupInvitationRepository";
 import type { GroupInvitationCleanupService } from "../../domain/groups/groupServices";
 import { ConvexError } from "convex/values";
-import { MAX_PENDING_GROUP_INVITATIONS } from "../../domain/groups/groupInvitation";
+import {
+  GROUP_INVITATION_EMAIL_SUPPRESSED_ERROR,
+  MAX_PENDING_GROUP_INVITATIONS,
+} from "../../domain/groups/groupInvitation";
 import { normalizeEmailOrThrow } from "./validation";
 import { assertEmailCanBeInvitedToGroup } from "./assertEmailCanBeInvitedToGroup";
 import type { GroupMembershipReadRepository } from "../../domain/groups/groupMembershipRepository";
 import type { UserDirectoryRead } from "../../domain/groups/userDirectory";
+import type { EmailSuppressionStore } from "../../domain/email/store";
+import { defaultNotificationEnabled } from "../../domain/notifications/model";
+import type { NotificationSettingReader } from "../../domain/notifications/store";
 
 type CreateGroupInvitationRecordDeps = {
   invitations: GroupInvitationRepository;
   memberships: GroupMembershipReadRepository;
   users: UserDirectoryRead;
   invitationCleanup: GroupInvitationCleanupService;
+  suppressions: Pick<EmailSuppressionStore, "findByNormalizedEmail">;
+  notificationSettings: Pick<NotificationSettingReader, "findByTypeAndChannel">;
 };
 
 type CreateGroupInvitationRecordArgs = {
@@ -75,6 +83,22 @@ async function assertPendingInvitationCapacity(
   }
 }
 
+async function assertGroupInvitationDeliveryEnabled(
+  deps: Pick<CreateGroupInvitationRecordDeps, "suppressions" | "notificationSettings">,
+  email: string,
+): Promise<void> {
+  if (await deps.suppressions.findByNormalizedEmail(email)) {
+    throw new ConvexError(GROUP_INVITATION_EMAIL_SUPPRESSED_ERROR);
+  }
+  const setting = await deps.notificationSettings.findByTypeAndChannel("group_invitation", "email");
+  const enabled = setting?.enabled ?? defaultNotificationEnabled("group_invitation", "email");
+  if (!enabled) {
+    throw new ConvexError(
+      "グループ招待メールの送信が停止されているため、招待を送れません。管理者に確認してください",
+    );
+  }
+}
+
 async function insertNewInvitationRecord(
   deps: CreateGroupInvitationRecordDeps,
   args: CreateGroupInvitationRecordArgs,
@@ -104,6 +128,7 @@ async function createNewInvitationRecord(
   // 形式不正のアドレスは掃除や insert の前に弾く
   const email = normalizeEmailOrThrow(args.email);
 
+  await assertGroupInvitationDeliveryEnabled(deps, email);
   await deps.invitationCleanup.revokeForEmail(args.groupId, email);
   await assertEmailCanBeInvitedToGroup(deps, {
     groupId: args.groupId,

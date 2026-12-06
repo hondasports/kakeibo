@@ -168,9 +168,11 @@ describe("redactInvitationPayloadJson", () => {
 
 describe("isInvitationEmailType / buildInvitationRedactionFields", () => {
   it("招待メールの種別だけを招待メールとして扱う", () => {
-    expect(INVITATION_EMAIL_TYPES).toEqual(["service_invitation"]);
+    expect(INVITATION_EMAIL_TYPES).toEqual(["service_invitation", "group_invitation"]);
     for (const type of TRANSACTIONAL_EMAIL_TYPES) {
-      expect(isInvitationEmailType(type), type).toBe(type === "service_invitation");
+      expect(isInvitationEmailType(type), type).toBe(
+        type === "service_invitation" || type === "group_invitation",
+      );
     }
   });
 
