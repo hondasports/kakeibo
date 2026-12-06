@@ -22,6 +22,7 @@ import ManageAccountsIcon from "@mui/icons-material/ManageAccounts";
 import HistoryIcon from "@mui/icons-material/History";
 import DeleteSweepIcon from "@mui/icons-material/DeleteSweep";
 import NotificationsIcon from "@mui/icons-material/Notifications";
+import EmailOutlinedIcon from "@mui/icons-material/EmailOutlined";
 import { useTheme } from "@mui/material/styles";
 
 import type { AppEnvironment } from "../../../../lib/domain/systemAdmin/environment";
@@ -33,6 +34,7 @@ const navItems = [
   { label: "グループ", path: "/admin/groups", icon: <GroupIcon /> },
   { label: "監査ログ", path: "/admin/audit-logs", icon: <HistoryIcon /> },
   { label: "管理者", path: "/admin/system-admins", icon: <AdminPanelSettingsIcon /> },
+  { label: "招待", path: "/admin/invitations", icon: <EmailOutlinedIcon /> },
   { label: "削除ジョブ", path: "/admin/group-deletion", icon: <DeleteSweepIcon /> },
   { label: "通知設定", path: "/admin/notifications", icon: <NotificationsIcon /> },
 ];
