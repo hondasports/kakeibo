@@ -23,7 +23,14 @@ import { runPurgeStage, type StageProgress } from "./runPurgeStage";
 
 type Deps = Pick<
   GroupDeletionMutationDeps,
-  "jobs" | "purge" | "recipients" | "scheduler" | "users" | "emailQueue" | "groups"
+  | "jobs"
+  | "purge"
+  | "recipients"
+  | "scheduler"
+  | "users"
+  | "emailQueue"
+  | "groups"
+  | "openEmailJobs"
 >;
 type DeletionJob = NonNullable<Awaited<ReturnType<Deps["jobs"]["get"]>>>;
 

@@ -15,6 +15,8 @@ import type {
 import type { GroupDeletionJobReader } from "../../domain/groupDeletion/groupDeletionJob";
 import type { GroupDeletionWorkflowService } from "../../domain/groupDeletion/groupDeletionWorkflow";
 import type { InvitationOpenEmailJobs } from "../../domain/email/invitationJobs";
+import type { EmailSuppressionStore } from "../../domain/email/store";
+import type { NotificationSettingReader } from "../../domain/notifications/store";
 
 export type GroupMutationDeps = {
   groups: GroupRepository;
@@ -29,4 +31,6 @@ export type GroupMutationDeps = {
   invitationCleanup: GroupInvitationCleanupService;
   deletionJobs: GroupDeletionJobReader;
   deletionWorkflow: GroupDeletionWorkflowService;
+  suppressions: Pick<EmailSuppressionStore, "findByNormalizedEmail">;
+  notificationSettings: Pick<NotificationSettingReader, "findByTypeAndChannel">;
 };

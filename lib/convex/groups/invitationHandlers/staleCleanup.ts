@@ -145,7 +145,7 @@ export async function revokeGroupInvitationsForEmailInGroup(
   for (const invitationId of invitationIds) {
     const invitation = await ctx.db.get(invitationId);
     await ctx.db.patch(invitationId, { status: "revoked", updatedAt: now });
-    if (invitation?.status === "pending" && invitation.clerkInvitationId) {
+    if (invitation?.clerkInvitationId) {
       await openEmailJobs.cancelOpen(invitation.clerkInvitationId, now);
     }
   }

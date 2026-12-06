@@ -123,8 +123,46 @@ describe("e2ePurge orphan purge", () => {
         token: "token-1",
         status: "pending",
         invitedByUserId: "user-x",
+        clerkInvitationId: "clerk-e2e-invite",
         createdAt: 1,
         updatedAt: 1,
+      });
+      await ctx.db.insert("transactionalEmailJobs", {
+        templateType: "group_invitation",
+        payloadJson: JSON.stringify({
+          invitationUrl: "https://clerk.example/accept?ticket=e2e-secret",
+          groupName: "E2E家計グループ",
+          expiresInDays: 7,
+        }),
+        recipientEmail: "invite@example.com",
+        normalizedRecipientEmail: "invite@example.com",
+        subject: "Suzumemoのグループへのご招待",
+        businessDedupeKey: "group_invitation:clerk-e2e-invite:initial",
+        provider: "resend",
+        status: "retrying",
+        attemptCount: 1,
+        maxAttempts: 6,
+        nextRetryAt: 10,
+        createdAt: 1,
+        updatedAt: 1,
+      });
+      await ctx.db.insert("transactionalEmailJobs", {
+        templateType: "group_invitation",
+        payloadJson: JSON.stringify({
+          invitationUrl: "https://clerk.example/accept?ticket=e2e-secret-queued",
+          groupName: "E2E家計グループ",
+          expiresInDays: 7,
+        }),
+        recipientEmail: "invite@example.com",
+        normalizedRecipientEmail: "invite@example.com",
+        subject: "Suzumemoのグループへのご招待",
+        businessDedupeKey: "group_invitation:clerk-e2e-invite:resend",
+        provider: "resend",
+        status: "queued",
+        attemptCount: 0,
+        maxAttempts: 6,
+        createdAt: 2,
+        updatedAt: 2,
       });
       await ctx.db.insert("sourceDocuments", {
         groupId: orphanGroupId,
@@ -187,6 +225,7 @@ describe("e2ePurge orphan purge", () => {
       draftItems: await ctx.db.query("aiExpenseDraftItems").collect(),
       invitations: await ctx.db.query("groupInvitations").collect(),
       sourceDocuments: await ctx.db.query("sourceDocuments").collect(),
+      emailJobs: await ctx.db.query("transactionalEmailJobs").collect(),
     }));
 
     expect(remaining.groups.map((g) => g._id)).toEqual(
@@ -200,6 +239,12 @@ describe("e2ePurge orphan purge", () => {
     expect(remaining.draftItems).toHaveLength(0);
     expect(remaining.invitations).toHaveLength(0);
     expect(remaining.sourceDocuments).toHaveLength(0);
+    expect(remaining.emailJobs).toHaveLength(2);
+    expect(remaining.emailJobs).toEqual([
+      expect.objectContaining({ status: "suppressed", errorCode: "invitation_revoked" }),
+      expect.objectContaining({ status: "suppressed", errorCode: "invitation_revoked" }),
+    ]);
+    expect(JSON.stringify(remaining.emailJobs)).not.toContain("e2e-secret");
   });
 
   it("参照先 group が消えた audit log / terminal deletion job を削除し、生存参照・非 terminal は温存する", async () => {

@@ -25,6 +25,8 @@ import {
   createGroupInvitationEligibilityGuard,
 } from "./convexGroupInvitationCleanup";
 import { createInvitationOpenEmailJobCanceller } from "../email/invitationEmailJobs";
+import { createEmailSuppressionReader } from "../email/convexEmailSuppressionStore";
+import { createNotificationSettingReader } from "../notifications/convexNotificationSettingStore";
 import {
   createGroupDeletionJobReader,
   createGroupDeletionQueryService,
@@ -45,6 +47,8 @@ export function createGroupMutationDeps(ctx: MutationCtx) {
     invitationCleanup: createGroupInvitationCleanupService(ctx),
     deletionJobs: createGroupDeletionJobReader(ctx),
     deletionWorkflow: createGroupDeletionWorkflowService(ctx),
+    suppressions: createEmailSuppressionReader(ctx),
+    notificationSettings: createNotificationSettingReader(ctx),
   };
 }
 

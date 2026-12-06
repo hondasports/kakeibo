@@ -41,11 +41,16 @@ const STAGE_INDEX_ALL: Record<PurgeStage, string> = {
 };
 
 function toPurgeDocument(doc: GroupDoc): PurgeDocument {
-  const candidate = doc as GroupDoc & { imageStorageId?: string; userId?: string };
+  const candidate = doc as GroupDoc & {
+    imageStorageId?: string;
+    userId?: string;
+    clerkInvitationId?: string;
+  };
   return {
     id: doc._id,
     imageStorageId: candidate.imageStorageId,
     userId: candidate.userId,
+    clerkInvitationId: candidate.clerkInvitationId,
   };
 }
 

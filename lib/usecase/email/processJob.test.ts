@@ -88,6 +88,39 @@ describe("processEmailJob", () => {
     expect(deps.sender.send).not.toHaveBeenCalled();
   });
 
+  it("cancelRequestedAt付きの古いprocessing招待ジョブはテンプレートを組み立てずsuppressedで終える", async () => {
+    const payload = {
+      groupName: "佐藤家",
+      inviterName: "佐藤太郎",
+      expiresInDays: 7,
+    };
+    const deps = createDeps({
+      job: {
+        ...queuedJob,
+        templateType: "group_invitation",
+        payloadJson: JSON.stringify(payload),
+        status: "processing",
+        cancelRequestedAt: 1000,
+        updatedAt: 1000,
+      },
+      now: () => 200000,
+    });
+
+    await processEmailJob(deps, { jobId: "job-1" });
+
+    expect(deps.sender.send).not.toHaveBeenCalled();
+    expect(deps.runner.claimJobForSend).not.toHaveBeenCalled();
+    expect(deps.runner.markJobTerminal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        jobId: "job-1",
+        status: "suppressed",
+        errorCode: "invitation_revoked",
+      }),
+    );
+    const terminal = vi.mocked(deps.runner.markJobTerminal).mock.calls[0]?.[0];
+    expect(JSON.parse(terminal?.payloadJson ?? "")).toEqual(payload);
+  });
+
   it("returns early for terminal jobs without sending", async () => {
     const deps = createDeps({ job: { ...queuedJob, status: "failed" } });
     await processEmailJob(deps, { jobId: "job-1" });

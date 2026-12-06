@@ -7,6 +7,7 @@ import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { inviteMemberHandler } from "../../lib/convex/groups/clerkInvitationLib/inviteActions";
 import { internal } from "../_generated/api";
+import type { Id } from "../_generated/dataModel";
 import type { ActionCtx } from "../_generated/server";
 import schema from "../schema";
 import { convexTestModules } from "../test.setup";
@@ -58,6 +59,23 @@ async function setup() {
   const revokeInvitation = vi.fn(async (_id: string) => undefined);
   const listInvitations = () => t.run((ctx) => ctx.db.query("groupInvitations").collect());
   return { t, authed, ...ids, record, revokeInvitation, listInvitations };
+}
+
+async function insertExistingPendingInvitation(
+  t: ReturnType<typeof convexTest>,
+  record: { groupId: Id<"groups">; invitedByUserId: string; email: string; token: string },
+) {
+  await t.run((ctx) =>
+    ctx.db.insert("groupInvitations", {
+      groupId: record.groupId,
+      email: record.email,
+      token: `existing-${record.token}`,
+      status: "pending",
+      invitedByUserId: record.invitedByUserId,
+      createdAt: 1,
+      updatedAt: 1,
+    }),
+  );
 }
 
 describe("招待の予約・確定の認可", () => {
@@ -112,6 +130,82 @@ describe("招待の予約・確定の認可", () => {
       }),
     ).rejects.toThrow();
     expect(await s.listInvitations()).toEqual([]);
+  });
+
+  it("配信停止中の宛先はClerk送信前に拒否し、既存pendingを取り消さない", async () => {
+    const s = await setup();
+    await insertExistingPendingInvitation(s.t, s.record);
+    await s.t.run((ctx) =>
+      ctx.db.insert("emailSuppressions", {
+        email: s.record.email,
+        normalizedEmail: s.record.email,
+        reason: "bounce",
+        createdAt: 1,
+        updatedAt: 1,
+      }),
+    );
+    const createInvitation = vi.fn(async () => ({ id: "clerk-invite" }));
+
+    await expect(
+      inviteMemberHandler(
+        { runQuery: s.authed.query, runMutation: s.authed.mutation },
+        {
+          email: s.record.email,
+          redirectUrl: "http://localhost:5173/group/invitations/accept",
+        },
+        {
+          createToken: () => token,
+          getClerkClient: () => ({
+            invitations: { createInvitation, revokeInvitation: s.revokeInvitation },
+          }),
+        },
+      ),
+    ).rejects.toThrow("配信できません");
+
+    expect(createInvitation).not.toHaveBeenCalled();
+    expect(await s.listInvitations()).toEqual([
+      expect.objectContaining({ token: `existing-${token}`, status: "pending" }),
+    ]);
+  });
+
+  it("group_invitation が管理者設定で無効ならClerk送信前に拒否し、既存pendingを取り消さない", async () => {
+    const s = await setup();
+    await insertExistingPendingInvitation(s.t, s.record);
+    await s.t.run(async (ctx) => {
+      const ownerUser = await ctx.db
+        .query("users")
+        .withIndex("by_token_identifier", (q) => q.eq("userId", owner))
+        .unique();
+      await ctx.db.insert("notificationSettings", {
+        type: "group_invitation",
+        channel: "email",
+        enabled: false,
+        updatedByUserId: ownerUser!._id,
+        updatedAt: 1,
+      });
+    });
+    const createInvitation = vi.fn(async () => ({ id: "clerk-invite" }));
+
+    await expect(
+      inviteMemberHandler(
+        { runQuery: s.authed.query, runMutation: s.authed.mutation },
+        {
+          email: s.record.email,
+          redirectUrl: "http://localhost:5173/group/invitations/accept",
+        },
+        {
+          createToken: () => token,
+          getClerkClient: () => ({
+            invitations: { createInvitation, revokeInvitation: s.revokeInvitation },
+          }),
+        },
+      ),
+    ).rejects.toThrow("グループ招待メールの送信が停止されているため、招待を送れません");
+
+    expect(createInvitation).not.toHaveBeenCalled();
+    expect(await s.listInvitations()).toEqual([
+      expect.objectContaining({ token: `existing-${token}`, status: "pending" }),
+    ]);
   });
 
   it.each([false, true])(

@@ -47,6 +47,7 @@ async function seedOwnerGroup(t: ReturnType<typeof convexTest>) {
 async function insertQueuedGroupInvitationEmailJob(
   t: ReturnType<typeof convexTest>,
   clerkInvitationId: string,
+  status: "queued" | "retrying" = "queued",
 ) {
   return await t.run(async (ctx) =>
     ctx.db.insert("transactionalEmailJobs", {
@@ -62,7 +63,7 @@ async function insertQueuedGroupInvitationEmailJob(
       subject: "Suzumemoのグループへのご招待",
       businessDedupeKey: `group_invitation:${clerkInvitationId}:initial`,
       provider: "resend",
-      status: "queued",
+      status,
       attemptCount: 0,
       maxAttempts: 6,
       createdAt: 1,
@@ -285,6 +286,99 @@ describe("グループ招待メール送信ジョブ", () => {
     expect(payload).not.toHaveProperty("inviterName");
     expect(JSON.stringify(payload)).not.toContain(ownerEmail);
     expect(JSON.stringify(payload)).not.toContain("undefined");
+  });
+
+  it("表示名がメールアドレスならpayloadに招待者名もそのアドレスも入れない", async () => {
+    const t = convexTest(schema, convexTestModules);
+    const ownerEmail = "owner-secret@example.test";
+    const { groupId } = await t.run(async (ctx) => {
+      const groupId = await ctx.db.insert("groups", {
+        name: "佐藤家",
+        status: "active",
+        createdAt: 1,
+        updatedAt: 1,
+      });
+      await ctx.db.insert("users", {
+        userId: owner,
+        displayName: " Owner-Secret@Example.Test ",
+        email: ownerEmail,
+        createdAt: 1,
+        updatedAt: 1,
+      });
+      await ctx.db.insert("groupMembers", {
+        groupId,
+        userId: owner,
+        role: "owner",
+        createdAt: 1,
+        updatedAt: 1,
+      });
+      await ctx.db.insert("groupInvitations", {
+        groupId,
+        email: "invitee@example.test",
+        token: "invite-token",
+        status: "pending",
+        invitedByUserId: owner,
+        createdAt: 1,
+        updatedAt: 1,
+      });
+      return { groupId };
+    });
+
+    await t
+      .withIdentity(identity(owner))
+      .mutation(internal.groups.invitations.completeGroupInvitationWithEmail, {
+        groupId,
+        email: "invitee@example.test",
+        token: "invite-token",
+        invitedByUserId: owner,
+        clerkInvitationId: "clerk-invite-email-name",
+        invitationUrl,
+      });
+
+    const jobs = await t.run((ctx) => ctx.db.query("transactionalEmailJobs").collect());
+    expect(jobs).toHaveLength(1);
+    const payload = JSON.parse(jobs[0]?.payloadJson ?? "") as Record<string, unknown>;
+    expect(payload).not.toHaveProperty("inviterName");
+    expect(JSON.stringify(payload)).not.toMatch(/owner-secret@example\.test/i);
+  });
+
+  it("受諾済みだった古い招待のretryingジョブも再招待時に終了する", async () => {
+    const t = convexTest(schema, convexTestModules);
+    const { groupId } = await seedOwnerGroup(t);
+    const oldInvitationId = await t.run((ctx) =>
+      ctx.db.insert("groupInvitations", {
+        groupId,
+        email: "invitee@example.test",
+        token: "old-accepted-token",
+        status: "accepted",
+        invitedByUserId: owner,
+        clerkInvitationId: "clerk-invite-accepted-old",
+        createdAt: 1,
+        updatedAt: 1,
+      }),
+    );
+    const jobId = await insertQueuedGroupInvitationEmailJob(
+      t,
+      "clerk-invite-accepted-old",
+      "retrying",
+    );
+
+    await t
+      .withIdentity(identity(owner))
+      .mutation(internal.groups.invitations.createGroupInvitationRecord, {
+        groupId,
+        email: "invitee@example.test",
+        token: "new-token",
+        invitedByUserId: owner,
+      });
+
+    const result = await t.run(async (ctx) => ({
+      oldInvitation: await ctx.db.get(oldInvitationId),
+      job: await ctx.db.get(jobId),
+    }));
+    expect(result.oldInvitation?.status).toBe("revoked");
+    expect(result.job).toMatchObject({ status: "suppressed", errorCode: "invitation_revoked" });
+    expect(JSON.stringify(result.job)).not.toContain("secret-ticket");
   });
 
   it("memberは招待確定mutationを呼べず、ジョブも作られない", async () => {

@@ -13,6 +13,7 @@ import type { GroupDeletionScheduler } from "../../domain/groupDeletion/groupDel
 import type { GroupReadRepository, GroupRepository } from "../../domain/groups/groupRepository";
 import type { UserDirectory, UserDirectoryRead } from "../../domain/groups/userDirectory";
 import type { GroupEmailNotificationQueue } from "../../domain/groups/groupServices";
+import type { InvitationOpenEmailJobs } from "../../domain/email/invitationJobs";
 
 export type GroupDeletionMutationDeps = {
   jobs: GroupDeletionJobStore;
@@ -22,6 +23,7 @@ export type GroupDeletionMutationDeps = {
   groups: GroupRepository;
   users: UserDirectory;
   emailQueue: GroupEmailNotificationQueue;
+  openEmailJobs: InvitationOpenEmailJobs;
 };
 
 export type GroupDeletionQueryDeps = {

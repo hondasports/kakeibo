@@ -24,7 +24,7 @@ const E2E_PURGE_STAGES = [
 ] as const satisfies ReadonlyArray<PurgeStage>;
 
 export async function deleteAllGroupScopedData(
-  deps: Pick<GroupDeletionMutationDeps, "purge">,
+  deps: Pick<GroupDeletionMutationDeps, "purge" | "openEmailJobs">,
   groupId: string,
 ): Promise<void> {
   for (const stage of E2E_PURGE_STAGES) {
@@ -32,6 +32,9 @@ export async function deleteAllGroupScopedData(
     for (const document of documents) {
       if (stage === "sourceDocuments" && document.imageStorageId !== undefined) {
         await deps.purge.deleteStorageFile(document.imageStorageId);
+      }
+      if (stage === "groupInvitations" && document.clerkInvitationId !== undefined) {
+        await deps.openEmailJobs.cancelOpen(document.clerkInvitationId, Date.now());
       }
       await deps.purge.deleteDocument(document.id);
     }

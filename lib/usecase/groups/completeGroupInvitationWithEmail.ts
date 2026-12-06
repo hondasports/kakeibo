@@ -6,6 +6,7 @@
 import { ConvexError } from "convex/values";
 import { invitationEmailJobKey } from "../../domain/email/invitationJobs";
 import { CLERK_INVITATION_EXPIRES_IN_DAYS } from "../../domain/groups/clerkInvitations";
+import { resolveGroupInvitationInviterName } from "../../domain/groups/inviterDisplayName";
 import type { EnqueueJobDeps } from "../email/enqueueJob";
 import { enqueueTransactionalEmailJob } from "../email/enqueueJob";
 import type { GroupMutationDeps } from "./deps";
@@ -14,7 +15,13 @@ import { normalizeEmailOrThrow } from "./validation";
 
 type CompleteGroupInvitationWithEmailDeps = Pick<
   GroupMutationDeps,
-  "groups" | "invitations" | "memberships" | "users" | "invitationCleanup"
+  | "groups"
+  | "invitations"
+  | "memberships"
+  | "users"
+  | "invitationCleanup"
+  | "suppressions"
+  | "notificationSettings"
 > & {
   email: EnqueueJobDeps;
 };
@@ -41,7 +48,10 @@ export async function completeGroupInvitationWithEmail(
   if (!group) {
     throw new ConvexError("招待を作成する権限がありません");
   }
-  const inviterName = inviter?.displayName?.trim();
+  const inviterName = resolveGroupInvitationInviterName({
+    displayName: inviter?.displayName,
+    email: inviter?.email,
+  });
 
   await enqueueTransactionalEmailJob(deps.email, {
     templateType: "group_invitation",

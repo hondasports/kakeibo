@@ -12,6 +12,8 @@ export type PurgeDocument = {
   imageStorageId?: string;
   /** groupMembers ステージでのみ使用（ユーザーの activeGroupId 解除判定）。 */
   userId?: string;
+  /** groupInvitations ステージでのみ使用（未送信の招待メール停止判定）。 */
+  clerkInvitationId?: string;
 };
 
 /** 読み取り専用コンテキスト（query）でも使える走査ポート。 */
