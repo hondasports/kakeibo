@@ -52,6 +52,9 @@
     "src/features/ui/components/SuzumemoLoadingState.test.tsx"
   ],
   "lib/domain/**": ["lib/domain/dependencyDirection.test.ts"],
+  ".claude/skills/*": ["skills/skills.test.mjs"],
+  ".claude/settings.json": ["scripts/check-task-worktree.test.mjs"],
+  ".claude/hooks/*": ["scripts/check-task-worktree.test.mjs"],
   "**/*.md": ["skills/skills.test.mjs"],
   "**/*.yaml": ["skills/skills.test.mjs"],
   "**/*.yml": ["skills/skills.test.mjs"]

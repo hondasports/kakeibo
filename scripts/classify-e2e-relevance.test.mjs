@@ -37,6 +37,11 @@ describe("E2E relevance path classification", () => {
       "scripts/check-task-worktree.test.mjs",
       "scripts/collect-pr-findings.mjs",
       "scripts/collect-pr-findings.test.mjs",
+      "scripts/setup-worktree.mjs",
+      "scripts/wait-handoff-report.test.mjs",
+      ".claude/skills/delivery-loop",
+      ".claude/settings.json",
+      ".claude/hooks/workspace-preflight.sh",
     ];
 
     for (const filePath of processOnlyPaths) {
@@ -58,6 +63,7 @@ describe("E2E relevance path classification", () => {
       "scripts/start-local-convex.mjs",
       "scripts/sync-e2e-env.mjs",
       "scripts/classify-e2e-relevance.mjs",
+      ".claude/settings.local.json",
       "unknown/config.yaml",
     ];
 

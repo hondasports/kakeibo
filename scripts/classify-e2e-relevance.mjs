@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const COMMIT_SHA_PATTERN = /^[0-9a-f]{40}$/i;
 const PROCESS_ONLY_SCRIPT_PATTERN =
-  /^scripts\/(?:check-task-worktree|collect-pr-findings)(?:\.test)?\.mjs$/;
+  /^scripts\/(?:check-task-worktree|collect-pr-findings|setup-worktree|wait-handoff-report)(?:\.test)?\.mjs$/;
 
 /** Normalize a Git path to a stable repository-relative form. */
 export function normalizeChangedPath(filePath) {
@@ -30,6 +30,9 @@ export function isProcessOnlyPath(filePath) {
     normalized === "AGENTS.md" ||
     normalized.startsWith(".github/ISSUE_TEMPLATE/") ||
     normalized.startsWith("skills/") ||
+    normalized.startsWith(".claude/skills/") ||
+    normalized === ".claude/settings.json" ||
+    normalized.startsWith(".claude/hooks/") ||
     normalized.startsWith(".husky/")
   ) {
     return true;

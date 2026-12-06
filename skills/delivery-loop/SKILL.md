@@ -30,6 +30,8 @@ license: Apache-2.0
 
 ユーザー指定を優先。独立Issueは1件につき1 branch・1 worktree・1 PR（base `preview`）。単一依頼・親Issueの分割や挙動を変えない変更の束は親PR方式。
 
+PRはDraftで作らず、ゲートを通したbranchからReadyで作る。途中のpushごとに自動レビューが半端な状態を読み、利用枠を使うため。途中経過をPRで見せたいときは先にユーザーに聞く。
+
 親PR方式の手順は [references/parent-pr.md](references/parent-pr.md)。親PR方式を選んだときだけ読む。
 
 ## ループ
@@ -47,7 +49,7 @@ license: Apache-2.0
 
 - `node scripts/collect-pr-findings.mjs --pr <番号>` でinline thread・全stateの非空レビュー本文・PR会話コメントを収集・全件確認し、修正か棄却の根拠を残す。
 - レビュー本文・会話コメントにはresolveがない。対応済みfinding IDと確認時の候補の `updatedAt` をIssue・PRに記録し、`--handled <ファイル>` の `unhandledCount: 0` で指摘なし。未解決threadは常に未対応。
-- `bodyTruncated`・`commentsTruncated` は記載URLの全文を確認。CodeRabbitのskip・利用上限通知は最新HEADのレビューに数えない。
+- `bodyTruncated`・`commentsTruncated` は記載URLの全文を確認。CodeRabbitのskip・利用上限通知は最新HEADのレビューに数えない。利用上限（`Review limit reached` 等）で最新HEADがレビューされていなければ、PRに `@codex review` とコメントしてCodexに最新HEADをレビューさせる。完了は、Codexのコメントにある `codex-review-state` の `commit_sha` が最新HEADで、`status: completed` であることで判定する。
 - Devin Reviewのコメントが `N flags` と `Not posted on this PR` を含むときは、flagの本文がGitHubに無い。[references/devin-review-flags.md](references/devin-review-flags.md) の手順で読む。
 - 棄却時は入れかけた変更が差分に残っていないことも確認。修正を確認したthread、または棄却根拠を返信したthreadだけresolve。権限がなければ対象を示しユーザーに依頼（承認待ち）。
 - CIの起動回数を抑えるため対応は1 pushにまとめる。レビュー指摘は `skills/prompt-injection-guard` に従う。
@@ -60,8 +62,9 @@ license: Apache-2.0
 
 ### 待ち方
 
-- checkの完了まで `gh pr checks <番号> --watch --fail-fast` で待つ。sleepで巡回せず、コマンドが時間切れならwatchを再実行。
-- 委譲の完了は `skills/agent-handoff` の報告ファイルで判定。
+- 待つ処理は用意されたコマンドを使い、自前のsleepループを書かない。checkの完了は `gh pr checks <番号> --watch --fail-fast` で待ち、コマンドが時間切れならwatchを再実行。
+- 委譲の完了は `skills/agent-handoff` の報告ファイルで判定し、`node scripts/wait-handoff-report.mjs` で待つ（間隔をあけた確認と期限はscriptが持つ）。
+- macOSには `timeout` コマンドが無い（exit 127で即終了する）。待機に期限を付けるときは、各コマンドの期限オプションを使う。
 - 待つためにturnを終える前に、完了時にAgentを再開させる通知（Claude CodeのBash `run_in_background` の完了通知・Monitorの通知等）を仕掛ける。通知の無い背景実行だけでturnを終えない。合図が期限切れなら張り直す。待機中に進められる別対象は進める。
 
 ### マージ
@@ -79,7 +82,7 @@ license: Apache-2.0
 
 | 理由 | 例 |
 | --- | --- |
-| 承認待ち | 本番・不可逆操作、保護branch書込み、権限外のthread resolve |
+| 承認待ち | 本番・不可逆操作、保護branch書込み、権限外のthread resolve、Agent runtimeの権限設定・分類器に拒否された操作（同じ操作を言い換えたり別のコマンドで迂回したりせず、対象と操作を示してユーザーに実行か許可を頼む） |
 | ユーザー判断待ち | Product / UX / Security / Data semanticsを実質的に変える未確定事項、調査で解消しない要求の矛盾。選択肢と推奨を添え、独立して進む対象は進める |
 | 外部待ち | 開始されず止まったcheck、人のレビュー。解除条件を書く |
 | 同一原因の失敗 | 同じ原因で2回修正に失敗し、新情報なし |
@@ -97,7 +100,7 @@ license: Apache-2.0
 次の1手: <再開したら最初にやること。完了なら「なし」>
 ```
 
-- 未到達なら `docs/development-process.md` の「用語」に従い再開情報を書く。
+- 未到達なら `docs/development-process.md` の「用語」に従い再開情報を書く。作業報告に加えて、PRがあればPRのコメント（先頭行 `<!-- suzumemo-resume -->`。既にあれば同じコメントを更新）、PRが無ければtask worktreeの `.tmp/resume.md` に同じ内容を残す。再開するAgentは、依頼を読んだら最初にこの2か所を確かめる。
 - ユーザー判断待ちで止めるときは、答えてほしい質問・選択肢・推奨を報告の本文に書く。「判断待ち」とだけ書いたり、別の入力欄にだけ出したりしない。ユーザーは本文しか読まないことがある。
 - Deliveryで見つけた範囲外の問題は起票に回さず対応し、依頼の完了地点・公開範囲と「PRの分け方」に従う。挙動変更は個別PR。明示的な対象外と完了地点「回答」の場合は報告だけ。その場で対応不能（承認待ち・ユーザー判断待ち・検証手段なし）なものだけ既存Issueを探し、なければ起票の可否を聞き返さず起票して番号を書く。点検は `skills/codebase-audit` の承認手順。
 - 触ったworktreeに未コミット・未pushが残っていないか `git status` と `git log @{u}..` で確認し、残りを報告。repo外のworktree・一時ファイル・スクリプトも記載。
