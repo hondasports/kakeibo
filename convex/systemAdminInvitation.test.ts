@@ -7,6 +7,7 @@ import { internal } from "./_generated/api";
 import schema from "./schema";
 import { convexTestModules } from "./test.setup";
 import {
+  MAX_INVITATION_EMAIL_JOBS,
   buildResendNonce,
   invitationEmailJobKey,
 } from "../lib/domain/systemAdmin/serviceInvitation";
@@ -95,6 +96,7 @@ describe("system admin service invitation (convex)", () => {
         { groupInvitationToken: "tok", clerkInvitationId: "inv_1" },
       ],
       ["enrichList", "query", { clerkInvitationIds: ["inv_1"], groupIds: [] }],
+      ["cancelEmailJobs", "mutation", { clerkInvitationId: "inv_1" }],
       [
         "recordRevokeFailure",
         "mutation",
@@ -345,6 +347,20 @@ describe("system admin service invitation (convex)", () => {
       expect(byKey["service_invitation:inv_2:initial"]?.payloadJson).toContain("secret-ticket");
     });
 
+    it("cancelEmailJobs は未送信のジョブだけを終了させ、監査は残さない", async () => {
+      const t = convexTest(schema, convexTestModules);
+      await seed(t);
+      const admin = t.withIdentity(identity("admin"));
+      await admin.mutation(internal.systemAdminInvitation.commitResend, { ...base, nonce: "a" });
+      await admin.mutation(internal.systemAdminInvitation.cancelEmailJobs, {
+        clerkInvitationId: "inv_1",
+      });
+      const [job] = await jobsOf(t);
+      expect(job).toMatchObject({ status: "suppressed", errorCode: "invitation_revoked" });
+      expect(job?.payloadJson).not.toContain("secret-ticket");
+      expect((await readAll(t)).audits).toHaveLength(1);
+    });
+
     it("作り直した再送は、旧招待の取り消しを同じ確定で監査に残し、旧招待のジョブを止める", async () => {
       const t = convexTest(schema, convexTestModules);
       await seed(t);
@@ -461,12 +477,10 @@ describe("system admin service invitation (convex)", () => {
       ]);
     });
 
-    it("再送が50回を超えても、最新の再送ジョブの状況を返す（時刻順のnonce）", async () => {
-      const t = convexTest(schema, convexTestModules);
-      await seed(t);
-      await t.run(async (ctx) => {
-        const fields = {
-          templateType: "service_invitation" as const,
+    async function insertJob(t: T, key: string, status: "queued" | "sent" | "bounced") {
+      await t.run((ctx) =>
+        ctx.db.insert("transactionalEmailJobs", {
+          templateType: "service_invitation",
           payloadJson: "{}",
           recipientEmail: "invitee@example.test",
           normalizedRecipientEmail: "invitee@example.test",
@@ -475,34 +489,87 @@ describe("system admin service invitation (convex)", () => {
           attemptCount: 0,
           maxAttempts: 6,
           updatedAt: 1,
-        };
-        await ctx.db.insert("transactionalEmailJobs", {
-          ...fields,
-          status: "queued",
           createdAt: 1,
-          businessDedupeKey: invitationEmailJobKey("inv_1", "initial"),
-        });
-        for (let i = 1; i <= 60; i += 1) {
-          await ctx.db.insert("transactionalEmailJobs", {
-            ...fields,
-            status: i === 60 ? "bounced" : "sent",
-            createdAt: i + 1,
-            businessDedupeKey: invitationEmailJobKey(
-              "inv_1",
-              `resend:${buildResendNonce(i * 1000, i % 2 ? "zzz" : "aaa")}`,
-            ),
-          });
-        }
-      });
+          status,
+          businessDedupeKey: key,
+        }),
+      );
+    }
+
+    async function latestStatus(t: T) {
       const result = await t
         .withIdentity(identity("admin"))
         .query(internal.systemAdminInvitation.enrichList, {
           clerkInvitationIds: ["inv_1"],
           groupIds: [],
         });
-      expect(result.emailStatuses).toEqual([
-        expect.objectContaining({ clerkInvitationId: "inv_1", status: "bounced" }),
-      ]);
+      return result.emailStatuses[0]?.status;
+    }
+
+    it("最新は保存した順で決める。nonceが同時刻で辞書順が逆でも、後に保存した再送が最新", async () => {
+      const t = convexTest(schema, convexTestModules);
+      await seed(t);
+      await insertJob(t, invitationEmailJobKey("inv_1", "initial"), "queued");
+      // 同じミリ秒のnonce。先に保存したほうが辞書順で後ろ
+      await insertJob(
+        t,
+        invitationEmailJobKey("inv_1", `resend:${buildResendNonce(1000, "zzz")}`),
+        "sent",
+      );
+      await insertJob(
+        t,
+        invitationEmailJobKey("inv_1", `resend:${buildResendNonce(1000, "aaa")}`),
+        "bounced",
+      );
+      expect(await latestStatus(t)).toBe("bounced");
+    });
+
+    it("nonceを作った順と保存した順が逆でも、後に保存した再送が最新", async () => {
+      const t = convexTest(schema, convexTestModules);
+      await seed(t);
+      await insertJob(t, invitationEmailJobKey("inv_1", "initial"), "queued");
+      // 新しい時刻のnonceのジョブを先に保存し、古い時刻のnonceのジョブを後に保存する
+      await insertJob(
+        t,
+        invitationEmailJobKey("inv_1", `resend:${buildResendNonce(9000, "a")}`),
+        "sent",
+      );
+      await insertJob(
+        t,
+        invitationEmailJobKey("inv_1", `resend:${buildResendNonce(1000, "b")}`),
+        "bounced",
+      );
+      expect(await latestStatus(t)).toBe("bounced");
+    });
+
+    it("再送の回数に上限があり、上限に達した招待には新しい送信ジョブを作らない（最新の取りこぼしを防ぐ）", async () => {
+      const t = convexTest(schema, convexTestModules);
+      await seed(t);
+      const admin = t.withIdentity(identity("admin"));
+      const base = {
+        clerkInvitationId: "inv_1",
+        email: "invitee@example.test",
+        invitationUrl: INVITATION_URL,
+        reason: "r",
+      };
+      await admin.mutation(internal.systemAdminInvitation.commitSend, base);
+      for (let i = 1; i < MAX_INVITATION_EMAIL_JOBS; i += 1) {
+        await admin.mutation(internal.systemAdminInvitation.commitResend, {
+          ...base,
+          nonce: `n${i}`,
+        });
+      }
+      await expect(
+        admin.mutation(internal.systemAdminInvitation.commitResend, { ...base, nonce: "over" }),
+      ).rejects.toThrow("再送回数が上限");
+      const counts = await t.run(async (ctx) => ({
+        jobs: (await ctx.db.query("transactionalEmailJobs").take(100)).length,
+        audits: (await ctx.db.query("systemAdminAuditLogs").take(100)).length,
+      }));
+      expect(counts).toEqual({
+        jobs: MAX_INVITATION_EMAIL_JOBS,
+        audits: MAX_INVITATION_EMAIL_JOBS,
+      });
     });
 
     it("グループ名を返し、IDとして不正な値や存在しないグループは無視する", async () => {

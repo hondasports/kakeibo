@@ -68,6 +68,8 @@ function createBackendPort(ctx: Ctx): ServiceInvitationBackendPort {
     commitSend: (args) => ctx.runMutation(internal.systemAdminInvitation.commitSend, args),
     commitResend: (args) => ctx.runMutation(internal.systemAdminInvitation.commitResend, args),
     commitRevoke: (args) => ctx.runMutation(internal.systemAdminInvitation.commitRevoke, args),
+    cancelEmailJobs: (args) =>
+      ctx.runMutation(internal.systemAdminInvitation.cancelEmailJobs, args),
     recordRevokeFailure: (args) =>
       ctx.runMutation(internal.systemAdminInvitation.recordRevokeFailure, args),
     findPendingGroupInvitation: (args) =>

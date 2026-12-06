@@ -16,6 +16,7 @@ import type { SystemAdminAuditLogStore } from "../../domain/systemAdmin/auditLog
 import type { SystemAdminReadStore } from "../../domain/systemAdmin/systemAdminStore";
 import {
   SERVICE_INVITATION_ERRORS,
+  MAX_INVITATION_EMAIL_JOBS,
   SERVICE_INVITATION_EXPIRES_IN_DAYS,
   invitationEmailJobKey,
 } from "../../domain/systemAdmin/serviceInvitation";
@@ -37,7 +38,10 @@ export type ServiceInvitationCommitDeps = AuthDeps & {
   auditLogs: Pick<SystemAdminAuditLogStore, "insert">;
   email: EnqueueJobDeps;
   /** 取り消した招待の、まだ送られていない送信ジョブ（queued / retrying / processing）を終了させる。 */
-  openEmailJobs: { cancelOpen(clerkInvitationId: string, now: number): Promise<number> };
+  openEmailJobs: {
+    cancelOpen(clerkInvitationId: string, now: number): Promise<number>;
+    count(clerkInvitationId: string): Promise<number>;
+  };
 };
 
 export type ServiceInvitationLookupDeps = AuthDeps & {
@@ -221,6 +225,10 @@ export async function commitServiceInvitationResend(
   const actor = await requireSystemAdminActor(deps, args.tokenIdentifier);
   const reason = requireNormalizedReason(args.reason);
   const email = resolveEmailOrThrow(args.email);
+  // 送信状況を取り違えないよう、1つの招待のジョブ数を上限で抑える（一覧は全件から最新を選ぶ）。
+  if ((await deps.openEmailJobs.count(args.clerkInvitationId)) >= MAX_INVITATION_EMAIL_JOBS) {
+    throw new ConvexError(SERVICE_INVITATION_ERRORS.resendLimitReached);
+  }
   await enqueueInvitationEmail(deps, {
     email,
     invitationUrl: args.invitationUrl,
@@ -268,6 +276,19 @@ export async function commitServiceInvitationRevoke(
     email: resolveEmailOrThrow(args.email),
     reason,
   });
+  return null;
+}
+
+/**
+ * 再送の確定後に、招待が取り消されていたと分かったとき、今作った未送信の送信ジョブを終了させる
+ * （取り消しの処理が、再送より先に未送信ジョブを止めていた場合の取りこぼしを閉じる）。監査は残さない。
+ */
+export async function cancelServiceInvitationEmailJobs(
+  deps: Pick<ServiceInvitationCommitDeps, "admins" | "users" | "openEmailJobs">,
+  args: { tokenIdentifier: string; clerkInvitationId: string },
+): Promise<null> {
+  await requireSystemAdminActor(deps, args.tokenIdentifier);
+  await deps.openEmailJobs.cancelOpen(args.clerkInvitationId, Date.now());
   return null;
 }
 

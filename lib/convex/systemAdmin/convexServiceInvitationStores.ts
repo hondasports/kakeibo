@@ -4,7 +4,10 @@
 import type { Doc } from "../../../convex/_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../../convex/_generated/server";
 import { redactInvitationPayloadJson } from "../../domain/email/rules";
-import { invitationEmailJobKeyPrefix } from "../../domain/systemAdmin/serviceInvitation";
+import {
+  MAX_INVITATION_EMAIL_JOBS,
+  invitationEmailJobKeyPrefix,
+} from "../../domain/systemAdmin/serviceInvitation";
 
 /** 招待IDのキーだけを前方一致で読むための範囲（「:」の次の文字「;」を上端にする）。 */
 function invitationJobKeyRange(clerkInvitationId: string) {
@@ -12,21 +15,33 @@ function invitationJobKeyRange(clerkInvitationId: string) {
   return { gte: prefix, lt: `${prefix.slice(0, -1)};` };
 }
 
+/** 招待IDに紐づく送信ジョブを、上限（MAX_INVITATION_EMAIL_JOBS）+1件まで読む。 */
+async function readInvitationJobs(
+  ctx: Pick<QueryCtx, "db">,
+  clerkInvitationId: string,
+): Promise<Doc<"transactionalEmailJobs">[]> {
+  const range = invitationJobKeyRange(clerkInvitationId);
+  return await ctx.db
+    .query("transactionalEmailJobs")
+    .withIndex("by_business_dedupe_key", (q) =>
+      q.gte("businessDedupeKey", range.gte).lt("businessDedupeKey", range.lt),
+    )
+    .take(MAX_INVITATION_EMAIL_JOBS + 1);
+}
+
 /**
  * 招待IDに紐づく最新の送信ジョブ（初回・再送を含む）の状況を返す。
- * キーは `initial` < `resend:<固定長の時刻>-<uuid>` の順に並ぶので、降順の先頭が最新（buildResendNonce）。
+ * 最新は `_creationTime`（保存した順）の最大で決める。キーの並びや nonce の生成順には頼らない。
+ * 件数は上限で抑えてあるので、範囲の全件を読んで選べる。
  */
 export function createInvitationEmailStatusReader(ctx: Pick<QueryCtx, "db">) {
   return {
     async findLatest(clerkInvitationId: string) {
-      const range = invitationJobKeyRange(clerkInvitationId);
-      const latest = await ctx.db
-        .query("transactionalEmailJobs")
-        .withIndex("by_business_dedupe_key", (q) =>
-          q.gte("businessDedupeKey", range.gte).lt("businessDedupeKey", range.lt),
-        )
-        .order("desc")
-        .first();
+      const jobs = await readInvitationJobs(ctx, clerkInvitationId);
+      const latest = jobs.reduce<Doc<"transactionalEmailJobs"> | null>(
+        (best, job) => (best === null || job._creationTime > best._creationTime ? job : best),
+        null,
+      );
       return latest === null
         ? null
         : {
@@ -43,7 +58,6 @@ const OPEN_JOB_STATUSES = new Set<Doc<"transactionalEmailJobs">["status"]>([
   "processing",
   "retrying",
 ]);
-const MAX_JOBS_PER_INVITATION = 200;
 
 /**
  * 取り消した招待の、まだ送られていない送信ジョブを終了（suppressed）させ、招待URLを消す。
@@ -51,14 +65,12 @@ const MAX_JOBS_PER_INVITATION = 200;
  */
 export function createInvitationOpenEmailJobCanceller(ctx: Pick<MutationCtx, "db">) {
   return {
+    /** 送信ジョブ（初回 + 再送）の件数。上限の判定に使うので、上限+1件まで数える。 */
+    async count(clerkInvitationId: string) {
+      return (await readInvitationJobs(ctx, clerkInvitationId)).length;
+    },
     async cancelOpen(clerkInvitationId: string, now: number) {
-      const range = invitationJobKeyRange(clerkInvitationId);
-      const jobs = await ctx.db
-        .query("transactionalEmailJobs")
-        .withIndex("by_business_dedupe_key", (q) =>
-          q.gte("businessDedupeKey", range.gte).lt("businessDedupeKey", range.lt),
-        )
-        .take(MAX_JOBS_PER_INVITATION);
+      const jobs = await readInvitationJobs(ctx, clerkInvitationId);
       let cancelled = 0;
       for (const job of jobs) {
         if (!OPEN_JOB_STATUSES.has(job.status)) continue;

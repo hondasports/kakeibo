@@ -57,9 +57,13 @@ export function invitationEmailJobKeyPrefix(clerkInvitationId: string): string {
 }
 
 /**
- * 再送の送信ジョブに付ける nonce。時刻を固定長で先頭に置き、キーの降順で最新の再送を先頭に取れるようにする
- * （初回の `initial` は `resend:` より前に並ぶ）。一意性は uuid が担う。
+ * 1つの招待に作れる送信ジョブ（初回 + 再送）の上限。
+ * 最新の送信状況は、この件数以内の全ジョブから `_creationTime` が最大のものを選ぶ（キーの並びには頼らない）ため、
+ * 読み取りが途中で切れないよう、上限を超える再送を拒否して件数を抑える。
  */
+export const MAX_INVITATION_EMAIL_JOBS = 30;
+
+/** 再送の送信ジョブに付ける nonce。キーを一意にするためだけの値で、並び順に意味は持たせない。 */
 export function buildResendNonce(now: number, uuid: string): string {
   return `${String(Math.trunc(now)).padStart(15, "0")}-${uuid}`;
 }
@@ -81,6 +85,9 @@ export const SERVICE_INVITATION_ERRORS = {
   revokeFailed: "Clerk招待の取消に失敗しました。状態は保留中のままです",
   resendFailed: "招待メールを再送できませんでした。時間をおいてもう一度お試しください",
   missingUrl: "招待URLを取得できなかったため、招待を作成しませんでした",
+  resendLimitReached:
+    "この招待の再送回数が上限に達しました。招待を取り消して、あらためて招待してください",
+  revokedDuringResend: "招待は取り消されています。一覧を更新してください",
   enqueueFailed:
     "招待メールの送信準備に失敗したため、招待を作成しませんでした。時間をおいてもう一度お試しください",
   recreateFailed: "招待は取り消されました。招待の送信からやり直してください",

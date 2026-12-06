@@ -75,6 +75,8 @@ export type ServiceInvitationBackendPort = {
     email: string;
     reason: string;
   }): Promise<unknown>;
+  /** 招待の未送信の送信ジョブを終了させる（再送の確定後に取り消しが分かったとき）。 */
+  cancelEmailJobs(args: { clerkInvitationId: string }): Promise<unknown>;
   /** Clerkの取り消し後に確定できなかったことを、拒否（denied）の監査として残す。 */
   recordRevokeFailure(args: {
     clerkInvitationId: string;
@@ -331,12 +333,48 @@ async function commitResendOrThrow(
   try {
     await deps.backend.commitResend({ ...args, nonce: deps.createNonce() });
   } catch (error) {
+    if (
+      error instanceof ConvexError &&
+      error.data === SERVICE_INVITATION_ERRORS.resendLimitReached
+    ) {
+      throw error;
+    }
     deps.warn(
       `[systemAdmin.serviceInvitation] commit failed after resend id=${args.clerkInvitationId}`,
       errorName(error),
     );
     throw new ConvexError(SERVICE_INVITATION_ERRORS.resendFailed);
   }
+  await ensureStillPendingAfterCommit(deps, args.clerkInvitationId);
+}
+
+/**
+ * 再送の確定後に、招待がまだ pending か確認する。確定の前の再確認と確定の間に取り消された場合、
+ * 取り消し側は今作ったジョブを止められないので、ここで止めて利用者へ伝える。
+ * Clerkを読めないときは判定できないため、そのまま成功にする（警告だけ残す）。
+ */
+async function ensureStillPendingAfterCommit(
+  deps: ServiceInvitationFlowDeps,
+  clerkInvitationId: string,
+) {
+  let stillPending: boolean;
+  try {
+    const current = await findClerkInvitation(deps, clerkInvitationId);
+    stillPending = current.status === "pending";
+  } catch (error) {
+    if (error instanceof ConvexError && error.data === SERVICE_INVITATION_ERRORS.notFound) {
+      stillPending = false;
+    } else {
+      deps.warn(
+        `[systemAdmin.serviceInvitation] failed to re-check invitation after resend id=${clerkInvitationId}`,
+        errorName(error),
+      );
+      return;
+    }
+  }
+  if (stillPending) return;
+  await deps.backend.cancelEmailJobs({ clerkInvitationId });
+  throw new ConvexError(SERVICE_INVITATION_ERRORS.revokedDuringResend);
 }
 
 /**

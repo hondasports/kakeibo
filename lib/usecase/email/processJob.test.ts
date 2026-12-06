@@ -64,6 +64,20 @@ describe("processEmailJob", () => {
     );
   });
 
+  it("送る直前にジョブが終了させられていたら（取り消しなど）、送らず状態も書き換えない", async () => {
+    const deps = createDeps({ job: queuedJob });
+    vi.mocked(deps.runner.getJob)
+      .mockResolvedValueOnce(queuedJob as never)
+      .mockResolvedValueOnce({ ...queuedJob, status: "suppressed" } as never);
+
+    await processEmailJob(deps, { jobId: "job-1" });
+
+    expect(deps.sender.send).not.toHaveBeenCalled();
+    expect(deps.runner.markJobSent).not.toHaveBeenCalled();
+    expect(deps.runner.markJobRetrying).not.toHaveBeenCalled();
+    expect(deps.runner.markJobTerminal).not.toHaveBeenCalled();
+  });
+
   it("returns early for terminal jobs without sending", async () => {
     const deps = createDeps({ job: { ...queuedJob, status: "failed" } });
     await processEmailJob(deps, { jobId: "job-1" });

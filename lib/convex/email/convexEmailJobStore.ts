@@ -9,9 +9,10 @@ import type {
   TransactionalEmailJobStore,
   UpdateJobStatusFromWebhookFields,
 } from "../../domain/email/store";
-import type {
-  NewTransactionalEmailJobFields,
-  TerminalEmailJobStatus,
+import {
+  isTerminalEmailJobStatus,
+  type NewTransactionalEmailJobFields,
+  type TerminalEmailJobStatus,
 } from "../../domain/email/rules";
 
 export const getEmailJobDocument = (ctx: Pick<QueryCtx, "db">, id: Id<"transactionalEmailJobs">) =>
@@ -108,6 +109,17 @@ export function createEmailJobStore(ctx: Pick<MutationCtx, "db">): Transactional
     async markJobSent(args: MarkJobSentFields) {
       const job = await ctx.db.get(args.jobId as Id<"transactionalEmailJobs">);
       if (job?.providerMessageId === args.providerMessageId) return;
+      if (job && isTerminalEmailJobStatus(job.status)) {
+        // 送信中に取り消しなどで終了させられたジョブ。状態は上書きしないが、Resendへ渡したmessage IDは
+        // webhookの突き合わせに要るので記録し、招待URLの消去も行う。
+        await ctx.db.patch(job._id, {
+          ...(job.providerMessageId === undefined
+            ? { providerMessageId: args.providerMessageId }
+            : {}),
+          ...(args.payloadJson === undefined ? {} : { payloadJson: args.payloadJson }),
+        });
+        return;
+      }
       await ctx.db.patch(args.jobId as Id<"transactionalEmailJobs">, {
         providerMessageId: args.providerMessageId,
         status: args.status,
@@ -121,6 +133,9 @@ export function createEmailJobStore(ctx: Pick<MutationCtx, "db">): Transactional
       });
     },
     async markJobRetrying(args: MarkJobRetryingFields) {
+      const job = await ctx.db.get(args.jobId as Id<"transactionalEmailJobs">);
+      // 終了済み（取り消しで suppressed になった等）のジョブを、再試行待ちへ戻さない。
+      if (job && isTerminalEmailJobStatus(job.status)) return;
       await ctx.db.patch(args.jobId as Id<"transactionalEmailJobs">, {
         status: args.status,
         attemptCount: args.attemptCount,
@@ -131,6 +146,13 @@ export function createEmailJobStore(ctx: Pick<MutationCtx, "db">): Transactional
       });
     },
     async markJobTerminal(args: MarkJobTerminalFields) {
+      const job = await ctx.db.get(args.jobId as Id<"transactionalEmailJobs">);
+      if (job && isTerminalEmailJobStatus(job.status)) {
+        // 終了済みの状態・理由は上書きしない。招待URLの消去だけ行う。
+        if (args.payloadJson !== undefined)
+          await ctx.db.patch(job._id, { payloadJson: args.payloadJson });
+        return;
+      }
       await ctx.db.patch(args.jobId as Id<"transactionalEmailJobs">, {
         status: args.status,
         errorMessage: args.errorMessage,

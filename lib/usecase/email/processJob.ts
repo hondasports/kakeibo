@@ -143,6 +143,9 @@ async function sendTransactionalEmail({
   payload: unknown;
 }) {
   const built = await buildTransactionalEmail(job.templateType, payload as never);
+  // 送る直前にもう一度読む。取り消しなどで終了させられていたら送らない（読み取りから送信までの競合を縮める）。
+  const latest = await deps.runner.getJob(jobId);
+  if (!latest || isTerminalEmailJobStatus(latest.status)) return null;
   const result = await deps.sender.send({
     to: job.recipientEmail,
     subject: built.subject,
@@ -253,12 +256,14 @@ export async function processEmailJob(
   const parsed = await parseJobPayload({ deps, job, jobId, now });
   if (!parsed.ok) return;
 
-  const { built, result } = await sendTransactionalEmail({
+  const sent = await sendTransactionalEmail({
     deps,
     job,
     jobId,
     payload: parsed.payload,
   });
+  if (sent === null) return;
+  const { built, result } = sent;
   const sentAt = now();
   if (result.ok) {
     await markSuccessfulSend({

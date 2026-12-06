@@ -8,6 +8,7 @@ import {
 } from "../lib/convex/systemAdmin/serviceInvitationDeps";
 import {
   assertServiceInvitationRecipientDeliverable,
+  cancelServiceInvitationEmailJobs,
   authorizeServiceInvitationAdmin,
   commitServiceInvitationResend,
   commitServiceInvitationRevoke,
@@ -121,6 +122,18 @@ export const commitRevoke = internalMutation({
   handler: async (ctx, args) => {
     const tokenIdentifier = await requireTokenIdentifier(ctx);
     return await commitServiceInvitationRevoke(createServiceInvitationCommitDeps(ctx), {
+      tokenIdentifier,
+      ...args,
+    });
+  },
+});
+
+export const cancelEmailJobs = internalMutation({
+  args: { clerkInvitationId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const tokenIdentifier = await requireTokenIdentifier(ctx);
+    return await cancelServiceInvitationEmailJobs(createServiceInvitationCommitDeps(ctx), {
       tokenIdentifier,
       ...args,
     });

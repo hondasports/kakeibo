@@ -1,5 +1,6 @@
 import { ConvexError } from "convex/values";
 import { describe, expect, it, vi } from "vitest";
+import { SERVICE_INVITATION_ERRORS } from "../../domain/systemAdmin/serviceInvitation";
 import {
   listServiceInvitations,
   resendServiceInvitation,
@@ -36,6 +37,7 @@ function createDeps(overrides: Partial<ServiceInvitationFlowDeps> = {}) {
     commitSend: vi.fn().mockResolvedValue(null),
     commitResend: vi.fn().mockResolvedValue(null),
     commitRevoke: vi.fn().mockResolvedValue(null),
+    cancelEmailJobs: vi.fn().mockResolvedValue(null),
     recordRevokeFailure: vi.fn().mockResolvedValue(null),
     findPendingGroupInvitation: vi.fn().mockResolvedValue(null),
     revokeGroupInvitation: vi.fn().mockResolvedValue(null),
@@ -339,6 +341,56 @@ describe("resendServiceInvitation", () => {
       redirectUrl: REDIRECT,
     });
     expect(backend.commitResend.mock.calls[0]?.[0]).not.toHaveProperty("expiresAt");
+  });
+
+  it("確定の後に取り消されていたと分かったら、今作ったジョブを止め、取り消されていると伝える", async () => {
+    const { deps, backend, clerk } = createDeps();
+    clerk.getInvitationList
+      .mockResolvedValueOnce({ data: [invitation()], totalCount: 1 }) // 最初の取得
+      .mockResolvedValueOnce({ data: [invitation()], totalCount: 1 }) // 確定の直前の再確認
+      .mockResolvedValueOnce({ data: [invitation({ status: "revoked" })], totalCount: 1 }); // 確定の後
+
+    await expect(
+      resendServiceInvitation(deps, { invitationId: "inv_1", reason: "r", redirectUrl: REDIRECT }),
+    ).rejects.toThrow("招待は取り消されています");
+
+    expect(backend.commitResend).toHaveBeenCalledTimes(1);
+    expect(backend.cancelEmailJobs).toHaveBeenCalledWith({ clerkInvitationId: "inv_1" });
+  });
+
+  it("確定の後にClerkが招待を返さなくなっていても、取り消しとみなしてジョブを止める", async () => {
+    const { deps, backend, clerk } = createDeps();
+    clerk.getInvitationList
+      .mockResolvedValueOnce({ data: [invitation()], totalCount: 1 })
+      .mockResolvedValueOnce({ data: [invitation()], totalCount: 1 })
+      .mockResolvedValueOnce({ data: [], totalCount: 0 });
+    await expect(
+      resendServiceInvitation(deps, { invitationId: "inv_1", reason: "r", redirectUrl: REDIRECT }),
+    ).rejects.toThrow("招待は取り消されています");
+    expect(backend.cancelEmailJobs).toHaveBeenCalled();
+  });
+
+  it("確定の後の再確認でClerkを読めなければ、判定できないので成功にして警告だけ残す", async () => {
+    const { deps, backend, clerk } = createDeps();
+    clerk.getInvitationList
+      .mockResolvedValueOnce({ data: [invitation()], totalCount: 1 })
+      .mockResolvedValueOnce({ data: [invitation()], totalCount: 1 })
+      .mockRejectedValueOnce(new Error("clerk down"));
+    await expect(
+      resendServiceInvitation(deps, { invitationId: "inv_1", reason: "r", redirectUrl: REDIRECT }),
+    ).resolves.toEqual({ clerkInvitationId: "inv_1", recreated: false });
+    expect(backend.cancelEmailJobs).not.toHaveBeenCalled();
+    expect(deps.warn).toHaveBeenCalled();
+  });
+
+  it("再送回数の上限は、再送の失敗の汎用文言にせずそのまま伝える", async () => {
+    const { deps, backend } = createDeps();
+    backend.commitResend.mockRejectedValue(
+      new ConvexError(SERVICE_INVITATION_ERRORS.resendLimitReached),
+    );
+    await expect(
+      resendServiceInvitation(deps, { invitationId: "inv_1", reason: "r", redirectUrl: REDIRECT }),
+    ).rejects.toThrow("再送回数が上限");
   });
 
   it("確定の直前に取り消されていたら、再送を成功にせず送信ジョブを作らない", async () => {

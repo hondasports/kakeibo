@@ -91,7 +91,7 @@ describe("invitationEmailJobKey", () => {
 });
 
 describe("buildResendNonce", () => {
-  it("時刻順にキーが並び、初回（initial）より後ろになる。同時刻でもuuidで一意", () => {
+  it("キーは時刻で並べて読みやすく、同時刻でもuuidで一意（最新の判定には使わない）", () => {
     const keys = [
       invitationEmailJobKey("inv_1", "initial"),
       invitationEmailJobKey("inv_1", `resend:${buildResendNonce(9, "b")}`),
