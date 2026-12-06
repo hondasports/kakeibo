@@ -9,6 +9,7 @@ export function SystemAdminAccountMenu() {
   const { executeSignOut, isSigningOut, signOutError, clearSignOutError } = useSignOutWithState();
   const open = Boolean(anchorEl);
   const displayName = getClerkUserFriendlyDisplayName(user) ?? "ログイン中";
+  const accountLabel = isSigningOut ? "ログアウト中" : displayName;
   const emailAddress = user?.primaryEmailAddress?.emailAddress ?? "メールアドレスを確認できません";
 
   const handleClose = () => setAnchorEl(null);
@@ -31,7 +32,7 @@ export function SystemAdminAccountMenu() {
         </Alert>
       ) : null}
       <Button
-        aria-label="ログイン中アカウントのメニューを開く"
+        aria-label={`${accountLabel}（ログイン中のアカウント）のメニューを開く`}
         aria-controls={open ? "system-admin-account-menu" : undefined}
         aria-expanded={open ? "true" : undefined}
         aria-haspopup="menu"
@@ -58,10 +59,16 @@ export function SystemAdminAccountMenu() {
             whiteSpace: "nowrap",
           }}
         >
-          {isSigningOut ? "ログアウト中" : displayName}
+          {accountLabel}
         </Box>
       </Button>
-      <Menu anchorEl={anchorEl} id="system-admin-account-menu" onClose={handleClose} open={open}>
+      <Menu
+        anchorEl={anchorEl}
+        id="system-admin-account-menu"
+        onClose={handleClose}
+        open={open}
+        slotProps={{ list: { disabledItemsFocusable: true } }}
+      >
         <MenuItem
           disabled
           sx={{

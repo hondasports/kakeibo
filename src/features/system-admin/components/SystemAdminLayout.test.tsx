@@ -1,5 +1,5 @@
 import { MemoryRouter } from "react-router-dom";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setSignOutState } from "../../auth";
@@ -20,6 +20,10 @@ vi.mock("@mui/material", async (importOriginal) => ({
 }));
 
 import { SystemAdminLayout } from "./SystemAdminLayout";
+
+function accountMenuButtonName(label: string) {
+  return `${label}（ログイン中のアカウント）のメニューを開く`;
+}
 
 function renderSystemAdminLayout() {
   return render(
@@ -65,7 +69,7 @@ describe("SystemAdminLayout", () => {
     renderSystemAdminLayout();
 
     const accountButton = screen.getByRole("button", {
-      name: "ログイン中アカウントのメニューを開く",
+      name: accountMenuButtonName("管理者"),
     });
     expect(accountButton).toHaveTextContent("管理者");
 
@@ -80,8 +84,38 @@ describe("SystemAdminLayout", () => {
     renderSystemAdminLayout();
 
     expect(
-      screen.getByRole("button", { name: "ログイン中アカウントのメニューを開く" }),
+      screen.getByRole("button", { name: accountMenuButtonName("ログイン中") }),
     ).toHaveTextContent("ログイン中");
+  });
+
+  it("アカウントボタンのアクセシブルな名前に表示名を含める", () => {
+    renderSystemAdminLayout();
+
+    expect(
+      screen.getByRole("button", {
+        name: accountMenuButtonName("管理者"),
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("キーボードでメール項目とログアウトへフォーカスできる", async () => {
+    const user = userEvent.setup();
+    renderSystemAdminLayout();
+
+    screen
+      .getByRole("button", {
+        name: accountMenuButtonName("管理者"),
+      })
+      .focus();
+    await user.keyboard("{Enter}");
+
+    const emailItem = screen.getByText("admin@example.test").closest("[role='menuitem']");
+    const signOutItem = screen.getByRole("menuitem", { name: "ログアウト" });
+    await waitFor(() => expect(emailItem).toHaveFocus());
+    await user.keyboard("{ArrowDown}");
+    expect(signOutItem).toHaveFocus();
+    await user.keyboard("{ArrowUp}");
+    expect(emailItem).toHaveFocus();
   });
 
   it("ログアウトはトップページへのredirectで実行する", async () => {
@@ -90,7 +124,7 @@ describe("SystemAdminLayout", () => {
     useClerkMock.mockReturnValue({ signOut, openUserProfile: vi.fn() });
     renderSystemAdminLayout();
 
-    await user.click(screen.getByRole("button", { name: "ログイン中アカウントのメニューを開く" }));
+    await user.click(screen.getByRole("button", { name: accountMenuButtonName("管理者") }));
     await user.click(screen.getByRole("menuitem", { name: "ログアウト" }));
 
     expect(signOut).toHaveBeenCalledWith({ redirectUrl: "/" });
@@ -102,12 +136,12 @@ describe("SystemAdminLayout", () => {
     useClerkMock.mockReturnValue({ signOut, openUserProfile: vi.fn() });
     renderSystemAdminLayout();
 
-    await user.click(screen.getByRole("button", { name: "ログイン中アカウントのメニューを開く" }));
+    await user.click(screen.getByRole("button", { name: accountMenuButtonName("管理者") }));
     await user.click(screen.getByRole("menuitem", { name: "ログアウト" }));
 
     expect(signOut).toHaveBeenCalledOnce();
     expect(
-      screen.getByRole("button", { name: "ログイン中アカウントのメニューを開く" }),
+      screen.getByRole("button", { name: accountMenuButtonName("ログアウト中") }),
     ).toBeDisabled();
   });
 
@@ -117,7 +151,7 @@ describe("SystemAdminLayout", () => {
     useClerkMock.mockReturnValue({ signOut, openUserProfile: vi.fn() });
     renderSystemAdminLayout();
 
-    await user.click(screen.getByRole("button", { name: "ログイン中アカウントのメニューを開く" }));
+    await user.click(screen.getByRole("button", { name: accountMenuButtonName("管理者") }));
     await user.click(screen.getByRole("menuitem", { name: "ログアウト" }));
 
     expect(
@@ -134,8 +168,8 @@ describe("SystemAdminLayout", () => {
     expect(screen.getByRole("button", { name: "管理メニューを開く" })).toBeInTheDocument();
     expect(screen.getByText("システム管理者として操作")).toBeInTheDocument();
     expect(screen.getByText("環境: Preview")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "ログイン中アカウントのメニューを開く" }),
-    ).toHaveTextContent("管理者");
+    expect(screen.getByRole("button", { name: accountMenuButtonName("管理者") })).toHaveTextContent(
+      "管理者",
+    );
   });
 });
