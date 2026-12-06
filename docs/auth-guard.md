@@ -167,8 +167,9 @@ ClerkProvider
 - 複数グループ所属かつ `activeGroupId` 未選択 → `/group/select` へリダイレクト
 - アカウント削除中 → `/settings/account/delete/status` へリダイレクト
 
-`/group/invitations/accept`、`/settings/account/delete/status`、`/group/delete/status/:jobId` は
-`GroupRouteGuard` の外に置く。招待ページは未認証でも案内を表示するが、参加確定には認証と
+`/group/invitations/accept`、`/invitations/accept`、`/settings/account/delete/status`、`/group/delete/status/:jobId` は
+`GroupRouteGuard` の外に置く。`/invitations/accept` は管理者がシステムへ招待した人の受け入れ画面で、
+Clerkの招待ticketで登録したあと `/group/setup` へ進む。招待ページは未認証でも案内を表示するが、参加確定には認証と
 本人の参加確認が必要である。削除状況も、ガードの外にあることを理由に他人のジョブを参照できるわけではない。
 
 ### useInitializeUser フック（`src/features/auth/hooks/useInitializeUser.ts`）
