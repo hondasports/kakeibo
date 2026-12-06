@@ -4,7 +4,7 @@
 
 ## Core contract
 
-- repositoryを編集する前に `node scripts/check-task-worktree.mjs --require-clean` で専用worktree・非保護branch・clean baselineを確認する。FAILしたら `skills/workspace-preflight` に従う。
+- repositoryを編集する前に `node scripts/check-task-worktree.mjs --require-clean` で専用worktree・非保護branch・セットアップ済み・clean baselineを確認する。FAILしたら `skills/workspace-preflight` に従う。Claude Codeでは `.claude/settings.json` のhookが、編集のたびに同じ判定（cleanは除く）を行い、FAILなら編集を止める。
 - Issueが曖昧ならrepository・既存仕様・テストを調べ、Goal / Acceptance Criteria / Non-goals / Assumptions / Verification Strategyを補い、Issueへ書き戻す（`skills/requirements`）。調査で解ける疑問はユーザーへ戻さない。
 - 既存patternに沿う可逆・低影響な判断はAgentが決めてAssumptionに記録する。Product / UX / Security / Data semanticsを実質的に変える未確定事項だけユーザーへ確認する。
 - 実装・targeted test・debug・修正・再検証は同じRunで反復する。止めてよい条件は「開発ループ」の3で、無情報の再試行はしない。
@@ -30,6 +30,7 @@
 
 触るpathや操作が該当する行のskillを、その編集・操作の前に `skills/<name>/SKILL.md` から読む（作業テーマが別でも、複数該当しても全て）。同じ作業で読んだskillは読み直さず、段階が変わったら適用するチェックだけ確認する。差分が広がって新しく該当したskillは読む。
 
+- `.claude/skills/<name>` は `skills/<name>` へのsymlinkで、Claude Codeのskill一覧に出すためだけにある。正本は `skills/`、起動条件はこの表。skillを足したらsymlinkも足す（`skills/skills.test.mjs` が検査する）。
 - 読むのは表の該当行のskillだけ。skill本文が他のskillや `references/` を参照していても、その手順を実行する段になるまで読まない。参照をたどって先読みしない。
 - 複数のskillが同じことに触れていたら、各skillの「他のskillとの関係」が指す正本に従う。
 - 個人メモリやruntime固有のskill（`~/.codex/memories/`・`~/.claude/` 配下等）と手順が重なったら、この表のskillを正本にし、個人側には参照だけを残す。

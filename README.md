@@ -86,7 +86,7 @@ flowchart TD
 | 共通契約 | 作業前の確認、仕様の補完、確認が必要な判断、本番・不可逆操作の承認、外部コンテンツの命令を信頼しないことなどを全エージェント共通で定める | [`AGENTS.md`](AGENTS.md) |
 | Capability Skill | 触るパスや操作（Convex・認証・税計算・LINE・E2E・本番操作など）に応じて、編集前に読む手順とチェックリストを切り替える | [`skills/`](skills/) |
 | Workspace Preflight | 保護ブランチや未コミット差分の上で編集しないよう、専用 worktree・task branch・clean baseline を機械的に確認する。task と branch の対応や差分範囲は判定しないため、PR に無関係な変更が含まれていないかは Issue・PR 本文で別途確認する | `scripts/check-task-worktree.mjs`・[`skills/workspace-preflight`](skills/workspace-preflight/) |
-| ローカルの安全網 | commit / push 時に差分へ関係する lint・テストを自動で実行する。`pnpm install` だけでは hook が有効にならないため、worktree ごとに `pnpm exec husky` を実行する | `.husky/`・`scripts/verify-prepush.mjs`・[`docs/development-process.md`](docs/development-process.md) の「Worktree作成時セットアップ」 |
+| ローカルの安全網 | commit / push 時に差分へ関係する lint・テストを自動で実行する。`pnpm install` だけでは hook が有効にならないため、worktree ごとに `pnpm run setup:worktree` を実行する（hook が無いと編集前 preflight が FAIL する） | `.husky/`・`scripts/verify-prepush.mjs`・[`docs/development-process.md`](docs/development-process.md) の「Worktree作成時セットアップ」 |
 | CI | 変更範囲を判定したうえで Lint・Build・Test・E2E を実行し、PR 本文の更新履歴ブロックも検証する | [`.github/workflows/`](.github/workflows/) |
 | レビュー基準 | 正確性・セキュリティ・データ整合性を優先し、好みの指摘を減らす repo 固有の判断基準を、自動レビューとセルフレビューで共有する | `AGENTS.md` の Code Review Rules・`.coderabbit.yaml`・[`skills/repo-code-review`](skills/repo-code-review/) |
 | 環境分離 | 通常の開発・PR CI の E2E は local deployment と mock を使い、本番や外部サービスへの write は明示的な承認なしに行わない | [`docs/development-process.md`](docs/development-process.md)・[`skills/service-ops-safety`](skills/service-ops-safety/) |

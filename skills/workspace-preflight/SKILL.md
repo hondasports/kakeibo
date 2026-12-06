@@ -15,6 +15,7 @@ license: Apache-2.0
 - exit code 0 と `WORKSPACE_PREFLIGHT status: PASS`
 - `main` / `preview` ではなく、detached HEADでもないtask branch
 - canonical worktreeとは別の、Gitに登録済みのworktree
+- セットアップ済み（`core.hooksPath` の `pre-push` と `node_modules` がある）
 - clean baseline
 
 scriptは「task identity == branch」や「差分が他task由来ではない」ことを判定しない。task↔branchの紐付けと差分範囲はIssue・PR本文で確認し、scriptのPASS証跡として水増ししない。
@@ -33,8 +34,7 @@ FAILしたまま編集しない。既存差分をreset / stash / deleteして場
    git worktree add ../kakeibo-worktrees/<name> -b <task-branch> origin/preview
    ```
 
-2. `docs/development-process.md` の「Worktree作成時セットアップ」（依存・hook・`.env.local`・indexion digest）を実行する。`.husky/_` が無いとhookが動かないままcommit・pushが通る。
-3. preflightを再実行してPASSを確認してから編集する。
+2. worktree rootで `pnpm run setup:worktree`（中身は `docs/development-process.md` の「Worktree作成時セットアップ」）を実行する。最後にpreflightが走るので、`SETUP_WORKTREE status: PASS` を確認してから編集する。
 
 ## 例外
 
@@ -50,6 +50,15 @@ FAILしたまま編集しない。既存差分をreset / stash / deleteして場
 `preview` をcheckoutしているworktreeをリモートへfast-forwardで同期するだけの操作は編集に当たらない。`skills/preview-promotion` の「A. ローカル preview の同期」の条件を満たせば、preflightのPASSなしで行ってよい。
 
 pre-commitの `--staged` checkは最後の安全網で、編集前preflightの代わりにはならない。
+
+## Agent runtimeのhook
+
+Claude Codeでは `.claude/settings.json` のPreToolUse hookが、Edit・Write・MultiEdit・NotebookEditのたびに `node scripts/check-task-worktree.mjs --hook` を実行する。
+
+- 対象はこのrepositoryの追跡対象（ignoredでない）ファイル。このrepository外・ignored（`.tmp/` 等）・pure docs（`--staged` と同じ例外）は通す。
+- 対象ファイルを含むworktreeでcleanを除くPASS条件を判定し、FAILならexit 2で編集を止める。止められたら、このskillの「FAILしたとき」に従う。hookを外したり、shellのリダイレクトやsedで書き換えて迂回したりしない。
+- 入力を読めないときはexit 1（編集は止めない）で、hookの故障として報告する。
+- 他のruntime（Codex・Devin）には同等のhookを置いていない。編集前の `--require-clean` を自分で実行する。
 
 ## 後片付け
 

@@ -83,16 +83,12 @@ git worktree add ../kakeibo-worktrees/<branch-name> -b <branch-name> origin/prev
 task worktreeを作ったら、最初の編集前にworktree rootで次を実行する。どれもworktreeごとの状態を作るため、別worktreeで実行済みでも省略しない。
 
 ```bash
-mise install
-pnpm install
-pnpm exec husky
-pnpm run e2e:env-sync -- --copy-only
-if command -v indexion >/dev/null; then
-  indexion digest build .
-fi
+pnpm run setup:worktree
 ```
 
-- `pnpm exec husky`: `pnpm-workspace.yaml` の `ignoreScripts: true` で `prepare` が走らないため、hookを手動で有効にする。`core.hooksPath` は `.husky/_` を指すので、`.husky/_` が無いworktreeでは `pre-commit` / `pre-push` が実行されないままcommit・pushが通る。実行後に `.husky/_/pre-push` があることを確認する。
+`scripts/setup-worktree.mjs` が `mise install`（miseがあれば）→ `pnpm install` → `pnpm exec husky` → `pnpm run e2e:env-sync -- --copy-only` → `indexion digest build .`（indexionがあれば）→ `node scripts/check-task-worktree.mjs --require-clean` を順に実行し、失敗した手順で止まる。最終行が `SETUP_WORKTREE status: PASS` なら編集を始めてよい。
+
+- `pnpm exec husky`: `pnpm-workspace.yaml` の `ignoreScripts: true` で `prepare` が走らないため、hookを手動で有効にする。`core.hooksPath` は `.husky/_` を指すので、`.husky/_` が無いworktreeでは `pre-commit` / `pre-push` が実行されないままcommit・pushが通る。preflight（`--require-clean`）は `.husky/_/pre-push` と `node_modules` が無ければFAILにする。
 - `e2e:env-sync -- --copy-only`: `.env.local` がlocal Convexを選択していなければ正本からコピーし、選択済みならそのまま維持する（[3. `.env.local` とローカル環境](#3-envlocal-とローカル環境)）。
 - `indexion digest build .`: `.indexion/` はworktreeごとに空から始まるため、作成時にdigestを構築する。indexionが無い環境では実行せず、`skills/impact-analysis` のfallbackに従う。
 
@@ -255,7 +251,7 @@ E2E_VITE_PORT=15173 E2E_CONVEX_CLOUD_PORT=13210 E2E_CONVEX_SITE_PORT=13211 pnpm 
 
 ### PR CI E2Eの差分判定
 
-PRのE2E workflowは、まずPRのbase/head間のchanged pathを機械的に分類する。`skills/**`、ドキュメント、`.husky/**`、および工程管理用スクリプト（`scripts/check-task-worktree.mjs`、`scripts/collect-pr-findings.mjs`）だけの変更は `runtime_relevant=false` としてbrowser E2Eを起動しない。アプリ、認証、データ、browser、E2E harness、package、workflow、環境同期に関わる変更や判定できないpathは `runtime_relevant=true` として従来どおりE2Eを実行する。同一リポジトリの `preview` → `main` 昇格PRは、changed pathに関係なく `runtime_relevant=false`（reason: `promotion_head_verified_by_preview_push`）とする。PRのE2E jobはhead commitを検証し、それは `preview` push時に `preview-deploy.yml` の `local-e2e` が同じコマンドで検証したcommitと同じであるため。その結果は同じSHAのcheckとしてPRに表示される。判定結果と理由はworkflowのsummaryへ出力し、Agentの手動判断でskipしない。
+PRのE2E workflowは、まずPRのbase/head間のchanged pathを機械的に分類する。`skills/**`、`.claude/skills/**`（`skills/` へのsymlink）、`.claude/settings.json`（Agent runtimeのhook）、ドキュメント、`.husky/**`、および工程管理用スクリプト（`scripts/check-task-worktree.mjs`、`scripts/collect-pr-findings.mjs`、`scripts/setup-worktree.mjs`、`scripts/wait-handoff-report.mjs`）だけの変更は `runtime_relevant=false` としてbrowser E2Eを起動しない。アプリ、認証、データ、browser、E2E harness、package、workflow、環境同期に関わる変更や判定できないpathは `runtime_relevant=true` として従来どおりE2Eを実行する。同一リポジトリの `preview` → `main` 昇格PRは、changed pathに関係なく `runtime_relevant=false`（reason: `promotion_head_verified_by_preview_push`）とする。PRのE2E jobはhead commitを検証し、それは `preview` push時に `preview-deploy.yml` の `local-e2e` が同じコマンドで検証したcommitと同じであるため。その結果は同じSHAのcheckとしてPRに表示される。判定結果と理由はworkflowのsummaryへ出力し、Agentの手動判断でskipしない。
 
 判定ロジックは [`scripts/classify-e2e-relevance.mjs`](../scripts/classify-e2e-relevance.mjs) とそのunit testで検証する。判定スクリプトやE2E workflow自身の変更はruntime-relevantとして扱い、E2Eの実行条件を弱めた変更を見逃しにくくする。
 
@@ -443,4 +439,4 @@ Hotfixも原則Pull Requestを経由する。
 - **Delivery**: 検証済みの変更を許可されたbranch / PRへ公開する工程。
 - **Checker chain**: 必須条件（セルフレビュー必須項目、policy・ユーザー指定のCIと承認）と補助観点（利用可能なボット指摘）に分けた確認系列。自己評価は独立レビューの代替にならない。
 - **収束（convergence）**: open findingが0件（全件に根拠あり）になった状態。受入条件を満たせない指摘の先送りは収束に数えない。
-- **再開情報**: 区切り・待機時に作業報告へ書く（依頼で許されていれば Issue / PR にも残す）再開用の最小情報（目的と完了地点・branch/HEAD・未コミット作業・未解決findingと根拠・検証証跡・次の1手・外部待ち解除条件）。
+- **再開情報**: 区切り・待機時に作業報告へ書き、別のAgent・セッションが読める場所にも残す再開用の最小情報（目的と完了地点・branch/HEAD・未コミット作業・未解決findingと根拠・検証証跡・次の1手・外部待ち解除条件）。残す場所は `skills/delivery-loop` の「報告」。
