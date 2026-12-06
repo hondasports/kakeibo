@@ -41,6 +41,7 @@ describe("E2E relevance path classification", () => {
       "scripts/wait-handoff-report.test.mjs",
       ".claude/skills/delivery-loop",
       ".claude/settings.json",
+      ".claude/hooks/workspace-preflight.sh",
     ];
 
     for (const filePath of processOnlyPaths) {

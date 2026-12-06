@@ -233,7 +233,8 @@ function gitCommonDir(cwd) {
  * (exit 2) an edit to a file tracked by this repository unless its worktree passes
  * the preflight. Files outside this repository, ignored files and documentation-only
  * paths (same exception as `--staged`) pass. A malformed input is reported as a
- * non-blocking error (exit 1) so that a broken hook does not stop every edit.
+ * non-blocking error (exit 3) so that a protocol change does not stop every edit;
+ * .claude/hooks/workspace-preflight.sh turns any other code (a launch failure) into 2.
  */
 export function runHookPreflight({
   input,
@@ -246,7 +247,7 @@ export function runHookPreflight({
     filePath = toolInput.file_path ?? toolInput.notebook_path ?? "";
   } catch (error) {
     logError(`WORKSPACE_PREFLIGHT hook: unreadable input (${String(error)})`);
-    return 1;
+    return 3;
   }
   if (!filePath) return 0;
 

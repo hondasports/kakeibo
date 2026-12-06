@@ -32,6 +32,7 @@ export function isProcessOnlyPath(filePath) {
     normalized.startsWith("skills/") ||
     normalized.startsWith(".claude/skills/") ||
     normalized === ".claude/settings.json" ||
+    normalized.startsWith(".claude/hooks/") ||
     normalized.startsWith(".husky/")
   ) {
     return true;

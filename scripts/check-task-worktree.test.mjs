@@ -269,7 +269,7 @@ describe("runHookPreflight and the setup check on real worktrees", () => {
   });
 
   it("reports unreadable input as a non-blocking error and ignores calls without a path", () => {
-    expect(runHookPreflight({ input: "not json", scriptRepoRoot: repo, logError: silent })).toBe(1);
+    expect(runHookPreflight({ input: "not json", scriptRepoRoot: repo, logError: silent })).toBe(3);
     expect(
       runHookPreflight({ input: JSON.stringify({ tool_input: {} }), scriptRepoRoot: repo }),
     ).toBe(0);
@@ -281,15 +281,21 @@ describe("Claude Code hook wiring", () => {
     readFileSync(path.join(REPO_ROOT, ".claude", "settings.json"), "utf8"),
   );
   const entry = (settings.hooks?.PreToolUse ?? []).find((candidate) =>
-    candidate.hooks?.some((h) => h.command.includes('scripts/check-task-worktree.mjs" --hook')),
+    candidate.hooks?.some((h) => h.command.includes(".claude/hooks/workspace-preflight.sh")),
   );
-  const runHookCommand = (pathEnv, filePath) => {
-    const command = entry.hooks.find((h) => h.command.includes("--hook")).command;
-    return spawnSync("/bin/sh", ["-c", command], {
-      input: JSON.stringify({ tool_name: "Edit", tool_input: { file_path: filePath } }),
+  const outside = path.join(os.tmpdir(), "outside-of-repo", "note.txt");
+  const runHook = (pathEnv, input = { tool_name: "Edit", tool_input: { file_path: outside } }) =>
+    spawnSync("/bin/sh", [path.join(REPO_ROOT, ".claude", "hooks", "workspace-preflight.sh")], {
+      input: typeof input === "string" ? input : JSON.stringify(input),
       encoding: "utf8",
       env: { PATH: pathEnv, CLAUDE_PROJECT_DIR: REPO_ROOT },
     });
+  const binWith = (scripts) => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "hook-bin-"));
+    for (const [name, body] of Object.entries(scripts)) {
+      writeFileSync(path.join(dir, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+    }
+    return dir;
   };
 
   it("runs the hook preflight before every file-editing tool", () => {
@@ -300,17 +306,26 @@ describe("Claude Code hook wiring", () => {
     }
   });
 
-  it("runs with node from PATH and blocks edits when neither node nor mise can be found", () => {
-    const outside = path.join(os.tmpdir(), "outside-of-repo", "note.txt");
-    expect(runHookCommand(path.dirname(process.execPath), outside).status).toBe(0);
+  it("passes the preflight result through: 0 to allow and 3 for unreadable input", () => {
+    const nodeBin = path.dirname(process.execPath);
+    expect(runHook(nodeBin).status).toBe(0);
+    expect(runHook(nodeBin, "not json").status).toBe(3);
+  });
 
-    const emptyBin = mkdtempSync(path.join(os.tmpdir(), "no-node-"));
+  it("blocks edits when the preflight cannot be started", () => {
+    const empty = binWith({});
+    const failingMise = binWith({ mise: "exit 1" });
+    const crashingNode = binWith({ node: "exit 1" });
     try {
-      const result = runHookCommand(emptyBin, outside);
-      expect(result.status).toBe(2);
-      expect(result.stderr).toContain("mise install");
+      const noRuntime = runHook(empty);
+      expect(noRuntime.status).toBe(2);
+      expect(noRuntime.stderr).toContain("mise install");
+      expect(runHook(failingMise).status).toBe(2);
+      expect(runHook(crashingNode).status).toBe(2);
     } finally {
-      rmSync(emptyBin, { recursive: true, force: true });
+      for (const dir of [empty, failingMise, crashingNode]) {
+        rmSync(dir, { recursive: true, force: true });
+      }
     }
   });
 });
