@@ -3,7 +3,7 @@
 
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { convexTestModules } from "./test.setup";
 
@@ -15,6 +15,46 @@ const identity = (userId: string) => ({
 });
 
 describe("system admin security matrix", () => {
+  it("strict再認証が必要な書き込みは公開actionだけに露出し、状態変更mutationはinternalへ閉じる", async () => {
+    const loadModule = async (path: string) => {
+      const load = convexTestModules[`./${path}.ts`];
+      expect(load, `missing module ${path}`).toBeDefined();
+      return (await load()) as Record<string, { isPublic?: boolean }>;
+    };
+    const internalEntries = [
+      ["systemAdmins", "grantSystemAdmin"],
+      ["systemAdmins", "revokeSystemAdmin"],
+      ["systemAdminMembership", "systemAdminMembershipOperation"],
+      ["systemAdminRoleOperations", "systemAdminRoleOperation"],
+      ["systemAdminOwnerlessGroupRecovery", "recoverOwnerlessGroup"],
+      ["systemAdminGroupDeletion", "resumeGroupDeletion"],
+      ["notificationSettings", "updateNotificationSetting"],
+    ] as const;
+    for (const [modulePath, exportName] of internalEntries) {
+      const mod = await loadModule(modulePath);
+      expect(mod[exportName], `${modulePath}:${exportName}`).toBeDefined();
+      expect(mod[exportName]?.isPublic, `${modulePath}:${exportName} must be internal`).not.toBe(
+        true,
+      );
+    }
+
+    const publicEntries = [
+      "grantSystemAdmin",
+      "revokeSystemAdmin",
+      "systemAdminMembershipOperation",
+      "systemAdminRoleOperation",
+      "recoverOwnerlessGroup",
+      "resumeGroupDeletion",
+      "updateNotificationSetting",
+    ] as const;
+    const writeActions = await loadModule("systemAdminWriteActions");
+    for (const exportName of publicEntries) {
+      expect(writeActions[exportName]?.isPublic, `systemAdminWriteActions:${exportName}`).toBe(
+        true,
+      );
+    }
+  });
+
   // APP_ENV 未設定は fail-closed のため、環境ラベルを明示して検証する
   beforeEach(() => {
     vi.stubEnv("APP_ENV", "development");
@@ -81,7 +121,7 @@ describe("system admin security matrix", () => {
       "グループに所属していません",
     );
     await expect(
-      admin.mutation(api.systemAdminMembership.systemAdminMembershipOperation, {
+      admin.mutation(internal.systemAdminMembership.systemAdminMembershipOperation, {
         targetUserId: ids.admin,
         operation: "add",
         targetGroupId: ids.otherGroup,

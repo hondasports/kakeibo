@@ -1,6 +1,11 @@
 import { api } from "../../../../../convex/_generated/api";
 import { useState } from "react";
-import { useMutation } from "convex/react";
+import {
+  getSystemAdminWriteErrorMessage,
+  isSystemAdminReverificationHint,
+  SYSTEM_ADMIN_REVERIFICATION_GUIDANCE,
+  useSystemAdminReverifiedAction,
+} from "../../hooks/useSystemAdminReverifiedAction";
 import type { NotificationChannel } from "../../../../../lib/domain/notifications/model";
 import {
   getNormalizeReasonErrorMessage,
@@ -118,13 +123,23 @@ function useSaveNotificationSetting({
     setSaving(true);
     setDialogError(null);
     try {
-      await updateSetting(
+      const result = await updateSetting(
         buildUpdateNotificationSettingArgs({ pending, reason: reasonResult.reason }),
       );
+      if (isSystemAdminReverificationHint(result)) {
+        setDialogError(SYSTEM_ADMIN_REVERIFICATION_GUIDANCE);
+        return;
+      }
       setFeedback({ severity: "success", message: "通知設定を更新しました" });
       setPending(null);
-    } catch {
-      setDialogError("通知設定を更新できませんでした。入力内容を確認して再試行してください");
+    } catch (error) {
+      setDialogError(
+        getSystemAdminWriteErrorMessage(
+          error,
+          "通知設定を更新できませんでした。入力内容を確認して再試行してください",
+          { useCauseMessage: false },
+        ),
+      );
     } finally {
       setSaving(false);
     }
@@ -162,7 +177,9 @@ function deriveNotificationSettingFormState({
 
 /** 通知設定変更ダイアログの入力・検証・保存を管理する。 */
 export function useNotificationSettingChange({ contextReady }: { contextReady: boolean }) {
-  const updateSetting = useMutation(api.notificationSettings.updateNotificationSetting);
+  const updateSetting = useSystemAdminReverifiedAction(
+    api.systemAdminWriteActions.updateNotificationSetting,
+  );
   const state = useNotificationSettingChangeState();
   const openDialog = createOpenNotificationSettingDialog(state);
   const handleSave = useSaveNotificationSetting({

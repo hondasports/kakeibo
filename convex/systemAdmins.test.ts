@@ -130,23 +130,23 @@ describe("system admin authorization lifecycle", () => {
     const owner = t.withIdentity(identity("owner"));
 
     await expect(
-      owner.mutation(api.systemAdmins.grantSystemAdmin, {
+      owner.mutation(internal.systemAdmins.grantSystemAdmin, {
         targetUserId: users.target,
         reason: "運用を委任",
       }),
     ).resolves.toMatchObject({ status: "active", regranted: false });
     await expect(
-      owner.mutation(api.systemAdmins.grantSystemAdmin, {
+      owner.mutation(internal.systemAdmins.grantSystemAdmin, {
         targetUserId: users.target,
         reason: "二重付与",
       }),
     ).rejects.toThrow();
 
-    await owner.mutation(api.systemAdmins.revokeSystemAdmin, {
+    await owner.mutation(internal.systemAdmins.revokeSystemAdmin, {
       targetUserId: users.target,
       reason: "一時停止",
     });
-    await owner.mutation(api.systemAdmins.grantSystemAdmin, {
+    await owner.mutation(internal.systemAdmins.grantSystemAdmin, {
       targetUserId: users.target,
       reason: "復帰",
     });
@@ -206,11 +206,11 @@ describe("system admin authorization lifecycle", () => {
     const owner = t.withIdentity(identity("owner"));
     const other = t.withIdentity(identity("other"));
 
-    await owner.mutation(api.systemAdmins.grantSystemAdmin, {
+    await owner.mutation(internal.systemAdmins.grantSystemAdmin, {
       targetUserId: users.target,
       reason: "委任",
     });
-    await other.mutation(api.systemAdmins.revokeSystemAdmin, {
+    await other.mutation(internal.systemAdmins.revokeSystemAdmin, {
       targetUserId: users.target,
       reason: "停止",
     });
@@ -283,37 +283,37 @@ describe("system admin authorization lifecycle", () => {
     const owner = t.withIdentity(identity("owner"));
 
     await expect(
-      owner.mutation(api.systemAdmins.grantSystemAdmin, {
+      owner.mutation(internal.systemAdmins.grantSystemAdmin, {
         targetUserId: users.owner,
         reason: "自己付与",
       }),
     ).rejects.toThrow();
     await expect(
-      owner.mutation(api.systemAdmins.revokeSystemAdmin, {
+      owner.mutation(internal.systemAdmins.revokeSystemAdmin, {
         targetUserId: users.owner,
         reason: "自己剥奪",
       }),
     ).rejects.toThrow();
     await expect(
-      owner.mutation(api.systemAdmins.grantSystemAdmin, {
+      owner.mutation(internal.systemAdmins.grantSystemAdmin, {
         targetUserId: users.other,
         reason: " ",
       }),
     ).rejects.toThrow();
     await expect(
-      owner.mutation(api.systemAdmins.grantSystemAdmin, {
+      owner.mutation(internal.systemAdmins.grantSystemAdmin, {
         targetUserId: users.other,
         reason: "x".repeat(501),
       }),
     ).rejects.toThrow();
     await expect(
-      owner.mutation(api.systemAdmins.revokeSystemAdmin, {
+      owner.mutation(internal.systemAdmins.revokeSystemAdmin, {
         targetUserId: users.other,
         reason: "対象外",
       }),
     ).rejects.toThrow();
     await expect(
-      owner.mutation(api.systemAdmins.grantSystemAdmin, {
+      owner.mutation(internal.systemAdmins.grantSystemAdmin, {
         targetUserId: "missing" as Id<"users">,
         reason: "対象外",
       }),
@@ -326,7 +326,7 @@ describe("system admin authorization lifecycle", () => {
     await addAdmin(t, users.owner);
     const owner = t.withIdentity(identity("owner"));
     await expect(
-      owner.mutation(api.systemAdmins.revokeSystemAdmin, {
+      owner.mutation(internal.systemAdmins.revokeSystemAdmin, {
         targetUserId: users.other,
         reason: "対象外",
       }),

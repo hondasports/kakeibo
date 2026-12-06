@@ -65,6 +65,29 @@ sessionに紐づく `sid` を持つtokenの要求で、別主体・別発行者�
 tokenではなく Convex identity の `tokenIdentifier` / `subject` を渡す。既存要求の `retryAccountDeletion` は
 この開始経路とは別に維持する。
 
+### システム管理書き込みの strict 再認証
+
+システム管理者による書き込み操作の再認証条件はこの節を正本とする。対象は管理者付与・剥奪、
+メンバーシップ操作、role変更・owner付替え、owner不在グループ復旧、削除ジョブ再開、通知設定更新、
+サービス招待送信・取消・再送、pending招待取消である。公開入口は mutation ではなく action とし、
+状態変更は対応する internal mutation だけが行う。旧公開 mutation は公開APIへ残さない。
+
+画面は Clerk の `useReverification` 経由で呼び、呼び出し直前に template無しの
+`getToken({ skipCache: true })` で session token を取り直す。action は共通入口で最初に Convex identity と
+active system admin 権限を確認し、次に退会開始と同じ session token 検証・主体照合・`sid`確認・
+`fva`/`iat`判定を行う。判定ロジックの正本は `lib/domain/auth/reverification.ts`、token検証 port は
+`lib/convex/auth/clerkSessionTokenVerifier.ts`、action共通入口は `convex/systemAdminReverification.ts` とする。
+再認証レベルは `strict` を明示し、将来の `strict_mfa` はこの共通判定へレベル追加で対応する。
+
+形式正しい `fva` が `strict` を満たさない場合は `useReverification` が認識する再認証ヒントを返し、
+状態変更・監査ログ・通知・Clerk招待の作成/取消などの外部副作用を一切行わない。`fva` / `iat` / `sid` の
+欠落・形式不正、署名不正・期限切れ・主体または発行者の不一致・token検証不能は、再認証ヒントではなく
+`ConvexError` の data `{ code: "SYSTEM_ADMIN_REAUTHENTICATION_FAILED" }` で拒否し、詳細理由や token 自体を
+クライアントへ返さない。招待系actionでも、この検証が完了する前に Clerk API を呼ばない。
+
+本人確認キャンセル、再確認未完了、token検証失敗では操作を実行済みにせず、画面は入力内容を保持したまま
+再操作の案内を表示する。成功時だけ従来どおり状態を更新し、監査ログへ記録する。
+
 ### 共通ヘルパー
 
 **認証（`convex/users/auth.ts`）**

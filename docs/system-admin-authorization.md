@@ -197,6 +197,10 @@ systemAdminNotifications: defineTable({
 `requireSystemAdmin` は管理 API 専用であり、既存の家計 API やグループ管理 API の
 `requireGroupMembership` / `requireGroupOwner` を迂回する用途に使ってはいけない。
 
+管理書き込み操作は `requireSystemAdmin` に加えて strict 再認証を必須とする。公開入口は action、
+状態変更は internal mutation とし、session token の検証条件・再認証ヒント・失敗応答の正本は
+`docs/auth-guard.md` の「システム管理書き込みの strict 再認証」を参照する。
+
 ## 5. 初期管理者の登録（bootstrap）
 
 初期管理者は各 Convex deployment で個別に登録する。通常 UI、public query / mutation / action、
@@ -251,7 +255,8 @@ active admin が1人でも存在する場合、復旧 operation は拒否する�
 
 ## 6. 2人目以降の付与
 
-`grantSystemAdmin({ targetUserId, reason })` 相当の public mutation を提供し、次を同一トランザクションで行う。
+`grantSystemAdmin({ targetUserId, reason })` 相当の公開 action を提供し、strict 再認証の確認後に
+internal mutation で次を同一トランザクションで行う。
 
 1. `requireSystemAdmin` で操作者を確認する
 2. 理由を空白除去し、1〜500文字であることを確認する
@@ -265,7 +270,8 @@ mutation 自体を付与判断とする。付与と監査ログの一方だけ�
 
 ## 7. 剥奪
 
-`revokeSystemAdmin({ targetUserId, reason })` 相当の public mutation を提供し、次を同一トランザクションで行う。
+`revokeSystemAdmin({ targetUserId, reason })` 相当の公開 action を提供し、strict 再認証の確認後に
+internal mutation で次を同一トランザクションで行う。
 
 1. `requireSystemAdmin` で操作者を確認する
 2. 理由を空白除去し、1〜500文字であることを確認する

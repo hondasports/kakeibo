@@ -3,7 +3,7 @@
 
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { convexTestModules } from "./test.setup";
 import { zeroDeletedCounts } from "./groups/groupDeletion.test.fixtures";
@@ -77,7 +77,7 @@ describe("system admin group deletion operations", () => {
     });
     expect(page.page[0]).not.toHaveProperty("actorUserIdSnapshot");
 
-    await admin.mutation(api.systemAdminGroupDeletion.resumeGroupDeletion, {
+    await admin.mutation(internal.systemAdminGroupDeletion.resumeGroupDeletion, {
       jobId,
       reason: "失敗原因を確認し、同じstageから再開",
     });
@@ -152,7 +152,7 @@ describe("system admin group deletion operations", () => {
     await expect(
       t
         .withIdentity(identity("reason-admin"))
-        .mutation(api.systemAdminGroupDeletion.resumeGroupDeletion, {
+        .mutation(internal.systemAdminGroupDeletion.resumeGroupDeletion, {
           jobId,
           reason: "   ",
         }),

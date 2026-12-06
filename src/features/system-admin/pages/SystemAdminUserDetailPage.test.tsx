@@ -1,4 +1,5 @@
 import { ConvexError } from "convex/values";
+import { getFunctionName } from "convex/server";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -6,8 +7,14 @@ import { describe, expect, it, vi } from "vitest";
 
 const { getDetail, operate } = vi.hoisted(() => ({ getDetail: vi.fn(), operate: vi.fn() }));
 vi.mock("convex/react", () => ({
-  useAction: () => getDetail,
+  useAction: (reference: Parameters<typeof getFunctionName>[0]) =>
+    getFunctionName(reference).endsWith(":systemAdminMembershipOperation") ? operate : getDetail,
   useMutation: () => operate,
+}));
+vi.mock("@clerk/react", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@clerk/react")>()),
+  useAuth: () => ({ getToken: async () => "test-session-token" }),
+  useReverification: (fetcher: unknown) => fetcher,
 }));
 
 import { SystemAdminUserDetailPage } from "./SystemAdminUserDetailPage";
@@ -48,6 +55,7 @@ describe("SystemAdminUserDetailPage", () => {
       sourceGroupId: undefined,
       targetGroupId: "group-a",
       reason: "所属先を選択",
+      sessionToken: "test-session-token",
     });
     expect(screen.queryByText(/操作を完了しました/)).not.toBeInTheDocument();
   });

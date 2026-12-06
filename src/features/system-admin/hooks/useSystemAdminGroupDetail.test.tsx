@@ -1,3 +1,4 @@
+import { getFunctionName } from "convex/server";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,6 +10,11 @@ const { useActionMock, useMutationMock } = vi.hoisted(() => ({
 vi.mock("convex/react", () => ({
   useAction: useActionMock,
   useMutation: useMutationMock,
+}));
+vi.mock("@clerk/react", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@clerk/react")>()),
+  useAuth: () => ({ getToken: async () => "test-session-token" }),
+  useReverification: (fetcher: unknown) => fetcher,
 }));
 
 import { useSystemAdminGroupDetail } from "./useSystemAdminGroupDetail";
@@ -35,14 +41,10 @@ describe("useSystemAdminGroupDetail", () => {
       invitations: [],
     });
     roleOperateMock.mockResolvedValue(undefined);
-    useActionMock.mockReturnValue(getGroupDetailMock);
-    // useMutation は membership / roleOperation / recovery の順に各レンダーで
-    // 3回呼ばれる（revokeInvitation は useAction）。生成済み api 参照は呼び出しごとに
-    // 別objectになるため参照比較ではなく呼出順で振り分ける（roleOperation は2番目）。
-    let mutationCall = 0;
-    useMutationMock.mockImplementation(() => {
-      mutationCall += 1;
-      return mutationCall % 3 === 2 ? roleOperateMock : vi.fn();
+    useActionMock.mockImplementation((reference: Parameters<typeof getFunctionName>[0]) => {
+      const name = getFunctionName(reference);
+      if (name.endsWith(":systemAdminRoleOperation")) return roleOperateMock;
+      return getGroupDetailMock;
     });
   });
 

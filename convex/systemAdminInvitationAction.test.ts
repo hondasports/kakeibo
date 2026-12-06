@@ -24,6 +24,27 @@ vi.mock("../lib/convex/groups/clerkInvitationLib/inviteActions", async (importOr
   getClerkClient: () => ({ invitations: clerk }),
 }));
 
+vi.mock("../lib/convex/auth/clerkSessionTokenVerifier", () => ({
+  createClerkSessionTokenVerifier: () => ({
+    async verify(sessionToken: string) {
+      const now = Math.floor(Date.now() / 1000);
+      if (sessionToken === "valid-session") {
+        return {
+          kind: "verified",
+          claims: {
+            iss: "https://issuer.example",
+            sub: "clerk-admin",
+            sid: "session-id",
+            iat: now,
+            fva: [0, -1],
+          },
+        };
+      }
+      return { kind: "invalid" };
+    },
+  }),
+}));
+
 const identity = (userId: string) => ({
   tokenIdentifier: userId,
   subject: `clerk-${userId}`,
@@ -92,16 +113,26 @@ describe("system admin service invitation actions", () => {
     const calls = [
       [
         api.systemAdminInvitationAction.systemAdminServiceInvitationSend,
-        { email: "a@example.test", reason: "r", redirectUrl: REDIRECT },
+        {
+          email: "a@example.test",
+          reason: "r",
+          redirectUrl: REDIRECT,
+          sessionToken: "valid-session",
+        },
       ],
       [api.systemAdminInvitationAction.systemAdminServiceInvitationList, { limit: 20, offset: 0 }],
       [
         api.systemAdminInvitationAction.systemAdminServiceInvitationRevoke,
-        { invitationId: "inv_1", reason: "r" },
+        { invitationId: "inv_1", reason: "r", sessionToken: "valid-session" },
       ],
       [
         api.systemAdminInvitationAction.systemAdminServiceInvitationResend,
-        { invitationId: "inv_1", reason: "r", redirectUrl: REDIRECT },
+        {
+          invitationId: "inv_1",
+          reason: "r",
+          sessionToken: "valid-session",
+          redirectUrl: REDIRECT,
+        },
       ],
     ] as const;
 
@@ -133,6 +164,7 @@ describe("system admin service invitation actions", () => {
         email: "Invitee@example.test",
         reason: "家族を招待",
         redirectUrl: REDIRECT,
+        sessionToken: "valid-session",
       });
 
     expect(result).toEqual({ clerkInvitationId: "inv_new" });
@@ -173,6 +205,7 @@ describe("system admin service invitation actions", () => {
           email: "a@example.test",
           reason: "r",
           redirectUrl: "https://evil.example.test/invitations/accept",
+          sessionToken: "valid-session",
         }),
     ).rejects.toThrow("許可されていません");
     expect(clerk.createInvitation).not.toHaveBeenCalled();
@@ -197,6 +230,7 @@ describe("system admin service invitation actions", () => {
           email: "bounced@example.test",
           reason: "r",
           redirectUrl: REDIRECT,
+          sessionToken: "valid-session",
         }),
     ).rejects.toThrow("配信できません");
     expect(clerk.createInvitation).not.toHaveBeenCalled();
@@ -214,6 +248,7 @@ describe("system admin service invitation actions", () => {
           email: "a@example.test",
           reason: "r",
           redirectUrl: REDIRECT,
+          sessionToken: "valid-session",
         }),
     ).rejects.toThrow("招待を作成しませんでした");
 
@@ -258,6 +293,7 @@ describe("system admin service invitation actions", () => {
       .action(api.systemAdminInvitationAction.systemAdminServiceInvitationRevoke, {
         invitationId: "inv_1",
         reason: "誤招待",
+        sessionToken: "valid-session",
       });
 
     expect(clerk.revokeInvitation).toHaveBeenCalledWith("inv_1");
@@ -281,6 +317,7 @@ describe("system admin service invitation actions", () => {
       .action(api.systemAdminInvitationAction.systemAdminServiceInvitationRevoke, {
         invitationId: "inv_1",
         reason: "誤送信",
+        sessionToken: "valid-session",
       });
     expect(clerk.revokeInvitation).toHaveBeenCalledWith("inv_1");
     const audits = await t.run((ctx) => ctx.db.query("systemAdminAuditLogs").take(5));
@@ -302,6 +339,7 @@ describe("system admin service invitation actions", () => {
         invitationId: "inv_1",
         reason: "届かない",
         redirectUrl: REDIRECT,
+        sessionToken: "valid-session",
       });
     expect(result).toEqual({ clerkInvitationId: "inv_1", recreated: false });
     expect(clerk.revokeInvitation).not.toHaveBeenCalled();
