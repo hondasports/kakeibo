@@ -38,7 +38,12 @@ export function SystemAdminAccountMenu() {
         color="secondary"
         disabled={isSigningOut}
         onClick={(event) => setAnchorEl(event.currentTarget)}
-        sx={{ maxWidth: { xs: "100%", sm: 360 }, minWidth: 0, px: { xs: 1, sm: 2 } }}
+        sx={{
+          gap: "var(--space-xs)",
+          maxWidth: { xs: "100%", sm: 360 },
+          minWidth: 0,
+          px: { xs: 1, sm: 2 },
+        }}
         variant="outlined"
       >
         <Avatar alt={displayName} src={user?.imageUrl} sx={{ height: 24, width: 24 }}>
