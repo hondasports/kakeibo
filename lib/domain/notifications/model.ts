@@ -72,6 +72,15 @@ export function defaultNotificationEnabled(
   return channel === "email";
 }
 
+/** 管理者設定が無い種別・channelの初期値を考慮して、通知が有効かを返す。 */
+export function resolveNotificationEnabled(args: {
+  type: TransactionalEmailType;
+  channel: NotificationChannel;
+  configuredEnabled?: boolean;
+}): boolean {
+  return args.configuredEnabled ?? defaultNotificationEnabled(args.type, args.channel);
+}
+
 export type UserNotificationPreferences = {
   aiReviewRequiredEmailEnabled: boolean;
   aiReviewRequiredLineEnabled: boolean;

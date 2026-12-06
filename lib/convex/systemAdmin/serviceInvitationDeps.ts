@@ -8,6 +8,7 @@ import { createUserDirectoryRead } from "../groups/convexUserDirectory";
 import { createGroupInvitationReadRepository } from "../groups/convexGroupInvitationRepository";
 import { createSystemAdminReadStore } from "./convexSystemAdminStore";
 import { createSystemAdminAuditLogStore } from "./convexSystemAdminAuditLogStore";
+import { createNotificationSettingReader } from "../notifications/convexNotificationSettingStore";
 import {
   createGroupNameReader,
   createInvitationEmailStatusReader,
@@ -21,6 +22,7 @@ export function createServiceInvitationReadDeps(ctx: Pick<QueryCtx, "db">) {
     admins: createSystemAdminReadStore(ctx),
     users: createUserDirectoryRead(ctx),
     suppressions: createEmailSuppressionReader(ctx),
+    notificationSettings: createNotificationSettingReader(ctx),
     invitations: createGroupInvitationReadRepository(ctx),
     groupNames: createGroupNameReader(ctx),
     emailStatuses: createInvitationEmailStatusReader(ctx),
