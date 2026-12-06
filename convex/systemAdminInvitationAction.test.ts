@@ -157,6 +157,22 @@ describe("system admin service invitation actions", () => {
     expect(stored.audits).toHaveLength(0);
   });
 
+  async function disableServiceInvitationEmail(t: ReturnType<typeof convexTest>) {
+    await t.run(async (ctx) => {
+      const adminUser = await ctx.db
+        .query("users")
+        .withIndex("by_token_identifier", (q) => q.eq("userId", "admin"))
+        .unique();
+      await ctx.db.insert("notificationSettings", {
+        type: "service_invitation",
+        channel: "email",
+        enabled: false,
+        updatedByUserId: adminUser!._id,
+        updatedAt: 1,
+      });
+    });
+  }
+
   async function seedPendingGroupInvitation(t: ReturnType<typeof convexTest>) {
     return await t.run(async (ctx) => {
       const groupId = await ctx.db.insert("groups", {
@@ -357,6 +373,33 @@ describe("system admin service invitation actions", () => {
     expect(clerk.createInvitation).not.toHaveBeenCalled();
   });
 
+  it("送信: service_invitation のメールが無効なら、Clerk・送信ジョブ・監査を作らず拒否する", async () => {
+    const t = convexTest(schema, convexTestModules);
+    await seedAdmin(t);
+    await disableServiceInvitationEmail(t);
+
+    await expect(
+      t
+        .withIdentity(identity("admin"))
+        .action(api.systemAdminInvitationAction.systemAdminServiceInvitationSend, {
+          email: "a@example.test",
+          reason: "r",
+          redirectUrl: REDIRECT,
+          sessionToken: "valid-session",
+        }),
+    ).rejects.toThrow(
+      "招待メールの送信が通知設定で停止されているため、招待を送れません。通知設定で有効にしてから送ってください",
+    );
+
+    expect(clerk.createInvitation).not.toHaveBeenCalled();
+    const stored = await t.run(async (ctx) => ({
+      jobs: await ctx.db.query("transactionalEmailJobs").take(5),
+      audits: await ctx.db.query("systemAdminAuditLogs").take(5),
+    }));
+    expect(stored.jobs).toHaveLength(0);
+    expect(stored.audits).toHaveLength(0);
+  });
+
   it("送信: 送信ジョブを作れなければ、作ったClerkの招待を取り消す（受入条件5）", async () => {
     const t = convexTest(schema, convexTestModules);
     await seedAdmin(t);
@@ -473,6 +516,34 @@ describe("system admin service invitation actions", () => {
     expect(JSON.parse(stored.jobs[0]?.payloadJson ?? "").invitationUrl).toBe(URL_1);
     expect(stored.audits).toHaveLength(1);
     expect(stored.audits[0]).toMatchObject({ action: "system_admin_service_invitation_resent" });
+  });
+
+  it("再送: service_invitation のメールが無効なら、urlが無い招待でもClerkを変更せず送信ジョブも増やさない", async () => {
+    const t = convexTest(schema, convexTestModules);
+    await seedAdmin(t);
+    await disableServiceInvitationEmail(t);
+    clerk.getInvitationList.mockResolvedValue({
+      data: [clerkInvitation({ url: undefined })],
+      totalCount: 1,
+    });
+    const before = await invitationWriteState(t);
+
+    await expect(
+      t
+        .withIdentity(identity("admin"))
+        .action(api.systemAdminInvitationAction.systemAdminServiceInvitationResend, {
+          invitationId: "inv_1",
+          reason: "再送",
+          redirectUrl: REDIRECT,
+          sessionToken: "valid-session",
+        }),
+    ).rejects.toThrow(
+      "招待メールの送信が通知設定で停止されているため、招待を送れません。通知設定で有効にしてから送ってください",
+    );
+
+    expect(clerk.createInvitation).not.toHaveBeenCalled();
+    expect(clerk.revokeInvitation).not.toHaveBeenCalled();
+    expect(await invitationWriteState(t)).toEqual(before);
   });
 
   it("一覧: Clerkの状態・招待元・送信状況・有効期限を返す（受入条件2, 13）", async () => {

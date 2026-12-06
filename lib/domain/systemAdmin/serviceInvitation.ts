@@ -64,6 +64,8 @@ export function buildResendNonce(now: number, uuid: string): string {
 export const SERVICE_INVITATION_ERRORS = {
   suppressed:
     "このメールアドレスには配信できません（過去の配信失敗・苦情による配信停止中のため）。別のアドレスを指定してください",
+  emailDisabled:
+    "招待メールの送信が通知設定で停止されているため、招待を送れません。通知設定で有効にしてから送ってください",
   alreadyRegistered: "このメールアドレスはすでに登録されています",
   alreadyInvited:
     "このメールアドレスにはすでに保留中の招待があります。一覧から再送または取り消しをしてください",

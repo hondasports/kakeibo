@@ -15,7 +15,7 @@ import { assertEmailCanBeInvitedToGroup } from "./assertEmailCanBeInvitedToGroup
 import type { GroupMembershipReadRepository } from "../../domain/groups/groupMembershipRepository";
 import type { UserDirectoryRead } from "../../domain/groups/userDirectory";
 import type { EmailSuppressionStore } from "../../domain/email/store";
-import { defaultNotificationEnabled } from "../../domain/notifications/model";
+import { resolveNotificationEnabled } from "../../domain/notifications/model";
 import type { NotificationSettingReader } from "../../domain/notifications/store";
 
 type CreateGroupInvitationRecordDeps = {
@@ -91,7 +91,11 @@ async function assertGroupInvitationDeliveryEnabled(
     throw new ConvexError(GROUP_INVITATION_EMAIL_SUPPRESSED_ERROR);
   }
   const setting = await deps.notificationSettings.findByTypeAndChannel("group_invitation", "email");
-  const enabled = setting?.enabled ?? defaultNotificationEnabled("group_invitation", "email");
+  const enabled = resolveNotificationEnabled({
+    type: "group_invitation",
+    channel: "email",
+    configuredEnabled: setting?.enabled,
+  });
   if (!enabled) {
     throw new ConvexError(
       "グループ招待メールの送信が停止されているため、招待を送れません。管理者に確認してください",

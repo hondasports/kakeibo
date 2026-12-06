@@ -12,6 +12,8 @@ import {
 } from "../../domain/groups/invitationFlow";
 import type { EmailSuppressionStore } from "../../domain/email/store";
 import type { TransactionalEmailJobStatus } from "../../domain/email/model";
+import { resolveNotificationEnabled } from "../../domain/notifications/model";
+import type { NotificationSettingReader } from "../../domain/notifications/store";
 import type { SystemAdminAuditLogStore } from "../../domain/systemAdmin/auditLog";
 import type { SystemAdminReadStore } from "../../domain/systemAdmin/systemAdminStore";
 import {
@@ -32,6 +34,7 @@ type AuthDeps = {
 
 export type ServiceInvitationPrepareDeps = AuthDeps & {
   suppressions: Pick<EmailSuppressionStore, "findByNormalizedEmail">;
+  notificationSettings: Pick<NotificationSettingReader, "findByTypeAndChannel">;
 };
 
 export type ServiceInvitationCommitDeps = AuthDeps & {
@@ -112,6 +115,24 @@ async function assertRecipientAvailable(
   }
 }
 
+/** service_invitation のメール送信が管理者設定で有効かを確認する。 */
+async function assertServiceInvitationEmailEnabled(
+  deps: Pick<ServiceInvitationPrepareDeps, "notificationSettings">,
+): Promise<void> {
+  const setting = await deps.notificationSettings.findByTypeAndChannel(
+    "service_invitation",
+    "email",
+  );
+  const enabled = resolveNotificationEnabled({
+    type: "service_invitation",
+    channel: "email",
+    configuredEnabled: setting?.enabled,
+  });
+  if (!enabled) {
+    throw new ConvexError(SERVICE_INVITATION_ERRORS.emailDisabled);
+  }
+}
+
 /** システム管理者であることを確認する（一覧の取得前に使う）。 */
 export async function authorizeServiceInvitationAdmin(
   deps: AuthDeps,
@@ -129,6 +150,7 @@ export async function prepareServiceInvitationSend(
   await requireSystemAdminActor(deps, args.tokenIdentifier);
   const reason = requireNormalizedReason(args.reason);
   const email = resolveEmailOrThrow(args.email);
+  await assertServiceInvitationEmailEnabled(deps);
   await assertRecipientAvailable(deps, email, { checkRegistered: true });
   return { email, reason };
 }
@@ -148,6 +170,7 @@ export async function assertServiceInvitationRecipientDeliverable(
   args: { tokenIdentifier: string; email: string },
 ): Promise<null> {
   await requireSystemAdminActor(deps, args.tokenIdentifier);
+  await assertServiceInvitationEmailEnabled(deps);
   await assertRecipientAvailable(deps, resolveEmailOrThrow(args.email), { checkRegistered: false });
   return null;
 }
