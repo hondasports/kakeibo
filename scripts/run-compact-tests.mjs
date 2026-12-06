@@ -31,7 +31,8 @@ function isMode(value) {
  * @returns {{ help: boolean, mode: "vitest" | "e2e" | null, forwardedArgs: string[] }} Parsed options.
  */
 export function parseArguments(argv) {
-  const [mode, ...forwardedArgs] = argv;
+  const [mode, ...rest] = argv;
+  const forwardedArgs = rest[0] === "--" ? rest.slice(1) : rest;
 
   if (mode === "--help" || mode === "-h") {
     return { help: true, mode: null, forwardedArgs: [] };
