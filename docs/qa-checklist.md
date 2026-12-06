@@ -107,6 +107,17 @@ Clerk Dev instance（staging）で、システム管理者として確認する�
 - [ ] 監査ログに、送信・再送・取り消しが招待先メールアドレス付きで残ること
 - [ ] 招待メールの送信後、Convexの送信ジョブ（`transactionalEmailJobs`）の `html` / `text` が空で、`payloadJson` に招待URLが含まれないこと
 
+### QA-02b: グループオーナーからの招待（`/settings`）
+
+Clerk Dev instance（staging）で、グループオーナーとして確認する。ClerkとResendの実サービスに接続するため、自動テストでは代替できない項目。
+
+- [ ] グループ管理からメールアドレスを入力して招待すると、Suzumemoの文面の招待メールが届くこと（Clerkの文面ではない）
+- [ ] メールに招待した人の表示名・グループ名・招待URL・有効期限7日間の案内が入っていること
+- [ ] Clerk Dashboardの招待に、有効期限7日・`publicMetadata.groupId` / `publicMetadata.token` が付いていること（Clerkのメールは送られない）
+- [ ] 招待リンクから `/group/invitations/accept` の確認画面へ進み、従来どおり参加できること
+- [ ] オーナーが保留中の招待を取り消すと、招待メールのリンクが使えなくなること。まだ送られていない（再試行待ちなど）メールは送られないこと
+- [ ] 招待メールの送信後、Convexの送信ジョブ（`transactionalEmailJobs`）の `html` / `text` が空で、`payloadJson` に招待URLが含まれないこと
+
 ### QA-03: 登録済みユーザーの Google ログイン
 
 - [ ] 登録済みユーザー A が「Googleでログイン」からログインできること

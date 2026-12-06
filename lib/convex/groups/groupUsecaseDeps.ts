@@ -24,6 +24,7 @@ import {
   createGroupInvitationCleanupService,
   createGroupInvitationEligibilityGuard,
 } from "./convexGroupInvitationCleanup";
+import { createInvitationOpenEmailJobCanceller } from "../email/invitationEmailJobs";
 import {
   createGroupDeletionJobReader,
   createGroupDeletionQueryService,
@@ -38,6 +39,7 @@ export function createGroupMutationDeps(ctx: MutationCtx) {
     invitations: createGroupInvitationRepository(ctx),
     auditLog: createManagementAuditLogRecorder(ctx),
     emailQueue: createGroupEmailNotificationQueue(ctx),
+    openEmailJobs: createInvitationOpenEmailJobCanceller(ctx, "group_invitation"),
     accountDeletion: createAccountDeletionGuard(ctx),
     ownerTransition: createGroupOwnerTransitionGuard(ctx),
     invitationCleanup: createGroupInvitationCleanupService(ctx),

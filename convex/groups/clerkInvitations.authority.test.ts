@@ -246,7 +246,10 @@ describe("招待の予約・確定の認可", () => {
           createToken: () => token,
           getClerkClient: () => ({
             invitations: {
-              createInvitation: async () => ({ id: "clerk-invite" }),
+              createInvitation: async () => ({
+                id: "clerk-invite",
+                url: "https://clerk.example/accept?ticket=secret",
+              }),
               revokeInvitation: s.revokeInvitation,
             },
           }),
@@ -255,6 +258,10 @@ describe("招待の予約・確定の認可", () => {
     ).rejects.toBe(responseError);
     expect(await s.listInvitations()).toEqual([]);
     expect(s.revokeInvitation).toHaveBeenCalledWith("clerk-invite");
+    const jobs = await s.t.run((ctx) => ctx.db.query("transactionalEmailJobs").collect());
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({ status: "suppressed", errorCode: "invitation_revoked" });
+    expect(JSON.stringify(jobs[0])).not.toContain("secret");
   });
 
   it("確定拒否後にDB補償とClerk取消が失敗しても予約は受諾できず元エラーを返す", async () => {
@@ -290,7 +297,10 @@ describe("招待の予約・確定の認可", () => {
               invitations: {
                 createInvitation: async () => {
                   await s.t.run((dbCtx) => dbCtx.db.patch(s.memberId, { role: "member" }));
-                  return { id: "clerk-invite" };
+                  return {
+                    id: "clerk-invite",
+                    url: "https://clerk.example/accept?ticket=secret",
+                  };
                 },
                 revokeInvitation: s.revokeInvitation,
               },

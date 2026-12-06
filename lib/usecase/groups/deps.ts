@@ -14,6 +14,7 @@ import type {
 } from "../../domain/groups/groupServices";
 import type { GroupDeletionJobReader } from "../../domain/groupDeletion/groupDeletionJob";
 import type { GroupDeletionWorkflowService } from "../../domain/groupDeletion/groupDeletionWorkflow";
+import type { InvitationOpenEmailJobs } from "../../domain/email/invitationJobs";
 
 export type GroupMutationDeps = {
   groups: GroupRepository;
@@ -22,6 +23,7 @@ export type GroupMutationDeps = {
   invitations: GroupInvitationRepository;
   auditLog: ManagementAuditLogRecorder;
   emailQueue: GroupEmailNotificationQueue;
+  openEmailJobs: InvitationOpenEmailJobs;
   accountDeletion: AccountDeletionGuard;
   ownerTransition: GroupOwnerTransitionGuard;
   invitationCleanup: GroupInvitationCleanupService;

@@ -1563,7 +1563,10 @@ describe("household group boundary matrix", () => {
     vi.stubEnv("RECEIPT_IMAGE_EXTRACTOR_MODE", "mock");
     vi.stubEnv("CLERK_SECRET_KEY", "test-secret");
     clerkCreateInvitation.mockReset();
-    clerkCreateInvitation.mockResolvedValue({ id: "clerk-invitation-id" });
+    clerkCreateInvitation.mockResolvedValue({
+      id: "clerk-invitation-id",
+      url: "https://clerk.example/accept?ticket=secret",
+    });
     clerkRevokeInvitation.mockReset();
     clerkRevokeInvitation.mockResolvedValue({});
     clerkGetUser.mockReset();

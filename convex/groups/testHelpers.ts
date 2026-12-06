@@ -215,6 +215,9 @@ function isSupportedMockIndex(tableName: string, indexName: string): boolean {
   if (tableName === "accountDeletionRequests") {
     return indexName === "by_user_id";
   }
+  if (tableName === "transactionalEmailJobs") {
+    return indexName === "by_business_dedupe_key";
+  }
   if (tableName === "systemAdminAuditLogs") {
     return indexName === "by_source_group_id_and_target_user_id_and_action_and_result";
   }
@@ -267,6 +270,8 @@ function createMockQuery(collections: MockCollections) {
           filters[field] = value;
           return q;
         }),
+        gte: vi.fn(() => q),
+        lt: vi.fn(() => q),
       };
       builder(q);
       if (!isSupportedMockIndex(tableName, indexName)) {

@@ -332,6 +332,63 @@ describe("processEmailJob: 招待メールの本文とURLの消去", () => {
     expect(JSON.parse(terminal?.payloadJson ?? "")).toEqual({ expiresInDays: 7 });
   });
 
+  it("group_invitation も送信成功時に本文を保存せず招待URLを消す", async () => {
+    const deps = createDeps({
+      job: {
+        ...invitationJob,
+        templateType: "group_invitation",
+        payloadJson: JSON.stringify({
+          invitationUrl,
+          groupName: "佐藤家",
+          inviterName: "佐藤太郎",
+          expiresInDays: 7,
+        }),
+      },
+    });
+    await processEmailJob(deps, { jobId: "job-1" });
+
+    const sent = vi.mocked(deps.runner.markJobSent).mock.calls[0]?.[0];
+    expect(sent).not.toHaveProperty("html");
+    expect(sent).not.toHaveProperty("text");
+    expect(JSON.parse(sent?.payloadJson ?? "")).toEqual({
+      groupName: "佐藤家",
+      inviterName: "佐藤太郎",
+      expiresInDays: 7,
+    });
+    expect(JSON.stringify(sent)).not.toContain("secret-ticket");
+  });
+
+  it("group_invitation も終了失敗時に本文を保存せず招待URLを消す", async () => {
+    const deps = createDeps({
+      job: {
+        ...invitationJob,
+        templateType: "group_invitation",
+        payloadJson: JSON.stringify({
+          invitationUrl,
+          groupName: "佐藤家",
+          inviterName: "佐藤太郎",
+          expiresInDays: 7,
+        }),
+      },
+      sendResult: {
+        ok: false,
+        error: new EmailProviderError("invalid_request", "bad", false, "resend"),
+      },
+    });
+    await processEmailJob(deps, { jobId: "job-1" });
+
+    const terminal = vi.mocked(deps.runner.markJobTerminal).mock.calls[0]?.[0];
+    expect(terminal).toMatchObject({ status: "failed" });
+    expect(terminal).not.toHaveProperty("html");
+    expect(terminal).not.toHaveProperty("text");
+    expect(JSON.parse(terminal?.payloadJson ?? "")).toEqual({
+      groupName: "佐藤家",
+      inviterName: "佐藤太郎",
+      expiresInDays: 7,
+    });
+    expect(JSON.stringify(terminal)).not.toContain("secret-ticket");
+  });
+
   it("招待メール以外は従来どおり html / text を保存し、payloadJson を書き換えない", async () => {
     const deps = createDeps({ job: queuedJob });
     await processEmailJob(deps, { jobId: "job-1" });

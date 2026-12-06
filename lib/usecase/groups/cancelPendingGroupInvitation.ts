@@ -9,7 +9,7 @@ import type { GroupMutationDeps } from "./deps";
 
 export async function cancelPendingGroupInvitation(
   ctx: UsecaseGroupContext,
-  deps: Pick<GroupMutationDeps, "invitations" | "invitationCleanup" | "auditLog">,
+  deps: Pick<GroupMutationDeps, "invitations" | "invitationCleanup" | "auditLog" | "openEmailJobs">,
   args: { invitationId: string },
 ): Promise<{ clerkInvitationIds: string[] }> {
   const invitation = await deps.invitations.findById(args.invitationId);
@@ -31,6 +31,11 @@ export async function cancelPendingGroupInvitation(
     ctx.groupId,
     invitation.email,
   );
+
+  const now = Date.now();
+  for (const clerkInvitationId of clerkInvitationIds) {
+    await deps.openEmailJobs.cancelOpen(clerkInvitationId, now);
+  }
 
   await deps.auditLog.record({
     groupId: ctx.groupId,

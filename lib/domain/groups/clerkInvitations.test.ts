@@ -217,6 +217,8 @@ describe("buildClerkInvitationParams", () => {
       emailAddress: "a@b.com",
       redirectUrl: "https://r?token=t",
       ignoreExisting: true,
+      notify: false,
+      expiresInDays: 7,
       publicMetadata: { groupId: "g1", token: "t" },
     });
   });

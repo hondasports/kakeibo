@@ -1,8 +1,16 @@
+import { CLERK_INVITATION_EXPIRES_IN_DAYS } from "../groups/clerkInvitations";
+
+export {
+  MAX_INVITATION_EMAIL_JOBS,
+  invitationEmailJobKey,
+  invitationEmailJobKeyPrefix,
+} from "../email/invitationJobs";
+
 /**
  * 管理者画面から送るシステム招待のドメイン規則。
  * 招待の状態の正本はClerk。Convexには台帳を持たず、ここは判定・文言・キーの規則だけを置く。
  */
-export const SERVICE_INVITATION_EXPIRES_IN_DAYS = 7;
+export const SERVICE_INVITATION_EXPIRES_IN_DAYS = CLERK_INVITATION_EXPIRES_IN_DAYS;
 /** 管理者が作った招待に付ける publicMetadata.source の値。 */
 export const SERVICE_INVITATION_SOURCE = "system_admin";
 
@@ -48,28 +56,9 @@ export function canRevokeInvitation(status: ServiceInvitationStatus): boolean {
   return status === "pending";
 }
 
-/**
- * 招待メールの送信ジョブを招待IDで突き合わせるための businessDedupeKey。
- * suffix は初回=`initial`、再送=`resend:<時刻>`。前方一致（invitationEmailJobKeyPrefix）で最新を探す。
- */
-export function invitationEmailJobKeyPrefix(clerkInvitationId: string): string {
-  return `service_invitation:${clerkInvitationId}:`;
-}
-
-/**
- * 1つの招待に作れる送信ジョブ（初回 + 再送）の上限。
- * 最新の送信状況は、この件数以内の全ジョブから `_creationTime` が最大のものを選ぶ（キーの並びには頼らない）ため、
- * 読み取りが途中で切れないよう、上限を超える再送を拒否して件数を抑える。
- */
-export const MAX_INVITATION_EMAIL_JOBS = 30;
-
 /** 再送の送信ジョブに付ける nonce。キーを一意にするためだけの値で、並び順に意味は持たせない。 */
 export function buildResendNonce(now: number, uuid: string): string {
   return `${String(Math.trunc(now)).padStart(15, "0")}-${uuid}`;
-}
-
-export function invitationEmailJobKey(clerkInvitationId: string, suffix: string): string {
-  return `${invitationEmailJobKeyPrefix(clerkInvitationId)}${suffix}`;
 }
 
 export const SERVICE_INVITATION_ERRORS = {

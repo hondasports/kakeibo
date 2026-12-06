@@ -1,16 +1,29 @@
 import type { buildClerkInvitationParams } from "../../domain/groups/clerkInvitations";
 import {
   buildGroupInvitationRecordInput,
+  ClerkInvitationDomainError,
   requireInvitationGroup,
   resolveInvitationEmail,
   type InvitationGroupRecord,
 } from "../../domain/groups/invitationFlow";
+
+type CompleteGroupInvitationWithEmailInput = {
+  groupId: string;
+  email: string;
+  token: string;
+  invitedByUserId: string;
+  clerkInvitationId: string;
+  invitationUrl: string;
+};
 
 export type ClerkInvitationStore = {
   getMyGroup: () => Promise<InvitationGroupRecord | null>;
   getAuthenticatedUserId: () => Promise<string>;
   createGroupInvitationRecord: (
     input: ReturnType<typeof buildGroupInvitationRecordInput>,
+  ) => Promise<unknown>;
+  completeGroupInvitationWithEmail: (
+    input: CompleteGroupInvitationWithEmailInput,
   ) => Promise<unknown>;
   deletePendingGroupInvitationRecordByToken: (
     token: string,
@@ -33,7 +46,7 @@ export type InviteClerkServices = {
       revokeInvitation: (invitationId: string) => Promise<unknown>;
       createInvitation: (
         params: ReturnType<typeof buildClerkInvitationParams>,
-      ) => Promise<{ id: string }>;
+      ) => Promise<{ id: string; url?: string | null }>;
     };
   };
   warn: (message: string, errorName: string) => void;
@@ -103,18 +116,20 @@ export async function inviteMember(
   await store.createGroupInvitationRecord(buildGroupInvitationRecordInput(baseRecord));
 
   // invitation は作成直後に代入する。record登録で失敗した場合でもrollbackがrevokeできるようにするため。
-  let invitation: { id: string } | undefined;
+  let invitation: { id: string; url?: string | null } | undefined;
   try {
     const clerk = services.getClerk();
     invitation = await clerk.invitations.createInvitation(
       services.buildClerkInvitationParams(email, redirectUrl, group._id, token),
     );
-    await store.createGroupInvitationRecord(
-      buildGroupInvitationRecordInput({
-        ...baseRecord,
-        clerkInvitationId: invitation.id,
-      }),
-    );
+    if (!invitation.url) {
+      throw new ClerkInvitationDomainError("招待メールの送信準備に失敗しました");
+    }
+    await store.completeGroupInvitationWithEmail({
+      ...baseRecord,
+      clerkInvitationId: invitation.id,
+      invitationUrl: invitation.url,
+    });
   } catch (caughtError) {
     await rollbackReservedInvitation(store, services, token, invitation);
     throw caughtError;

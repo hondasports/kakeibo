@@ -16,7 +16,14 @@ const normalizeReason = requireNormalizedReason;
 
 type InvitationDeps = Pick<
   SystemAdminMutationDeps,
-  "admins" | "users" | "groups" | "memberships" | "invitations" | "auditLogs" | "notifications"
+  | "admins"
+  | "users"
+  | "groups"
+  | "memberships"
+  | "invitations"
+  | "auditLogs"
+  | "notifications"
+  | "groupInvitationOpenEmailJobs"
 >;
 
 async function readPendingInvitation(
@@ -144,7 +151,11 @@ export async function completePendingInvitation(
   if (invitation.clerkInvitationId !== args.expectedClerkInvitationId) {
     throw new ConvexError("招待状態が変わったため再読み込みしてください");
   }
-  await deps.invitations.patch(invitation.id, { status: "revoked", updatedAt: Date.now() });
+  const now = Date.now();
+  await deps.invitations.patch(invitation.id, { status: "revoked", updatedAt: now });
+  if (invitation.clerkInvitationId) {
+    await deps.groupInvitationOpenEmailJobs.cancelOpen(invitation.clerkInvitationId, now);
+  }
   const auditId = await insertAudit(deps, {
     actorUserId: actor.user.docId,
     groupId: group.id,

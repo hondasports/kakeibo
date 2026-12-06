@@ -216,8 +216,9 @@ E2E 認証は `@clerk/testing` の Testing Token + `email_code` 方式（`e2e/he
 （`VITE_` なし）も参照する（`playwright.config.ts` が `VITE_CLERK_PUBLISHABLE_KEY` から設定）。
 
 `CLERK_JWT_ISSUER_DOMAIN` と `CLERK_SECRET_KEY` は、通常のローカル開発ではlocal deploymentにCLIで別途設定が必要。
-特にグループ招待メール送信は Convex Action から Clerk Backend API を呼ぶため、
-`CLERK_SECRET_KEY` が Convex 側に未設定だと `groupInvitations:inviteMember` が失敗する。
+特にグループ招待は Convex Action から Clerk Backend API で invitation を作成し、
+返されたURLをResendのメールで送るため、`CLERK_SECRET_KEY` が Convex 側に未設定だと
+`groupInvitations:inviteMember` が失敗する。
 
 ```bash
 pnpm exec convex env set CLERK_JWT_ISSUER_DOMAIN https://your-clerk-frontend-api-url.clerk.accounts.dev
@@ -387,7 +388,7 @@ Production 用の secret / variable は `production` environment にだけ置く
 Convex Dashboard (Deployment Settings > Environment Variables) に以下を設定：
 
 - `CLERK_JWT_ISSUER_DOMAIN` — Clerk Frontend API URL (`https://xxxx.clerk.accounts.dev`)
-- `CLERK_SECRET_KEY` — Clerk Backend API 用の秘密鍵。グループ招待メール送信で必要
+- `CLERK_SECRET_KEY` — Clerk Backend API 用の秘密鍵。グループ招待の invitation 作成で必要（招待メール本文はResendから送信）
 - `E2E_CLEANUP_SECRET` — DEV / PREVIEW 専用のE2Eクリーンアップ API 認証シークレット。本番には設定しない
 - `E2E_CLERK_USER_ID` — DEV / PREVIEW でE2E操作を許可する固定テストユーザー。本番には設定しない
 - `RECEIPT_IMAGE_EXTRACTOR_MODE` — `mock`（Local / DEV / PREVIEW）/ `real`（PRODのみ）
@@ -469,7 +470,7 @@ pnpm exec convex env set OPENAI_API_KEY sk-...
 
 ### 招待の運用
 
-- 招待はClerk Dashboardではなく、管理者画面（`/admin/invitations`）から送る。Clerkの `createInvitation` を `notify: false`・`expiresInDays: 7` で呼び、返った招待URLをResend（`service_invitation`）のメールで送る。Clerk Dashboardからの招待も技術的には止められないが、メールはClerkの文面で送られ、一覧では「不明（Dashboard作成）」と表示される。
+- システム招待はClerk Dashboardではなく、管理者画面（`/admin/invitations`）から送る。グループ招待はグループオーナー画面から送る。どちらもClerkの `createInvitation` を `notify: false`・`expiresInDays: 7` で呼び、返った招待URLをResend（システム招待は `service_invitation`、グループ招待は `group_invitation`）のメールで送る。Clerk Dashboardからの招待も技術的には止められないが、メールはClerkの文面で送られ、一覧では「不明（Dashboard作成）」と表示される。
 - 招待の状態（`pending` / `accepted` / `revoked` / `expired`）の正本はClerk。Convexに招待の台帳は持たない。ただし、管理者が取り消しを開始してからConvexの監査確定までの部分失敗を回復するため、`systemAdminInvitationOperations` に取り消し操作の開始/完了だけを記録する。これは招待状態の正本ではなく、Clerkが `revoked` のときに同じ操作IDで確定を再試行するための記録。招待URLを作り直す再送でも同じ操作を使い、新しい送信ジョブの確定と同じmutationで旧招待の取り消しを完了する。
 - 同じ招待の送信ジョブは `invitationJobSequence` をコミット順に採番し、一覧の送信状況はこの sequence が最大のジョブから読む。sequence を持たない既存ジョブ同士だけ、保存順（`_creationTime`）で比べる。
 - 招待を取り消したとき、送信開始前（`queued` / `retrying`）の送信ジョブは `suppressed` にして招待URLを消す。送信中（`processing`）のジョブは送信結果を上書きしないが、`cancelRequestedAt` を残して再試行を止め、招待URLは消す。

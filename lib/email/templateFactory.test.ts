@@ -62,6 +62,78 @@ describe("templateFactory", () => {
     expect(validatePayloadForTemplate("service_invitation", payload).success).toBe(false);
   });
 
+  it("builds group_invitation email with group name, inviter name, URL and expiry", async () => {
+    const invitationUrl = "https://clerk.example/group/ticket?ticket=abc";
+    const built = await buildTransactionalEmail("group_invitation", {
+      invitationUrl,
+      groupName: "佐藤家",
+      inviterName: "佐藤太郎",
+      expiresInDays: 7,
+    });
+
+    expect(built.subject).toBe("Suzumemoのグループへのご招待");
+    expect(built.html).toContain("佐藤家");
+    expect(built.html).toContain("佐藤太郎");
+    expect(built.html).toContain("ticket=abc");
+    expect(built.html).toContain("7");
+    expect(built.text).toContain(invitationUrl);
+    expect(built.text).toContain("佐藤家");
+    expect(built.text).toContain("佐藤太郎");
+  });
+
+  it("escapes group and inviter names in group_invitation HTML", async () => {
+    const built = await buildTransactionalEmail("group_invitation", {
+      invitationUrl: "https://clerk.example/group/ticket?ticket=abc",
+      groupName: "<script>alert('group')</script>",
+      inviterName: "<script>alert('inviter')</script>",
+      expiresInDays: 7,
+    });
+
+    expect(built.html).not.toContain("<script>alert('group')</script>");
+    expect(built.html).not.toContain("<script>alert('inviter')</script>");
+    expect(built.html).toContain("&lt;script&gt;");
+  });
+
+  it.each([
+    [
+      "javascript URL",
+      {
+        invitationUrl: "javascript:alert(1)",
+        groupName: "佐藤家",
+        inviterName: "佐藤太郎",
+        expiresInDays: 7,
+      },
+    ],
+    [
+      "空のgroupName",
+      {
+        invitationUrl: "https://clerk.example/x",
+        groupName: "  ",
+        inviterName: "佐藤太郎",
+        expiresInDays: 7,
+      },
+    ],
+    [
+      "空のinviterName",
+      {
+        invitationUrl: "https://clerk.example/x",
+        groupName: "佐藤家",
+        inviterName: "",
+        expiresInDays: 7,
+      },
+    ],
+    [
+      "expiresInDaysなし",
+      {
+        invitationUrl: "https://clerk.example/x",
+        groupName: "佐藤家",
+        inviterName: "佐藤太郎",
+      },
+    ],
+  ])("rejects an invalid group_invitation payload: %s", (_name, payload) => {
+    expect(validatePayloadForTemplate("group_invitation", payload).success).toBe(false);
+  });
+
   it("validates email_delivery_test payload", () => {
     const valid = validatePayloadForTemplate("email_delivery_test", { to: "user@example.com" });
     expect(valid.success).toBe(true);

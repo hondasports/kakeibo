@@ -23,6 +23,7 @@ import {
 import { createGroupDeletionJobReader } from "../groupDeletion/convexGroupDeletionJobStore";
 import { createGroupDeletionWorkflowService } from "../groupDeletion/convexGroupDeletionWorkflow";
 import { createAccountDeletionRequestReader } from "../accountDeletion/convexAccountDeletionRequestStore";
+import { createInvitationOpenEmailJobCanceller } from "../email/invitationEmailJobs";
 
 export function createSystemAdminMutationDeps(ctx: MutationCtx) {
   return {
@@ -34,6 +35,7 @@ export function createSystemAdminMutationDeps(ctx: MutationCtx) {
     groups: createGroupReadRepository(ctx),
     memberships: createGroupMembershipRepository(ctx),
     invitations: createGroupInvitationRepository(ctx),
+    groupInvitationOpenEmailJobs: createInvitationOpenEmailJobCanceller(ctx, "group_invitation"),
     groupDeletionJobs: createGroupDeletionJobReader(ctx),
     groupDeletionWorkflow: createGroupDeletionWorkflowService(ctx),
     accountDeletionRequests: createAccountDeletionRequestReader(ctx),

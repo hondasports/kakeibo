@@ -3,31 +3,10 @@
  */
 import type { Doc } from "../../../convex/_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../../convex/_generated/server";
-import { redactInvitationPayloadJson } from "../../domain/email/rules";
 import {
-  MAX_INVITATION_EMAIL_JOBS,
-  invitationEmailJobKeyPrefix,
-} from "../../domain/systemAdmin/serviceInvitation";
-
-/** 招待IDのキーだけを前方一致で読むための範囲（「:」の次の文字「;」を上端にする）。 */
-function invitationJobKeyRange(clerkInvitationId: string) {
-  const prefix = invitationEmailJobKeyPrefix(clerkInvitationId);
-  return { gte: prefix, lt: `${prefix.slice(0, -1)};` };
-}
-
-/** 招待IDに紐づく送信ジョブを、上限（MAX_INVITATION_EMAIL_JOBS）+1件まで読む。 */
-async function readInvitationJobs(
-  ctx: Pick<QueryCtx, "db">,
-  clerkInvitationId: string,
-): Promise<Doc<"transactionalEmailJobs">[]> {
-  const range = invitationJobKeyRange(clerkInvitationId);
-  return await ctx.db
-    .query("transactionalEmailJobs")
-    .withIndex("by_business_dedupe_key", (q) =>
-      q.gte("businessDedupeKey", range.gte).lt("businessDedupeKey", range.lt),
-    )
-    .take(MAX_INVITATION_EMAIL_JOBS + 1);
-}
+  createInvitationOpenEmailJobCanceller as createSharedInvitationOpenEmailJobCanceller,
+  readInvitationEmailJobs,
+} from "../email/invitationEmailJobs";
 
 /**
  * 招待IDに紐づく最新の送信ジョブ（初回・再送を含む）の状況を返す。
@@ -37,81 +16,36 @@ async function readInvitationJobs(
 export function createInvitationEmailStatusReader(ctx: Pick<QueryCtx, "db">) {
   return {
     async findLatest(clerkInvitationId: string) {
-      const jobs = await readInvitationJobs(ctx, clerkInvitationId);
-      const latest = jobs.reduce<Doc<"transactionalEmailJobs"> | null>((best, job) => {
-        if (best === null) return job;
-        const jobSequence = job.invitationJobSequence ?? -1;
-        const bestSequence = best.invitationJobSequence ?? -1;
-        if (jobSequence !== bestSequence) return jobSequence > bestSequence ? job : best;
-        return job._creationTime > best._creationTime ? job : best;
-      }, null);
-      return latest === null
-        ? null
-        : {
-            status: latest.status,
-            ...(latest.errorCode === undefined ? {} : { errorCode: latest.errorCode }),
-            updatedAt: latest.updatedAt,
-          };
+      // Clerk invitation IDは種別ごとに一意なので、まずシステム招待のキーだけを読み、
+      // 無いときだけグループ招待のキーを読む。Dashboard作成などジョブが無い招待では2回読む。
+      for (const type of ["service_invitation", "group_invitation"] as const) {
+        const jobs = await readInvitationEmailJobs(ctx, clerkInvitationId, type);
+        if (jobs.length === 0) continue;
+        const latest = jobs.reduce<Doc<"transactionalEmailJobs"> | null>((best, job) => {
+          if (best === null) return job;
+          const jobSequence = job.invitationJobSequence ?? -1;
+          const bestSequence = best.invitationJobSequence ?? -1;
+          if (jobSequence !== bestSequence) return jobSequence > bestSequence ? job : best;
+          return job._creationTime > best._creationTime ? job : best;
+        }, null);
+        if (latest === null) continue;
+        return {
+          status: latest.status,
+          ...(latest.errorCode === undefined ? {} : { errorCode: latest.errorCode }),
+          updatedAt: latest.updatedAt,
+        };
+      }
+      return null;
     },
   };
 }
 
-const OPEN_JOB_STATUSES = new Set<Doc<"transactionalEmailJobs">["status"]>(["queued", "retrying"]);
-
 /**
  * 取り消した招待の、まだ送られていない送信ジョブを終了（suppressed）させ、招待URLを消す。
- * 再試行待ちのジョブが、取り消し後に無効なリンクを送らないようにする。
+ * 実装はグループ招待と共通の lib/convex/email/invitationEmailJobs に置く。
  */
 export function createInvitationOpenEmailJobCanceller(ctx: Pick<MutationCtx, "db">) {
-  return {
-    /** 送信ジョブ（初回 + 再送）の件数。上限の判定に使うので、上限+1件まで数える。 */
-    async count(clerkInvitationId: string) {
-      return (await readInvitationJobs(ctx, clerkInvitationId)).length;
-    },
-    /** 同じ招待内でコミット順を表す sequence を採番する。counterとジョブ作成は同じmutationで確定する。 */
-    async nextSequence(clerkInvitationId: string, now: number) {
-      const counter = await ctx.db
-        .query("systemAdminInvitationEmailJobCounters")
-        .withIndex("by_clerk_invitation_id", (q) => q.eq("clerkInvitationId", clerkInvitationId))
-        .unique();
-      if (!counter) {
-        await ctx.db.insert("systemAdminInvitationEmailJobCounters", {
-          clerkInvitationId,
-          nextSequence: 2,
-          updatedAt: now,
-        });
-        return 1;
-      }
-      const sequence = counter.nextSequence;
-      await ctx.db.patch(counter._id, { nextSequence: sequence + 1, updatedAt: now });
-      return sequence;
-    },
-    async cancelOpen(clerkInvitationId: string, now: number) {
-      const jobs = await readInvitationJobs(ctx, clerkInvitationId);
-      let cancelled = 0;
-      for (const job of jobs) {
-        if (job.status === "processing") {
-          // 送信開始済みの状態は変えないが、再試行を止める印とURL消去は残す。
-          await ctx.db.patch(job._id, {
-            cancelRequestedAt: now,
-            payloadJson: redactInvitationPayloadJson(job.payloadJson),
-          });
-          continue;
-        }
-        if (!OPEN_JOB_STATUSES.has(job.status)) continue;
-        await ctx.db.patch(job._id, {
-          status: "suppressed",
-          errorCode: "invitation_revoked",
-          errorMessage: "invitation revoked before delivery",
-          nextRetryAt: undefined,
-          payloadJson: redactInvitationPayloadJson(job.payloadJson),
-          updatedAt: now,
-        });
-        cancelled += 1;
-      }
-      return cancelled;
-    },
-  };
+  return createSharedInvitationOpenEmailJobCanceller(ctx, "service_invitation");
 }
 
 /** 招待のメタデータ由来の（信頼できない）グループIDから、グループ名を引く。 */
