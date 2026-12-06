@@ -57,7 +57,7 @@ Claude Codeでは `.claude/settings.json` のPreToolUse hookが、Edit・Write�
 
 - 対象はこのrepositoryの追跡対象（ignoredでない）ファイル。このrepository外・ignored（`.tmp/` 等）・pure docs（`--staged` と同じ例外）は通す。
 - 対象ファイルを含むworktreeでcleanを除くPASS条件を判定し、FAILならexit 2で編集を止める。止められたら、このskillの「FAILしたとき」に従う。hookを外したり、shellのリダイレクトやsedで書き換えて迂回したりしない。
-- 入力を読めないときはexit 1（編集は止めない）で、hookの故障として報告する。
+- 入力を読めないときはexit 1（編集は止めない）で、hookの故障として報告する。hookは `node`、無ければ `mise exec -- node` で起動し、どちらも無ければexit 2で止める（`mise install` で直す）。
 - 他のruntime（Codex・Devin）には同等のhookを置いていない。編集前の `--require-clean` を自分で実行する。
 
 ## 後片付け

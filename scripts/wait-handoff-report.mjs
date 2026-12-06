@@ -9,6 +9,7 @@
  *
  * 終了コード: 0 REPORT_READY / 2 WAITING_APPROVAL（Devin CLIの許可待ち）/ 1 TIMEOUT・引数エラー
  * timeoutの既定は、許可待ちを画面で判定できる --surface ありで360分、なしで30分。
+ * 画面を読めなくなったら SCREEN_UNAVAILABLE を出し、--surface なしと同じ30分の期限に切り替える。
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -58,6 +59,12 @@ export function parseArguments(argv) {
     throw new Error("--round には0以上の整数を指定してください");
   }
   options.timeoutMinutes ??= options.surface ? 360 : 30;
+  if (!Number.isFinite(options.timeoutMinutes) || options.timeoutMinutes <= 0) {
+    throw new Error("--timeout-minutes には正の数を指定してください");
+  }
+  if (!Number.isFinite(options.intervalSeconds) || options.intervalSeconds < 1) {
+    throw new Error("--interval-seconds には1以上の数を指定してください");
+  }
   return options;
 }
 
@@ -65,7 +72,7 @@ function readScreen(surface) {
   const result = spawnSync("cmux", ["read-screen", "--surface", surface, "--lines", "15"], {
     encoding: "utf8",
   });
-  return result.status === 0 ? result.stdout : "";
+  return result.status === 0 ? result.stdout : null;
 }
 
 export async function waitForReport(
@@ -76,7 +83,8 @@ export async function waitForReport(
     screen = readScreen,
   } = {},
 ) {
-  const deadline = now() + timeoutMinutes * 60_000;
+  let deadline = now() + timeoutMinutes * 60_000;
+  let watchedSurface = surface;
   for (;;) {
     if (existsSync(report)) {
       const text = readFileSync(report, "utf8");
@@ -86,9 +94,17 @@ export async function waitForReport(
         return 0;
       }
     }
-    if (surface && isWaitingApproval(screen(surface))) {
-      console.log("WAITING_APPROVAL");
-      return 2;
+    if (watchedSurface) {
+      const text = screen(watchedSurface);
+      if (text === null) {
+        // 許可待ちを判定できないまま6時間待たない
+        console.log("SCREEN_UNAVAILABLE: 許可待ちを判定できないため、期限を30分に切り替える");
+        watchedSurface = "";
+        deadline = Math.min(deadline, now() + 30 * 60_000);
+      } else if (isWaitingApproval(text)) {
+        console.log("WAITING_APPROVAL");
+        return 2;
+      }
     }
     if (now() >= deadline) {
       console.log("TIMEOUT");

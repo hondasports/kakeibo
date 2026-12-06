@@ -83,7 +83,10 @@ describe("repository skills", () => {
     expect(tracked.map((entry) => entry.name).sort()).toEqual(skillNames());
     for (const { mode, name } of tracked) {
       expect(mode, name).toBe("120000");
-      expect(lstatSync(path.join(linkDir, name)).isSymbolicLink(), name).toBe(true);
+      expect(
+        lstatSync(path.join(linkDir, name)).isSymbolicLink(),
+        `${name}: symlinkとしてcheckoutされていない。Windowsはsymlinkを作れる状態でcore.symlinks=trueにしてcheckoutし直す`,
+      ).toBe(true);
       expect(readlinkSync(path.join(linkDir, name)), name).toBe(`../../skills/${name}`);
     }
   });

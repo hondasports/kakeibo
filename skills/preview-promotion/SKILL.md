@@ -24,7 +24,7 @@ license: Apache-2.0
 
 ### 作る前
 
-- `preview` にあって `main` に無い変更がテストだけなど、利用者に見える変化が無いものだけなら、そのための昇格PRを提案・作成しない。報告に「`main` に未反映（次の昇格で入る）」と書き、次に別の変更を昇格するときに一緒に入れる。
+- `preview` にあって `main` に無い変更がテストだけなど、利用者に見える変化が無いものだけなら、そのための昇格PRを自分から提案・作成しない。報告に「`main` に未反映（次の昇格で入る）」と書き、次に別の変更を昇格するときに一緒に入れる。ユーザーが昇格を明示的に依頼したときはこの限りではなく、昇格PRを作る（マージを本番反映の承認として扱うのは下の「監視とマージ」のとおり）。
 - `gh pr list --base main --head preview --state open` で既存の昇格PRを探す。あれば新しく作らず、それを続ける。
 - `git fetch origin preview main` の後、`git rev-list --left-right --count origin/main...origin/preview` と `git diff --stat origin/main...origin/preview` で取り込む範囲を確かめる。
 - 取り込むPRの番号は `git log --first-parent origin/main..origin/preview` から拾う。

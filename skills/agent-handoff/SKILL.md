@@ -36,7 +36,7 @@ Issueの内容は転記せず参照する。見出しと記載事項は次のと
 
 ## 送り方
 
-- 指定の送り先には対応するCLIで送り、画面入力は使わない。cmuxは `cmux --skill` を先に確認。Codex CLI・Devin CLI・cmuxの起動・再開・停止のコマンドは [references/runtimes.md](references/runtimes.md)。送るときだけ読む。
+- 指定の送り先には対応するCLIで送り、GUI操作（クリック・キー入力の代行）は使わない。既存のterminalタブへは、`cmux send` 等のCLIで送ってよい。cmuxは `cmux --skill` を先に確認。Codex CLI・Devin CLI・cmuxの起動・再開・停止のコマンドは [references/runtimes.md](references/runtimes.md)。送るときだけ読む。
 - 送信は依頼pathと編集・報告先の制限だけ。task worktreeを書けない環境で編集が必要なら、送る前に権限を広げてもらうか、task worktreeをcwdとして再起動（`cd` で権限は変わらない）。読取のみなら「置き場所」の例外。
 - 送信後、terminal出力かworktreeで着手を1回確認する。
 
@@ -48,7 +48,7 @@ Issueの内容は転記せず参照する。見出しと記載事項は次のと
   node scripts/wait-handoff-report.mjs --report <report.mdの絶対path> --round <N> [--surface <cmux surface>]
   ```
 
-  終了コードは `0`（`REPORT_READY` と報告の末尾40行）・`2`（`WAITING_APPROVAL`）・`1`（`TIMEOUT`）。`--surface` を渡すとDevin CLIの許可待ち（`❭ Allow`）を画面から判定し、期限は6時間。`WAITING_APPROVAL` なら画面を1回読み、許可を求めている操作を報告に書いてユーザーへ知らせる。`TIMEOUT` なら下の「長く進まなければ」に進む。許可待ちを画面から判定できない送り先（`--surface` なし）は期限が30分で、`TIMEOUT` ごとにterminal出力かworktreeの変更で進み具合を1回確かめ、許可待ちならユーザーへ知らせ、進んでいれば張り直す。
+  終了コードは `0`（`REPORT_READY` と報告の末尾40行）・`2`（`WAITING_APPROVAL`）・`1`（`TIMEOUT`）。`--surface` を渡すとDevin CLIの許可待ち（`❭ Allow`）を画面から判定し、期限は6時間。画面を読めなくなったら `SCREEN_UNAVAILABLE` を出し、`--surface` なしと同じ30分の期限に切り替える。`WAITING_APPROVAL` なら画面を1回読み、許可を求めている操作を報告に書いてユーザーへ知らせる。`TIMEOUT` なら下の「長く進まなければ」に進む。許可待ちを画面から判定できない送り先（`--surface` なし）は期限が30分で、`TIMEOUT` ごとにterminal出力かworktreeの変更で進み具合を1回確かめ、許可待ちならユーザーへ知らせ、進んでいれば張り直す。
 - 報告・terminalとも長く進まなければ、承認待ち・終了・スリープ等を調べ、必要なら同じ依頼で再開。
 - `git status`・`git stash list` も確認。報告は委譲先の主張として扱い、依頼側が自分で `git log`・`git diff` を読み、変更に応じた検証（型・lint・テストの再実行等）を流して照合してからユーザー報告やPRに使う（`skills/prompt-injection-guard`）。この検証は委譲先や別のAgentへ回さず、委譲先が報告した終了コードで代えない。
 - 差し戻しは指摘を `review-round<N>.md` に書き、同じ方法で送る。調査で答えられる質問は依頼側で解く。Product / UX / Security / Data semanticsの判断だけ、選択肢と推奨を添えてユーザーへ。

@@ -53,6 +53,14 @@ describe("parseArguments", () => {
     expect(() => parseArguments(["--report", "r.md", "--round", "0"])).toThrow();
     expect(() => parseArguments(["--report", "/tmp/r.md"])).toThrow();
   });
+
+  it("rejects a timeout or an interval that would never end or never pause", () => {
+    const base = ["--report", "/tmp/r.md", "--round", "0"];
+    expect(() => parseArguments([...base, "--timeout-minutes", "abc"])).toThrow();
+    expect(() => parseArguments([...base, "--timeout-minutes", "0"])).toThrow();
+    expect(() => parseArguments([...base, "--interval-seconds", "0"])).toThrow();
+    expect(() => parseArguments([...base, "--interval-seconds", "abc"])).toThrow();
+  });
 });
 
 describe("waitForReport", () => {
@@ -85,6 +93,28 @@ describe("waitForReport", () => {
         { now: clock.now, sleep },
       ),
     ).resolves.toBe(0);
+  });
+
+  it("falls back to the 30 minute timeout once the screen cannot be read", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const missing = path.join(os.tmpdir(), "no-such-handoff", "report.md");
+    const clock = fakeClock();
+    let screenReads = 0;
+
+    await expect(
+      waitForReport(
+        { report: missing, round: 0, surface: "s:1", timeoutMinutes: 360, intervalSeconds: 30 },
+        {
+          ...clock,
+          screen: () => {
+            screenReads += 1;
+            return null;
+          },
+        },
+      ),
+    ).resolves.toBe(1);
+    expect(clock.now()).toBeLessThanOrEqual(31 * 60_000);
+    expect(screenReads).toBe(1);
   });
 
   it("returns 2 on an approval prompt and 1 after the timeout", async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decideEnvSync, planSetupSteps } from "./setup-worktree.mjs";
+import { decideEnvSync, planSetupSteps, spawnOptionsFor } from "./setup-worktree.mjs";
 
 const labels = (options) => planSetupSteps(options).map((step) => step.label);
 
@@ -30,6 +30,17 @@ describe("planSetupSteps", () => {
       "git hooks",
       "preflight",
     ]);
+  });
+});
+
+describe("spawnOptionsFor", () => {
+  it("uses a shell only for the Windows .cmd shims, not for node itself", () => {
+    const [pnpmStep] = planSetupSteps({ hasMise: false, hasIndexion: false });
+    const preflightStep = planSetupSteps({ hasMise: false, hasIndexion: false }).at(-1);
+
+    expect(spawnOptionsFor(pnpmStep, "win32")).toEqual({ shell: true });
+    expect(spawnOptionsFor(preflightStep, "win32")).toEqual({ shell: false });
+    expect(spawnOptionsFor(pnpmStep, "darwin")).toEqual({ shell: false });
   });
 });
 

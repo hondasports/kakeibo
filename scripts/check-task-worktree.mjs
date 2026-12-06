@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -250,14 +250,17 @@ export function runHookPreflight({
   }
   if (!filePath) return 0;
 
-  const absolutePath = path.resolve(filePath);
-  const directory = nearestExistingDirectory(absolutePath);
+  const requestedPath = path.resolve(filePath);
+  const directory = nearestExistingDirectory(requestedPath);
   if (!directory) return 0;
+  // git returns the real path of the worktree, so compare against the real path of
+  // the target too; a path through a symlink must not look like it is outside.
+  const absolutePath = path.join(realpathSync(directory), path.relative(directory, requestedPath));
 
   let toplevel;
   try {
     if (gitCommonDir(directory) !== gitCommonDir(scriptRepoRoot)) return 0;
-    toplevel = runGit(["rev-parse", "--show-toplevel"], directory).trim();
+    toplevel = realpathSync(runGit(["rev-parse", "--show-toplevel"], directory).trim());
   } catch {
     return 0;
   }

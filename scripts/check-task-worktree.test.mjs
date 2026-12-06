@@ -1,5 +1,13 @@
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -218,6 +226,13 @@ describe("runHookPreflight and the setup check on real worktrees", () => {
     expect(hook(path.join(repo, "src", "new-dir", "new.ts"))).toBe(2);
   });
 
+  it("blocks an edit addressed through a symlinked directory", () => {
+    const link = path.join(root, "link-to-repo");
+    symlinkSync(repo, link, "dir");
+    expect(hook(path.join(link, "src", "app.ts"))).toBe(2);
+    expect(hook(path.join(link, "src", "new-dir", "new.ts"))).toBe(2);
+  });
+
   it("lets ignored files, documentation and files outside the repository through", () => {
     expect(hook(path.join(repo, ".tmp", "handoff-1-codex", "request.md"))).toBe(0);
     expect(hook(path.join(repo, "docs", "guide.md"))).toBe(0);
@@ -262,19 +277,40 @@ describe("runHookPreflight and the setup check on real worktrees", () => {
 });
 
 describe("Claude Code hook wiring", () => {
-  it("runs the hook preflight before every file-editing tool", () => {
-    const settings = JSON.parse(
-      readFileSync(path.join(REPO_ROOT, ".claude", "settings.json"), "utf8"),
-    );
-    const entries = settings.hooks?.PreToolUse ?? [];
-    const entry = entries.find((candidate) =>
-      candidate.hooks?.some((h) => /scripts\/check-task-worktree\.mjs"? --hook$/.test(h.command)),
-    );
+  const settings = JSON.parse(
+    readFileSync(path.join(REPO_ROOT, ".claude", "settings.json"), "utf8"),
+  );
+  const entry = (settings.hooks?.PreToolUse ?? []).find((candidate) =>
+    candidate.hooks?.some((h) => h.command.includes('scripts/check-task-worktree.mjs" --hook')),
+  );
+  const runHookCommand = (pathEnv, filePath) => {
+    const command = entry.hooks.find((h) => h.command.includes("--hook")).command;
+    return spawnSync("/bin/sh", ["-c", command], {
+      input: JSON.stringify({ tool_name: "Edit", tool_input: { file_path: filePath } }),
+      encoding: "utf8",
+      env: { PATH: pathEnv, CLAUDE_PROJECT_DIR: REPO_ROOT },
+    });
+  };
 
+  it("runs the hook preflight before every file-editing tool", () => {
     expect(entry).toBeDefined();
     const matcher = new RegExp(`^(?:${entry.matcher})$`);
     for (const tool of ["Edit", "Write", "MultiEdit", "NotebookEdit"]) {
       expect(matcher.test(tool), tool).toBe(true);
+    }
+  });
+
+  it("runs with node from PATH and blocks edits when neither node nor mise can be found", () => {
+    const outside = path.join(os.tmpdir(), "outside-of-repo", "note.txt");
+    expect(runHookCommand(path.dirname(process.execPath), outside).status).toBe(0);
+
+    const emptyBin = mkdtempSync(path.join(os.tmpdir(), "no-node-"));
+    try {
+      const result = runHookCommand(emptyBin, outside);
+      expect(result.status).toBe(2);
+      expect(result.stderr).toContain("mise install");
+    } finally {
+      rmSync(emptyBin, { recursive: true, force: true });
     }
   });
 });

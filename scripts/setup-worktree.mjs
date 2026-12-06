@@ -60,6 +60,15 @@ export function planSetupSteps({ hasMise, hasIndexion, syncEnv = true }) {
   ];
 }
 
+/**
+ * pnpm / mise are .cmd shims on Windows and need a shell (same as
+ * scripts/ensure-line-integration-mode.mjs). Node itself is started directly so
+ * that a path with spaces is not split by the shell.
+ */
+export function spawnOptionsFor(step, platform = process.platform) {
+  return { shell: platform === "win32" && step.command !== process.execPath };
+}
+
 function commandExists(name) {
   return spawnSync("sh", ["-c", `command -v ${name}`], { stdio: "ignore" }).status === 0;
 }
@@ -85,7 +94,11 @@ export function runSetup({ cwd = repoRoot } = {}) {
   });
   for (const step of steps) {
     console.log(`[setup:worktree] ${step.label}`);
-    const result = spawnSync(step.command, step.args, { cwd, stdio: "inherit" });
+    const result = spawnSync(step.command, step.args, {
+      cwd,
+      stdio: "inherit",
+      ...spawnOptionsFor(step),
+    });
     if (result.status !== 0) {
       console.error(`SETUP_WORKTREE status: FAIL step=${step.label} exit=${result.status}`);
       return result.status || 1;

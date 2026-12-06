@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/check-task-worktree.mjs\" --hook"
+            "command": "if command -v node >/dev/null 2>&1; then exec node \"$CLAUDE_PROJECT_DIR/scripts/check-task-worktree.mjs\" --hook; elif command -v mise >/dev/null 2>&1; then cd \"$CLAUDE_PROJECT_DIR\" && exec mise exec -- node \"$CLAUDE_PROJECT_DIR/scripts/check-task-worktree.mjs\" --hook; else echo 'WORKSPACE_PREFLIGHT hook: node も mise も見つからないため編集を止めます。mise install を実行してください。' >&2; exit 2; fi"
           }
         ]
       }
