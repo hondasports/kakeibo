@@ -75,6 +75,11 @@ export function SystemAdminAccountMenu() {
             alignItems: "flex-start",
             whiteSpace: "normal",
             "&.Mui-disabled": { opacity: 1 },
+            "&:focus-visible": {
+              outline: "2px solid",
+              outlineColor: "primary.main",
+              outlineOffset: "-2px",
+            },
           }}
         >
           <Box sx={{ minWidth: 0 }}>
