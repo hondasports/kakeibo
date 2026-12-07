@@ -295,6 +295,41 @@ describe("revokeServiceInvitation", () => {
     expect(backend.finalizeRevoke).toHaveBeenCalledWith({ operationId: "op-1" });
   });
 
+  it("一覧が状態未指定で取り消し済みを返さなくても、開始済み操作があれば revoked で引き直して回復する", async () => {
+    const { deps, backend, clerk } = createDeps();
+    clerk.getInvitationList.mockImplementation(async (params: { status?: string }) =>
+      params.status === "revoked"
+        ? { data: [invitation({ status: "revoked" })], totalCount: 1 }
+        : { data: [], totalCount: 0 },
+    );
+    backend.findRevokeOperation.mockResolvedValue({ operationId: "op-1", status: "started" });
+
+    await expect(
+      revokeServiceInvitation(deps, { invitationId: "inv_1", reason: "誤送信" }),
+    ).resolves.toBeNull();
+    expect(clerk.getInvitationList).toHaveBeenLastCalledWith(
+      expect.objectContaining({ query: "inv_1", status: "revoked" }),
+    );
+    expect(clerk.revokeInvitation).not.toHaveBeenCalled();
+    expect(backend.finalizeRevoke).toHaveBeenCalledWith({ operationId: "op-1" });
+  });
+
+  it("開始済み操作が無ければ revoked で引き直さず『見つかりません』にする", async () => {
+    const { deps, backend, clerk } = createDeps();
+    clerk.getInvitationList.mockImplementation(async (params: { status?: string }) =>
+      params.status === "revoked"
+        ? { data: [invitation({ status: "revoked" })], totalCount: 1 }
+        : { data: [], totalCount: 0 },
+    );
+
+    await expect(
+      revokeServiceInvitation(deps, { invitationId: "inv_1", reason: "r" }),
+    ).rejects.toThrow("見つかりません");
+    expect(clerk.getInvitationList).toHaveBeenCalledTimes(1);
+    expect(clerk.revokeInvitation).not.toHaveBeenCalled();
+    expect(backend.finalizeRevoke).not.toHaveBeenCalled();
+  });
+
   it("一覧に無いIDは『見つかりません』にして何も変更しない", async () => {
     const { deps, backend, clerk } = createDeps();
     clerk.getInvitationList.mockResolvedValue({
