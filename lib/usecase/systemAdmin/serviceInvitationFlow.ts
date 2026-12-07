@@ -156,6 +156,15 @@ async function finalizeRevokeOperationWithRetry(
   return false;
 }
 
+async function finalizeStartedRevokeOperation(
+  deps: ServiceInvitationFlowDeps,
+  clerkInvitationId: string,
+): Promise<void> {
+  const operation = await deps.backend.findRevokeOperation({ clerkInvitationId });
+  if (operation?.status !== "started") return;
+  await finalizeRevokeOperationWithRetry(deps, operation.operationId, clerkInvitationId);
+}
+
 /** Clerkに招待を作る。Clerkのエラーは日本語へ変換し、URLが無ければ作らなかったことにする。 */
 async function createClerkInvitation(
   deps: ServiceInvitationFlowDeps,
@@ -256,6 +265,9 @@ export async function sendServiceInvitation(
       error instanceof ConvexError &&
       error.data === SERVICE_INVITATION_ERRORS.revokedDuringResend
     ) {
+      // 取り消した側のClerk呼び出しが失敗しても、こちらの補償取り消しが通ったなら、
+      // 開始済みの取り消し操作を同じIDで確定して監査を残す（確定は冪等）。
+      if (revoked) await finalizeStartedRevokeOperation(deps, created.id);
       throw new ConvexError(SERVICE_INVITATION_ERRORS.revokedDuringResend);
     }
     throw new ConvexError(

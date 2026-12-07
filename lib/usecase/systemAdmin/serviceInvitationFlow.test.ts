@@ -155,6 +155,42 @@ describe("sendServiceInvitation", () => {
     expect(String((error as ConvexError<string>).data)).not.toContain("secret");
   });
 
+  it("確定が取り消し済みで拒まれ、送信側の補償取り消しが通ったら、開始済みの取り消し操作を同じIDで確定する", async () => {
+    const { deps, backend, clerk } = createDeps();
+    backend.commitSend.mockRejectedValue(
+      new ConvexError(SERVICE_INVITATION_ERRORS.revokedDuringResend),
+    );
+    backend.findRevokeOperation.mockResolvedValue({ operationId: "op-b", status: "started" });
+
+    await expect(
+      sendServiceInvitation(deps, {
+        email: "invitee@example.test",
+        reason: "r",
+        redirectUrl: REDIRECT,
+      }),
+    ).rejects.toThrow(SERVICE_INVITATION_ERRORS.revokedDuringResend);
+    expect(clerk.revokeInvitation).toHaveBeenCalledWith("inv_new");
+    expect(backend.finalizeRevoke).toHaveBeenCalledWith({ operationId: "op-b" });
+  });
+
+  it("補償取り消しが失敗したら、取り消し操作は確定しない（取り消した側の再試行に任せる）", async () => {
+    const { deps, backend, clerk } = createDeps();
+    backend.commitSend.mockRejectedValue(
+      new ConvexError(SERVICE_INVITATION_ERRORS.revokedDuringResend),
+    );
+    backend.findRevokeOperation.mockResolvedValue({ operationId: "op-b", status: "started" });
+    clerk.revokeInvitation.mockRejectedValue(new Error("clerk down"));
+
+    await expect(
+      sendServiceInvitation(deps, {
+        email: "invitee@example.test",
+        reason: "r",
+        redirectUrl: REDIRECT,
+      }),
+    ).rejects.toThrow(SERVICE_INVITATION_ERRORS.revokedDuringResend);
+    expect(backend.finalizeRevoke).not.toHaveBeenCalled();
+  });
+
   it("確定の前に招待が取り消されていたら、送信準備の失敗ではなく取り消し済みと伝える", async () => {
     const { deps, backend } = createDeps();
     backend.commitSend.mockRejectedValue(
