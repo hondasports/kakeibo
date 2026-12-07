@@ -188,15 +188,37 @@ async function createClerkInvitation(
 async function findClerkInvitation(
   deps: ServiceInvitationFlowDeps,
   invitationId: string,
+  status?: ServiceInvitationStatus,
 ): Promise<ClerkInvitationSnapshot> {
   const { data } = await deps.clerk.getInvitationList({
     query: invitationId,
+    ...(status === undefined ? {} : { status }),
     limit: 10,
     offset: 0,
   });
   const found = data.find((invitation) => invitation.id === invitationId);
   if (!found) throw new ConvexError(SERVICE_INVITATION_ERRORS.notFound);
   return found;
+}
+
+/**
+ * 取り消し対象の招待を探す。Clerkの一覧が状態未指定のとき取り消し済みを返さない場合に備え、
+ * 開始済みの取り消し操作がある招待だけ revoked で引き直す（Clerkの既定の挙動は未確認）。
+ */
+async function findInvitationForRevoke(
+  deps: ServiceInvitationFlowDeps,
+  invitationId: string,
+): Promise<ClerkInvitationSnapshot> {
+  try {
+    return await findClerkInvitation(deps, invitationId);
+  } catch (error) {
+    if (!(error instanceof ConvexError && error.data === SERVICE_INVITATION_ERRORS.notFound)) {
+      throw error;
+    }
+    const operation = await deps.backend.findRevokeOperation({ clerkInvitationId: invitationId });
+    if (operation === null) throw error;
+    return await findClerkInvitation(deps, invitationId, "revoked");
+  }
 }
 
 function requirePending(invitation: ClerkInvitationSnapshot) {
@@ -246,7 +268,7 @@ export async function revokeServiceInvitation(
   args: { invitationId: string; reason: string },
 ): Promise<null> {
   const { reason } = await deps.backend.prepareOperation({ reason: args.reason });
-  const invitation = await findClerkInvitation(deps, args.invitationId);
+  const invitation = await findInvitationForRevoke(deps, args.invitationId);
   if (!isServiceInvitationStatus(invitation.status) || !canRevokeInvitation(invitation.status)) {
     // Clerkでは取り消し済みだがConvex確定だけ残っている場合、同じoperationIdで回復する。
     if (invitation.status === "revoked") {
