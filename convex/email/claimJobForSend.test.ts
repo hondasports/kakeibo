@@ -34,7 +34,13 @@ async function setupRetryingJob() {
       staleBefore: at - 120_000,
     });
   const read = () => t.run((ctx) => ctx.db.get(jobId));
-  return { claim, read };
+  const scheduled = () =>
+    t.run(async (ctx) =>
+      (await ctx.db.system.query("_scheduled_functions").collect())
+        .filter((row) => row.name.includes("processEmailJob"))
+        .map((row) => ({ scheduledTime: row.scheduledTime, args: row.args })),
+    );
+  return { jobId, claim, read, scheduled };
 }
 
 describe("claimJobForSend: 再試行待ちのジョブ", () => {
@@ -130,5 +136,25 @@ describe("updateJobForRetry: 再試行待ちへの更新と次回の起動予約
     const { job, scheduled } = await read();
     expect(job).toMatchObject({ status: "suppressed" });
     expect(scheduled).toEqual([]);
+  });
+});
+
+describe("claimJobForSend: 送信権の取得と監視の予約", () => {
+  it("送信権を渡した同じmutationで、リース切れの時刻に監視の起動を予約する（予約だけが落ちて processing が取り残されない）", async () => {
+    const { jobId, claim, scheduled } = await setupRetryingJob();
+
+    await claim(RETRY_AT);
+
+    expect(await scheduled()).toEqual([
+      { scheduledTime: RETRY_AT + 2 * 60 * 1000, args: [{ jobId }] },
+    ]);
+  });
+
+  it("送信権を渡さなかったときは監視を予約しない", async () => {
+    const { claim, scheduled } = await setupRetryingJob();
+
+    await claim(RETRY_AT - 1);
+
+    expect(await scheduled()).toEqual([]);
   });
 });
