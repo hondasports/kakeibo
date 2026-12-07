@@ -359,6 +359,26 @@ describe("system admin service invitation (convex)", () => {
       expect(byKey["service_invitation:inv_2:initial"]?.payloadJson).toContain("secret-ticket");
     });
 
+    it("初回送信の確定より前に別の管理者が取り消しを始めていたら、送信ジョブも監査も作らない", async () => {
+      const t = convexTest(schema, convexTestModules);
+      await seed(t);
+      const admin = t.withIdentity(identity("admin"));
+      await admin.mutation(internal.systemAdminInvitation.beginRevoke, {
+        operationId: "op-race",
+        clerkInvitationId: "inv_1",
+        email: base.email,
+        reason: "誤送信",
+      });
+
+      await expect(admin.mutation(internal.systemAdminInvitation.commitSend, base)).rejects.toThrow(
+        "招待は取り消されています",
+      );
+
+      const { jobs, audits } = await readAll(t);
+      expect(jobs).toHaveLength(0);
+      expect(audits).toHaveLength(0);
+    });
+
     it("作り直しの再送は、旧招待の取り消し操作がなければ確定しない", async () => {
       const t = convexTest(schema, convexTestModules);
       await seed(t);

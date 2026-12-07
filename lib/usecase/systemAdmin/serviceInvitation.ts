@@ -246,6 +246,11 @@ export async function commitServiceInvitationSend(
   const actor = await requireSystemAdminActor(deps, args.tokenIdentifier);
   const reason = requireNormalizedReason(args.reason);
   const email = resolveEmailOrThrow(args.email);
+  // Clerkでの作成からこの確定までに別の管理者が取り消しを始めていたら、取り消し側はまだ無い
+  // 送信ジョブを止められない。再送と同じく、同じmutationで調停して取り消し済みのURLを送らない。
+  if (await deps.revocationOperations.findLatestRevocation(args.clerkInvitationId)) {
+    throw new ConvexError(SERVICE_INVITATION_ERRORS.revokedDuringResend);
+  }
   await enqueueInvitationEmail(deps, {
     email,
     invitationUrl: args.invitationUrl,
