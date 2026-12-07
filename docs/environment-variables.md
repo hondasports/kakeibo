@@ -61,7 +61,7 @@ Clerk Dashboard の JWT template `convex` には `email`（`{{user.primary_email
 
 通常のローカル開発は `pnpm run dev` でlocal deploymentを自動作成・選択し、Convex watcherとViteを起動する。Convexだけを起動する場合は `pnpm run convex:dev` を使う。クラウドのdev deploymentを使う必要がある場合だけ `pnpm run convex:dev:cloud` と `pnpm run e2e:env-sync:cloud` を明示的に実行する。
 
-### グループ招待リンク関連
+### 招待リンク関連（グループ招待・システム招待）
 
 | 変数名                         | 用途                                                                  | Local | DEV/PR Preview | PREVIEW RC | PROD | Secret扱い | 設定場所         |
 | ------------------------------ | --------------------------------------------------------------------- | ----- | -------------- | ---------- | ---- | ---------- | ---------------- |
@@ -69,6 +69,7 @@ Clerk Dashboard の JWT template `convex` には `email`（`{{user.primary_email
 
 - 招待メールのリンク先（`redirectUrl`）は、この変数に列挙した origin と完全一致する場合だけ許可する。ワイルドカードやサブドメイン一致は使わない。
 - 既定で許可される origin は無い。本番ドメイン・Preview ドメインとも設定が必須（未設定だと招待が「戻り先URLが許可されていません」で失敗する）。
+- システム招待（管理者画面 `/admin/invitations`）の戻り先 `/invitations/accept` も同じ変数で検証する。
 - `localhost` / `127.0.0.1` は `APP_ENV=development` の deployment でのみ許可する。`APP_ENV` が `production` や未設定の場合は拒否する。
 - 値は `https://preview.suzumemo.jp,https://www.suzumemo.jp` のように scheme と host（必要ならport）だけを書く。パスは含めない。
 - fixed Preview の `https://preview.suzumemo.jp` は `preview-deploy.yml` と `production-release.yml`（RC）が staging Convex に設定する。PROD は手動で設定する。
@@ -215,8 +216,9 @@ E2E 認証は `@clerk/testing` の Testing Token + `email_code` 方式（`e2e/he
 （`VITE_` なし）も参照する（`playwright.config.ts` が `VITE_CLERK_PUBLISHABLE_KEY` から設定）。
 
 `CLERK_JWT_ISSUER_DOMAIN` と `CLERK_SECRET_KEY` は、通常のローカル開発ではlocal deploymentにCLIで別途設定が必要。
-特にグループ招待メール送信は Convex Action から Clerk Backend API を呼ぶため、
-`CLERK_SECRET_KEY` が Convex 側に未設定だと `groupInvitations:inviteMember` が失敗する。
+特にグループ招待は Convex Action から Clerk Backend API で invitation を作成し、
+返されたURLをResendのメールで送るため、`CLERK_SECRET_KEY` が Convex 側に未設定だと
+`groupInvitations:inviteMember` が失敗する。
 
 ```bash
 pnpm exec convex env set CLERK_JWT_ISSUER_DOMAIN https://your-clerk-frontend-api-url.clerk.accounts.dev
@@ -386,7 +388,7 @@ Production 用の secret / variable は `production` environment にだけ置く
 Convex Dashboard (Deployment Settings > Environment Variables) に以下を設定：
 
 - `CLERK_JWT_ISSUER_DOMAIN` — Clerk Frontend API URL (`https://xxxx.clerk.accounts.dev`)
-- `CLERK_SECRET_KEY` — Clerk Backend API 用の秘密鍵。グループ招待メール送信で必要
+- `CLERK_SECRET_KEY` — Clerk Backend API 用の秘密鍵。グループ招待の invitation 作成で必要（招待メール本文はResendから送信）
 - `E2E_CLEANUP_SECRET` — DEV / PREVIEW 専用のE2Eクリーンアップ API 認証シークレット。本番には設定しない
 - `E2E_CLERK_USER_ID` — DEV / PREVIEW でE2E操作を許可する固定テストユーザー。本番には設定しない
 - `RECEIPT_IMAGE_EXTRACTOR_MODE` — `mock`（Local / DEV / PREVIEW）/ `real`（PRODのみ）
@@ -464,12 +466,21 @@ pnpm exec convex env set OPENAI_API_KEY sk-...
 ### Clerk Dashboard設定
 
 - **Restricted mode**: 有効化 (公開範囲制限)
-- **Invitation**: 招待制でユーザー登録を制限
 - **Allowlist**: 使用しない (envで管理しない)
+
+### 招待の運用
+
+- システム招待はClerk Dashboardではなく、管理者画面（`/admin/invitations`）から送る。グループ招待はグループオーナー画面から送る。どちらもClerkの `createInvitation` を `notify: false`・`expiresInDays: 7` で呼び、返った招待URLをResend（システム招待は `service_invitation`、グループ招待は `group_invitation`）のメールで送る。Clerk Dashboardからの招待も技術的には止められないが、メールはClerkの文面で送られ、一覧では「不明（Dashboard作成）」と表示される。
+- 招待の状態（`pending` / `accepted` / `revoked` / `expired`）の正本はClerk。Convexに招待の台帳は持たない。ただし、管理者が取り消しを開始してからConvexの監査確定までの部分失敗を回復するため、`systemAdminInvitationOperations` に取り消し操作の開始/完了だけを記録する。これは招待状態の正本ではなく、Clerkが `revoked` のときに同じ操作IDで確定を再試行するための記録。招待URLを作り直す再送でも同じ操作を使い、新しい送信ジョブの確定と同じmutationで旧招待の取り消しを完了する。
+- 同じ招待の送信ジョブは `invitationJobSequence` をコミット順に採番し、一覧の送信状況はこの sequence が最大のジョブから読む。sequence を持たない既存ジョブ同士だけ、保存順（`_creationTime`）で比べる。
+- 招待を取り消したとき、送信開始前（`queued` / `retrying`）の送信ジョブは `suppressed` にして招待URLを消す。送信中（`processing`）のジョブは送信結果を上書きしないが、`cancelRequestedAt` を残して再試行を止め、招待URLは消す。
+- 招待メールの送信ジョブは、送信成功・送信失敗（終了）になった時点で、招待URLを含む本文（`html` / `text`）を保存せず、`payloadJson` からも招待URLを消す。`pending`・`retrying` の間は再試行のため `payloadJson` にURLが残る。Resend側に残るメール本文は、この仕組みの対象外。
+- 管理者画面の通知設定で招待メール（`service_invitation` / `group_invitation`）を無効にすると、システム招待・グループ招待とも送信または再送を拒否する。取り消しはメールを送らないため拒否しない。
+- 管理者画面から送る招待は、`CLERK_SECRET_KEY`（Convex側）と `INVITATION_REDIRECT_ORIGINS` の設定が必要。
 
 ### 注意事項
 
-- Restricted modeとinvitationはClerk Dashboardの運用設定として扱う
+- Restricted modeはClerk Dashboardの運用設定として扱う
 - invitation対象メールは `.env.local`、Vercel env、アプリコードに持たせない
 - Allowlist用envは作らない方針とする
 

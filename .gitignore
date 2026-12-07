@@ -45,3 +45,6 @@ playwright/.clerk/
 # Convex anonymous/local deployment の state（e2e:isolated 等）
 .convex/
 e2e-results
+
+# Claude Codeの個人設定（共有設定は .claude/settings.json）
+.claude/settings.local.json

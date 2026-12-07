@@ -5,7 +5,7 @@ import { internal } from "./_generated/api";
 import * as accountDeletionModule from "./accountDeletion";
 import * as accountDeletionActionsModule from "./accountDeletionActions";
 import { handleRequestAccountDeletion } from "./accountDeletionActions";
-import { createClerkSessionTokenVerifier } from "../lib/convex/accountDeletion/clerkSessionTokenVerifier";
+import { createClerkSessionTokenVerifier } from "../lib/convex/auth/clerkSessionTokenVerifier";
 
 const ISSUER = "https://issuer.example.test";
 const SUBJECT = "user_2reverification";

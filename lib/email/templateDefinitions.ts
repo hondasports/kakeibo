@@ -24,6 +24,8 @@ export const GROUP_DELETION_FAILED_TYPE: TransactionalEmailType = "group_deletio
 export const GROUP_DELETED_TYPE: TransactionalEmailType = "group_deleted";
 export const AI_REVIEW_REQUIRED_TYPE: TransactionalEmailType = "ai_review_required";
 export const ACCOUNT_DELETION_COMPLETED_TYPE: TransactionalEmailType = "account_deletion_completed";
+export const SERVICE_INVITATION_TYPE: TransactionalEmailType = "service_invitation";
+export const GROUP_INVITATION_TYPE: TransactionalEmailType = "group_invitation";
 
 export const emailDeliveryTestSubject = "Suzumemo メール配信テスト";
 export const groupMembershipRemovedSubject = "「{groupName}」から外れました | Suzumemo";
@@ -36,6 +38,8 @@ export const groupDeletionStartedSubject = "「{groupName}」の削除を開始�
 export const groupDeletionFailedSubject = "「{groupName}」の削除を完了できませんでした | Suzumemo";
 export const aiReviewRequiredSubject = "確認が必要なレシートが{pendingCount}件あります | Suzumemo";
 export const accountDeletionCompletedSubject = "Suzumemoの退会が完了しました";
+export const serviceInvitationSubject = "Suzumemoへのご招待";
+export const groupInvitationSubject = "Suzumemoのグループへのご招待";
 
 function makeSubjectTemplate(subject: string) {
   return (payload: Record<string, string | number>) =>
@@ -93,6 +97,31 @@ export const aiReviewRequiredPayloadSchema = v.object({
 export const accountDeletionCompletedPayloadSchema = v.object({
   leftGroupCount: v.pipe(v.number(), v.integer(), v.minValue(0)),
   deletedGroupCount: v.pipe(v.number(), v.integer(), v.minValue(0)),
+});
+
+const invitationUrlSchema = v.pipe(
+  v.string(),
+  v.url("invitationUrl must be a URL"),
+  v.check((url) => /^https?:\/\//i.test(url), "invitationUrl must be http or https"),
+);
+
+export const serviceInvitationPayloadSchema = v.object({
+  invitationUrl: invitationUrlSchema,
+  expiresInDays: v.optional(
+    v.pipe(v.number(), v.integer(), v.minValue(1, "expiresInDays must be at least 1")),
+  ),
+  expiresAt: v.optional(
+    v.pipe(v.number(), v.integer(), v.minValue(1, "expiresAt must be positive")),
+  ),
+});
+
+export const groupInvitationPayloadSchema = v.object({
+  invitationUrl: invitationUrlSchema,
+  groupName: v.pipe(v.string(), v.trim(), v.minLength(1, "groupName is required")),
+  inviterName: v.optional(
+    v.pipe(v.string(), v.trim(), v.minLength(1, "inviterName must not be empty")),
+  ),
+  expiresInDays: v.pipe(v.number(), v.integer(), v.minValue(1, "expiresInDays must be at least 1")),
 });
 
 export const templateDefinitions: TemplateMetadata[] = [
@@ -186,6 +215,24 @@ export const templateDefinitions: TemplateMetadata[] = [
       v.BaseIssue<unknown>
     >,
   },
+  {
+    type: SERVICE_INVITATION_TYPE,
+    subject: serviceInvitationSubject,
+    schema: serviceInvitationPayloadSchema as unknown as v.BaseSchema<
+      unknown,
+      TransactionalEmailPayload[typeof SERVICE_INVITATION_TYPE],
+      v.BaseIssue<unknown>
+    >,
+  },
+  {
+    type: GROUP_INVITATION_TYPE,
+    subject: groupInvitationSubject,
+    schema: groupInvitationPayloadSchema as unknown as v.BaseSchema<
+      unknown,
+      TransactionalEmailPayload[typeof GROUP_INVITATION_TYPE],
+      v.BaseIssue<unknown>
+    >,
+  },
 ];
 
 export const subjectRenderers: Record<
@@ -202,6 +249,8 @@ export const subjectRenderers: Record<
   [GROUP_DELETED_TYPE]: makeSubjectTemplate(groupDeletedSubject),
   [AI_REVIEW_REQUIRED_TYPE]: makeSubjectTemplate(aiReviewRequiredSubject),
   [ACCOUNT_DELETION_COMPLETED_TYPE]: makeSubjectTemplate(accountDeletionCompletedSubject),
+  [SERVICE_INVITATION_TYPE]: makeSubjectTemplate(serviceInvitationSubject),
+  [GROUP_INVITATION_TYPE]: makeSubjectTemplate(groupInvitationSubject),
 };
 
 export const templateDefinitionsByType = new Map<TransactionalEmailType, TemplateMetadata>(

@@ -1,3 +1,4 @@
+import { getFunctionName } from "convex/server";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
@@ -11,6 +12,11 @@ vi.mock("convex/react", () => ({
   useAction: useActionMock,
   useMutation: useMutationMock,
   useQuery: useQueryMock,
+}));
+vi.mock("@clerk/react", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@clerk/react")>()),
+  useAuth: () => ({ getToken: async () => "test-session-token" }),
+  useReverification: (fetcher: unknown) => fetcher,
 }));
 
 import { useSystemAdminManagement } from "./useSystemAdminManagement";
@@ -36,9 +42,12 @@ describe("useSystemAdminManagement", () => {
       isDone: true,
       continueCursor: "",
     });
-    useActionMock.mockReturnValue(actionMock);
-    useMutationMock.mockReturnValue(grantMock);
-    useMutationMock.mockReturnValue(revokeMock);
+    useActionMock.mockImplementation((reference: Parameters<typeof getFunctionName>[0]) => {
+      const name = getFunctionName(reference);
+      if (name.endsWith(":grantSystemAdmin")) return grantMock;
+      if (name.endsWith(":revokeSystemAdmin")) return revokeMock;
+      return actionMock;
+    });
 
     let queryCallCount = 0;
     useQueryMock.mockImplementation(() => {

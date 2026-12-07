@@ -1,6 +1,11 @@
 import { api } from "../../../../convex/_generated/api";
 import { useState } from "react";
-import { useMutation } from "convex/react";
+import {
+  getSystemAdminWriteErrorMessage,
+  isSystemAdminReverificationHint,
+  SYSTEM_ADMIN_REVERIFICATION_GUIDANCE,
+  useSystemAdminReverifiedAction,
+} from "./useSystemAdminReverifiedAction";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import type { GroupDetail, GroupDetailMember } from "./useSystemAdminGroupDetail";
 
@@ -16,7 +21,9 @@ export function useSystemAdminMemberRemoval({
   load: () => Promise<void>;
   setSuccess: (value: string) => void;
 }) {
-  const operate = useMutation(api.systemAdminMembership.systemAdminMembershipOperation);
+  const operate = useSystemAdminReverifiedAction(
+    api.systemAdminWriteActions.systemAdminMembershipOperation,
+  );
   const [dialogMember, setDialogMember] = useState<GroupDetailMember | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [operationError, setOperationError] = useState<string>();
@@ -37,19 +44,23 @@ export function useSystemAdminMemberRemoval({
     setConfirming(true);
     setOperationError(undefined);
     try {
-      await operate({
+      const result: unknown = await operate({
         targetUserId: dialogMember.userDocumentId as Id<"users">,
         operation: "remove",
         sourceGroupId: groupId as Id<"groups">,
         reason,
       });
+      if (isSystemAdminReverificationHint(result)) {
+        setOperationError(SYSTEM_ADMIN_REVERIFICATION_GUIDANCE);
+        return;
+      }
       setDialogMember(null);
       setSuccess(
         `「${dialogMember.displayName ?? "ユーザー"}」を「${detail.name}」から外しました（監査ログに記録済み。家計データは変更していません）`,
       );
       await load();
     } catch (cause) {
-      setOperationError(cause instanceof Error ? cause.message : "操作に失敗しました");
+      setOperationError(getSystemAdminWriteErrorMessage(cause, "操作に失敗しました"));
     } finally {
       setConfirming(false);
     }

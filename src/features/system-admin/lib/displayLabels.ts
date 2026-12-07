@@ -46,6 +46,25 @@ export const invitationStatusLabels: Record<string, string> = {
   revoked: "取消済み",
 };
 
+export const invitationOriginLabels: Record<string, string> = {
+  system_admin: "管理者",
+  group: "グループ",
+  unknown: "不明（Dashboard作成）",
+};
+
+/** 招待メールの送信ジョブの状況。招待自体の状態とは別に、メールが届いたかを示す。 */
+export const emailJobStatusLabels: Record<string, string> = {
+  queued: "送信待ち",
+  processing: "送信中",
+  retrying: "再試行待ち",
+  sent: "送信済み",
+  delivered: "配達済み",
+  bounced: "バウンス",
+  complained: "苦情",
+  suppressed: "配信停止中",
+  failed: "送信失敗",
+};
+
 export function displayLabel(labels: Record<string, string>, value: string): string {
   return labels[value] ?? value;
 }

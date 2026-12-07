@@ -221,7 +221,7 @@ describe("admin notification settings", () => {
     const t = convexTest(schema, convexTestModules);
     await expect(t.query(api.notificationSettings.getNotificationSettings, {})).rejects.toThrow();
     await expect(
-      t.mutation(api.notificationSettings.updateNotificationSetting, {
+      t.mutation(internal.notificationSettings.updateNotificationSetting, {
         type: "ai_review_required",
         channel: "line",
         enabled: true,
@@ -243,7 +243,7 @@ describe("admin notification settings", () => {
     await expect(
       t
         .withIdentity(identity("plain-user"))
-        .mutation(api.notificationSettings.updateNotificationSetting, {
+        .mutation(internal.notificationSettings.updateNotificationSetting, {
           type: "ai_review_required",
           channel: "line",
           enabled: true,
@@ -266,7 +266,7 @@ describe("admin notification settings", () => {
     const result = await t
       .withIdentity(identity("admin-1"))
       .query(api.notificationSettings.getNotificationSettings, {});
-    expect(result.items).toHaveLength(11);
+    expect(result.items).toHaveLength(13);
     expect(result.items.filter((i) => i.channel === "line").map((i) => i.type)).toEqual([
       "ai_review_required",
     ]);
@@ -281,7 +281,7 @@ describe("admin notification settings", () => {
     await seedSystemAdmin(t, adminDoc);
     const asAdmin = t.withIdentity(identity("admin-1"));
 
-    const result = await asAdmin.mutation(api.notificationSettings.updateNotificationSetting, {
+    const result = await asAdmin.mutation(internal.notificationSettings.updateNotificationSetting, {
       type: "ai_review_required",
       channel: "line",
       enabled: true,
@@ -321,7 +321,7 @@ describe("admin notification settings", () => {
     const asAdmin = t.withIdentity(identity("admin-1"));
 
     await expect(
-      asAdmin.mutation(api.notificationSettings.updateNotificationSetting, {
+      asAdmin.mutation(internal.notificationSettings.updateNotificationSetting, {
         type: "group_deleted",
         channel: "email",
         enabled: false,
@@ -336,7 +336,7 @@ describe("admin notification settings", () => {
     expect(after.settings).toHaveLength(0);
     expect(after.audits).toHaveLength(0);
 
-    const ok = await asAdmin.mutation(api.notificationSettings.updateNotificationSetting, {
+    const ok = await asAdmin.mutation(internal.notificationSettings.updateNotificationSetting, {
       type: "group_deleted",
       channel: "email",
       enabled: false,
@@ -353,7 +353,7 @@ describe("admin notification settings", () => {
     const asAdmin = t.withIdentity(identity("admin-1"));
 
     await expect(
-      asAdmin.mutation(api.notificationSettings.updateNotificationSetting, {
+      asAdmin.mutation(internal.notificationSettings.updateNotificationSetting, {
         type: "group_deleted",
         channel: "line",
         enabled: true,
@@ -362,7 +362,7 @@ describe("admin notification settings", () => {
     ).rejects.toThrow();
 
     await expect(
-      asAdmin.mutation(api.notificationSettings.updateNotificationSetting, {
+      asAdmin.mutation(internal.notificationSettings.updateNotificationSetting, {
         type: "ai_review_required",
         channel: "line",
         enabled: true,
@@ -394,7 +394,7 @@ describe("admin notification settings", () => {
     await expect(
       t
         .withIdentity(identity("admin-1"))
-        .mutation(api.notificationSettings.updateNotificationSetting, {
+        .mutation(internal.notificationSettings.updateNotificationSetting, {
           type: "ai_review_required",
           channel: "line",
           enabled: true,
@@ -416,13 +416,13 @@ describe("admin notification settings", () => {
     await seedSystemAdmin(t, adminDoc);
     const asAdmin = t.withIdentity(identity("admin-1"));
 
-    await asAdmin.mutation(api.notificationSettings.updateNotificationSetting, {
+    await asAdmin.mutation(internal.notificationSettings.updateNotificationSetting, {
       type: "ai_review_required",
       channel: "line",
       enabled: true,
       reason: "roundtrip",
     });
-    await asAdmin.mutation(api.notificationSettings.updateNotificationSetting, {
+    await asAdmin.mutation(internal.notificationSettings.updateNotificationSetting, {
       type: "ai_review_required",
       channel: "line",
       enabled: false,

@@ -1,4 +1,5 @@
 import {
+  Box,
   Button,
   FormControl,
   FormHelperText,
@@ -12,6 +13,15 @@ import {
 } from "@mui/material";
 import type { SystemAdminAuditAction, SystemAdminAuditGroupRelation } from "../types";
 import { actionOptions, groupRelationOptions } from "../hooks/useSystemAdminAuditLog";
+
+const filterRowSx = {
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "flex-start",
+  gap: 2,
+} as const;
+
+const filterFieldSx = { flex: "1 1 200px", minWidth: 0 } as const;
 
 type AuditLogFiltersProps = {
   action: SystemAdminAuditAction | "";
@@ -64,26 +74,28 @@ export function AuditLogFilters({
   return (
     <Paper sx={{ p: 2 }} variant="outlined">
       <Stack spacing={2}>
-        <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
+        <Box sx={filterRowSx}>
           <TextField
             error={dateRangeInvalid}
             helperText={dateRangeInvalid ? dateError : undefined}
             slotProps={{ inputLabel: { shrink: true } }}
             label="開始日"
             onChange={(event) => onFromDateChange(event.target.value)}
+            sx={filterFieldSx}
             type="date"
             value={fromDate}
           />
           <TextField
             error={dateRangeInvalid}
-            helperText={dateRangeInvalid ? dateError : "期間はJST基準です"}
+            helperText={dateRangeInvalid ? dateError : undefined}
             slotProps={{ inputLabel: { shrink: true } }}
             label="終了日"
             onChange={(event) => onToDateChange(event.target.value)}
+            sx={filterFieldSx}
             type="date"
             value={toDate}
           />
-          <FormControl sx={{ minWidth: 180 }}>
+          <FormControl size="small" sx={filterFieldSx}>
             <InputLabel id="system-admin-audit-action-label">操作</InputLabel>
             <Select
               label="操作"
@@ -100,6 +112,8 @@ export function AuditLogFilters({
               ))}
             </Select>
           </FormControl>
+        </Box>
+        <Box sx={filterRowSx}>
           <TextField
             error={actorInvalid}
             helperText={
@@ -109,6 +123,7 @@ export function AuditLogFilters({
             }
             label="操作者の userId"
             onChange={(event) => onActorChange(event.target.value)}
+            sx={filterFieldSx}
             value={actor}
           />
           <TextField
@@ -120,6 +135,7 @@ export function AuditLogFilters({
             }
             label="対象の userId"
             onChange={(event) => onTargetChange(event.target.value)}
+            sx={filterFieldSx}
             value={target}
           />
           <TextField
@@ -131,9 +147,10 @@ export function AuditLogFilters({
             }
             label="対象グループの groupId"
             onChange={(event) => onGroupIdChange(event.target.value)}
+            sx={filterFieldSx}
             value={groupId}
           />
-          <FormControl disabled={!groupId.trim()} sx={{ minWidth: 160 }}>
+          <FormControl disabled={!groupId.trim()} size="small" sx={filterFieldSx}>
             <InputLabel id="system-admin-audit-group-relation-label">
               対象グループとの関係
             </InputLabel>
@@ -155,7 +172,7 @@ export function AuditLogFilters({
               「直接操作の対象」はグループ自体への操作（閲覧・削除再開・role変更など）だけです。所属の追加・移動・解除は「操作元」「操作先」で絞り込んでください
             </FormHelperText>
           </FormControl>
-        </Stack>
+        </Box>
         <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
           <Button
             disabled={dateRangeInvalid || actorInvalid || targetInvalid || groupIdInvalid}

@@ -20,6 +20,7 @@ function createStore(overrides: Partial<ClerkInvitationStore> = {}) {
     getMyGroup: vi.fn(async () => ownerGroup),
     getAuthenticatedUserId: vi.fn(async () => "user-001"),
     createGroupInvitationRecord: vi.fn(async () => "invite-001"),
+    completeGroupInvitationWithEmail: vi.fn(async () => "invite-001"),
     deletePendingGroupInvitationRecordByToken: vi.fn(async () => null),
     cancelPendingGroupInvitation: vi.fn(async () => ({ clerkInvitationIds: [] })),
     ...overrides,
@@ -38,7 +39,10 @@ function createServices(overrides: Partial<InviteClerkServices> = {}) {
     })),
     getClerk: vi.fn(() => ({
       invitations: {
-        createInvitation: vi.fn(async () => ({ id: "clerk-invite-001" })),
+        createInvitation: vi.fn(async () => ({
+          id: "clerk-invite-001",
+          url: "https://clerk.example/accept?ticket=secret",
+        })),
         revokeInvitation: vi.fn(async () => undefined),
       },
     })),
@@ -62,29 +66,33 @@ describe("inviteMember", () => {
       clerkInvitationId: "clerk-invite-001",
       clerkOrganizationId: null,
     });
-    expect(store.createGroupInvitationRecord).toHaveBeenCalledTimes(2);
+    expect(store.createGroupInvitationRecord).toHaveBeenCalledTimes(1);
     expect(store.createGroupInvitationRecord.mock.calls[0]?.[0]).toEqual({
       groupId: "group-001",
       email: "member@example.com",
       token: "invite-token",
       invitedByUserId: "user-001",
     });
-    expect(store.createGroupInvitationRecord.mock.calls[1]?.[0]).toEqual({
+    expect(store.completeGroupInvitationWithEmail).toHaveBeenCalledTimes(1);
+    expect(store.completeGroupInvitationWithEmail.mock.calls[0]?.[0]).toEqual({
       groupId: "group-001",
       email: "member@example.com",
       token: "invite-token",
       invitedByUserId: "user-001",
       clerkInvitationId: "clerk-invite-001",
+      invitationUrl: "https://clerk.example/accept?ticket=secret",
     });
   });
 
   it("2段階目が superseded で拒否されたらエラーを伝播し、送信済みClerk招待を取り消す", async () => {
-    const createInvitation = vi.fn(async () => ({ id: "clerk-invite-001" }));
+    const createInvitation = vi.fn(async () => ({
+      id: "clerk-invite-001",
+      url: "https://clerk.example/accept?ticket=secret",
+    }));
     const store = createStore({
-      createGroupInvitationRecord: vi
+      completeGroupInvitationWithEmail: vi
         .fn()
-        .mockResolvedValueOnce("invite-001")
-        .mockRejectedValueOnce(new Error("この招待は無効になりました")),
+        .mockRejectedValue(new Error("この招待は無効になりました")),
     });
     const services = createServices({
       getClerk: vi.fn(() => ({
@@ -94,6 +102,47 @@ describe("inviteMember", () => {
 
     await expect(inviteMember(store, services, args)).rejects.toThrow("無効になりました");
     expect(createInvitation).toHaveBeenCalledTimes(1);
+    expect(store.deletePendingGroupInvitationRecordByToken).toHaveBeenCalledWith(
+      "invite-token",
+      "clerk-invite-001",
+    );
+  });
+
+  it("Clerk invitation に url が無ければ招待を取り消し、pending を残さず失敗させる", async () => {
+    const createInvitation = vi.fn(async () => ({ id: "clerk-invite-001" }));
+    const revokeInvitation = vi.fn(async () => undefined);
+    const store = createStore();
+    const services = createServices({
+      getClerk: vi.fn(() => ({ invitations: { createInvitation, revokeInvitation } })),
+    });
+
+    await expect(inviteMember(store, services, args)).rejects.toThrow(
+      "招待メールの送信準備に失敗しました",
+    );
+    expect(revokeInvitation).toHaveBeenCalledWith("clerk-invite-001");
+    expect(store.deletePendingGroupInvitationRecordByToken).toHaveBeenCalledWith(
+      "invite-token",
+      "clerk-invite-001",
+    );
+    expect(store.completeGroupInvitationWithEmail).not.toHaveBeenCalled();
+  });
+
+  it("送信ジョブ確定が失敗したらClerk招待を取り消し、pendingを残さず元エラーを再送出する", async () => {
+    const commitError = new Error("email job enqueue failed");
+    const createInvitation = vi.fn(async () => ({
+      id: "clerk-invite-001",
+      url: "https://clerk.example/accept?ticket=secret",
+    }));
+    const revokeInvitation = vi.fn(async () => undefined);
+    const store = createStore({
+      completeGroupInvitationWithEmail: vi.fn(async () => Promise.reject(commitError)),
+    });
+    const services = createServices({
+      getClerk: vi.fn(() => ({ invitations: { createInvitation, revokeInvitation } })),
+    });
+
+    await expect(inviteMember(store, services, args)).rejects.toBe(commitError);
+    expect(revokeInvitation).toHaveBeenCalledWith("clerk-invite-001");
     expect(store.deletePendingGroupInvitationRecordByToken).toHaveBeenCalledWith(
       "invite-token",
       "clerk-invite-001",
@@ -225,6 +274,6 @@ describe("inviteMember (メールアドレス検証)", () => {
     await expect(inviteMember(store, services, args)).resolves.toMatchObject({
       clerkInvitationId: "clerk-invite-001",
     });
-    expect(store.createGroupInvitationRecord).toHaveBeenCalledTimes(2);
+    expect(store.completeGroupInvitationWithEmail).toHaveBeenCalledTimes(1);
   });
 });

@@ -22,9 +22,11 @@ import ManageAccountsIcon from "@mui/icons-material/ManageAccounts";
 import HistoryIcon from "@mui/icons-material/History";
 import DeleteSweepIcon from "@mui/icons-material/DeleteSweep";
 import NotificationsIcon from "@mui/icons-material/Notifications";
+import EmailOutlinedIcon from "@mui/icons-material/EmailOutlined";
 import { useTheme } from "@mui/material/styles";
 
 import type { AppEnvironment } from "../../../../lib/domain/systemAdmin/environment";
+import { SystemAdminAccountMenu } from "./SystemAdminAccountMenu";
 
 const DRAWER_WIDTH = 248;
 const navItems = [
@@ -33,6 +35,7 @@ const navItems = [
   { label: "グループ", path: "/admin/groups", icon: <GroupIcon /> },
   { label: "監査ログ", path: "/admin/audit-logs", icon: <HistoryIcon /> },
   { label: "管理者", path: "/admin/system-admins", icon: <AdminPanelSettingsIcon /> },
+  { label: "招待", path: "/admin/invitations", icon: <EmailOutlinedIcon /> },
   { label: "削除ジョブ", path: "/admin/group-deletion", icon: <DeleteSweepIcon /> },
   { label: "通知設定", path: "/admin/notifications", icon: <NotificationsIcon /> },
 ];
@@ -105,7 +108,7 @@ export function SystemAdminLayout({ environment }: { environment: AppEnvironment
                 <MenuIcon />
               </IconButton>
             ) : null}
-            <Typography component="h1" sx={{ flexGrow: 1, fontWeight: 700 }}>
+            <Typography component="h1" sx={{ flexGrow: 1, fontWeight: 700, minWidth: 0 }}>
               システム管理者として操作
             </Typography>
             <Chip
@@ -113,6 +116,7 @@ export function SystemAdminLayout({ environment }: { environment: AppEnvironment
               label={`環境: ${environmentLabel[environment]}`}
               size="small"
             />
+            <SystemAdminAccountMenu />
           </Toolbar>
         </AppBar>
         <Box sx={{ px: { xs: 2, md: 4 }, py: 2 }}>

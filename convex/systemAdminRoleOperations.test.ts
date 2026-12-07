@@ -3,7 +3,7 @@
 
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
-import { api } from "./_generated/api";
+import { internal } from "./_generated/api";
 import schema from "./schema";
 import { convexTestModules } from "./test.setup";
 
@@ -90,7 +90,7 @@ describe("system admin role operations", () => {
     const f = await seed(t);
     await t
       .withIdentity(identity("admin"))
-      .mutation(api.systemAdminRoleOperations.systemAdminRoleOperation, {
+      .mutation(internal.systemAdminRoleOperations.systemAdminRoleOperation, {
         operation: "change_role",
         groupId: f.group,
         targetUserId: f.target,
@@ -122,7 +122,7 @@ describe("system admin role operations", () => {
     const f = await seed(t, 2);
     await t
       .withIdentity(identity("admin"))
-      .mutation(api.systemAdminRoleOperations.systemAdminRoleOperation, {
+      .mutation(internal.systemAdminRoleOperations.systemAdminRoleOperation, {
         operation: "transfer_owner",
         groupId: f.group,
         sourceOwnerUserId: f.owner,
@@ -161,7 +161,7 @@ describe("system admin role operations", () => {
     await expect(
       t
         .withIdentity(identity("admin"))
-        .mutation(api.systemAdminRoleOperations.systemAdminRoleOperation, {
+        .mutation(internal.systemAdminRoleOperations.systemAdminRoleOperation, {
           operation: "change_role",
           groupId: f.group,
           targetUserId: f.owner,
@@ -174,7 +174,7 @@ describe("system admin role operations", () => {
     await expect(
       ownerlessT
         .withIdentity(identity("admin"))
-        .mutation(api.systemAdminRoleOperations.systemAdminRoleOperation, {
+        .mutation(internal.systemAdminRoleOperations.systemAdminRoleOperation, {
           operation: "change_role",
           groupId: ownerless.group,
           targetUserId: ownerless.target,
@@ -185,7 +185,7 @@ describe("system admin role operations", () => {
     await expect(
       t
         .withIdentity(identity("none"))
-        .mutation(api.systemAdminRoleOperations.systemAdminRoleOperation, {
+        .mutation(internal.systemAdminRoleOperations.systemAdminRoleOperation, {
           operation: "change_role",
           groupId: f.group,
           targetUserId: f.target,
@@ -213,7 +213,7 @@ describe("system admin role operations", () => {
     await expect(
       t
         .withIdentity(identity("admin"))
-        .mutation(api.systemAdminRoleOperations.systemAdminRoleOperation, {
+        .mutation(internal.systemAdminRoleOperations.systemAdminRoleOperation, {
           operation: "change_role",
           groupId: f.group,
           targetUserId: f.target,
@@ -237,7 +237,7 @@ describe("system admin role operations", () => {
     await expect(
       t
         .withIdentity(identity("admin"))
-        .mutation(api.systemAdminRoleOperations.systemAdminRoleOperation, {
+        .mutation(internal.systemAdminRoleOperations.systemAdminRoleOperation, {
           operation: "change_role",
           groupId: f.group,
           targetUserId: outsider,
@@ -265,7 +265,7 @@ describe("system admin role operations", () => {
     await expect(
       t
         .withIdentity(identity("admin"))
-        .mutation(api.systemAdminRoleOperations.systemAdminRoleOperation, {
+        .mutation(internal.systemAdminRoleOperations.systemAdminRoleOperation, {
           operation: "change_role",
           groupId: f.group,
           targetUserId: f.target,
@@ -304,7 +304,7 @@ describe("system admin role operations", () => {
     await expect(
       t
         .withIdentity(identity("admin"))
-        .mutation(api.systemAdminRoleOperations.systemAdminRoleOperation, {
+        .mutation(internal.systemAdminRoleOperations.systemAdminRoleOperation, {
           operation: "transfer_owner",
           groupId: f.group,
           sourceOwnerUserId: f.owner,

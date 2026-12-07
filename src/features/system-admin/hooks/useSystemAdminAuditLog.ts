@@ -29,6 +29,9 @@ const actionLabels: Record<SystemAdminAuditAction, string> = {
   system_admin_group_role_changed: "role変更",
   system_admin_group_owner_transferred: "owner付替え",
   system_admin_group_invitation_revoked: "pending招待取消",
+  system_admin_service_invitation_created: "システム招待送信",
+  system_admin_service_invitation_revoked: "システム招待取消",
+  system_admin_service_invitation_resent: "システム招待再送",
   system_admin_notification_setting_changed: "通知設定変更",
 };
 

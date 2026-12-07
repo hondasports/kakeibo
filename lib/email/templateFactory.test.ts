@@ -21,6 +21,140 @@ describe("templateFactory", () => {
     expect(built.text).toContain("user@example.com");
   });
 
+  it("builds service_invitation email with the invitation URL and expiry", async () => {
+    const invitationUrl = "https://clerk.example/v1/tickets/accept?ticket=abc";
+    const built = await buildTransactionalEmail("service_invitation", {
+      invitationUrl,
+      expiresInDays: 7,
+    });
+    expect(built.subject).toBe("Suzumemoへのご招待");
+    expect(built.html).toContain("ticket=abc");
+    expect(built.html).toContain("招待を受け入れる");
+    expect(built.html).toContain("7");
+    expect(built.text).toContain(invitationUrl);
+    expect(built.text).not.toContain("通知設定");
+  });
+
+  it("service_invitation: 再送で実際の期限が分かるときは、日数ではなくその日時（日本時間）を案内する", async () => {
+    const built = await buildTransactionalEmail("service_invitation", {
+      invitationUrl: "https://clerk.example/x",
+      expiresAt: Date.UTC(2026, 11, 10, 3, 0, 0),
+    });
+    expect(built.text).toContain("2026年12月10日 12:00");
+    expect(built.text).toContain("日本時間");
+    expect(built.text).not.toContain("7日間");
+  });
+
+  it("service_invitation: 期限が不明なら期間を断定しない", async () => {
+    const built = await buildTransactionalEmail("service_invitation", {
+      invitationUrl: "https://clerk.example/x",
+    });
+    expect(built.text).not.toMatch(/日間|までです/);
+    expect(built.text).toContain("管理者へお問い合わせください");
+  });
+
+  it.each([
+    ["URLでない文字列", { invitationUrl: "not a url", expiresInDays: 7 }],
+    ["http/https以外のURL", { invitationUrl: "javascript:alert(1)", expiresInDays: 7 }],
+    ["有効日数が0", { invitationUrl: "https://clerk.example/x", expiresInDays: 0 }],
+    ["URLが無い", { expiresInDays: 7 }],
+  ])("rejects an invalid service_invitation payload: %s", (_name, payload) => {
+    expect(validatePayloadForTemplate("service_invitation", payload).success).toBe(false);
+  });
+
+  it("builds group_invitation email with group name, inviter name, URL and expiry", async () => {
+    const invitationUrl = "https://clerk.example/group/ticket?ticket=abc";
+    const built = await buildTransactionalEmail("group_invitation", {
+      invitationUrl,
+      groupName: "佐藤家",
+      inviterName: "佐藤太郎",
+      expiresInDays: 7,
+    });
+
+    expect(built.subject).toBe("Suzumemoのグループへのご招待");
+    expect(built.html).toContain("佐藤家");
+    expect(built.html).toContain("佐藤太郎");
+    expect(built.html).toContain("ticket=abc");
+    expect(built.html).toContain("7");
+    expect(built.text).toContain(invitationUrl);
+    expect(built.text).toContain("佐藤家");
+    expect(built.text).toContain("佐藤太郎");
+  });
+
+  it("builds group_invitation email without inviter name when it is absent", async () => {
+    const invitationUrl = "https://clerk.example/group/ticket?ticket=abc";
+    const built = await buildTransactionalEmail("group_invitation", {
+      invitationUrl,
+      groupName: "佐藤家",
+      expiresInDays: 7,
+    });
+
+    expect(built.subject).toBe("Suzumemoのグループへのご招待");
+    expect(built.html).toContain(
+      "Suzumemo（スズメモ）のグループ「佐藤家」への招待が届いています。",
+    );
+    expect(built.text).toContain(
+      "Suzumemo（スズメモ）のグループ「佐藤家」への招待が届いています。",
+    );
+    expect(built.html).not.toContain("undefined");
+    expect(built.text).not.toContain("undefined");
+    expect(built.html).not.toContain("owner-secret@example.test");
+    expect(built.text).not.toContain("owner-secret@example.test");
+  });
+
+  it("escapes group and inviter names in group_invitation HTML", async () => {
+    const built = await buildTransactionalEmail("group_invitation", {
+      invitationUrl: "https://clerk.example/group/ticket?ticket=abc",
+      groupName: "<script>alert('group')</script>",
+      inviterName: "<script>alert('inviter')</script>",
+      expiresInDays: 7,
+    });
+
+    expect(built.html).not.toContain("<script>alert('group')</script>");
+    expect(built.html).not.toContain("<script>alert('inviter')</script>");
+    expect(built.html).toContain("&lt;script&gt;");
+  });
+
+  it.each([
+    [
+      "javascript URL",
+      {
+        invitationUrl: "javascript:alert(1)",
+        groupName: "佐藤家",
+        inviterName: "佐藤太郎",
+        expiresInDays: 7,
+      },
+    ],
+    [
+      "空のgroupName",
+      {
+        invitationUrl: "https://clerk.example/x",
+        groupName: "  ",
+        inviterName: "佐藤太郎",
+        expiresInDays: 7,
+      },
+    ],
+    [
+      "空のinviterName",
+      {
+        invitationUrl: "https://clerk.example/x",
+        groupName: "佐藤家",
+        inviterName: "",
+        expiresInDays: 7,
+      },
+    ],
+    [
+      "expiresInDaysなし",
+      {
+        invitationUrl: "https://clerk.example/x",
+        groupName: "佐藤家",
+        inviterName: "佐藤太郎",
+      },
+    ],
+  ])("rejects an invalid group_invitation payload: %s", (_name, payload) => {
+    expect(validatePayloadForTemplate("group_invitation", payload).success).toBe(false);
+  });
+
   it("validates email_delivery_test payload", () => {
     const valid = validatePayloadForTemplate("email_delivery_test", { to: "user@example.com" });
     expect(valid.success).toBe(true);

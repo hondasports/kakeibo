@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import type { Infer } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, query } from "./_generated/server";
 import { requireSystemAdmin } from "./systemAdmins";
 import { transactionalEmailTypeValidator } from "./email/model";
 import {
@@ -32,7 +32,7 @@ export const getNotificationSettings = query({
   },
 });
 
-export const updateNotificationSetting = mutation({
+export const updateNotificationSetting = internalMutation({
   args: {
     type: transactionalEmailTypeValidator,
     channel: notificationChannelValidator,

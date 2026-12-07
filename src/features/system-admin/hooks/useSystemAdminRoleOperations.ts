@@ -1,6 +1,11 @@
 import { api } from "../../../../convex/_generated/api";
 import { useState } from "react";
-import { useMutation } from "convex/react";
+import {
+  getSystemAdminWriteErrorMessage,
+  isSystemAdminReverificationHint,
+  SYSTEM_ADMIN_REVERIFICATION_GUIDANCE,
+  useSystemAdminReverifiedAction,
+} from "./useSystemAdminReverifiedAction";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import type { GroupRole } from "../../../../lib/domain/groups/role";
 import { displayLabel, groupRoleLabels } from "../lib/displayLabels";
@@ -66,7 +71,9 @@ export function useSystemAdminRoleOperations({
   load: () => Promise<void>;
   setSuccess: (value: string) => void;
 }) {
-  const roleOperate = useMutation(api.systemAdminRoleOperations.systemAdminRoleOperation);
+  const roleOperate = useSystemAdminReverifiedAction(
+    api.systemAdminWriteActions.systemAdminRoleOperation,
+  );
   const [roleTarget, setRoleTarget] = useState<GroupDetailMember | null>(null);
   const [roleOperation, setRoleOperation] = useState<RoleOperation | null>(null);
   const [roleNewRole, setRoleNewRole] = useState<GroupRole>();
@@ -100,7 +107,7 @@ export function useSystemAdminRoleOperations({
     setRoleSaving(true);
     setRoleError("");
     try {
-      await roleOperate(
+      const result: unknown = await roleOperate(
         buildRoleOperationMutationArgs({
           groupId,
           roleTarget,
@@ -110,6 +117,10 @@ export function useSystemAdminRoleOperations({
           reason,
         }),
       );
+      if (isSystemAdminReverificationHint(result)) {
+        setRoleError(SYSTEM_ADMIN_REVERIFICATION_GUIDANCE);
+        return;
+      }
       setRoleTarget(null);
       setSuccess(
         buildRoleOperationSuccessMessage({
@@ -121,7 +132,7 @@ export function useSystemAdminRoleOperations({
       );
       await load();
     } catch (cause) {
-      setRoleError(cause instanceof Error ? cause.message : "role変更に失敗しました");
+      setRoleError(getSystemAdminWriteErrorMessage(cause, "role変更に失敗しました"));
     } finally {
       setRoleSaving(false);
     }

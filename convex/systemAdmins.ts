@@ -9,7 +9,7 @@ import {
 import { ConvexError, v } from "convex/values";
 import type { Infer } from "convex/values";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
-import { internalMutation, mutation, query } from "./_generated/server";
+import { internalMutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
@@ -189,7 +189,7 @@ export const listSystemAdminAuditLogs = query({
   },
 });
 
-export const grantSystemAdmin = mutation({
+export const grantSystemAdmin = internalMutation({
   args: { targetUserId: v.id("users"), reason: v.string() },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
@@ -203,7 +203,7 @@ export const grantSystemAdmin = mutation({
   },
 });
 
-export const revokeSystemAdmin = mutation({
+export const revokeSystemAdmin = internalMutation({
   args: { targetUserId: v.id("users"), reason: v.string() },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();

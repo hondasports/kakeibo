@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
   EMAIL_CLEANUP_BATCH_SIZE,
+  buildInvitationRedactionFields,
   buildNewEmailJobFields,
   emailCleanupCutoff,
   extractResendEventFields,
+  isEmailJobRetryDue,
   isResendWebhookEventType,
   isTerminalEmailJobStatus,
   planSendFailure,
+  redactInvitationPayloadJson,
   shouldContinueEmailCleanup,
 } from "./rules";
+import { INVITATION_EMAIL_TYPES, TRANSACTIONAL_EMAIL_TYPES, isInvitationEmailType } from "./model";
 import { EmailProviderError } from "../../email/model";
 
 describe("isTerminalEmailJobStatus", () => {
@@ -143,5 +147,57 @@ describe("isResendWebhookEventType", () => {
   it("rejects unsupported types", () => {
     expect(isResendWebhookEventType("email.clicked")).toBe(false);
     expect(isResendWebhookEventType("email.opened")).toBe(false);
+  });
+});
+
+describe("redactInvitationPayloadJson", () => {
+  it("招待URLだけを消して他のキーを残す", () => {
+    const redacted = redactInvitationPayloadJson(
+      JSON.stringify({ invitationUrl: "https://example.test/?ticket=secret", expiresInDays: 7 }),
+    );
+    expect(JSON.parse(redacted)).toEqual({ expiresInDays: 7 });
+    expect(redacted).not.toContain("secret");
+  });
+
+  it.each(["not-json", "null", "[]", '"https://example.test/?ticket=secret"'])(
+    "オブジェクトとして読めない入力（%s）は空objectにしてURLを残さない",
+    (input) => {
+      expect(redactInvitationPayloadJson(input)).toBe("{}");
+    },
+  );
+});
+
+describe("isInvitationEmailType / buildInvitationRedactionFields", () => {
+  it("招待メールの種別だけを招待メールとして扱う", () => {
+    expect(INVITATION_EMAIL_TYPES).toEqual(["service_invitation", "group_invitation"]);
+    for (const type of TRANSACTIONAL_EMAIL_TYPES) {
+      expect(isInvitationEmailType(type), type).toBe(
+        type === "service_invitation" || type === "group_invitation",
+      );
+    }
+  });
+
+  it("招待メール以外のjobには何も足さない", () => {
+    expect(
+      buildInvitationRedactionFields({
+        templateType: "group_deleted",
+        payloadJson: JSON.stringify({ groupName: "家", invitationUrl: "https://example.test/" }),
+      }),
+    ).toEqual({});
+  });
+});
+
+describe("isEmailJobRetryDue", () => {
+  it("retrying は nextRetryAt に達してから再試行の時刻とみなす", () => {
+    expect(isEmailJobRetryDue({ status: "retrying", nextRetryAt: 1000 }, 999)).toBe(false);
+    expect(isEmailJobRetryDue({ status: "retrying", nextRetryAt: 1000 }, 1000)).toBe(true);
+  });
+
+  it("nextRetryAt の無い retrying（古い保存データ）は止めない", () => {
+    expect(isEmailJobRetryDue({ status: "retrying" }, 0)).toBe(true);
+  });
+
+  it.each(["queued", "processing"] as const)("%s は再試行の待ちに当たらない", (status) => {
+    expect(isEmailJobRetryDue({ status, nextRetryAt: 1000 }, 0)).toBe(true);
   });
 });

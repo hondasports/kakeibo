@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
@@ -64,5 +64,30 @@ describe("repository skills", () => {
     );
 
     expect(broken).toEqual([]);
+  });
+
+  // Claude Codeは .claude/skills/ のskillだけを一覧に出す。正本は skills/ のまま、symlinkで見せる。
+  test("every skill is exposed to Claude Code through a .claude/skills symlink and nothing else is", () => {
+    const linkDir = path.join(REPO_ROOT, ".claude", "skills");
+    const tracked = execFileSync("git", ["ls-files", "-s", ".claude/skills"], {
+      cwd: REPO_ROOT,
+      encoding: "utf8",
+    })
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => {
+        const [mode, , , file] = line.split(/\s+/);
+        return { mode, name: path.basename(file) };
+      });
+
+    expect(tracked.map((entry) => entry.name).sort()).toEqual(skillNames());
+    for (const { mode, name } of tracked) {
+      expect(mode, name).toBe("120000");
+      expect(
+        lstatSync(path.join(linkDir, name)).isSymbolicLink(),
+        `${name}: symlinkとしてcheckoutされていない。Windowsはsymlinkを作れる状態でcore.symlinks=trueにしてcheckoutし直す`,
+      ).toBe(true);
+      expect(readlinkSync(path.join(linkDir, name)), name).toBe(`../../skills/${name}`);
+    }
   });
 });

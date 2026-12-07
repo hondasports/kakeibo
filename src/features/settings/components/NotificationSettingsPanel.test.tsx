@@ -43,6 +43,12 @@ describe("NotificationSettingsPanel", () => {
     useMutationMock.mockReturnValue(vi.fn().mockResolvedValue({}));
   });
 
+  it("個別に停止できないメールの一覧に、登録前の人へ送る招待メールを載せない", () => {
+    renderWithProviders(<NotificationSettingsPanel />);
+    expect(screen.getByText("退会完了")).toBeInTheDocument();
+    expect(screen.queryByText("サービスへの招待")).not.toBeInTheDocument();
+  });
+
   it("読み込み中はスケルトンを表示する", () => {
     useQueryMock.mockReturnValue(undefined);
     renderWithProviders(<NotificationSettingsPanel />);

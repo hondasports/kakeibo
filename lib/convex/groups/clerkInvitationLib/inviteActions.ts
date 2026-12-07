@@ -73,6 +73,15 @@ function createInvitationStore(
           ? { clerkInvitationId: input.clerkInvitationId }
           : {}),
       }),
+    completeGroupInvitationWithEmail: (input) =>
+      ctx.runMutation(internal.groups.invitations.completeGroupInvitationWithEmail, {
+        groupId: input.groupId as Id<"groups">,
+        email: input.email,
+        token: input.token,
+        invitedByUserId: input.invitedByUserId,
+        clerkInvitationId: input.clerkInvitationId,
+        invitationUrl: input.invitationUrl,
+      }),
     deletePendingGroupInvitationRecordByToken: (token, clerkInvitationId) =>
       ctx.runMutation(internal.groups.invitations.deletePendingGroupInvitationRecordByToken, {
         token,

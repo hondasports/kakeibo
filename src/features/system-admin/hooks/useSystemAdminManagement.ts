@@ -1,6 +1,12 @@
 import { api } from "../../../../convex/_generated/api";
 import { useState } from "react";
-import { useAction, useMutation, useQuery } from "convex/react";
+import { useAction, useQuery } from "convex/react";
+import {
+  getSystemAdminWriteErrorMessage,
+  isSystemAdminReverificationHint,
+  SYSTEM_ADMIN_REVERIFICATION_GUIDANCE,
+  useSystemAdminReverifiedAction,
+} from "./useSystemAdminReverifiedAction";
 import type { SystemAdminAction } from "../components/SystemAdminActionDialog";
 import type { SystemAdminListItem, SystemAdminStatus, UserSearchItem } from "../types";
 import type { UserSearchType } from "../../../../lib/domain/systemAdmin/searchQuery";
@@ -79,8 +85,8 @@ function useSystemAdminTargetActions({ clearCandidates }: { clearCandidates: () 
   const [mutationError, setMutationError] = useState("");
   const [saving, setSaving] = useState(false);
   const [snackbar, setSnackbar] = useState("");
-  const grant = useMutation(api.systemAdmins.grantSystemAdmin);
-  const revoke = useMutation(api.systemAdmins.revokeSystemAdmin);
+  const grant = useSystemAdminReverifiedAction(api.systemAdminWriteActions.grantSystemAdmin);
+  const revoke = useSystemAdminReverifiedAction(api.systemAdminWriteActions.revokeSystemAdmin);
 
   const openAction = (target: SystemAdminListItem | UserSearchItem, action: SystemAdminAction) => {
     setMutationError("");
@@ -95,10 +101,13 @@ function useSystemAdminTargetActions({ clearCandidates }: { clearCandidates: () 
     try {
       const targetUserId =
         "targetUserId" in selectedTarget ? selectedTarget.targetUserId : selectedTarget.id;
-      if (pendingAction === "revoke") {
-        await revoke({ targetUserId: targetUserId as never, reason });
-      } else {
-        await grant({ targetUserId: targetUserId as never, reason });
+      const result: unknown =
+        pendingAction === "revoke"
+          ? await revoke({ targetUserId: targetUserId as never, reason })
+          : await grant({ targetUserId: targetUserId as never, reason });
+      if (isSystemAdminReverificationHint(result)) {
+        setMutationError(SYSTEM_ADMIN_REVERIFICATION_GUIDANCE);
+        return;
       }
       setPendingAction(null);
       setSelectedTarget(null);
@@ -107,7 +116,7 @@ function useSystemAdminTargetActions({ clearCandidates }: { clearCandidates: () 
       );
       clearCandidates();
     } catch (error) {
-      setMutationError(error instanceof Error ? error.message : "操作に失敗しました");
+      setMutationError(getSystemAdminWriteErrorMessage(error, "操作に失敗しました"));
     } finally {
       setSaving(false);
     }

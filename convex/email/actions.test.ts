@@ -35,7 +35,9 @@ function createActionCtx({
         return null;
       },
     );
-  const runMutation = vi.fn().mockResolvedValue(mutationResult);
+  const runMutation = vi
+    .fn()
+    .mockResolvedValue(mutationResult === undefined ? job : mutationResult);
   const schedulerRunAfter = vi.fn().mockResolvedValue(undefined);
 
   return {
@@ -116,7 +118,7 @@ describe("processEmailJobHandler", () => {
     );
   });
 
-  it("reschedules the same job when the delivery decision query is temporarily unavailable", async () => {
+  it("marks the job retrying when the delivery decision query is temporarily unavailable", async () => {
     const ctx = createActionCtx({
       job: queuedJob,
       deliveryDecisionError: new Error("temporary query failure"),
@@ -133,9 +135,8 @@ describe("processEmailJobHandler", () => {
         errorCode: "notification_decision_unavailable",
       }),
     );
-    expect(ctx.scheduler.runAfter).toHaveBeenCalledWith(60 * 1000, expect.anything(), {
-      jobId: "job-123",
-    });
+    // 次回の起動は updateJobForRetry の中で予約する（convex/email/claimJobForSend.test.ts）。
+    expect(ctx.scheduler.runAfter).not.toHaveBeenCalled();
   });
 
   it("does nothing when job is already in a terminal state", async () => {

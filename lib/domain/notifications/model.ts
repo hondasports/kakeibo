@@ -17,6 +17,8 @@ export const NOTIFICATION_TYPE_LABELS: Record<TransactionalEmailType, string> = 
   group_deleted: "グループ削除の完了",
   ai_review_required: "AIレビュー依頼",
   account_deletion_completed: "退会完了",
+  service_invitation: "サービスへの招待",
+  group_invitation: "グループへの招待",
 };
 
 export const NOTIFICATION_CHANNEL_LABELS: Record<NotificationChannel, string> = {
@@ -68,6 +70,15 @@ export function defaultNotificationEnabled(
   channel: NotificationChannel,
 ): boolean {
   return channel === "email";
+}
+
+/** 管理者設定が無い種別・channelの初期値を考慮して、通知が有効かを返す。 */
+export function resolveNotificationEnabled(args: {
+  type: TransactionalEmailType;
+  channel: NotificationChannel;
+  configuredEnabled?: boolean;
+}): boolean {
+  return args.configuredEnabled ?? defaultNotificationEnabled(args.type, args.channel);
 }
 
 export type UserNotificationPreferences = {

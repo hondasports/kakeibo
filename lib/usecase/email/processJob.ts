@@ -1,7 +1,14 @@
 import type { EmailJobActionRunner, EmailSender } from "../../domain/email/runner";
 import type { EmailProviderError } from "../../email/model";
+import { isInvitationEmailType } from "../../domain/email/model";
 import type { TransactionalEmailJobRecord } from "../../domain/email/records";
-import { isTerminalEmailJobStatus, planSendFailure } from "../../domain/email/rules";
+import {
+  EMAIL_SEND_CLAIM_LEASE_MS,
+  buildInvitationRedactionFields,
+  isEmailJobRetryDue,
+  isTerminalEmailJobStatus,
+  planSendFailure,
+} from "../../domain/email/rules";
 import type { EmailJobScheduler } from "../../domain/email/store";
 import { buildTransactionalEmail } from "../../email/templateFactory";
 
@@ -17,11 +24,12 @@ type EmailJob = TransactionalEmailJobRecord;
 /** 抑制対象のジョブを終了状態へ記録する。 */
 async function markJobSuppressed(
   deps: ProcessEmailJobDeps,
-  args: { jobId: string; updatedAt: number; reason?: string },
+  args: { job: EmailJob; jobId: string; updatedAt: number; reason?: string },
 ) {
   await deps.runner.markJobTerminal({
     jobId: args.jobId,
     status: "suppressed",
+    ...buildInvitationRedactionFields(args.job),
     ...(args.reason === undefined
       ? {}
       : { errorMessage: args.reason, errorCode: "notification_disabled" }),
@@ -54,6 +62,7 @@ async function handleDeliveryDecisionFailure({
     await deps.runner.markJobTerminal({
       jobId,
       status: "failed",
+      ...buildInvitationRedactionFields(job),
       errorMessage: "Notification delivery decision unavailable",
       errorCode: "notification_decision_unavailable",
       updatedAt: failedAt,
@@ -69,7 +78,6 @@ async function handleDeliveryDecisionFailure({
     errorCode: "notification_decision_unavailable",
     updatedAt: failedAt,
   });
-  await deps.scheduler.scheduleProcessJob(plan.delayMs, jobId);
 }
 
 /** 通知可否を取得し、取得失敗時の状態遷移まで行う。 */
@@ -114,6 +122,7 @@ async function parseJobPayload({
     await deps.runner.markJobTerminal({
       jobId,
       status: "failed",
+      ...buildInvitationRedactionFields(job),
       errorMessage: "Invalid payload JSON",
       errorCode: "invalid_request",
       updatedAt: now(),
@@ -122,19 +131,29 @@ async function parseJobPayload({
   }
 }
 
-/** テンプレートを組み立ててメール送信を実行する。 */
+/** テンプレートを組み立て、送信権を取ってからメール送信を実行する。 */
 async function sendTransactionalEmail({
   deps,
   job,
   jobId,
   payload,
+  claimedAt,
 }: {
   deps: ProcessEmailJobDeps;
   job: EmailJob;
   jobId: string;
   payload: unknown;
+  claimedAt: number;
 }) {
   const built = await buildTransactionalEmail(job.templateType, payload as never);
+  // 送信権の取得と取り消しをConvexのmutationで調停する。取り消しが先ならここで null、
+  // ここで processing を取れた時点を送信開始済みとみなす。
+  const claimed = await deps.runner.claimJobForSend({
+    jobId,
+    updatedAt: claimedAt,
+    staleBefore: claimedAt - EMAIL_SEND_CLAIM_LEASE_MS,
+  });
+  if (!claimed) return null;
   const result = await deps.sender.send({
     to: job.recipientEmail,
     subject: built.subject,
@@ -149,22 +168,26 @@ async function sendTransactionalEmail({
 async function markSuccessfulSend({
   built,
   deps,
+  job,
   jobId,
   providerMessageId,
   sentAt,
 }: {
   built: { html: string; text: string };
   deps: ProcessEmailJobDeps;
+  job: EmailJob;
   jobId: string;
   providerMessageId: string;
   sentAt: number;
 }) {
+  // 招待メールは本文に招待URLを含むため、送信後は本文を保存せずpayloadJsonからもURLを消す。
+  const isInvitation = isInvitationEmailType(job.templateType);
   await deps.runner.markJobSent({
     jobId,
     providerMessageId,
     status: "sent",
-    html: built.html,
-    text: built.text,
+    ...(isInvitation ? {} : { html: built.html, text: built.text }),
+    ...buildInvitationRedactionFields(job),
     updatedAt: sentAt,
   });
 }
@@ -190,6 +213,7 @@ async function recordSendFailure({
     await deps.runner.markJobTerminal({
       jobId,
       status: "failed",
+      ...buildInvitationRedactionFields(job),
       errorMessage: error.message,
       errorCode: error.code,
       updatedAt: sentAt,
@@ -206,8 +230,6 @@ async function recordSendFailure({
     errorCode: error.code,
     updatedAt: sentAt,
   });
-
-  await deps.scheduler.scheduleProcessJob(plan.delayMs, jobId);
 }
 
 /** メールジョブを1回処理し、送信結果に応じて状態遷移する。 */
@@ -219,9 +241,26 @@ export async function processEmailJob(
   const job = await deps.runner.getJob(jobId);
   if (!job || isTerminalEmailJobStatus(job.status)) return;
 
+  // 別の処理が送信権を持っている最中は、通知判定や状態遷移で横取りしない。
+  if (job.status === "processing" && job.updatedAt > now() - EMAIL_SEND_CLAIM_LEASE_MS) return;
+  // 送信時に積んだ監視の起動が、再試行の予定時刻より先に来ても送らない（予定時刻の起動が送る）。
+  if (!isEmailJobRetryDue(job, now())) return;
+
+  if (job.cancelRequestedAt !== undefined) {
+    await deps.runner.markJobTerminal({
+      jobId,
+      status: "suppressed",
+      ...buildInvitationRedactionFields(job),
+      errorMessage: "invitation revoked before delivery",
+      errorCode: "invitation_revoked",
+      updatedAt: now(),
+    });
+    return;
+  }
+
   const suppression = await deps.runner.findSuppression(job.normalizedRecipientEmail);
   if (suppression) {
-    await markJobSuppressed(deps, { jobId, updatedAt: now() });
+    await markJobSuppressed(deps, { job, jobId, updatedAt: now() });
     return;
   }
 
@@ -229,6 +268,7 @@ export async function processEmailJob(
   if (!deliveryDecision) return;
   if (!deliveryDecision.enabled) {
     await markJobSuppressed(deps, {
+      job,
       jobId,
       reason: deliveryDecision.reason ?? "notification_disabled",
       updatedAt: now(),
@@ -239,17 +279,21 @@ export async function processEmailJob(
   const parsed = await parseJobPayload({ deps, job, jobId, now });
   if (!parsed.ok) return;
 
-  const { built, result } = await sendTransactionalEmail({
+  const sent = await sendTransactionalEmail({
     deps,
     job,
     jobId,
     payload: parsed.payload,
+    claimedAt: now(),
   });
+  if (sent === null) return;
+  const { built, result } = sent;
   const sentAt = now();
   if (result.ok) {
     await markSuccessfulSend({
       built,
       deps,
+      job,
       jobId,
       providerMessageId: result.providerMessageId,
       sentAt,

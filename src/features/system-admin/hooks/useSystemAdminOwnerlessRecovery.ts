@@ -1,6 +1,11 @@
 import { api } from "../../../../convex/_generated/api";
 import { useState } from "react";
-import { useMutation } from "convex/react";
+import {
+  getSystemAdminWriteErrorMessage,
+  isSystemAdminReverificationHint,
+  SYSTEM_ADMIN_REVERIFICATION_GUIDANCE,
+  useSystemAdminReverifiedAction,
+} from "./useSystemAdminReverifiedAction";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { normalizeSystemAdminReason } from "../../../../lib/domain/systemAdmin/reason";
 import type { GroupDetailMember } from "./useSystemAdminGroupDetail";
@@ -15,7 +20,9 @@ export function useSystemAdminOwnerlessRecovery({
   load: () => Promise<void>;
   setSuccess: (value: string) => void;
 }) {
-  const recoverOwnerless = useMutation(api.systemAdminOwnerlessGroupRecovery.recoverOwnerlessGroup);
+  const recoverOwnerless = useSystemAdminReverifiedAction(
+    api.systemAdminWriteActions.recoverOwnerlessGroup,
+  );
   const [recoveryTarget, setRecoveryTarget] = useState<GroupDetailMember | null>(null);
   const [recoveryReason, setRecoveryReason] = useState("");
   const [recovering, setRecovering] = useState(false);
@@ -39,11 +46,15 @@ export function useSystemAdminOwnerlessRecovery({
     setRecovering(true);
     setRecoveryError("");
     try {
-      await recoverOwnerless({
+      const result: unknown = await recoverOwnerless({
         groupId: groupId as Id<"groups">,
         targetUserId: recoveryTarget.userDocumentId as Id<"users">,
         reason: reasonResult.reason,
       });
+      if (isSystemAdminReverificationHint(result)) {
+        setRecoveryError(SYSTEM_ADMIN_REVERIFICATION_GUIDANCE);
+        return;
+      }
       setRecoveryTarget(null);
       setRecoveryReason("");
       setSuccess(
@@ -51,7 +62,7 @@ export function useSystemAdminOwnerlessRecovery({
       );
       await load();
     } catch (cause) {
-      setRecoveryError(cause instanceof Error ? cause.message : "復旧に失敗しました");
+      setRecoveryError(getSystemAdminWriteErrorMessage(cause, "復旧に失敗しました"));
     } finally {
       setRecovering(false);
     }

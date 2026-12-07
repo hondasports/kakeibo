@@ -3,6 +3,8 @@ import {
   buildClerkInvitationParams,
   buildInvitationFallbackUrl,
   buildInvitationRedirectUrl,
+  buildServiceInvitationRedirectUrl,
+  SERVICE_INVITATION_ACCEPT_PATH,
   getInvitationRedirectErrorMessage,
   INVITATION_ACCEPT_PATH,
   isAllowedRedirectOrigin,
@@ -215,6 +217,8 @@ describe("buildClerkInvitationParams", () => {
       emailAddress: "a@b.com",
       redirectUrl: "https://r?token=t",
       ignoreExisting: true,
+      notify: false,
+      expiresInDays: 7,
       publicMetadata: { groupId: "g1", token: "t" },
     });
   });
@@ -246,5 +250,38 @@ describe("getInvitationRedirectErrorMessage", () => {
     ["not_allowed", "招待リンクの戻り先URLが許可されていません"],
   ] as const)("%s -> %s", (error, expected) => {
     expect(getInvitationRedirectErrorMessage(error)).toBe(expected);
+  });
+});
+
+describe("buildServiceInvitationRedirectUrl", () => {
+  const origins = [PRODUCTION_ORIGIN];
+
+  it("設定済みoriginの /invitations/accept だけを許可し、tokenは付けない", () => {
+    expect(
+      buildServiceInvitationRedirectUrl(
+        PRODUCTION_ORIGIN + SERVICE_INVITATION_ACCEPT_PATH,
+        origins,
+      ),
+    ).toEqual({ success: true, redirectUrl: "https://app.example.com/invitations/accept" });
+  });
+
+  it.each([
+    ["グループ招待のパス", PRODUCTION_ORIGIN + INVITATION_ACCEPT_PATH, "invalid_path"],
+    ["クエリ付き", PRODUCTION_ORIGIN + "/invitations/accept?x=1", "invalid_path"],
+    ["ハッシュ付き", PRODUCTION_ORIGIN + "/invitations/accept#x", "invalid_path"],
+    ["ユーザー情報付き", "https://u:p@app.example.com/invitations/accept", "invalid_path"],
+    ["未許可origin", "https://evil.example.com/invitations/accept", "not_allowed"],
+    ["http/https以外", "javascript:alert(1)", "invalid_protocol"],
+    ["URLでない", "not a url", "invalid_url"],
+  ])("%s は拒否する", (_name, url, error) => {
+    expect(buildServiceInvitationRedirectUrl(url, origins)).toEqual({ success: false, error });
+  });
+
+  it("localhost は allowLocalhost のときだけ許可する", () => {
+    const url = "http://localhost:5173/invitations/accept";
+    expect(buildServiceInvitationRedirectUrl(url, [])).toMatchObject({ success: false });
+    expect(buildServiceInvitationRedirectUrl(url, [], { allowLocalhost: true })).toMatchObject({
+      success: true,
+    });
   });
 });

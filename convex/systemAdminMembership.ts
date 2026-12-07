@@ -1,5 +1,5 @@
 import { ConvexError, v } from "convex/values";
-import { mutation } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
 import { createSystemAdminMutationDeps } from "../lib/convex/systemAdmin/systemAdminDeps";
 import { systemAdminMembershipOperationValidator } from "../lib/convex/systemAdmin/validators";
 import { systemAdminMembershipOperation as systemAdminMembershipOperationUsecase } from "../lib/usecase/systemAdmin";
@@ -9,7 +9,7 @@ const resultValidator = v.object({
   status: v.literal("success"),
 });
 
-export const systemAdminMembershipOperation = mutation({
+export const systemAdminMembershipOperation = internalMutation({
   args: {
     targetUserId: v.id("users"),
     operation: systemAdminMembershipOperationValidator,

@@ -15,6 +15,7 @@ import { DashboardPage } from "./features/dashboard";
 import { InputPage } from "./features/expense-entry";
 import {
   GroupInvitationAcceptPage,
+  ServiceInvitationAcceptPage,
   GroupDeletionStatusPage,
   GroupSelectPage,
   GroupSetupPage,
@@ -31,6 +32,7 @@ import {
   SystemAdminGroupDeletionPage,
   SystemAdminGroupSearchPage,
   SystemAdminHomePage,
+  SystemAdminInvitationsPage,
   SystemAdminAuditLogPage,
   SystemAdminManagementPage,
   SystemAdminNotificationSettingsPage,
@@ -201,6 +203,10 @@ export const router = createBrowserRouter([
     element: <GroupInvitationAcceptPage />,
   },
   {
+    path: "/invitations/accept",
+    element: <ServiceInvitationAcceptPage />,
+  },
+  {
     path: "/settings/account/delete/status",
     element: <AccountDeletionStatusPage />,
   },
@@ -219,6 +225,7 @@ export const router = createBrowserRouter([
       { path: "groups/:groupId", element: <SystemAdminGroupDetailPage /> },
       { path: "audit-logs", element: <SystemAdminAuditLogPage /> },
       { path: "system-admins", element: <SystemAdminManagementPage /> },
+      { path: "invitations", element: <SystemAdminInvitationsPage /> },
       { path: "group-deletion", element: <SystemAdminGroupDeletionPage /> },
       { path: "notifications", element: <SystemAdminNotificationSettingsPage /> },
     ],

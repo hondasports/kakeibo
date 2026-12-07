@@ -9,7 +9,7 @@ import type { GroupDeletionMutationDeps } from "./deps";
 export type StageProgress = { deleted: number; storageFiles: number };
 
 export async function runPurgeStage(
-  deps: Pick<GroupDeletionMutationDeps, "purge" | "users">,
+  deps: Pick<GroupDeletionMutationDeps, "purge" | "users" | "openEmailJobs">,
   stage: PurgeStage,
   groupId: string,
   progress: StageProgress,
@@ -21,6 +21,8 @@ export async function runPurgeStage(
         await deps.purge.deleteStorageFile(doc.imageStorageId);
         progress.storageFiles += 1;
       }
+    } else if (stage === "groupInvitations" && doc.clerkInvitationId !== undefined) {
+      await deps.openEmailJobs.cancelOpen(doc.clerkInvitationId, Date.now());
     } else if (stage === "groupMembers" && doc.userId !== undefined) {
       const user = await deps.users.findByUserId(doc.userId);
       if (user !== null && user.activeGroupId === groupId) {

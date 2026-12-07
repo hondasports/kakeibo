@@ -3,29 +3,27 @@
  * 招待状態検証・取消確定・失敗監査・通知 dedupe 順序はベース維持。
  */
 import { ConvexError } from "convex/values";
-import {
-  getNormalizeReasonErrorMessage,
-  normalizeSystemAdminReason,
-} from "../../domain/systemAdmin/reason";
 import type { SystemAdminAuditResult } from "../../domain/systemAdmin/auditLog";
 import type { SystemAdminMutationDeps, SystemAdminQueryDeps } from "./deps";
 import { requireSystemAdminActor } from "./actor";
+import { requireNormalizedReason } from "./reason";
 import { MAX_GROUP_OWNERS } from "../../domain/groups/role";
 import { MAX_ACTIVE_SYSTEM_ADMINS } from "../../domain/systemAdmin/systemAdminStore";
 
 const ACTION = "system_admin_group_invitation_revoked" as const;
 
-function normalizeReason(reason: string) {
-  const result = normalizeSystemAdminReason(reason);
-  if (!result.success) {
-    throw new ConvexError(getNormalizeReasonErrorMessage(result.error));
-  }
-  return result.reason;
-}
+const normalizeReason = requireNormalizedReason;
 
 type InvitationDeps = Pick<
   SystemAdminMutationDeps,
-  "admins" | "users" | "groups" | "memberships" | "invitations" | "auditLogs" | "notifications"
+  | "admins"
+  | "users"
+  | "groups"
+  | "memberships"
+  | "invitations"
+  | "auditLogs"
+  | "notifications"
+  | "groupInvitationOpenEmailJobs"
 >;
 
 async function readPendingInvitation(
@@ -153,7 +151,11 @@ export async function completePendingInvitation(
   if (invitation.clerkInvitationId !== args.expectedClerkInvitationId) {
     throw new ConvexError("招待状態が変わったため再読み込みしてください");
   }
-  await deps.invitations.patch(invitation.id, { status: "revoked", updatedAt: Date.now() });
+  const now = Date.now();
+  await deps.invitations.patch(invitation.id, { status: "revoked", updatedAt: now });
+  if (invitation.clerkInvitationId) {
+    await deps.groupInvitationOpenEmailJobs.cancelOpen(invitation.clerkInvitationId, now);
+  }
   const auditId = await insertAudit(deps, {
     actorUserId: actor.user.docId,
     groupId: group.id,

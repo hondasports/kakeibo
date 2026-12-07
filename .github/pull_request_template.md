@@ -29,9 +29,9 @@ Closes #
 
 ## リスク
 
-<!-- 実装内容を確認したうえで Low / Medium / High のいずれかを記載してください。 -->
+<!-- 高リスク変更（docs/development-process.md の「Review / branch protection」の一覧）に当たるかを、理由とともに記載してください。当たる場合は独立Reviewerのレビューが必要です。 -->
 
-Risk: 
+高リスク変更: 該当なし
 
 影響範囲:
 
@@ -44,27 +44,24 @@ Risk:
 - [ ] その他
 - [ ] 影響なし
 
-<!--
-目安:
-Low    : 文言、表示、局所的なUIなど
-Medium : 既存API変更、複数画面、データ更新ロジックなど
-High   : Schema migration、認証・認可、削除、Production workflow、決済など
--->
-
 ## 検証
+
+### 受入条件と検証
+
+<!-- 受入条件（Issueの要求工程コメント、Issueが無ければこのPR）を全件、確認方法・結果・対象commitと対応させてください（skills/implementation）。 -->
+
+| 受入条件 | 確認方法 | 結果 | commit |
+| --- | --- | --- | --- |
 
 ### 実行した検証
 
-<!-- 実際に実行したコマンド・テストと結果を記載してください。 -->
+<!--
+実際に実行したコマンドと終了コードを記載してください。
+push前のゲートは pnpm run verify:prepush（型・lint/format・差分に関係するunit）です。repo全体の回帰とE2EはCIのcheckが正本なので、同じ全件をローカルで重複して実行する必要はありません。
+バグ修正・機能追加は red→green の結果（修正前に失敗した件数、修正後に成功した件数）も記載してください。
+-->
 
-- [ ] `pnpm lint`
-- [ ] `pnpm test`
-- [ ] `pnpm build`
-- [ ] E2E（必要な場合）
-
-結果:
-
-<!-- 成功 / 失敗と、必要なら補足を記載してください。 -->
+- `pnpm run verify:prepush`: 
 
 ### 実行していない検証
 
@@ -108,6 +105,16 @@ description: |
 - Deploy手順変更: なし
 
 <!-- 変更がある項目は「あり」に変更し、必要な作業を追記してください。 -->
+
+## Review verdict
+
+<!-- skills/repo-code-review の「PRへ投稿するとき」の証跡欄です。レビューのたびに日時とHEAD SHAを添えて更新してください。 -->
+
+- VERDICT: 
+- 実施したレビュー: 
+- 指摘件数: 
+- 受入条件: 
+- 証跡: 
 
 ## 最終確認
 

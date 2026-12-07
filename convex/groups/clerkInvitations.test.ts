@@ -125,6 +125,8 @@ describe("buildClerkInvitationParams", () => {
       emailAddress: "invitee@example.com",
       redirectUrl: "https://app.example.com/group/invitations/accept?token=token-123",
       ignoreExisting: true,
+      notify: false,
+      expiresInDays: 7,
       publicMetadata: {
         groupId: "group-001",
         token: "token-123",
@@ -252,8 +254,11 @@ describe("inviteMemberHandler", () => {
     });
   });
 
-  it("ローカル予約を作ってから Clerk invitation を作成し、成功後に clerkInvitationId を追記する", async () => {
-    const createInvitation = vi.fn().mockResolvedValue({ id: "clerk-invite-001" });
+  it("ローカル予約を作ってから Clerk invitation を作成し、成功後に招待メール送信ジョブ付きで確定する", async () => {
+    const createInvitation = vi.fn().mockResolvedValue({
+      id: "clerk-invite-001",
+      url: "https://clerk.example/accept?ticket=secret",
+    });
     const getClerkClient = vi.fn(() => ({
       invitations: { createInvitation, revokeInvitation: vi.fn(async () => undefined) },
     }));
@@ -298,6 +303,8 @@ describe("inviteMemberHandler", () => {
       emailAddress: "member@example.com",
       redirectUrl: "http://localhost:5173/group/invitations/accept?token=invite-token",
       ignoreExisting: true,
+      notify: false,
+      expiresInDays: 7,
       publicMetadata: {
         groupId: "group-001",
         token: "invite-token",
@@ -309,6 +316,7 @@ describe("inviteMemberHandler", () => {
       token: "invite-token",
       invitedByUserId: "https://issuer.example|owner",
       clerkInvitationId: "clerk-invite-001",
+      invitationUrl: "https://clerk.example/accept?ticket=secret",
     });
     expect(ctx.runMutation.mock.invocationCallOrder[0]).toBeLessThan(
       createInvitation.mock.invocationCallOrder[0] ?? 0,

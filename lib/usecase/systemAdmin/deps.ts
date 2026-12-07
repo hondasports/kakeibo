@@ -19,6 +19,7 @@ import type {
 import type { GroupDeletionJobReader } from "../../domain/groupDeletion/groupDeletionJob";
 import type { GroupDeletionWorkflowService } from "../../domain/groupDeletion/groupDeletionWorkflow";
 import type { AccountDeletionRequestReader } from "../../domain/accountDeletion/request";
+import type { InvitationOpenEmailJobs } from "../../domain/email/invitationJobs";
 
 export type SystemAdminMutationDeps = {
   admins: SystemAdminStore;
@@ -29,6 +30,7 @@ export type SystemAdminMutationDeps = {
   groups: GroupReadRepository;
   memberships: GroupMembershipRepository;
   invitations: GroupInvitationRepository;
+  groupInvitationOpenEmailJobs: InvitationOpenEmailJobs;
   groupDeletionJobs: GroupDeletionJobReader;
   groupDeletionWorkflow: GroupDeletionWorkflowService;
   accountDeletionRequests: AccountDeletionRequestReader;

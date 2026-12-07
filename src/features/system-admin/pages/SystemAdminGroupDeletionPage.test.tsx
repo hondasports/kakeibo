@@ -6,7 +6,16 @@ const { useMutationMock, useQueryMock } = vi.hoisted(() => ({
   useMutationMock: vi.fn(),
   useQueryMock: vi.fn(),
 }));
-vi.mock("convex/react", () => ({ useMutation: useMutationMock, useQuery: useQueryMock }));
+vi.mock("convex/react", () => ({
+  useAction: useMutationMock,
+  useMutation: useMutationMock,
+  useQuery: useQueryMock,
+}));
+vi.mock("@clerk/react", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@clerk/react")>()),
+  useAuth: () => ({ getToken: async () => "test-session-token" }),
+  useReverification: (fetcher: unknown) => fetcher,
+}));
 
 import { SystemAdminGroupDeletionPage } from "./SystemAdminGroupDeletionPage";
 
@@ -47,7 +56,11 @@ describe("SystemAdminGroupDeletionPage", () => {
     expect(screen.getByText("削除処理を再開")).toBeInTheDocument();
     await user.type(screen.getByRole("textbox", { name: "再開理由" }), "原因を確認したため");
     await user.click(screen.getByRole("button", { name: "再開する" }));
-    expect(resumeMock).toHaveBeenCalledWith({ jobId: "job-1", reason: "原因を確認したため" });
+    expect(resumeMock).toHaveBeenCalledWith({
+      jobId: "job-1",
+      reason: "原因を確認したため",
+      sessionToken: "test-session-token",
+    });
   });
 
   it("requestedステータスで絞り込める", async () => {

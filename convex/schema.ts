@@ -333,6 +333,26 @@ export default defineSchema({
     .index("by_source_group_id_and_created_at", ["sourceGroupId", "createdAt"])
     .index("by_target_group_id_and_created_at", ["targetGroupId", "createdAt"]),
 
+  systemAdminInvitationOperations: defineTable({
+    operationId: v.string(),
+    type: v.literal("revoke"),
+    clerkInvitationId: v.string(),
+    email: v.string(),
+    actorUserId: v.id("users"),
+    reason: v.string(),
+    status: v.union(v.literal("started"), v.literal("completed")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_operation_id", ["operationId"])
+    .index("by_clerk_invitation_id_and_type", ["clerkInvitationId", "type"]),
+
+  systemAdminInvitationEmailJobCounters: defineTable({
+    clerkInvitationId: v.string(),
+    nextSequence: v.number(),
+    updatedAt: v.number(),
+  }).index("by_clerk_invitation_id", ["clerkInvitationId"]),
+
   systemAdminNotifications: defineTable({
     action: systemAdminNotificationActionValidator,
     recipientUserId: v.optional(v.id("users")),
@@ -661,6 +681,8 @@ export default defineSchema({
     normalizedRecipientEmail: v.string(),
     subject: v.string(),
     businessDedupeKey: v.optional(v.string()),
+    invitationJobSequence: v.optional(v.number()),
+    cancelRequestedAt: v.optional(v.number()),
     recipientUserId: v.optional(v.string()),
     html: v.optional(v.string()),
     text: v.optional(v.string()),

@@ -32,16 +32,15 @@ Convex データへの認可とは別の仕組みです。
 例外ではなく `null` を返します（`convex/accountDeletion.test.ts`）。未認証時にユーザーや
 家計データを返すものではなく、家計データ API の認証・グループ所属確認を省略する根拠にはなりません。
 
-### 退会開始の本人再認証
+### 本人再認証（strict）の判定
 
-退会開始の本人再認証の判定条件はこの節を正本とする。公開入口は `convex/accountDeletionActions.ts` の
-`requestAccountDeletion` action で、画面は Clerk の `useReverification` 経由で呼び、呼び出し直前に
-template無しの `getToken({ skipCache: true })` で session token を取り直す。action はサーバー側で次を
-すべて満たす場合だけ退会開始の internal mutation を呼ぶ。
+session token による本人再認証の判定条件はこの節を正本とする。退会開始とシステム管理書き込みは同じ判定を使い、
+画面は Clerk の `useReverification` 経由で呼び、呼び出し直前に template無しの `getToken({ skipCache: true })` で
+session token を取り直す。action はサーバー側で次をすべて満たす場合だけ操作の本体へ進む。
 
 - Convex の認証 identity が存在する
 - 受け取った token の署名と期限を `verifyToken` で検証できる（`CLERK_SECRET_KEY` が必要）
-- token の `sid` が空でない文字列である。`sid` はsessionに紐づくclaimで、custom JWT template tokenには含められないため、template tokenを退会開始に使えないようにする
+- token の `sid` が空でない文字列である。`sid` はsessionに紐づくclaimで、custom JWT template tokenには含められないため、template tokenを再認証済み操作に使えないようにする
 - token の `iss` / `sub` が Convex identity の `issuer` / `subject` と一致する
 - token の `iat` が有限数で存在し、`verifyToken` の許容する未来時刻（既定5秒）を超えていない
 - token の `fva` が Clerk形式の長さ2の配列で、各要素が `-1` または0以上の有限数である
@@ -49,21 +48,46 @@ template無しの `getToken({ skipCache: true })` で session token を取り直
 
 `fva` はtoken発行時点の経過分数なので、`max(0, now - iat)` を分へ換算して安全側に切り上げ、
 `-1` 以外の要素へ足す。第二要素が `-1` 以外なら第二要素、なければ第一要素を使い、実効値が
-10分未満のときだけ退会開始を許可する。10分ちょうどは許可しない。`iat` が許容範囲内の未来なら
+10分未満のときだけ `strict` を満たす。10分ちょうどは許可しない。`iat` が許容範囲内の未来なら
 発行後経過時間は0として扱う。
 
 形式正しい `fva` が `strict` の要件を満たさない場合は `useReverification` が認識する `strict` の再認証ヒントを返す。
 `fva` / `iat` / `sid` の欠落・形式不正、署名不正・期限切れ・主体または発行者の不一致・token検証不能は
-再認証ヒントではなく `ConvexError` の data `{ code: "ACCOUNT_DELETION_REAUTHENTICATION_FAILED" }` で拒否し、
-詳細理由や token 自体をクライアントへ返さない。
+再認証ヒントではなく操作ごとの再認証失敗応答で拒否し、詳細理由や token 自体をクライアントへ返さない。
 
 `azp` は検証しない。`azp` は元のFrontend API requestのoriginであり、local・preview・production等の有効なoriginが
-複数あるため、退会開始actionに単一の許可一覧を置かない。代わりに、Convex identityとの `iss` / `sub` 一致と、
+複数あるため、actionに単一の許可一覧を置かない。代わりに、Convex identityとの `iss` / `sub` 一致と、
 sessionに紐づく `sid` を持つtokenの要求で、別主体・別発行者・sessionに紐づかないcustom JWT template tokenを拒否する。
+
+判定ロジックの正本は `lib/domain/auth/reverification.ts`、token検証 port は
+`lib/convex/auth/clerkSessionTokenVerifier.ts` とする。再認証レベルは呼び出し側が `strict` を明示し、
+将来の `strict_mfa` はこの共通判定へレベル追加で対応する。
+
+### 退会開始の本人再認証
+
+退会開始は「本人再認証（strict）の判定」を使う。公開入口は `convex/accountDeletionActions.ts` の
+`requestAccountDeletion` action で、判定を満たす場合だけ退会開始の internal mutation を呼ぶ。再認証失敗は
+`ConvexError` の data `{ code: "ACCOUNT_DELETION_REAUTHENTICATION_FAILED" }` で拒否する。
 
 退会開始 mutation 自体は internal であり、公開 mutation から退会を開始する経路は残さない。internal mutation には
 tokenではなく Convex identity の `tokenIdentifier` / `subject` を渡す。既存要求の `retryAccountDeletion` は
 この開始経路とは別に維持する。
+
+### システム管理書き込みの strict 再認証
+
+システム管理書き込みは「本人再認証（strict）の判定」を使う。対象は管理者付与・剥奪、
+メンバーシップ操作、role変更・owner付替え、owner不在グループ復旧、削除ジョブ再開、通知設定更新、
+サービス招待送信・取消・再送、pending招待取消である。公開入口は mutation ではなく action とし、
+状態変更は対応する internal mutation だけが行う。旧公開 mutation は公開APIへ残さない。
+
+action は共通入口で最初に Convex identity と active system admin 権限を確認し、次に共通の判定を行う。
+action共通入口は `convex/systemAdminReverification.ts` とする。再認証ヒントを返す場合は、状態変更・監査ログ・通知・
+Clerk招待の作成/取消などの外部副作用を一切行わない。再認証失敗は `ConvexError` の data
+`{ code: "SYSTEM_ADMIN_REAUTHENTICATION_FAILED" }` で拒否する。招待系actionでも、この検証が完了する前に
+Clerk API を呼ばない。
+
+本人確認キャンセル、再確認未完了、token検証失敗では操作を実行済みにせず、画面は入力内容を保持したまま
+再操作の案内を表示する。成功時だけ従来どおり状態を更新し、監査ログへ記録する。
 
 ### 共通ヘルパー
 
@@ -167,8 +191,9 @@ ClerkProvider
 - 複数グループ所属かつ `activeGroupId` 未選択 → `/group/select` へリダイレクト
 - アカウント削除中 → `/settings/account/delete/status` へリダイレクト
 
-`/group/invitations/accept`、`/settings/account/delete/status`、`/group/delete/status/:jobId` は
-`GroupRouteGuard` の外に置く。招待ページは未認証でも案内を表示するが、参加確定には認証と
+`/group/invitations/accept`、`/invitations/accept`、`/settings/account/delete/status`、`/group/delete/status/:jobId` は
+`GroupRouteGuard` の外に置く。`/invitations/accept` は管理者がシステムへ招待した人の受け入れ画面で、
+Clerkの招待ticketで登録したあと `/group/setup` へ進む。招待ページは未認証でも案内を表示するが、参加確定には認証と
 本人の参加確認が必要である。削除状況も、ガードの外にあることを理由に他人のジョブを参照できるわけではない。
 
 ### useInitializeUser フック（`src/features/auth/hooks/useInitializeUser.ts`）

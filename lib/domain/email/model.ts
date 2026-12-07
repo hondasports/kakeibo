@@ -9,9 +9,26 @@ export const TRANSACTIONAL_EMAIL_TYPES = [
   "group_deleted",
   "ai_review_required",
   "account_deletion_completed",
+  "service_invitation",
+  "group_invitation",
 ] as const;
 
 export type TransactionalEmailType = (typeof TRANSACTIONAL_EMAIL_TYPES)[number];
+
+/**
+ * 招待URLを本文・payloadJsonに含むメールの種別。
+ * 送信が終わったジョブからは本文とURLを消す（processJob）。グループ招待のメールを足すときもここへ加える。
+ */
+export const INVITATION_EMAIL_TYPES = [
+  "service_invitation",
+  "group_invitation",
+] as const satisfies readonly TransactionalEmailType[];
+
+export type InvitationEmailType = (typeof INVITATION_EMAIL_TYPES)[number];
+
+export function isInvitationEmailType(type: TransactionalEmailType): boolean {
+  return (INVITATION_EMAIL_TYPES as readonly TransactionalEmailType[]).includes(type);
+}
 
 export const TRANSACTIONAL_EMAIL_JOB_STATUSES = [
   "queued",

@@ -9,9 +9,11 @@ import type {
   TransactionalEmailJobStore,
   UpdateJobStatusFromWebhookFields,
 } from "../../domain/email/store";
-import type {
-  NewTransactionalEmailJobFields,
-  TerminalEmailJobStatus,
+import {
+  isEmailJobRetryDue,
+  isTerminalEmailJobStatus,
+  type NewTransactionalEmailJobFields,
+  type TerminalEmailJobStatus,
 } from "../../domain/email/rules";
 
 export const getEmailJobDocument = (ctx: Pick<QueryCtx, "db">, id: Id<"transactionalEmailJobs">) =>
@@ -36,6 +38,10 @@ export function toEmailJobRecord(doc: Doc<"transactionalEmailJobs">): Transactio
     normalizedRecipientEmail: doc.normalizedRecipientEmail,
     subject: doc.subject,
     ...(doc.businessDedupeKey === undefined ? {} : { businessDedupeKey: doc.businessDedupeKey }),
+    ...(doc.invitationJobSequence === undefined
+      ? {}
+      : { invitationJobSequence: doc.invitationJobSequence }),
+    ...(doc.cancelRequestedAt === undefined ? {} : { cancelRequestedAt: doc.cancelRequestedAt }),
     ...(doc.recipientUserId === undefined ? {} : { recipientUserId: doc.recipientUserId }),
     ...(doc.html === undefined ? {} : { html: doc.html }),
     ...(doc.text === undefined ? {} : { text: doc.text }),
@@ -105,14 +111,47 @@ export function createEmailJobStore(ctx: Pick<MutationCtx, "db">): Transactional
     async insertJob(fields: NewTransactionalEmailJobFields) {
       return await ctx.db.insert("transactionalEmailJobs", fields);
     },
+    async claimJobForSend(args: { jobId: string; updatedAt: number; staleBefore: number }) {
+      const job = await ctx.db.get(args.jobId as Id<"transactionalEmailJobs">);
+      if (!job) return null;
+      if (job.cancelRequestedAt !== undefined) {
+        await ctx.db.patch(job._id, {
+          status: "suppressed",
+          errorMessage: "invitation revoked before delivery",
+          errorCode: "invitation_revoked",
+          nextRetryAt: undefined,
+          updatedAt: args.updatedAt,
+        });
+        return null;
+      }
+      const claimableStatus =
+        job.status === "queued" ||
+        (job.status === "retrying" && isEmailJobRetryDue(job, args.updatedAt)) ||
+        (job.status === "processing" && job.updatedAt <= args.staleBefore);
+      if (!claimableStatus) return null;
+      await ctx.db.patch(job._id, { status: "processing", updatedAt: args.updatedAt });
+      return toEmailJobRecord({ ...job, status: "processing", updatedAt: args.updatedAt });
+    },
     async markJobSent(args: MarkJobSentFields) {
       const job = await ctx.db.get(args.jobId as Id<"transactionalEmailJobs">);
       if (job?.providerMessageId === args.providerMessageId) return;
+      if (job && isTerminalEmailJobStatus(job.status)) {
+        // 送信中に取り消しなどで終了させられたジョブ。状態は上書きしないが、Resendへ渡したmessage IDは
+        // webhookの突き合わせに要るので記録し、招待URLの消去も行う。
+        await ctx.db.patch(job._id, {
+          ...(job.providerMessageId === undefined
+            ? { providerMessageId: args.providerMessageId }
+            : {}),
+          ...(args.payloadJson === undefined ? {} : { payloadJson: args.payloadJson }),
+        });
+        return;
+      }
       await ctx.db.patch(args.jobId as Id<"transactionalEmailJobs">, {
         providerMessageId: args.providerMessageId,
         status: args.status,
         html: args.html,
         text: args.text,
+        ...(args.payloadJson === undefined ? {} : { payloadJson: args.payloadJson }),
         updatedAt: args.updatedAt,
         nextRetryAt: undefined,
         errorMessage: undefined,
@@ -120,6 +159,20 @@ export function createEmailJobStore(ctx: Pick<MutationCtx, "db">): Transactional
       });
     },
     async markJobRetrying(args: MarkJobRetryingFields) {
+      const job = await ctx.db.get(args.jobId as Id<"transactionalEmailJobs">);
+      // 終了済み（取り消しで suppressed になった等）のジョブを、再試行待ちへ戻さない。
+      if (job && isTerminalEmailJobStatus(job.status)) return;
+      // 送信中に招待が取り消されていたら、今回の送信失敗を再試行へつながない。
+      if (job?.cancelRequestedAt !== undefined) {
+        await ctx.db.patch(job._id, {
+          status: "suppressed",
+          errorMessage: "invitation revoked before delivery",
+          errorCode: "invitation_revoked",
+          nextRetryAt: undefined,
+          updatedAt: args.updatedAt,
+        });
+        return;
+      }
       await ctx.db.patch(args.jobId as Id<"transactionalEmailJobs">, {
         status: args.status,
         attemptCount: args.attemptCount,
@@ -130,10 +183,18 @@ export function createEmailJobStore(ctx: Pick<MutationCtx, "db">): Transactional
       });
     },
     async markJobTerminal(args: MarkJobTerminalFields) {
+      const job = await ctx.db.get(args.jobId as Id<"transactionalEmailJobs">);
+      if (job && isTerminalEmailJobStatus(job.status)) {
+        // 終了済みの状態・理由は上書きしない。招待URLの消去だけ行う。
+        if (args.payloadJson !== undefined)
+          await ctx.db.patch(job._id, { payloadJson: args.payloadJson });
+        return;
+      }
       await ctx.db.patch(args.jobId as Id<"transactionalEmailJobs">, {
         status: args.status,
         errorMessage: args.errorMessage,
         errorCode: args.errorCode,
+        ...(args.payloadJson === undefined ? {} : { payloadJson: args.payloadJson }),
         nextRetryAt: undefined,
         updatedAt: args.updatedAt,
       });

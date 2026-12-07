@@ -4,6 +4,7 @@ import {
   isAuthenticatedAppPath,
   isPublicPath,
   PUBLIC_PATHS,
+  SERVICE_INVITATION_ACCEPT_PATH,
   shouldUseRouterBeforeAuth,
 } from "./publicPaths";
 
@@ -14,6 +15,14 @@ describe("publicPaths", () => {
     expect(PUBLIC_PATHS).toContain("/maintenance");
     expect(PUBLIC_PATHS).toContain("/updates");
     expect(PUBLIC_PATHS).toContain(GROUP_INVITATION_ACCEPT_PATH);
+  });
+
+  it("管理者のシステム招待の受け入れ画面を、未ログインでも開ける公開パスにする", () => {
+    expect(SERVICE_INVITATION_ACCEPT_PATH).toBe("/invitations/accept");
+    expect(PUBLIC_PATHS).toContain(SERVICE_INVITATION_ACCEPT_PATH);
+    expect(isPublicPath(SERVICE_INVITATION_ACCEPT_PATH)).toBe(true);
+    expect(isAuthenticatedAppPath(SERVICE_INVITATION_ACCEPT_PATH)).toBe(false);
+    expect(shouldUseRouterBeforeAuth(SERVICE_INVITATION_ACCEPT_PATH)).toBe(true);
   });
 
   it("isPublicPath で公開パスを判定する", () => {

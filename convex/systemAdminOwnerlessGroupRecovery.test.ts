@@ -3,7 +3,7 @@
 
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
-import { api } from "./_generated/api";
+import { internal } from "./_generated/api";
 import schema from "./schema";
 import { convexTestModules } from "./test.setup";
 
@@ -73,7 +73,7 @@ describe("system admin ownerless group recovery", () => {
     const fixture = await seed(t);
     const operation = t
       .withIdentity(identity("admin"))
-      .mutation(api.systemAdminOwnerlessGroupRecovery.recoverOwnerlessGroup, {
+      .mutation(internal.systemAdminOwnerlessGroupRecovery.recoverOwnerlessGroup, {
         groupId: fixture.group,
         targetUserId: fixture.target,
         reason,
@@ -93,7 +93,7 @@ describe("system admin ownerless group recovery", () => {
     const fixture = await seed(t);
     await t
       .withIdentity(identity("admin"))
-      .mutation(api.systemAdminOwnerlessGroupRecovery.recoverOwnerlessGroup, {
+      .mutation(internal.systemAdminOwnerlessGroupRecovery.recoverOwnerlessGroup, {
         groupId: fixture.group,
         targetUserId: fixture.target,
         reason: "緊急復旧",
@@ -125,7 +125,7 @@ describe("system admin ownerless group recovery", () => {
     await expect(
       t
         .withIdentity(identity("admin"))
-        .mutation(api.systemAdminOwnerlessGroupRecovery.recoverOwnerlessGroup, {
+        .mutation(internal.systemAdminOwnerlessGroupRecovery.recoverOwnerlessGroup, {
           groupId: fixture.group,
           targetUserId: fixture.target,
           reason: "復旧",
@@ -147,14 +147,14 @@ describe("system admin ownerless group recovery", () => {
     await expect(
       t
         .withIdentity(identity("admin"))
-        .mutation(api.systemAdminOwnerlessGroupRecovery.recoverOwnerlessGroup, {
+        .mutation(internal.systemAdminOwnerlessGroupRecovery.recoverOwnerlessGroup, {
           groupId: fixture.group,
           targetUserId: other,
           reason: "復旧",
         }),
     ).rejects.toThrow("対象ユーザーは既存memberではありません");
     await expect(
-      t.mutation(api.systemAdminOwnerlessGroupRecovery.recoverOwnerlessGroup, {
+      t.mutation(internal.systemAdminOwnerlessGroupRecovery.recoverOwnerlessGroup, {
         groupId: fixture.group,
         targetUserId: fixture.target,
         reason: "復旧",

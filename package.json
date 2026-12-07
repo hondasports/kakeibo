@@ -35,7 +35,8 @@
     "line:rich-menu": "tsx scripts/apply-line-rich-menu.ts",
     "test:email-integration": "vitest run -c vitest.integration.config.ts",
     "pr:findings": "node scripts/collect-pr-findings.mjs",
-    "verify:prepush": "node scripts/verify-prepush.mjs"
+    "verify:prepush": "node scripts/verify-prepush.mjs",
+    "setup:worktree": "node scripts/setup-worktree.mjs"
   },
   "dependencies": {
     "@clerk/backend": "^3.27.0",
@@ -52,7 +53,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-email": "6.11.17",
-    "react-router-dom": "^7.18.3",
+    "react-router-dom": "^7.18.7",
     "resend": "6.37.0",
     "valibot": "^1.5.0"
   },

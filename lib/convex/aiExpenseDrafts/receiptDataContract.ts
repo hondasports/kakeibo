@@ -46,32 +46,9 @@ export async function persistReceiptUserOverrideSnapshot(
   if (draft === null || draft.groupId !== args.groupId) {
     throw new Error("AI expense draft not found while saving user override");
   }
-  const storedItems = await ctx.db
-    .query("aiExpenseDraftItems")
-    .withIndex("by_group_id_and_draft_id", (q) =>
-      q.eq("groupId", args.groupId).eq("draftId", args.draftId),
-    )
-    .order("asc")
-    .take(DRAFT_JUDGMENT_ITEM_LIMIT + 1);
-  if (
-    storedItems.length > DRAFT_JUDGMENT_ITEM_LIMIT ||
-    (args.items?.length ?? 0) > DRAFT_JUDGMENT_ITEM_LIMIT
-  ) {
-    throw new ConvexError(getReviewItemReplaceErrorMessage("existing_items_exceed_window"));
-  }
-  const items = args.items !== undefined ? args.items.map(draftItemFieldsToDoc) : storedItems;
+  const items = await loadOverrideItemsOrThrow(ctx, args);
   const updatedAt = args.updatedAt ?? Date.now();
-  const receiptUserOverride: ReceiptUserOverrideSnapshot<Id<"categories">> =
-    buildReceiptUserOverride({
-      existingFields: draft.receiptUserOverride?.fields,
-      taxSummaryCorrections: resolveReceiptTaxCorrections(
-        draft.receiptUserOverride,
-        draft.receiptInterpretation?.values.taxSummaries,
-      ),
-      fields: args.fields,
-      updatedAt,
-      values: snapshotReceiptDraftValues(draft, items),
-    });
+  const receiptUserOverride = buildOverrideSnapshot(draft, items, args.fields, updatedAt);
   const updatedDraft = applyRecordPatch(draft as unknown as Record<string, unknown>, {
     receiptUserOverride,
     updatedAt,
@@ -93,6 +70,52 @@ export async function persistReceiptUserOverrideSnapshot(
     listSummary: state.listSummary,
   });
   return { ...updatedDraft, ...reviewPatch, listSummary: state.listSummary };
+}
+
+type OverrideSnapshotArgs = {
+  draftId: Id<"aiExpenseDrafts">;
+  groupId: Id<"groups">;
+  items?: AiExpenseDraftItemFields[];
+};
+
+/** 明細をウィンドウ上限付きで読み込む。引数itemsがあればそれをdoc化し、両方の件数で上限を検証する。 */
+async function loadOverrideItemsOrThrow(
+  ctx: MutationCtx,
+  args: OverrideSnapshotArgs,
+): Promise<Doc<"aiExpenseDraftItems">[]> {
+  const storedItems = await ctx.db
+    .query("aiExpenseDraftItems")
+    .withIndex("by_group_id_and_draft_id", (q) =>
+      q.eq("groupId", args.groupId).eq("draftId", args.draftId),
+    )
+    .order("asc")
+    .take(DRAFT_JUDGMENT_ITEM_LIMIT + 1);
+  if (
+    storedItems.length > DRAFT_JUDGMENT_ITEM_LIMIT ||
+    (args.items?.length ?? 0) > DRAFT_JUDGMENT_ITEM_LIMIT
+  ) {
+    throw new ConvexError(getReviewItemReplaceErrorMessage("existing_items_exceed_window"));
+  }
+  return args.items !== undefined ? args.items.map(draftItemFieldsToDoc) : storedItems;
+}
+
+/** 既存override・税補正・現在値のsnapshotから、保存するreceiptUserOverrideを組み立てる。 */
+function buildOverrideSnapshot(
+  draft: Doc<"aiExpenseDrafts">,
+  items: Doc<"aiExpenseDraftItems">[],
+  fields: string[],
+  updatedAt: number,
+): ReceiptUserOverrideSnapshot<Id<"categories">> {
+  return buildReceiptUserOverride({
+    existingFields: draft.receiptUserOverride?.fields,
+    taxSummaryCorrections: resolveReceiptTaxCorrections(
+      draft.receiptUserOverride,
+      draft.receiptInterpretation?.values.taxSummaries,
+    ),
+    fields,
+    updatedAt,
+    values: snapshotReceiptDraftValues(draft, items),
+  });
 }
 
 /** ハンドラ互換のグルー。実装は lib/usecase/aiExpenseDrafts/resetReceiptToAiInterpretation。 */

@@ -16,6 +16,7 @@ import { createGroupDeletionScheduler } from "./convexGroupDeletionScheduler";
 import { createGroupRepository, createGroupReadRepository } from "../groups/convexGroupRepository";
 import { createUserDirectory, createUserDirectoryRead } from "../groups/convexUserDirectory";
 import { createGroupEmailNotificationQueue } from "../groups/convexGroupEmailNotifications";
+import { createInvitationOpenEmailJobCanceller } from "../email/invitationEmailJobs";
 
 export function createGroupDeletionMutationDeps(ctx: MutationCtx) {
   return {
@@ -26,6 +27,7 @@ export function createGroupDeletionMutationDeps(ctx: MutationCtx) {
     groups: createGroupRepository(ctx),
     users: createUserDirectory(ctx),
     emailQueue: createGroupEmailNotificationQueue(ctx),
+    openEmailJobs: createInvitationOpenEmailJobCanceller(ctx, "group_invitation"),
   };
 }
 

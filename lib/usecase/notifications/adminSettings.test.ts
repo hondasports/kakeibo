@@ -53,10 +53,10 @@ function makeDeps({
 }
 
 describe("listNotificationSettings", () => {
-  it("returns 10 email + 1 LINE entries with defaults", async () => {
+  it("returns 12 email + 1 LINE entries with defaults", async () => {
     const { deps } = makeDeps();
     const result = await listNotificationSettings(deps, ADMIN_TOKEN);
-    expect(result.items).toHaveLength(11);
+    expect(result.items).toHaveLength(13);
     const line = result.items.find((i) => i.channel === "line");
     expect(line).toMatchObject({ type: "ai_review_required", enabled: false, configured: false });
     const aiEmail = result.items.find(

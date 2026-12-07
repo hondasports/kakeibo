@@ -120,7 +120,7 @@ async function setupSystemAdminRemoval() {
   ) =>
     fixture.t
       .withIdentity({ tokenIdentifier: "system-admin" })
-      .mutation(api.systemAdminMembership.systemAdminMembershipOperation, {
+      .mutation(internal.systemAdminMembership.systemAdminMembershipOperation, {
         operation,
         sourceGroupId,
         targetUserId,
