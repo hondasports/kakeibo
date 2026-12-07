@@ -31,6 +31,9 @@ export function isTerminalEmailJobStatus(
   return (TERMINAL_EMAIL_JOB_STATUSES as readonly TransactionalEmailJobStatus[]).includes(status);
 }
 
+/** 送信権（processing）のリース。これより古い processing は、落ちたactionの残りとして後続が回収する。 */
+export const EMAIL_SEND_CLAIM_LEASE_MS = 2 * 60 * 1000;
+
 /**
  * 再試行待ち（retrying）のジョブは nextRetryAt に達するまで送らない。
  * 送信のたびに積む監視の起動が、バックオフの予定より先に再送するのを防ぐ。

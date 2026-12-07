@@ -3,6 +3,7 @@ import type { EmailProviderError } from "../../email/model";
 import { isInvitationEmailType } from "../../domain/email/model";
 import type { TransactionalEmailJobRecord } from "../../domain/email/records";
 import {
+  EMAIL_SEND_CLAIM_LEASE_MS,
   buildInvitationRedactionFields,
   isEmailJobRetryDue,
   isTerminalEmailJobStatus,
@@ -130,8 +131,6 @@ async function parseJobPayload({
   }
 }
 
-const SEND_CLAIM_LEASE_MS = 2 * 60 * 1000;
-
 /** テンプレートを組み立て、送信権を取ってからメール送信を実行する。 */
 async function sendTransactionalEmail({
   deps,
@@ -152,11 +151,9 @@ async function sendTransactionalEmail({
   const claimed = await deps.runner.claimJobForSend({
     jobId,
     updatedAt: claimedAt,
-    staleBefore: claimedAt - SEND_CLAIM_LEASE_MS,
+    staleBefore: claimedAt - EMAIL_SEND_CLAIM_LEASE_MS,
   });
   if (!claimed) return null;
-  // actionが落ちたときは、古いprocessingを後続が回収できるように監視を1本足す。
-  await deps.scheduler.scheduleProcessJob(SEND_CLAIM_LEASE_MS, jobId);
   const result = await deps.sender.send({
     to: job.recipientEmail,
     subject: built.subject,
@@ -245,7 +242,7 @@ export async function processEmailJob(
   if (!job || isTerminalEmailJobStatus(job.status)) return;
 
   // 別の処理が送信権を持っている最中は、通知判定や状態遷移で横取りしない。
-  if (job.status === "processing" && job.updatedAt > now() - SEND_CLAIM_LEASE_MS) return;
+  if (job.status === "processing" && job.updatedAt > now() - EMAIL_SEND_CLAIM_LEASE_MS) return;
   // 送信時に積んだ監視の起動が、再試行の予定時刻より先に来ても送らない（予定時刻の起動が送る）。
   if (!isEmailJobRetryDue(job, now())) return;
 

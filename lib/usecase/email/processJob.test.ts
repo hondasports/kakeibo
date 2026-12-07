@@ -67,6 +67,14 @@ describe("processEmailJob", () => {
     );
   });
 
+  it("送信の成功まで、actionから監視の起動を別に予約しない（送信権の取得と同じmutationで予約する）", async () => {
+    const deps = createDeps({ job: queuedJob });
+    await processEmailJob(deps, { jobId: "job-1" });
+
+    expect(deps.sender.send).toHaveBeenCalledOnce();
+    expect(deps.scheduler.scheduleProcessJob).not.toHaveBeenCalled();
+  });
+
   it("送信権を取る時点でジョブが終了させられていたら（取り消しなど）、送らず状態も書き換えない", async () => {
     const deps = createDeps({ job: queuedJob });
     vi.mocked(deps.runner.claimJobForSend).mockResolvedValue(null);
@@ -287,9 +295,8 @@ describe("processEmailJob", () => {
         errorCode: "server_error",
       }),
     );
-    // 送信前に積む監視（2分後）だけで、次回の起動は retrying への更新と同じmutationで予約する。
-    expect(deps.scheduler.scheduleProcessJob).toHaveBeenCalledTimes(1);
-    expect(deps.scheduler.scheduleProcessJob).toHaveBeenCalledWith(2 * 60 * 1000, "job-1");
+    // 監視は送信権の取得と、次回の起動は retrying への更新と、それぞれ同じmutationで予約する。
+    expect(deps.scheduler.scheduleProcessJob).not.toHaveBeenCalled();
   });
 
   it("再試行待ちのジョブは、nextRetryAt より前に起動されたら（送信時の監視など）判定も送信もしない", async () => {
