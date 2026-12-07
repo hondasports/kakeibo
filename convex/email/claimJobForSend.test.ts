@@ -59,3 +59,76 @@ describe("claimJobForSend: 再試行待ちのジョブ", () => {
     expect(await read()).toMatchObject({ status: "processing", updatedAt: RETRY_AT });
   });
 });
+
+async function setupProcessingJob(
+  extra: { status?: "processing" | "suppressed"; cancelRequestedAt?: number } = {},
+) {
+  const t = convexTest(schema, convexTestModules);
+  const jobId = await t.run((ctx) =>
+    ctx.db.insert("transactionalEmailJobs", {
+      templateType: "email_delivery_test",
+      payloadJson: "{}",
+      recipientEmail: "test@example.invalid",
+      normalizedRecipientEmail: "test@example.invalid",
+      subject: "test",
+      provider: "resend",
+      status: extra.status ?? "processing",
+      attemptCount: 1,
+      maxAttempts: 6,
+      ...(extra.cancelRequestedAt === undefined
+        ? {}
+        : { cancelRequestedAt: extra.cancelRequestedAt }),
+      createdAt: 0,
+      updatedAt: 60_000,
+    }),
+  );
+  const markRetrying = () =>
+    t.mutation(internal.email.internal.updateJobForRetry, {
+      jobId,
+      status: "retrying",
+      attemptCount: 2,
+      nextRetryAt: RETRY_AT,
+      errorCode: "server_error",
+      updatedAt: 60_000,
+    });
+  const read = () =>
+    t.run(async (ctx) => ({
+      job: await ctx.db.get(jobId),
+      scheduled: (await ctx.db.system.query("_scheduled_functions").collect())
+        .filter((row) => row.name.includes("processEmailJob"))
+        .map((row) => ({ scheduledTime: row.scheduledTime, args: row.args })),
+    }));
+  return { jobId, markRetrying, read };
+}
+
+describe("updateJobForRetry: 再試行待ちへの更新と次回の起動予約", () => {
+  it("retrying へ更新した同じmutationで、nextRetryAt に次回の処理を予約する（予約だけが落ちて取り残されない）", async () => {
+    const { jobId, markRetrying, read } = await setupProcessingJob();
+
+    await markRetrying();
+
+    const { job, scheduled } = await read();
+    expect(job).toMatchObject({ status: "retrying", attemptCount: 2, nextRetryAt: RETRY_AT });
+    expect(scheduled).toEqual([{ scheduledTime: RETRY_AT, args: [{ jobId }] }]);
+  });
+
+  it("取り消し済み（cancelRequestedAt）なら suppressed で終え、次回を予約しない", async () => {
+    const { markRetrying, read } = await setupProcessingJob({ cancelRequestedAt: 30_000 });
+
+    await markRetrying();
+
+    const { job, scheduled } = await read();
+    expect(job).toMatchObject({ status: "suppressed", errorCode: "invitation_revoked" });
+    expect(scheduled).toEqual([]);
+  });
+
+  it("終了済みのジョブは再試行待ちへ戻さず、次回も予約しない", async () => {
+    const { markRetrying, read } = await setupProcessingJob({ status: "suppressed" });
+
+    await markRetrying();
+
+    const { job, scheduled } = await read();
+    expect(job).toMatchObject({ status: "suppressed" });
+    expect(scheduled).toEqual([]);
+  });
+});

@@ -77,7 +77,6 @@ async function handleDeliveryDecisionFailure({
     errorCode: "notification_decision_unavailable",
     updatedAt: failedAt,
   });
-  await deps.scheduler.scheduleProcessJob(plan.delayMs, jobId);
 }
 
 /** 通知可否を取得し、取得失敗時の状態遷移まで行う。 */
@@ -234,8 +233,6 @@ async function recordSendFailure({
     errorCode: error.code,
     updatedAt: sentAt,
   });
-
-  await deps.scheduler.scheduleProcessJob(plan.delayMs, jobId);
 }
 
 /** メールジョブを1回処理し、送信結果に応じて状態遷移する。 */

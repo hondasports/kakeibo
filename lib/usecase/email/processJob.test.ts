@@ -232,7 +232,8 @@ describe("processEmailJob", () => {
       errorCode: "notification_decision_unavailable",
       updatedAt: 5000,
     });
-    expect(deps.scheduler.scheduleProcessJob).toHaveBeenCalledWith(60 * 1000, "job-1");
+    // 次回の起動は retrying への更新と同じmutationで予約する（convex/email/claimJobForSend.test.ts）。
+    expect(deps.scheduler.scheduleProcessJob).not.toHaveBeenCalled();
     expect(deps.runner.markJobTerminal).not.toHaveBeenCalled();
   });
 
@@ -286,7 +287,9 @@ describe("processEmailJob", () => {
         errorCode: "server_error",
       }),
     );
-    expect(deps.scheduler.scheduleProcessJob).toHaveBeenCalledWith(60 * 1000, "job-1");
+    // 送信前に積む監視（2分後）だけで、次回の起動は retrying への更新と同じmutationで予約する。
+    expect(deps.scheduler.scheduleProcessJob).toHaveBeenCalledTimes(1);
+    expect(deps.scheduler.scheduleProcessJob).toHaveBeenCalledWith(2 * 60 * 1000, "job-1");
   });
 
   it("再試行待ちのジョブは、nextRetryAt より前に起動されたら（送信時の監視など）判定も送信もしない", async () => {
