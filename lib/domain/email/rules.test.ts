@@ -5,6 +5,7 @@ import {
   buildNewEmailJobFields,
   emailCleanupCutoff,
   extractResendEventFields,
+  isEmailJobRetryDue,
   isResendWebhookEventType,
   isTerminalEmailJobStatus,
   planSendFailure,
@@ -183,5 +184,20 @@ describe("isInvitationEmailType / buildInvitationRedactionFields", () => {
         payloadJson: JSON.stringify({ groupName: "家", invitationUrl: "https://example.test/" }),
       }),
     ).toEqual({});
+  });
+});
+
+describe("isEmailJobRetryDue", () => {
+  it("retrying は nextRetryAt に達してから再試行の時刻とみなす", () => {
+    expect(isEmailJobRetryDue({ status: "retrying", nextRetryAt: 1000 }, 999)).toBe(false);
+    expect(isEmailJobRetryDue({ status: "retrying", nextRetryAt: 1000 }, 1000)).toBe(true);
+  });
+
+  it("nextRetryAt の無い retrying（古い保存データ）は止めない", () => {
+    expect(isEmailJobRetryDue({ status: "retrying" }, 0)).toBe(true);
+  });
+
+  it.each(["queued", "processing"] as const)("%s は再試行の待ちに当たらない", (status) => {
+    expect(isEmailJobRetryDue({ status, nextRetryAt: 1000 }, 0)).toBe(true);
   });
 });

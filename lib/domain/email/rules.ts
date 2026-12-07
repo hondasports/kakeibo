@@ -31,6 +31,18 @@ export function isTerminalEmailJobStatus(
   return (TERMINAL_EMAIL_JOB_STATUSES as readonly TransactionalEmailJobStatus[]).includes(status);
 }
 
+/**
+ * 再試行待ち（retrying）のジョブは nextRetryAt に達するまで送らない。
+ * 送信のたびに積む監視の起動が、バックオフの予定より先に再送するのを防ぐ。
+ */
+export function isEmailJobRetryDue(
+  job: Pick<TransactionalEmailJobRecord, "status" | "nextRetryAt">,
+  now: number,
+): boolean {
+  if (job.status !== "retrying") return true;
+  return (job.nextRetryAt ?? 0) <= now;
+}
+
 /** 招待メールのpayloadJsonに入る、招待URLのキー。送信が終わったジョブから消す。 */
 const INVITATION_URL_PAYLOAD_KEYS = ["invitationUrl"] as const;
 

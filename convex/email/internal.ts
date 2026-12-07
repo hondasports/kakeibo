@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { internal } from "../_generated/api";
 import { internalQuery, internalMutation } from "../_generated/server";
 import {
   findEmailJobDocByProviderMessageId,
@@ -75,6 +76,14 @@ export const updateJobForRetry = internalMutation({
   },
   handler: async (ctx, args) => {
     await createEmailJobStore(ctx).markJobRetrying(args);
+    // 次回の起動を状態更新と同じトランザクションで予約する。actionから別に予約すると、
+    // 予約だけが失敗したときに retrying のまま誰も起動しないジョブが残る。
+    const job = await ctx.db.get(args.jobId);
+    if (job?.status === "retrying" && job.nextRetryAt === args.nextRetryAt) {
+      await ctx.scheduler.runAt(args.nextRetryAt, internal.email.actions.processEmailJob, {
+        jobId: args.jobId,
+      });
+    }
   },
 });
 
