@@ -155,6 +155,20 @@ describe("sendServiceInvitation", () => {
     expect(String((error as ConvexError<string>).data)).not.toContain("secret");
   });
 
+  it("確定の前に招待が取り消されていたら、送信準備の失敗ではなく取り消し済みと伝える", async () => {
+    const { deps, backend } = createDeps();
+    backend.commitSend.mockRejectedValue(
+      new ConvexError(SERVICE_INVITATION_ERRORS.revokedDuringResend),
+    );
+    await expect(
+      sendServiceInvitation(deps, {
+        email: "invitee@example.test",
+        reason: "r",
+        redirectUrl: REDIRECT,
+      }),
+    ).rejects.toThrow(SERVICE_INVITATION_ERRORS.revokedDuringResend);
+  });
+
   it("送信ジョブを作れなかったら、作ったClerkの招待を取り消して pending で残さない", async () => {
     const { deps, backend, clerk } = createDeps();
     backend.commitSend.mockRejectedValue(new Error("enqueue failed"));

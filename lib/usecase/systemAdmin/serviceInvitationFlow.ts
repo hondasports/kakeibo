@@ -252,6 +252,12 @@ export async function sendServiceInvitation(
       errorName(error),
     );
     const revoked = await revokeQuietly(deps, created.id);
+    if (
+      error instanceof ConvexError &&
+      error.data === SERVICE_INVITATION_ERRORS.revokedDuringResend
+    ) {
+      throw new ConvexError(SERVICE_INVITATION_ERRORS.revokedDuringResend);
+    }
     throw new ConvexError(
       revoked ? SERVICE_INVITATION_ERRORS.enqueueFailed : SERVICE_INVITATION_ERRORS.rollbackFailed,
     );
