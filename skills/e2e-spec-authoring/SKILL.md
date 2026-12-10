@@ -18,6 +18,7 @@ E2Eを選ぶ判断は `skills/test-design` を正本とし、このskillはE2E s
 - Issue固有の状態は必要最小限のfixtureにする
 - projectは `setup` と `chromium` を使い、`--grep @smoke` でsmoke、`--grep @public` で公開面を選択できる
 - specのテスト本体（`test(`）はすべてタグ必須（原則 `@smoke`。公開面は `@public`、staging固有は `@staging`）。CI の選定はタグ経由だけなので、タグなしのテスト本体はCIで実行されない。`e2e/global-setup.ts` は `chromium` が依存する `setup` projectとして別に実行される。CIの選定条件は `docs/development-process.md` のFunctional E2Eとworkflowを正本とする
+- `@smoke` は直列（workers=1）で全件がPRゲートを通る。追加するときは下位レイヤで足りないことを確認する。特にレイアウト計測（scrollHeight等）・viewport・複数ユーザー・認証統合は実ブラウザのE2Eが必要で、純粋なロジックや描画はunit/componentへ寄せる。配分の計測と仕分け基準は `docs/development-process.md` の「`@smoke` の構成と実行時間の計測」を正本とする
 - レシート抽出は `RECEIPT_IMAGE_EXTRACTOR_MODE=mock`（OpenAI APIは呼ばない）
 - ローカル実行が要る場面は `docs/development-process.md` の「Verification」に従う（PRのマージ判定はCI）。追加・修正したspecは、CIの往復を減らすため `pnpm run e2e:isolated -- <spec>` で先に通しておいてよい。pathだけを理由にローカル全E2Eは要求しない
 - PR上のE2E要否は `scripts/classify-e2e-relevance.mjs` が機械判定するので、手動でskip判断しない
