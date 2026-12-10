@@ -12,7 +12,13 @@ type ImageDataUrlError =
   | "unsupported_mime_type"
   | "invalid_base64";
 
-const ALLOWED_IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+/** 解析対象として許可する画像MIME型。LINE画像のdata URL変換と検証で共用する。 */
+export const ALLOWED_IMAGE_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
 
 const BASE64_MARKER = ";base64,";
 

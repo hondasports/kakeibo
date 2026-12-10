@@ -1,4 +1,4 @@
-import { MAX_IMAGE_DATA_URL_LENGTH } from "../common/imageDataUrl";
+import { ALLOWED_IMAGE_MIME_TYPES, MAX_IMAGE_DATA_URL_LENGTH } from "../common/imageDataUrl";
 
 export type LineImageContent = {
   bytes: Uint8Array;
@@ -7,7 +7,6 @@ export type LineImageContent = {
 
 type LineImageDataUrlError = "empty" | "unsupported_mime_type" | "too_large";
 
-const ALLOWED_IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 const DATA_URL_BASE64_PREFIX_SUFFIX = ";base64,";
 const LONGEST_DATA_URL_PREFIX_LENGTH = Math.max(
   ...[...ALLOWED_IMAGE_MIME_TYPES].map(
