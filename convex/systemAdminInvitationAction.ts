@@ -85,7 +85,7 @@ function createBackendPort(ctx: Ctx): ServiceInvitationBackendPort {
         invitationId: args.invitationId as Id<"groupInvitations">,
         reason: args.reason,
       }),
-    enrichList: (args) => ctx.runQuery(internal.systemAdminInvitation.enrichList, args),
+    enrichList: (args) => ctx.runMutation(internal.systemAdminInvitation.enrichList, args),
   };
 }
 
