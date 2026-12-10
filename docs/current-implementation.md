@@ -79,10 +79,11 @@
 | `/group/setup` | グループ作成 | グループ未所属ユーザー向け |
 | `/group/select` | グループ選択 | 複数所属ユーザー向け |
 | `/group/invitations/accept` | グループ招待受諾 | Clerk invitation連携 |
+| `/invitations/accept` | システム招待受諾 | システム管理者からの招待の受け入れ。`GroupRouteGuard` の外 |
 | `/group/delete/status/:jobId` | グループ削除状況 | 非同期削除ジョブ |
 | `/admin` | システム管理 | `SystemAdminRouteGuard` 配下 |
 
-`/admin` 配下には、ユーザー検索・詳細、グループ検索・詳細、監査ログ、システム管理者管理、グループ削除復旧、通知設定の画面がある。
+`/admin` 配下には、ユーザー検索・詳細、グループ検索・詳細、監査ログ、システム管理者管理、システム招待、グループ削除復旧、通知設定の画面がある。
 
 `/sso-callback` は通常のルートではなく `src/App.tsx` で直接処理する。公開パス・認証遷移とグループルートガードの境界は `docs/auth-guard.md` を参照する。
 
