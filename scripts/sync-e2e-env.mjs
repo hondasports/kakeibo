@@ -257,6 +257,7 @@ function syncConvexEnvironment(secret, userId, clerkJwtIssuerDomain) {
     syncConvexEnv("CLERK_JWT_ISSUER_DOMAIN", clerkJwtIssuerDomain);
   }
   syncConvexEnv("APP_ENV", "development");
+  syncConvexEnv("APP_DISPLAY_ENV", "development");
   syncConvexEnv("RECEIPT_IMAGE_EXTRACTOR_MODE", "mock");
   syncConvexEnv("E2E_CLERK_USER_ID", userId);
   syncConvexEnv("E2E_CLEANUP_SECRET", secret);

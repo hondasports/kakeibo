@@ -15,9 +15,10 @@ const identity = (userId: string) => ({
 });
 
 describe("system admin group deletion operations", () => {
-  // APP_ENV 未設定は fail-closed のため、環境ラベルを明示して検証する
+  // 環境ラベル未設定は fail-closed のため、表示用ラベルを明示して検証する
   beforeEach(() => {
     vi.stubEnv("APP_ENV", "development");
+    vi.stubEnv("APP_DISPLAY_ENV", "development");
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -93,10 +94,10 @@ describe("system admin group deletion operations", () => {
     });
   });
 
-  it("APP_ENVが未設定・不正なら一覧を拒否する（developmentへフォールバックしない）", async () => {
+  it("環境ラベルが未設定・不正なら一覧を拒否する（developmentへフォールバックしない）", async () => {
     const t = convexTest(schema, convexTestModules);
     for (const appEnv of ["", "prod", "Production"]) {
-      vi.stubEnv("APP_ENV", appEnv);
+      vi.stubEnv("APP_DISPLAY_ENV", appEnv);
       await expect(
         t
           .withIdentity(identity("admin"))
@@ -104,7 +105,7 @@ describe("system admin group deletion operations", () => {
             paginationOpts: { numItems: 10, cursor: null },
             status: "failed",
           }),
-      ).rejects.toThrow("APP_ENVが正しく設定されていません");
+      ).rejects.toThrow("APP_DISPLAY_ENVが正しく設定されていません");
     }
   });
 
