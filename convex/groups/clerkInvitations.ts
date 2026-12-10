@@ -56,29 +56,30 @@ async function resolveInvitationRecipient(ctx: ActionCtx) {
     throw new ConvexError("Not authenticated");
   }
 
-  const acceptedEmails = new Set<string>();
-  // 空メールを undefined に変えると、従来の候補とプロフィールの値が変わる。
-  if (identity.email) {
-    acceptedEmails.add(normalizeEmail(identity.email) ?? "");
-  }
-  let displayName = identity.name ?? identity.email ?? "ユーザー";
-  let profileEmail = identity.email == null ? undefined : (normalizeEmail(identity.email) ?? "");
-
+  // 受諾候補は Clerk API で verified と確認できたメールだけにする。
+  // identity.email は検証状態を表さないため候補に入れず、照会に失敗した場合は
+  // 安全側に倒して拒否する（fail-open で未検証メールの招待を受諾させない）。
+  let user: ClerkUserWithEmails;
   try {
     const clerk = getClerkClient();
-    const user = (await clerk.users.getUser(identity.subject)) as ClerkUserWithEmails;
-    const verifiedEmails = getVerifiedClerkEmailAddresses(user);
-    for (const email of verifiedEmails) {
-      acceptedEmails.add(email);
-    }
-    profileEmail = getPrimaryVerifiedClerkEmailAddress(user) ?? profileEmail;
-    displayName = getClerkUserDisplayName(user, profileEmail);
+    user = (await clerk.users.getUser(identity.subject)) as ClerkUserWithEmails;
   } catch (caughtError) {
     console.warn(
-      "[groups.clerkInvitations] failed to fetch Clerk user emails; falling back to identity email only",
+      "[groups.clerkInvitations] failed to fetch Clerk user emails; rejecting invitation acceptance",
       caughtError instanceof Error ? caughtError.name : "UnknownError",
     );
+    throw new ConvexError("メールアドレスの確認に失敗しました。時間をおいて再度お試しください");
   }
+
+  const acceptedEmails = new Set<string>();
+  for (const email of getVerifiedClerkEmailAddresses(user)) {
+    acceptedEmails.add(email);
+  }
+  // プロフィール補完は受諾判定ではないため、従来どおり identity の値も使う。
+  const identityProfileEmail =
+    identity.email == null ? undefined : (normalizeEmail(identity.email) ?? "");
+  const profileEmail = getPrimaryVerifiedClerkEmailAddress(user) ?? identityProfileEmail;
+  const displayName = getClerkUserDisplayName(user, profileEmail);
 
   return { identity, acceptedEmails: [...acceptedEmails], displayName, profileEmail };
 }
