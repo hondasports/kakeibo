@@ -2,7 +2,7 @@
 /// <reference types="vite/client" />
 
 import { convexTest } from "convex-test";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import schema from "../schema";
@@ -17,6 +17,10 @@ const identity = (userId: string) => ({
 });
 
 type TestT = ReturnType<typeof convexTest>;
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 async function seedGroup(t: TestT, options: { role?: "owner" | "member" } = {}) {
   return await t.run(async (ctx) => {
@@ -139,6 +143,11 @@ describe("registerFromRecurringRule", () => {
   });
 
   it("条件変更で発生日が移っても同じ月には再登録できない", async () => {
+    // 2026-06-27 00:00 JST（= 2026-06-26 15:00 UTC）に固定する。
+    // dayOfMonth 25 の発生日は 2026-06-25、書き換え後の dayOfMonth 1 の発生日は
+    // 2026-06-01 で、どちらも同じ月に入る。実行する日に結果が依存しないようにする。
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.UTC(2026, 5, 26, 15, 0, 0));
     const t = convexTest(schema, convexTestModules);
     const { groupId, categoryId } = await seedGroup(t);
     const ruleId = await insertRule(t, groupId, { categoryId, dayOfMonth: 25 });
@@ -147,8 +156,7 @@ describe("registerFromRecurringRule", () => {
     const first = await authed.mutation(api.recurringRules.index.registerFromRecurringRule, {
       ruleId,
     });
-    expect(first).toMatchObject({ registered: true });
-    const date = (first as { date: string }).date;
+    expect(first).toMatchObject({ registered: true, date: "2026-06-25" });
 
     // 発生日を別日に変更しても、登録済みと同じ月の発生日には再登録しない
     await authed.mutation(api.recurringRules.index.updateRecurringRule, {
@@ -163,14 +171,8 @@ describe("registerFromRecurringRule", () => {
     const second = await authed.mutation(api.recurringRules.index.registerFromRecurringRule, {
       ruleId,
     });
-    // 直近発生日が別月に移った場合だけ登録される。同じ月なら already_registered。
-    if (
-      date.slice(0, 7) ===
-      new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" }).slice(0, 7)
-    ) {
-      expect(second).toEqual({ registered: false, reason: "already_registered" });
-      expect(await countExpenseEntries(t)).toBe(1);
-    }
+    expect(second).toEqual({ registered: false, reason: "already_registered" });
+    expect(await countExpenseEntries(t)).toBe(1);
   });
 
   it("停止中の定義は登録されない", async () => {

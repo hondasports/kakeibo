@@ -4,9 +4,9 @@ import {
   VALID_IMAGE_DATA_URL,
   createActionCtx,
   createIdentity,
-  getTodayDateStringInJapan,
   withEnv,
 } from "./testHelpers";
+import { getTodayDateStringInJapan } from "../../lib/domain/common/date";
 import { ConvexError } from "convex/values";
 import { describe, expect, it, vi } from "vitest";
 
