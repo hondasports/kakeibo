@@ -53,6 +53,8 @@ export type LineImageJobFields = {
   skipReason?: LineImageSkipReason;
   /** aiExpenseDrafts のドキュメントID。 */
   draftId?: string;
+  /** 日次利用枠を消費済みか。消費と同じ transaction でのみ立つ。 */
+  analysisQuotaConsumed?: boolean;
   createdAt: number;
   updatedAt: number;
 };

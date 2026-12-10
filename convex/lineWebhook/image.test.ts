@@ -628,5 +628,99 @@ describe("LINE linked image processing", () => {
         count: 1,
       });
     });
+
+    it("消費済みフラグのあるjobの再処理では枠を再消費せず解析だけ進める", async () => {
+      const t = convexTest(schema, convexTestModules);
+      vi.stubEnv("APP_ENV", "development");
+      vi.stubEnv("RECEIPT_IMAGE_EXTRACTOR_MODE", "mock");
+      vi.stubEnv("APP_BASE_URL", "https://suzumemo.test");
+      const { groupId } = await seedHousehold(t, {
+        userId: USER_A,
+        lineUserId: LINE_USER_A,
+        consent: true,
+      });
+      await setGroupUsage(t, groupId, {
+        jstDate: getTodayDateStringInJapan(Date.now()),
+        count: 5,
+      });
+      // 消費後にクラッシュした状態（pendingのまま消費済み）を再現する
+      await t.run(async (ctx) => {
+        const job = await ctx.db
+          .query("lineImageJobs")
+          .withIndex("by_webhook_event_id", (q) => q.eq("webhookEventId", WEBHOOK_EVENT_ID))
+          .unique();
+        await ctx.db.patch(job!._id, { analysisQuotaConsumed: true });
+      });
+      const getContent = vi.fn().mockResolvedValue(jpegContent());
+
+      const reply = await buildLinkedImageReply(
+        asActionCtx(t),
+        {
+          replyToken: "reply-token-private",
+          userId: USER_A,
+          webhookEventId: WEBHOOK_EVENT_ID,
+          messageId: MESSAGE_ID,
+        },
+        getContent,
+      );
+
+      expect(reply).toContain("下書き");
+      const state = await t.run(async (ctx) => ({
+        drafts: await ctx.db.query("aiExpenseDrafts").collect(),
+      }));
+      expect(state.drafts).toHaveLength(1);
+      // 再消費していない（5のまま）
+      expect(await readGroupUsage(t, groupId)).toMatchObject({ count: 5 });
+    });
+
+    it("消費はjobごとに一度だけで、再呼び出しでは件数が増えない", async () => {
+      const t = convexTest(schema, convexTestModules);
+      const { groupId } = await seedHousehold(t, {
+        userId: USER_A,
+        lineUserId: LINE_USER_A,
+        consent: true,
+      });
+
+      const first = await t.mutation(
+        internal.lineWebhook.internal.consumeAnalysisDailyUsageForImageJob,
+        { webhookEventId: WEBHOOK_EVENT_ID, groupId: groupId as never },
+      );
+      expect(first).toMatchObject({ outcome: "consumed" });
+      expect(await readGroupUsage(t, groupId)).toMatchObject({ count: 1 });
+
+      const second = await t.mutation(
+        internal.lineWebhook.internal.consumeAnalysisDailyUsageForImageJob,
+        { webhookEventId: WEBHOOK_EVENT_ID, groupId: groupId as never },
+      );
+      expect(second).toMatchObject({ outcome: "already_consumed" });
+      expect(await readGroupUsage(t, groupId)).toMatchObject({ count: 1 });
+    });
+
+    it("消費時点で所属が無ければ枠を消費せずmembership_lostを返す", async () => {
+      const t = convexTest(schema, convexTestModules);
+      const { groupId } = await seedHousehold(t, {
+        userId: USER_A,
+        lineUserId: LINE_USER_A,
+        consent: true,
+      });
+      // 消費前に所属を失った状態を再現する
+      await t.run(async (ctx) => {
+        const membership = await ctx.db
+          .query("groupMembers")
+          .withIndex("by_group_id_and_user_id", (q) =>
+            q.eq("groupId", groupId as never).eq("userId", USER_A),
+          )
+          .unique();
+        await ctx.db.delete(membership!._id);
+      });
+
+      const result = await t.mutation(
+        internal.lineWebhook.internal.consumeAnalysisDailyUsageForImageJob,
+        { webhookEventId: WEBHOOK_EVENT_ID, groupId: groupId as never },
+      );
+      expect(result).toMatchObject({ outcome: "membership_lost" });
+      const usage = await readGroupUsage(t, groupId);
+      expect(usage == null || usage.count === 0).toBe(true);
+    });
   });
 });

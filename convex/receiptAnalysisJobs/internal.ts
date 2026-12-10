@@ -316,17 +316,3 @@ export const recoverStaleReceiptAnalysisJobs = internalMutation({
   args: {},
   handler: recoverStaleReceiptAnalysisJobsHandler,
 });
-
-/**
- * LINE画像経路の有料解析の開始に先立って、グループの日次利用枠を1消費する。
- * Web経路と同じ枠（groups.receiptAnalysisDailyUsage・日本時間の暦日100回）を共有する。
- * 認証は行わない。LINE経路は連携・同意・グループ解決を webhook 処理側で済ませた上で
- * この internal mutation を呼ぶ（Web のジョブ開始経路の所属再確認とは経路が異なる）。
- */
-export const consumeAnalysisDailyUsage = internalMutation({
-  args: { groupId: v.id("groups") },
-  returns: v.object({ consumed: v.boolean() }),
-  handler: async (ctx, args) => {
-    return await consumeReceiptAnalysisDailyUsage(ctx, args.groupId, Date.now());
-  },
-});

@@ -173,6 +173,8 @@ export default defineSchema({
     status: lineImageJobStatusValidator,
     skipReason: v.optional(lineImageSkipReasonValidator),
     draftId: v.optional(v.id("aiExpenseDrafts")),
+    // 日次利用枠の消費済みフラグ。消費と同じ transaction で立て、再試行の二重消費を防ぐ。
+    analysisQuotaConsumed: v.optional(v.boolean()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })

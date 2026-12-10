@@ -126,11 +126,12 @@ export function createLineImageDraftRunner(ctx: ActionCtx): LineImageDraftRunner
 /** レシート画像解析の日次利用枠の消費（内部 mutation 呼び出し）。 */
 export function createLineImageAnalysisQuotaRunner(ctx: ActionCtx): LineImageAnalysisQuotaRunner {
   return {
-    async consumeAnalysisQuota({ groupId }) {
+    async consumeAnalysisQuota({ groupId, webhookEventId }) {
       return await ctx.runMutation(
-        internal.receiptAnalysisJobs.internal.consumeAnalysisDailyUsage,
+        internal.lineWebhook.internal.consumeAnalysisDailyUsageForImageJob,
         {
           groupId: groupId as Id<"groups">,
+          webhookEventId,
         },
       );
     },

@@ -54,9 +54,22 @@ export interface LineImageDraftRunner {
   }): Promise<LineImageDraftResult>;
 }
 
-/** レシート画像解析の日次利用枠（Webと共有）の消費。 */
+/** レシート画像解析の日次利用枠（Webと共有）の消費結果。 */
+export type LineImageAnalysisQuotaOutcome =
+  | "consumed"
+  | "already_consumed"
+  | "capped"
+  | "membership_lost";
+
+/**
+ * レシート画像解析の日次利用枠（Webと共有）の消費。
+ * jobごとに高々1回だけ消費し、消費時点の所属を再確認する（atomic）。
+ */
 export interface LineImageAnalysisQuotaRunner {
-  consumeAnalysisQuota(input: { groupId: string }): Promise<{ consumed: boolean }>;
+  consumeAnalysisQuota(input: {
+    groupId: string;
+    webhookEventId: string;
+  }): Promise<{ outcome: LineImageAnalysisQuotaOutcome }>;
 }
 
 /** LINE のメッセージコンテンツ取得。 */
