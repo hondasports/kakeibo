@@ -65,7 +65,14 @@ describe("Clerk招待の確認と受諾", () => {
       previewInvitation._handler(actionCtx, { token: "invite-token" }),
     ).resolves.toMatchObject({ groupName: "招待先" });
     expect(getUser).toHaveBeenCalledWith("recipient");
-    // preview は期限切れ招待を遅延的に expired へ進めるため mutation 呼び出しになる
+    // preview は期限切れ招待を遅延的に expired へ進めるため mutation 呼び出しになる。
+    // 期限確定の settle を本体より先に呼ぶ（rollback 回避、#1686 指摘）。
+    expect(getFunctionName(ctx.runMutation.mock.calls[0][0])).toBe(
+      "groups/invitations:settleGroupInvitationExpiry",
+    );
+    expect(getFunctionName(ctx.runMutation.mock.calls[1][0])).toBe(
+      "groups/invitations:previewGroupInvitationForVerifiedEmails",
+    );
     expect(ctx.runMutation).toHaveBeenCalledWith(expect.anything(), {
       token: "invite-token",
       acceptedUserId: "recipient",
@@ -91,7 +98,17 @@ describe("Clerk招待の確認と受諾", () => {
       switchActiveGroup: true,
       expectedActiveGroupId: "group-old" as import("../_generated/dataModel").Id<"groups">,
     });
-    const [reference, args] = ctx.runMutation.mock.calls[1];
+    // upsertUserProfile → settleGroupInvitationExpiry → 本体の順で呼ぶ。
+    // 本体mutation内で patch→throw すると rollback で期限確定が取り消されるため、
+    // settle を先に呼んで状態を確定させる（#1686 指摘）。
+    expect(getFunctionName(ctx.runMutation.mock.calls[0][0])).toBe(
+      "users/internal:upsertUserProfile",
+    );
+    expect(getFunctionName(ctx.runMutation.mock.calls[1][0])).toBe(
+      "groups/invitations:settleGroupInvitationExpiry",
+    );
+    expect(ctx.runMutation.mock.calls[1][1]).toEqual({ token: "invite-token" });
+    const [reference, args] = ctx.runMutation.mock.calls[2];
     expect(getFunctionName(reference)).toBe(
       "groups/invitations:acceptGroupInvitationForVerifiedEmails",
     );
@@ -136,9 +153,12 @@ describe("Clerk招待の確認と受諾", () => {
         ...(profileEmail === undefined ? {} : { email: profileEmail }),
       });
       expect(getFunctionName(ctx.runMutation.mock.calls[1][0])).toBe(
+        "groups/invitations:settleGroupInvitationExpiry",
+      );
+      expect(getFunctionName(ctx.runMutation.mock.calls[2][0])).toBe(
         "groups/invitations:acceptGroupInvitationForVerifiedEmails",
       );
-      expect(ctx.runMutation.mock.calls[1][1]).toEqual({
+      expect(ctx.runMutation.mock.calls[2][1]).toEqual({
         token: "invite-token",
         acceptedUserId: "recipient",
         acceptedEmails: [],

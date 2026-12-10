@@ -233,27 +233,23 @@ describe("招待の7日期限", () => {
     vi.useRealTimers();
   });
 
-  it("7日を超えたpending招待の受諾は拒否し、expiredへ遷移する", async () => {
+  // expired への遷移は settleGroupInvitationExpiry が担う（patch→throw は rollback で
+  // 取り消されるため）。このusecaseは読み取りと拒否だけを行い、書き込みはしない。
+  it("7日を超えたpending招待の受諾は拒否し、書き込みしない", async () => {
     const ctx = setupAged(8 * DAY_MS);
     await expect(acceptGroupInvitationForVerifiedEmailsHandler(ctx, recipient)).rejects.toThrow(
       "有効期限",
     );
-    expect(ctx.db.patch).toHaveBeenCalledWith(
-      "invite",
-      expect.objectContaining({ status: "expired" }),
-    );
+    expect(ctx.db.patch).not.toHaveBeenCalled();
     expect(ctx.db.insert).not.toHaveBeenCalled();
   });
 
-  it("7日を超えたpending招待のpreviewも拒否し、expiredへ遷移する", async () => {
+  it("7日を超えたpending招待のpreviewも拒否し、書き込みしない", async () => {
     const ctx = setupAged(8 * DAY_MS);
     await expect(previewGroupInvitationForVerifiedEmailsHandler(ctx, recipient)).rejects.toThrow(
       "有効期限",
     );
-    expect(ctx.db.patch).toHaveBeenCalledWith(
-      "invite",
-      expect.objectContaining({ status: "expired" }),
-    );
+    expect(ctx.db.patch).not.toHaveBeenCalled();
   });
 
   it("ちょうど7日の境界は期限切れとして拒否する", async () => {

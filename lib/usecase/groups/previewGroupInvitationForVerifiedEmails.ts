@@ -5,10 +5,7 @@ import type {
 import { ConvexError } from "convex/values";
 import { isGroupDeleted } from "../../domain/groups/lifecycle";
 import { invitationEmailsMatchAny } from "../../domain/groups/email";
-import type {
-  GroupInvitationReadRepository,
-  GroupInvitationRepository,
-} from "../../domain/groups/groupInvitationRepository";
+import type { GroupInvitationReadRepository } from "../../domain/groups/groupInvitationRepository";
 import {
   GROUP_INVITATION_EXPIRED_ERROR,
   isGroupInvitationExpired,
@@ -20,7 +17,7 @@ import type { UserDirectoryRead } from "../../domain/groups/userDirectory";
 import { GROUP_ADMIN_ERROR_MESSAGES } from "./groupAdminErrors";
 
 type InvitationReadDeps = {
-  invitations: GroupInvitationReadRepository & Pick<GroupInvitationRepository, "patch">;
+  invitations: GroupInvitationReadRepository;
   groups: GroupReadRepository;
 };
 
@@ -40,9 +37,10 @@ export async function requireGroupInvitationForVerifiedEmails(
   if (invite.status !== "pending") {
     throw new ConvexError("招待が見つかりません");
   }
-  const now = Date.now();
-  if (isGroupInvitationExpired(invite, now)) {
-    await deps.invitations.patch(invite.id, { status: "expired", updatedAt: now });
+  // 期限切れの確定（expired への遷移）は settleGroupInvitationExpiry が担う。
+  // ここで patch してから throw すると mutation の rollback で確定が取り消されるため、
+  // この usecase では読み取りと拒否だけを行う。
+  if (isGroupInvitationExpired(invite, Date.now())) {
     throw new ConvexError(GROUP_INVITATION_EXPIRED_ERROR);
   }
   if (!invitationEmailsMatchAny(args.acceptedEmails, invite.email)) {
