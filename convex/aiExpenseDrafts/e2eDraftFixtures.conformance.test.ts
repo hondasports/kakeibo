@@ -28,7 +28,7 @@ const summaryVariants = [
 const seedCases: SeedCase[] = [
   { label: "createE2eReadyDraftForUser", seed: "ready" },
   { label: "createE2eTaxReviewDraftForUser default", seed: "taxReview" },
-  ...(["unproven1003", "printed1003", "basis890", "basis890_264", ...summaryVariants] as const).map(
+  ...(["unproven1003", "printed1003", "basis890", ...summaryVariants] as const).map(
     (receiptCase) => ({
       label: `createE2eTaxReviewDraftForUser ${receiptCase}`,
       seed: "taxReview" as const,

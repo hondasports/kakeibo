@@ -163,7 +163,6 @@ export const createE2eTaxReviewDraftForUser = internalMutation({
         v.literal("unproven1003"),
         v.literal("printed1003"),
         v.literal("basis890"),
-        v.literal("basis890_264"),
         v.literal("summary892"),
         v.literal("summary892_unknown"),
         v.literal("summary892_tax52"),

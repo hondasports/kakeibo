@@ -20,7 +20,6 @@ export type E2eTaxReviewReceiptCase =
   | "unproven1003"
   | "printed1003"
   | "basis890"
-  | "basis890_264"
   | "summary892"
   | "summary892_unknown"
   | "summary892_tax52"
@@ -213,8 +212,7 @@ export async function createE2eTaxReviewDraftForUserHandler(
     args.receiptCase === "summary892_conflictBoth"
   )
     return createE2eSummaryReviewDraft(ctx, args);
-  if (args.receiptCase !== undefined)
-    return createE2eCrossBasisTaxDraft(ctx, { ...args, receiptCase: args.receiptCase });
+  if (args.receiptCase !== undefined) return createE2eCrossBasisTaxDraft(ctx, args);
   const now = Date.now();
   const draftId = await ctx.db.insert("aiExpenseDrafts", {
     groupId: args.groupId,
@@ -376,11 +374,8 @@ async function createE2eSummaryReviewDraft(
   return draftId;
 }
 
-async function createE2eCrossBasisTaxDraft(
-  ctx: MutationCtx,
-  args: CreateE2eReadyDraftForUserArgs & { receiptCase?: "basis890" | "basis890_264" },
-) {
-  const testCase = receiptTaxBasisCases[args.receiptCase === "basis890_264" ? 2 : 0];
+async function createE2eCrossBasisTaxDraft(ctx: MutationCtx, args: CreateE2eReadyDraftForUserArgs) {
+  const testCase = receiptTaxBasisCases[0];
   const input = receiptTaxBasisInput(testCase);
   const subtotalYen = testCase.amounts.reduce((sum, amount) => sum + amount, 0);
   const now = Date.now();
