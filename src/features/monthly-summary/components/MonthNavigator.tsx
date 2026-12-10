@@ -57,17 +57,17 @@ function MonthPicker({
   normalizedMonth,
   onMonthChange,
   pickerButtonLabel,
-  pickerView,
+  pickerViewRef,
 }: {
   monthLabel: string;
   normalizedCurrentMonth: string | null;
   normalizedMonth: string | null;
   onMonthChange: (month: string) => void;
   pickerButtonLabel: string;
-  pickerView: React.RefObject<"year" | "month">;
+  pickerViewRef: React.RefObject<"year" | "month">;
 }) {
   const handlePickerChange = (value: Dayjs | null) => {
-    if (value === null || !value.isValid() || pickerView.current !== "month") {
+    if (value === null || !value.isValid() || pickerViewRef.current !== "month") {
       return;
     }
     onMonthChange(value.format("YYYY-MM"));
@@ -107,7 +107,7 @@ function MonthPicker({
       views={["year", "month"]}
       onViewChange={(view) => {
         if (view === "year" || view === "month") {
-          pickerView.current = view;
+          pickerViewRef.current = view;
         }
       }}
     />
@@ -122,7 +122,7 @@ export function MonthNavigator({
   onCurrentMonth,
   onMonthChange,
 }: MonthNavigatorProps) {
-  const pickerView = useRef<"year" | "month">("month");
+  const pickerViewRef = useRef<"year" | "month">("month");
   const normalizedMonth = normalizeMonth(month);
   const normalizedCurrentMonth = normalizeMonth(currentMonth);
   const monthLabel = normalizedMonth ? formatMonthLabel(normalizedMonth) : "年月";
@@ -152,7 +152,7 @@ export function MonthNavigator({
         normalizedMonth={normalizedMonth}
         onMonthChange={onMonthChange}
         pickerButtonLabel={pickerButtonLabel}
-        pickerView={pickerView}
+        pickerViewRef={pickerViewRef}
       />
 
       <MonthNavigationButton

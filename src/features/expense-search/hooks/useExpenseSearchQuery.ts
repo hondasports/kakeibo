@@ -13,8 +13,8 @@ const PAGE_SIZE = 100;
 type QueryArgsResult = ReturnType<typeof toExpenseSearchQueryArgs>;
 type ValidQueryArgs = Extract<QueryArgsResult, { ok: true }>["args"];
 
-/** 履歴検索のConvexクエリ引数を組み立てる。 */
-function buildSearchQueryArgs(args: ValidQueryArgs, activeCursor: string | null) {
+/** 履歴検索のConvexクエリ引数を組み立てる。各fieldはundefined可（定義時のみ出力へ含める）。 */
+function buildSearchQueryArgs(args: Partial<ValidQueryArgs>, activeCursor: string | null) {
   return {
     paginationOpts: { numItems: PAGE_SIZE, cursor: activeCursor },
     ...(args.entryType !== undefined ? { entryType: args.entryType } : {}),
@@ -53,7 +53,21 @@ export function useExpenseSearchQuery({
     if (!queryArgs.ok) {
       return null;
     }
-    return buildSearchQueryArgs(queryArgs.args, activeCursor);
+    // queryArgs.args は render ごとに新しい object identity になるため、deps には内容を特定する
+    // scalar を使い、ここで同じ内容の object を組み立て直す（buildSearchQueryArgs が読むのはこの 8 field のみ）。
+    return buildSearchQueryArgs(
+      {
+        entryType: searchEntryType,
+        sortOrder: searchSortOrder,
+        shopQuery: searchShopQuery,
+        categoryId: searchCategoryId,
+        minAmountYen: searchMinAmountYen,
+        maxAmountYen: searchMaxAmountYen,
+        startDate: searchStartDate,
+        endDate: searchEndDate,
+      },
+      activeCursor,
+    );
   }, [
     activeCursor,
     queryArgs.ok,

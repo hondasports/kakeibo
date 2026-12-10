@@ -23,14 +23,14 @@ type InvitationFlowContext = {
 function useInvitationPreviewLoad({
   clerkTicket,
   dispatch,
-  hasAccepted,
+  hasAcceptedRef,
   isAuthenticated,
   previewInvitation,
   token,
-}: InvitationFlowContext & { hasAccepted: MutableRefObject<boolean> }) {
+}: InvitationFlowContext & { hasAcceptedRef: MutableRefObject<boolean> }) {
   useEffect(() => {
     let cancelled = false;
-    hasAccepted.current = false;
+    hasAcceptedRef.current = false;
     Promise.resolve().then(async () => {
       if (cancelled) return;
       dispatch({ type: "invitationContextReset" });
@@ -46,7 +46,7 @@ function useInvitationPreviewLoad({
     return () => {
       cancelled = true;
     };
-  }, [clerkTicket, dispatch, hasAccepted, isAuthenticated, previewInvitation, token]);
+  }, [clerkTicket, dispatch, hasAcceptedRef, isAuthenticated, previewInvitation, token]);
 }
 
 /** 招待受諾を開始できるか判定する。 */
@@ -121,7 +121,7 @@ async function reloadInvitationPreview({
 async function runInvitationAcceptance({
   acceptInvitation,
   dispatch,
-  hasAccepted,
+  hasAcceptedRef,
   invitation,
   navigate,
   needsGroupSwitch,
@@ -131,7 +131,7 @@ async function runInvitationAcceptance({
 }: {
   acceptInvitation: AcceptInvitation;
   dispatch: Dispatch<GroupInvitationAcceptEvent>;
-  hasAccepted: MutableRefObject<boolean>;
+  hasAcceptedRef: MutableRefObject<boolean>;
   invitation: GroupInvitationPreview;
   navigate: NavigateFunction;
   needsGroupSwitch: boolean;
@@ -139,7 +139,7 @@ async function runInvitationAcceptance({
   switchActiveGroup: boolean;
   token: string;
 }) {
-  hasAccepted.current = true;
+  hasAcceptedRef.current = true;
   dispatch({ type: "acceptStarted" });
   try {
     await acceptInvitation(
@@ -147,7 +147,7 @@ async function runInvitationAcceptance({
     );
     navigate("/", { replace: true });
   } catch {
-    hasAccepted.current = false;
+    hasAcceptedRef.current = false;
     dispatch({ type: "acceptFailed" });
     await reloadInvitationPreview({ dispatch, previewInvitation, token });
   } finally {
@@ -179,11 +179,11 @@ export function useInvitationPreviewAndAccept({
   navigate: NavigateFunction;
   dispatch: Dispatch<GroupInvitationAcceptEvent>;
 }) {
-  const hasAccepted = useRef(false);
+  const hasAcceptedRef = useRef(false);
   useInvitationPreviewLoad({
     clerkTicket,
     dispatch,
-    hasAccepted,
+    hasAcceptedRef,
     isAuthenticated,
     previewInvitation,
     token,
@@ -193,7 +193,7 @@ export function useInvitationPreviewAndAccept({
     if (
       !canAcceptInvitation({
         clerkTicket,
-        hasAccepted: hasAccepted.current,
+        hasAccepted: hasAcceptedRef.current,
         invitation,
         isAuthenticated,
         needsGroupSwitch,
@@ -208,7 +208,7 @@ export function useInvitationPreviewAndAccept({
     await runInvitationAcceptance({
       acceptInvitation,
       dispatch,
-      hasAccepted,
+      hasAcceptedRef,
       invitation,
       navigate,
       needsGroupSwitch,
