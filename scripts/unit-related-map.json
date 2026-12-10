@@ -7,6 +7,7 @@
   ".github/workflows/ci.yml": ["scripts/ci-change-scope.test.mjs"],
   ".github/workflows/e2e.yml": [
     "scripts/classify-e2e-relevance.test.mjs",
+    "scripts/e2e-gate.test.mjs",
     "tests/workflow/e2eWorkflow.test.ts"
   ],
   ".github/workflows/preview-deploy.yml": [

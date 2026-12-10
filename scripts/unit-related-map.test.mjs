@@ -93,4 +93,15 @@ describe("unitMappedTests", () => {
   test("当たらない変更は空", () => {
     expect(unitMappedTests(["src/app.ts"], map)).toEqual([]);
   });
+
+  test("実mapで .github/workflows/e2e.yml 変更時に e2e-gate の契約テストも選ばれる", () => {
+    const repoMap = loadUnitRelatedMap();
+    expect(unitMappedTests([".github/workflows/e2e.yml"], repoMap)).toEqual(
+      expect.arrayContaining([
+        "scripts/classify-e2e-relevance.test.mjs",
+        "scripts/e2e-gate.test.mjs",
+        "tests/workflow/e2eWorkflow.test.ts",
+      ]),
+    );
+  });
 });
