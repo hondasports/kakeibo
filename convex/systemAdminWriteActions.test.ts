@@ -246,7 +246,10 @@ async function writeState(t: ReturnType<typeof convexTest>) {
 }
 
 describe("system admin write actions reverification", () => {
-  beforeEach(() => vi.stubEnv("APP_ENV", "development"));
+  beforeEach(() => {
+    vi.stubEnv("APP_ENV", "development");
+    vi.stubEnv("APP_DISPLAY_ENV", "development");
+  });
   afterEach(() => vi.unstubAllEnvs());
 
   it("strict不足のとき各操作はhintを返し、状態変更と監査を行わない", async () => {

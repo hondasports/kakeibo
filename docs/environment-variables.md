@@ -80,7 +80,8 @@ Clerk Dashboard の JWT template `convex` には `email`（`{{user.primary_email
 | ------------------------------ | -------------------------------------------- | ----- | -------------- | ---------- | ---- | ---------- | ---------------------- |
 | `OPENAI_API_KEY`               | OpenAI API 認証キー                          | ❌    | ❌             | ❌         | ✅   | ✅         | Convex Dashboard       |
 | `RECEIPT_IMAGE_EXTRACTOR_MODE` | OpenAI 呼び出しの切り替え（`mock` / `real`） | ✅    | ✅             | ✅         | ✅   | ❌         | Convex Dashboard       |
-| `APP_ENV`                      | **全デプロイで必須**。環境の明示（`development` / `production` の完全一致）。real mode・mock・開発専用操作の許可判定に使う | ✅ | ✅ | ✅ | ✅ | ❌ | Convex Dashboard |
+| `APP_ENV`                      | **全デプロイで必須**。実行モードの明示（`development` / `production` の完全一致）。real mode・mock・開発専用操作の許可判定に使う。表示用の環境名には使わない | ✅ | ✅ | ✅ | ✅ | ❌ | Convex Dashboard |
+| `APP_DISPLAY_ENV`              | **DEV/PREVIEW RC/PROD で必須**。表示用の環境ラベル（`development` / `preview` / `production` の完全一致）。system admin の画面表示・`expectedEnvironment` 照合・管理通知payloadに使う。実行モードの判定には使わない | 任意 | ✅ | ✅ | ✅ | ❌ | Convex Dashboard |
 
 ### トランザクションメール (Resend) 関連
 
@@ -112,13 +113,13 @@ Clerk Dashboard の JWT template `convex` には `email`（`{{user.primary_email
 > | レシート画像抽出（`RECEIPT_IMAGE_EXTRACTOR_MODE` 未設定の mock フォールバックを含む） | `APP_ENV が未設定、または不正な値です…` で拒否（mode に関わらず mock / real どちらも動かない） |
 > | LINE 連携 mock mode（`LINE_INTEGRATION_MODE=mock`） | 拒否。`real` mode は従来どおり `APP_ENV` に依存しない |
 > | LINE リッチメニュー実 apply（`pnpm run line:rich-menu -- --apply`） | 拒否（`--apply` は `APP_ENV=development` のときだけ。dry-run は影響なし） |
-> | system admin の検索・グループ削除ジョブ一覧 | `APP_ENVが正しく設定されていません` で拒否（development 表示へフォールバックしない） |
+> | system admin の検索・グループ削除ジョブ一覧・環境ラベル解決 | `APP_DISPLAY_ENVが正しく設定されていません` で拒否（development 表示へフォールバックしない） |
 > | E2E 用 HTTP / purge | 従来どおり `development` 以外は 503 / no-op |
 >
-> **system admin の `preview` について**: `lib/domain/systemAdmin/environment.ts` は `APP_ENV` から `development` / `preview` / `production` の環境ラベルを解決する。bootstrap等の `expectedEnvironment` は操作対象との一致確認用で、`systemAdmins` テーブルに `environment` 列はない。管理者の環境分離はConvex deploymentのデータ境界で行う（`docs/system-admin-authorization.md`）。`APP_ENV=preview` は管理APIの環境ラベルとして解決できるが、レシート抽出・LINE mock・リッチメニュー applyでは不正値として拒否される。実際のPREVIEW / RCは `APP_ENV=development` で動くため、`APP_ENV=preview` を設定する運用は想定しない。
+> **system admin の環境ラベルについて**: `APP_ENV` は実行モード（`development` / `production`）の意味に限定し、表示用の環境名は `APP_DISPLAY_ENV`（`development` / `preview` / `production`）から解決する。PREVIEW / RC は実行モード上 `APP_ENV=development` で動くが、管理画面・通知では `APP_DISPLAY_ENV=preview` により preview と区別して表示する。bootstrap等の `expectedEnvironment` は操作対象との一致確認用で、`systemAdmins` テーブルに `environment` 列はない。管理者の環境分離はConvex deploymentのデータ境界で行う（`docs/system-admin-authorization.md`）。`APP_DISPLAY_ENV` 未設定・未知値は `development` へフォールバックせず、不明な環境として拒否する。`APP_ENV=preview` はどの機能でも不正値であり、設定する運用は想定しない。
 >
-> 各環境の設定元: Local は `pnpm run e2e:env-sync`（`development`）、CI E2E は `scripts/start-ci-convex.mjs`（`development`）、PREVIEW / PREVIEW RC は `preview-deploy.yml` / `production-release.yml`（`development`）、PROD は `production-release.yml`（`production`）。
-> `convex env set APP_ENV ...` を手動で行う環境（新規 Convex deployment など）は、機能を使う前に必ず設定する。
+> 各環境の設定元: Local は `pnpm run e2e:env-sync`（`APP_ENV` は `development`）、CI E2E は `scripts/start-ci-convex.mjs`（`development`）、PREVIEW / PREVIEW RC は `preview-deploy.yml` / `production-release.yml`（`APP_ENV` は `development`、`APP_DISPLAY_ENV` は `preview`）、PROD は `production-release.yml`（ともに `production`）。`APP_DISPLAY_ENV` は Local では任意（未設定なら管理機能の環境ラベルは不明として拒否される）。
+> `convex env set APP_ENV ...` / `convex env set APP_DISPLAY_ENV ...` を手動で行う環境（新規 Convex deployment など）は、機能を使う前に必ず設定する。
 
 ### E2E テストクリーンアップ関連
 

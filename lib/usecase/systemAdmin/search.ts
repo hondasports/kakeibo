@@ -25,8 +25,8 @@ import type { SystemAdminMutationDeps } from "./deps";
 import { requireSystemAdminActor } from "./actor";
 
 function getSystemAdminEnvironment(): SystemAdminEnvironment {
-  const result = resolveSystemAdminSearchEnvironment(process.env.APP_ENV);
-  if (!result.success) throw new ConvexError("APP_ENVが正しく設定されていません");
+  const result = resolveSystemAdminSearchEnvironment(process.env.APP_DISPLAY_ENV);
+  if (!result.success) throw new ConvexError("APP_DISPLAY_ENVが正しく設定されていません");
   return result.environment;
 }
 

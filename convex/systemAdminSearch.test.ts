@@ -78,27 +78,28 @@ async function seed(t: ReturnType<typeof convexTest>) {
 }
 
 describe("system admin search and detail API", () => {
-  // APP_ENV 未設定は fail-closed のため、環境ラベルを明示して検証する
+  // 環境ラベル未設定は fail-closed のため、表示用ラベルを明示して検証する
   beforeEach(() => {
     vi.stubEnv("APP_ENV", "development");
+    vi.stubEnv("APP_DISPLAY_ENV", "development");
   });
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
-  it("APP_ENVが未設定・不正なら検索を拒否する（developmentへフォールバックしない）", async () => {
+  it("環境ラベルが未設定・不正なら検索を拒否する（developmentへフォールバックしない）", async () => {
     const t = convexTest(schema, convexTestModules);
     await seed(t);
     const admin = t.withIdentity(identity("admin"));
     for (const appEnv of ["", "prod", "Production"]) {
-      vi.stubEnv("APP_ENV", appEnv);
+      vi.stubEnv("APP_DISPLAY_ENV", appEnv);
       await expect(
         admin.action(api.systemAdminSearch.searchUsers, {
           queryType: "email",
           query: "   ",
           paginationOpts: { numItems: 1, cursor: null },
         }),
-      ).rejects.toThrow("APP_ENVが正しく設定されていません");
+      ).rejects.toThrow("APP_DISPLAY_ENVが正しく設定されていません");
     }
   });
 

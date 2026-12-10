@@ -34,7 +34,7 @@ import {
 } from "../lib/usecase/systemAdmin";
 
 function getAppEnvironment(expected?: string): AppEnvironment {
-  const result = resolveAppEnvironment(process.env.APP_ENV, expected);
+  const result = resolveAppEnvironment(process.env.APP_DISPLAY_ENV, expected);
   if (!result.success) {
     throw new ConvexError(getResolveAppEnvironmentErrorMessage(result.error));
   }

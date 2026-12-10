@@ -13,6 +13,7 @@ import {
   normalizeSystemAdminReason,
 } from "../../domain/systemAdmin/reason";
 import type { SystemAdminAuditAction } from "../../domain/systemAdmin/auditLog";
+import { parseAppEnvironmentLabel } from "../../domain/systemAdmin/environment";
 import type { GroupMembershipStatus } from "../../domain/groups/role";
 import { assertAccountDeletionNotInProgress } from "../accountDeletion/classification";
 import type { SystemAdminMutationDeps } from "./deps";
@@ -78,7 +79,7 @@ async function insertMembershipChangeNotifications(
     targetUserId,
     sourceGroupId: sourceGroupId ?? null,
     targetGroupId: targetGroupId ?? null,
-    environment: process.env.APP_ENV ?? "development",
+    environment: parseAppEnvironmentLabel(process.env.APP_DISPLAY_ENV) ?? "unknown",
   });
   for (const recipientUserId of recipients) {
     const dedupeKey = `${auditId}:${recipientUserId}`;
