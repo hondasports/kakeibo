@@ -2,10 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Id } from "../_generated/dataModel";
 import {
   previewGroupInvitationForVerifiedEmailsHandler,
-  acceptGroupInvitationHandler,
   acceptGroupInvitationForVerifiedEmailsHandler,
 } from "./invitations";
-import { createIdentity, createMockDb } from "./testHelpers";
+import { createMockDb } from "./testHelpers";
 
 function setup() {
   return createMockDb({
@@ -178,18 +177,6 @@ it("メール不一致では宛先情報を返さず、受諾も保存しない"
   );
   await expect(acceptGroupInvitationForVerifiedEmailsHandler(ctx, wrongRecipient)).rejects.toThrow(
     "招待先メールアドレスと一致しません",
-  );
-  expect(ctx.db.insert).not.toHaveBeenCalled();
-  expect(ctx.db.patch).not.toHaveBeenCalled();
-});
-
-it("公開mutationも切替同意のない受諾を保存しない", async () => {
-  const ctx = setup();
-  ctx.auth.getUserIdentity = vi
-    .fn()
-    .mockResolvedValue(createIdentity("recipient", "recipient@example.test"));
-  await expect(acceptGroupInvitationHandler(ctx, { token: recipient.token })).rejects.toThrow(
-    "表示するグループの切り替えを確認してください",
   );
   expect(ctx.db.insert).not.toHaveBeenCalled();
   expect(ctx.db.patch).not.toHaveBeenCalled();

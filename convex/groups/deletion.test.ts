@@ -1,11 +1,9 @@
 // @vitest-environment edge-runtime
 /// <reference types="vite/client" />
 
-import { acceptGroupInvitationHandler } from "./invitations";
-
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
-import { api } from "../_generated/api";
+import { api, internal } from "../_generated/api";
 import schema from "../schema";
 import { convexTestModules } from "../test.setup";
 
@@ -274,9 +272,11 @@ describe("owner group deletion public API", () => {
     });
 
     await expect(
-      t
-        .withIdentity({ tokenIdentifier: "issuer|invitee", email: "invitee@example.test" })
-        .run((ctx) => acceptGroupInvitationHandler(ctx, { token: "deleting-group-token" })),
+      t.mutation(internal.groups.invitations.acceptGroupInvitationForVerifiedEmails, {
+        token: "deleting-group-token",
+        acceptedUserId: "issuer|invitee",
+        acceptedEmails: ["invitee@example.test"],
+      }),
     ).rejects.toThrow("このグループは削除処理中です");
   });
 });
