@@ -1,0 +1,45 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildEmailUrl, getAppBaseUrl } from "./url";
+
+describe("getAppBaseUrl", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("APP_BASE_URL が設定されていれば末尾スラッシュを除いて返す", () => {
+    vi.stubEnv("APP_BASE_URL", "https://example.com/");
+    vi.stubEnv("APP_ENV", "production");
+    expect(getAppBaseUrl()).toBe("https://example.com");
+  });
+
+  it("APP_ENV=production で未設定なら例外にする", () => {
+    vi.stubEnv("APP_BASE_URL", "");
+    vi.stubEnv("APP_ENV", "production");
+    expect(() => getAppBaseUrl()).toThrow("APP_BASE_URL");
+  });
+
+  it("APP_ENV=development なら未設定でも localhost にフォールバックする", () => {
+    vi.stubEnv("APP_BASE_URL", "");
+    vi.stubEnv("APP_ENV", "development");
+    expect(getAppBaseUrl()).toBe("http://localhost:5173");
+  });
+
+  it("APP_ENV 未設定なら非PRODとして localhost にフォールバックする", () => {
+    vi.stubEnv("APP_BASE_URL", "");
+    vi.stubEnv("APP_ENV", "");
+    expect(getAppBaseUrl()).toBe("http://localhost:5173");
+  });
+});
+
+describe("buildEmailUrl", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("baseとpathを結合する", () => {
+    vi.stubEnv("APP_BASE_URL", "https://example.com");
+    vi.stubEnv("APP_ENV", "development");
+    expect(buildEmailUrl("/invitations/abc")).toBe("https://example.com/invitations/abc");
+    expect(buildEmailUrl("invitations/abc")).toBe("https://example.com/invitations/abc");
+  });
+});
