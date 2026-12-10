@@ -150,7 +150,9 @@ export const acceptGroupInvitationForVerifiedEmails = internalMutation({
   handler: acceptGroupInvitationForVerifiedEmailsHandler,
 });
 
-export const previewGroupInvitationForVerifiedEmails = internalQuery({
+// preview も internalMutation とする。期限切れ招待を遅延的に expired へ進める書き込みを
+// preview 時の判定でも行うためで、query では書き込めない。
+export const previewGroupInvitationForVerifiedEmails = internalMutation({
   args: {
     token: v.string(),
     acceptedUserId: v.string(),

@@ -341,7 +341,7 @@ describe("所属解除前の招待の確認", () => {
     await invite("before-preview-removal");
     await remove();
     const preview = (token: string) =>
-      t.query(internal.groups.invitations.previewGroupInvitationForVerifiedEmails, {
+      t.mutation(internal.groups.invitations.previewGroupInvitationForVerifiedEmails, {
         token,
         acceptedUserId: memberId,
         acceptedEmails: ["secondary@example.test"],
