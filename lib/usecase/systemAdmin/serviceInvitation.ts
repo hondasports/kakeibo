@@ -22,7 +22,7 @@ import {
   SERVICE_INVITATION_EXPIRES_IN_DAYS,
   invitationEmailJobKey,
 } from "../../domain/systemAdmin/serviceInvitation";
-import { normalizeEmail } from "../../email/model";
+import { normalizeEmail } from "../../domain/users/email";
 import { enqueueTransactionalEmailJob, type EnqueueJobDeps } from "../email/enqueueJob";
 import { requireSystemAdminActor } from "./actor";
 import { requireNormalizedReason } from "./reason";
@@ -125,7 +125,7 @@ async function assertRecipientAvailable(
   if (options.checkRegistered && (await deps.users.findByEmail(email))) {
     throw new ConvexError(SERVICE_INVITATION_ERRORS.alreadyRegistered);
   }
-  if (await deps.suppressions.findByNormalizedEmail(normalizeEmail(email))) {
+  if (await deps.suppressions.findByNormalizedEmail(normalizeEmail(email) ?? "")) {
     throw new ConvexError(SERVICE_INVITATION_ERRORS.suppressed);
   }
 }

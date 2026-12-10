@@ -1,5 +1,6 @@
 import { ConvexError } from "convex/values";
-import { normalizeEmail, type EmailWebhookEventType } from "../../email/model";
+import type { EmailWebhookEventType } from "../../email/model";
+import { normalizeEmail } from "../../domain/users/email";
 import { extractResendEventFields, type ResendWebhookPayloadData } from "../../domain/email/rules";
 import type { ResendEventRunner } from "../../domain/email/runner";
 import type { EmailWebhookEventStore } from "../../domain/email/store";
@@ -160,7 +161,7 @@ async function recordSuppressionIfNeeded(
   if (suppressionReason && recipientEmail) {
     await deps.runner.upsertSuppression({
       email: recipientEmail,
-      normalizedEmail: normalizeEmail(recipientEmail),
+      normalizedEmail: normalizeEmail(recipientEmail) ?? "",
       reason: suppressionReason,
       source: suppressionSource,
       providerMessageId,
