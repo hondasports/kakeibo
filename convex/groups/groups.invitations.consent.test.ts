@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Id } from "../_generated/dataModel";
 import {
   previewGroupInvitationForVerifiedEmailsHandler,
@@ -31,7 +31,8 @@ function setup() {
         token: "invite-token",
         status: "pending",
         invitedByUserId: "owner",
-        createdAt: 1,
+        // 7日期限の判定に乗らないよう、実行時点の時刻にする
+        createdAt: Date.now(),
         updatedAt: 1,
       },
     ],
@@ -128,22 +129,33 @@ it("既存のowner所属は重複・降格せず受諾する", async () => {
   expect(await ctx.db.get(memberId as Id<"groupMembers">)).toMatchObject({ role: "owner" });
 });
 
-it.each(["expired", "revoked", "accepted"] as const)(
-  "%s の招待は確認・受諾ともに拒否する",
-  async (status) => {
-    const ctx = setup();
-    await ctx.db.patch("invite" as Id<"groupInvitations">, { status });
-    ctx.db.patch.mockClear();
-    await expect(previewGroupInvitationForVerifiedEmailsHandler(ctx, recipient)).rejects.toThrow(
-      "招待が見つかりません",
-    );
-    await expect(acceptGroupInvitationForVerifiedEmailsHandler(ctx, recipient)).rejects.toThrow(
-      "招待が見つかりません",
-    );
-    expect(ctx.db.insert).not.toHaveBeenCalled();
-    expect(ctx.db.patch).not.toHaveBeenCalled();
-  },
-);
+it.each(["revoked", "accepted"] as const)("%s の招待は確認・受諾ともに拒否する", async (status) => {
+  const ctx = setup();
+  await ctx.db.patch("invite" as Id<"groupInvitations">, { status });
+  ctx.db.patch.mockClear();
+  await expect(previewGroupInvitationForVerifiedEmailsHandler(ctx, recipient)).rejects.toThrow(
+    "招待が見つかりません",
+  );
+  await expect(acceptGroupInvitationForVerifiedEmailsHandler(ctx, recipient)).rejects.toThrow(
+    "招待が見つかりません",
+  );
+  expect(ctx.db.insert).not.toHaveBeenCalled();
+  expect(ctx.db.patch).not.toHaveBeenCalled();
+});
+
+it("expired の招待は確認・受諾ともに期限切れの案内で拒否し、再書き込みしない", async () => {
+  const ctx = setup();
+  await ctx.db.patch("invite" as Id<"groupInvitations">, { status: "expired" });
+  ctx.db.patch.mockClear();
+  await expect(previewGroupInvitationForVerifiedEmailsHandler(ctx, recipient)).rejects.toThrow(
+    "有効期限",
+  );
+  await expect(acceptGroupInvitationForVerifiedEmailsHandler(ctx, recipient)).rejects.toThrow(
+    "有効期限",
+  );
+  expect(ctx.db.insert).not.toHaveBeenCalled();
+  expect(ctx.db.patch).not.toHaveBeenCalled();
+});
 
 it.each(["deleted", "deleting", "archived"] as const)(
   "%s のグループへの招待は確認・受諾ともに拒否する",
@@ -181,4 +193,91 @@ it("公開mutationも切替同意のない受諾を保存しない", async () =>
   );
   expect(ctx.db.insert).not.toHaveBeenCalled();
   expect(ctx.db.patch).not.toHaveBeenCalled();
+});
+
+describe("招待の7日期限", () => {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const NOW = 1_800_000_000_000;
+
+  function setupAged(ageMs: number, status: "pending" | "expired" = "pending") {
+    const ctx = createMockDb({
+      groups: [{ _id: "group-new" as Id<"groups">, name: "招待先", createdAt: 1, updatedAt: 1 }],
+      users: [
+        {
+          _id: "user-recipient" as Id<"users">,
+          userId: "recipient",
+          displayName: "受信者",
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ],
+      groupInvitations: [
+        {
+          _id: "invite" as Id<"groupInvitations">,
+          groupId: "group-new" as Id<"groups">,
+          email: "recipient@example.test",
+          token: "invite-token",
+          status,
+          invitedByUserId: "owner",
+          createdAt: NOW - ageMs,
+          updatedAt: 1,
+        },
+      ],
+    });
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    return ctx;
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // expired への遷移は settleGroupInvitationExpiry が担う（patch→throw は rollback で
+  // 取り消されるため）。このusecaseは読み取りと拒否だけを行い、書き込みはしない。
+  it("7日を超えたpending招待の受諾は拒否し、書き込みしない", async () => {
+    const ctx = setupAged(8 * DAY_MS);
+    await expect(acceptGroupInvitationForVerifiedEmailsHandler(ctx, recipient)).rejects.toThrow(
+      "有効期限",
+    );
+    expect(ctx.db.patch).not.toHaveBeenCalled();
+    expect(ctx.db.insert).not.toHaveBeenCalled();
+  });
+
+  it("7日を超えたpending招待のpreviewも拒否し、書き込みしない", async () => {
+    const ctx = setupAged(8 * DAY_MS);
+    await expect(previewGroupInvitationForVerifiedEmailsHandler(ctx, recipient)).rejects.toThrow(
+      "有効期限",
+    );
+    expect(ctx.db.patch).not.toHaveBeenCalled();
+  });
+
+  it("ちょうど7日の境界は期限切れとして拒否する", async () => {
+    const ctx = setupAged(7 * DAY_MS);
+    await expect(acceptGroupInvitationForVerifiedEmailsHandler(ctx, recipient)).rejects.toThrow(
+      "有効期限",
+    );
+  });
+
+  it("期限内の招待は従来どおり受諾できる", async () => {
+    const ctx = setupAged(6 * DAY_MS);
+    await expect(acceptGroupInvitationForVerifiedEmailsHandler(ctx, recipient)).resolves.toBe(
+      "group-new",
+    );
+    expect(ctx.db.insert).toHaveBeenCalledWith(
+      "groupMembers",
+      expect.objectContaining({ userId: "recipient", groupId: "group-new" }),
+    );
+  });
+
+  it("すでにexpiredの招待は期限切れの案内で拒否する", async () => {
+    const ctx = setupAged(1 * DAY_MS, "expired");
+    await expect(acceptGroupInvitationForVerifiedEmailsHandler(ctx, recipient)).rejects.toThrow(
+      "有効期限",
+    );
+    expect(ctx.db.patch).not.toHaveBeenCalledWith(
+      "invite",
+      expect.objectContaining({ status: "expired" }),
+    );
+  });
 });

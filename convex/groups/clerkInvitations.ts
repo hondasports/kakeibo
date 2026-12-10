@@ -88,11 +88,19 @@ export const previewInvitation = action({
   args: { token: v.string() },
   handler: async (ctx, args): Promise<GroupInvitationPreview> => {
     const { identity, acceptedEmails } = await resolveInvitationRecipient(ctx);
-    return await ctx.runQuery(internal.groups.invitations.previewGroupInvitationForVerifiedEmails, {
+    // 期限切れの確定を先に行う。本体mutation内で patch→throw すると rollback で
+    // 確定が取り消され、招待が pending のまま残り続けるため分離している。
+    await ctx.runMutation(internal.groups.invitations.settleGroupInvitationExpiry, {
       token: args.token,
-      acceptedUserId: identity.tokenIdentifier,
-      acceptedEmails,
     });
+    return await ctx.runMutation(
+      internal.groups.invitations.previewGroupInvitationForVerifiedEmails,
+      {
+        token: args.token,
+        acceptedUserId: identity.tokenIdentifier,
+        acceptedEmails,
+      },
+    );
   },
 });
 
@@ -111,6 +119,9 @@ export const acceptInvitation = action({
       ...(profileEmail ? { email: profileEmail } : {}),
     });
 
+    await ctx.runMutation(internal.groups.invitations.settleGroupInvitationExpiry, {
+      token: args.token,
+    });
     return await ctx.runMutation(
       internal.groups.invitations.acceptGroupInvitationForVerifiedEmails,
       {

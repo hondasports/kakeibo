@@ -20,16 +20,22 @@ function setup(authenticated = true) {
           authenticated ? createIdentity("recipient", "primary@example.test") : null,
         ),
     },
-    runQuery: vi.fn().mockResolvedValue({
-      groupId: "group-new",
-      groupName: "招待先",
-      activeGroupId: null,
-      activeGroupName: null,
-      isExistingMember: false,
-      invitedByName: null,
-      recipientEmail: "secondary@example.test",
+    runQuery: vi.fn().mockResolvedValue(null),
+    runMutation: vi.fn().mockImplementation((fn: unknown) => {
+      // preview は mutation 化済みで preview オブジェクトを返し、受諾は groupId を返す
+      if (getFunctionName(fn as never).includes("previewGroupInvitation")) {
+        return Promise.resolve({
+          groupId: "group-new",
+          groupName: "招待先",
+          activeGroupId: null,
+          activeGroupName: null,
+          isExistingMember: false,
+          invitedByName: null,
+          recipientEmail: "secondary@example.test",
+        });
+      }
+      return Promise.resolve("group-new");
     }),
-    runMutation: vi.fn().mockResolvedValue("group-new"),
   };
   return { ctx, actionCtx: ctx as unknown as ActionCtx };
 }
@@ -53,18 +59,26 @@ beforeEach(() => {
 });
 
 describe("Clerk招待の確認と受諾", () => {
-  it("確認actionは検証済みメールを照会に使い、mutationを呼ばない", async () => {
+  it("確認actionは検証済みメールを照会に使い、preview mutationへ渡す", async () => {
     const { ctx, actionCtx } = setup();
     await expect(
       previewInvitation._handler(actionCtx, { token: "invite-token" }),
     ).resolves.toMatchObject({ groupName: "招待先" });
     expect(getUser).toHaveBeenCalledWith("recipient");
-    expect(ctx.runQuery).toHaveBeenCalledWith(expect.anything(), {
+    // preview は期限切れ招待を遅延的に expired へ進めるため mutation 呼び出しになる。
+    // 期限確定の settle を本体より先に呼ぶ（rollback 回避、#1686 指摘）。
+    expect(getFunctionName(ctx.runMutation.mock.calls[0][0])).toBe(
+      "groups/invitations:settleGroupInvitationExpiry",
+    );
+    expect(getFunctionName(ctx.runMutation.mock.calls[1][0])).toBe(
+      "groups/invitations:previewGroupInvitationForVerifiedEmails",
+    );
+    expect(ctx.runMutation).toHaveBeenCalledWith(expect.anything(), {
       token: "invite-token",
       acceptedUserId: "recipient",
       acceptedEmails: ["secondary@example.test"],
     });
-    expect(ctx.runMutation).not.toHaveBeenCalled();
+    expect(ctx.runQuery).not.toHaveBeenCalled();
   });
 
   it.each([previewInvitation, acceptInvitation])("未認証のactionを拒否する", async (action) => {
@@ -84,7 +98,17 @@ describe("Clerk招待の確認と受諾", () => {
       switchActiveGroup: true,
       expectedActiveGroupId: "group-old" as import("../_generated/dataModel").Id<"groups">,
     });
-    const [reference, args] = ctx.runMutation.mock.calls[1];
+    // upsertUserProfile → settleGroupInvitationExpiry → 本体の順で呼ぶ。
+    // 本体mutation内で patch→throw すると rollback で期限確定が取り消されるため、
+    // settle を先に呼んで状態を確定させる（#1686 指摘）。
+    expect(getFunctionName(ctx.runMutation.mock.calls[0][0])).toBe(
+      "users/internal:upsertUserProfile",
+    );
+    expect(getFunctionName(ctx.runMutation.mock.calls[1][0])).toBe(
+      "groups/invitations:settleGroupInvitationExpiry",
+    );
+    expect(ctx.runMutation.mock.calls[1][1]).toEqual({ token: "invite-token" });
+    const [reference, args] = ctx.runMutation.mock.calls[2];
     expect(getFunctionName(reference)).toBe(
       "groups/invitations:acceptGroupInvitationForVerifiedEmails",
     );
@@ -129,9 +153,12 @@ describe("Clerk招待の確認と受諾", () => {
         ...(profileEmail === undefined ? {} : { email: profileEmail }),
       });
       expect(getFunctionName(ctx.runMutation.mock.calls[1][0])).toBe(
+        "groups/invitations:settleGroupInvitationExpiry",
+      );
+      expect(getFunctionName(ctx.runMutation.mock.calls[2][0])).toBe(
         "groups/invitations:acceptGroupInvitationForVerifiedEmails",
       );
-      expect(ctx.runMutation.mock.calls[1][1]).toEqual({
+      expect(ctx.runMutation.mock.calls[2][1]).toEqual({
         token: "invite-token",
         acceptedUserId: "recipient",
         acceptedEmails: [],
@@ -171,7 +198,7 @@ it("identityと同じメールがClerkで未検証なら受諾候補に入れず
     ],
   });
   await previewInvitation._handler(actionCtx, { token: "invite-token" });
-  expect(ctx.runQuery).toHaveBeenCalledWith(expect.anything(), {
+  expect(ctx.runMutation).toHaveBeenCalledWith(expect.anything(), {
     token: "invite-token",
     acceptedUserId: "recipient",
     acceptedEmails: [],
@@ -188,7 +215,7 @@ it("identityと同じメールがClerkで未検証なら受諾候補に入れず
     ],
   });
   await previewInvitation._handler(actionCtx2, { token: "invite-token" });
-  expect(ctx2.runQuery).toHaveBeenCalledWith(expect.anything(), {
+  expect(ctx2.runMutation).toHaveBeenCalledWith(expect.anything(), {
     token: "invite-token",
     acceptedUserId: "recipient",
     acceptedEmails: ["primary@example.test"],

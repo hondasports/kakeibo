@@ -261,7 +261,7 @@ describe("owner group deletion public API", () => {
         token: "deleting-group-token",
         status: "pending",
         invitedByUserId: OWNER_USER_ID,
-        createdAt: 1,
+        createdAt: Date.now(),
         updatedAt: 1,
       });
       await ctx.db.insert("users", {

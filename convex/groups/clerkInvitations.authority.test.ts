@@ -485,7 +485,7 @@ describe("招待の予約・確定の認可", () => {
       ctx.db.insert("groupInvitations", {
         ...s.record,
         status: "pending",
-        createdAt: 1,
+        createdAt: Date.now(),
         updatedAt: 1,
       }),
     );

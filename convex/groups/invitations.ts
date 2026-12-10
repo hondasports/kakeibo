@@ -38,6 +38,7 @@ import {
   acceptGroupInvitationForVerifiedEmailsHandler,
 } from "../../lib/convex/groups/invitationHandlers/accept";
 import { cancelPendingGroupInvitationHandler } from "../../lib/convex/groups/invitationHandlers/revoke";
+import { settleGroupInvitationExpiry as settleGroupInvitationExpiryUsecase } from "../../lib/usecase/groups/settleGroupInvitationExpiry";
 
 /** 所属チェックと承認済み（まだ所属中）チェック。pending の無効化は呼び出し前に revoke すること。 */
 export async function assertEmailCanBeInvitedToGroupHandler(
@@ -150,7 +151,19 @@ export const acceptGroupInvitationForVerifiedEmails = internalMutation({
   handler: acceptGroupInvitationForVerifiedEmailsHandler,
 });
 
-export const previewGroupInvitationForVerifiedEmails = internalQuery({
+/** 期限切れpending招待をexpiredへ確定する。拒否を返す本体mutationとは分離し、actionから先に呼ぶ。 */
+export const settleGroupInvitationExpiry = internalMutation({
+  args: { token: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await settleGroupInvitationExpiryUsecase(createGroupMutationDeps(ctx), args);
+    return null;
+  },
+});
+
+// preview も internalMutation とする。期限切れ招待を遅延的に expired へ進める書き込みを
+// preview 時の判定でも行うためで、query では書き込めない。
+export const previewGroupInvitationForVerifiedEmails = internalMutation({
   args: {
     token: v.string(),
     acceptedUserId: v.string(),

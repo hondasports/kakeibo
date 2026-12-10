@@ -981,6 +981,7 @@ Convex関数を実装する時点で、未認証の場合に拒否されるこ�
 
 - 1ユーザーは同時に複数グループへ所属できる。
 - 招待受諾はトークンと、Clerk APIで `verified` と確認できた認証ユーザーのメールだけを照合して所属を追加する。JWT identity のメールは検証状態を表さないため受諾候補に使わず、Clerk照会に失敗した場合は受諾・previewを拒否する。
+- 招待の有効期限は作成（`createdAt`）から7日間で、案内メールの「有効期限は7日間です」と一致させる。ちょうど7日の境界は期限切れとする。期限切れの判定は受諾・preview のたびに行い、pending のまま期限を過ぎた招待は `expired` へ遷移させる遅延更新とする（期限管理のバッチ処理は持たない）。遅延更新は専用の `settleGroupInvitationExpiry` mutation が担い、action は本体の preview/accept を呼ぶ前にこれを呼んで状態を確定させる。本体の mutation で patch してから例外を返すと rollback で確定が取り消され招待が pending のまま残り続けるため、この分離が必要である。期限切れ招待の受諾・preview は「招待の有効期限が切れています。招待者に再送を依頼してください」を返す。
 - `setActiveGroup` は、ログイン中ユーザーが所属しているグループだけを active にできる。
 - `removeMember` はユーザー本人の `users` レコードや Clerk アカウントは削除しない。
 - `requestGroupDeletion` はjob作成、`groups.status = deleting`、依頼者の`activeGroupId`解除を同一transactionで行い、bounded workerへ委譲する。Clerk アカウントや`users`レコードは削除しない（#224）。
