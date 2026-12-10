@@ -13,6 +13,7 @@ import {
   markImageJobSkipped as markImageJobSkippedUseCase,
 } from "../../lib/usecase/lineWebhook/imageJobTransitions";
 import { loadImageProcessingContext as loadImageProcessingContextUseCase } from "../../lib/usecase/lineWebhook/loadImageProcessingContext";
+import { consumeAnalysisQuotaForImageJob } from "../../lib/usecase/lineWebhook/consumeAnalysisQuotaForImageJob";
 import {
   lineImageJobStatusValidator,
   lineImageSkipReasonValidator,
@@ -33,6 +34,30 @@ export const claimEvents = internalMutation({
   }),
   handler: async (ctx, args) => {
     return await claimEventsUseCase(createLineWebhookMutationDeps(ctx), args.events);
+  },
+});
+
+/**
+ * LINE画像jobの日次利用枠を atomic に消費する。
+ * jobの消費済みフラグと送信者の所属を同じ transaction で確認し、
+ * 消費とフラグのマークを atomic に行う。認証は行わない（webhook処理側で連携・同意・
+ * グループ解決を済ませた上で呼ぶinternal）。
+ */
+export const consumeAnalysisDailyUsageForImageJob = internalMutation({
+  args: {
+    webhookEventId: v.string(),
+    groupId: v.id("groups"),
+  },
+  returns: v.object({
+    outcome: v.union(
+      v.literal("consumed"),
+      v.literal("already_consumed"),
+      v.literal("capped"),
+      v.literal("membership_lost"),
+    ),
+  }),
+  handler: async (ctx, args) => {
+    return await consumeAnalysisQuotaForImageJob(ctx, args);
   },
 });
 

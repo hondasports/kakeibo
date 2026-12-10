@@ -1393,7 +1393,7 @@ job の現状態を検査する。`retryImageJob` が `failed` / `needs_review` 
 `MAX_RECEIPT_ANALYSIS_ACTIVE_JOBS`（100枚）を超える場合は受付を拒否する。
 再試行で `queued` に戻す場合にも同じ枠を使う。枠の確認とジョブの書き込みは同じ mutation の中で行う。
 
-Web 画像解析の開始確定時には、グループごとに日本時間の暦日で開始回数を数える。モックの解析も対象に含む。上限は `lib/domain/receiptAnalysisJobs/dailyUsage.ts` の `RECEIPT_ANALYSIS_DAILY_LIMIT`（100回）で、開始を確定した再試行も1回として数える。上限に達すると画像解析を行わず、ジョブを失敗に確定する。初回は案内付きの失敗下書きを作り、再試行元の下書きがある場合はその下書きを維持する。上限は日本時間の毎日午前0時にリセットされる。
+Web 画像解析の開始確定時には、グループごとに日本時間の暦日で開始回数を数える。LINE画像経路の解析開始も同じ枠を消費する。モックの解析も対象に含む。上限は `lib/domain/receiptAnalysisJobs/dailyUsage.ts` の `RECEIPT_ANALYSIS_DAILY_LIMIT`（100回）で、開始を確定した再試行も1回として数える。上限に達すると画像解析を行わず、ジョブを失敗に確定する。初回は案内付きの失敗下書きを作り、再試行元の下書きがある場合はその下書きを維持する。上限は日本時間の毎日午前0時にリセットされる。
 
 `running` または `queued` のまま `updatedAt` が `RECEIPT_ANALYSIS_STALE_JOB_MS`（45分）を
 超えた job は、起動元の action が実行上限（Convex runtime の action は30分）で既に
@@ -1991,6 +1991,7 @@ Messaging API channel の default Rich Menu は、既存の読み取り専用テ
 - 未連携、複数active linkの不整合、グループ未所属、activeグループ未解決では下書きを作らず、家計金額も返さない。未所属・未解決の返信文は読み取り専用サマリーと同じ文言を使う。
 - OpenAI へ送る前に、既存Webと同じ `users.receiptImageExternalApiConsentAcceptedAt` を確認する。LINE画像送信そのものを同意とは扱わない。同意UIはLINE側に作らない。
 - 抽出と下書き作成は Web と同じ `extractReceiptFieldsFromImage` と `classifyCreatedDraft()` を使う。画像作成直後は `user_confirmation_required` により常に `needs_review` とする。`expenseEntries` / `receipts` への自動登録はしない。
+- 有料解析の開始前に、Webと同じグループごと・日本時間の暦日100回の日次利用枠を同じtransactionで消費する。上限に達していれば有料解析は実行せず、jobを `daily_limit` でスキップし、上限に達した案内を返信する。枠の判定・消費は `lib/convex/receiptAnalysisJobs/dailyUsageConsumption.ts` をWeb経路と共有する。
 - 返信は Messaging API の reply のみとし、Push は使わない。確認導線は `APP_BASE_URL` の `/weeks/current/input` へ誘導する。返信文に家計金額を含めない。
 - 過大または非対応画像はリサイズせずスキップして失敗返信する。解析失敗時は Web と同じ failed 下書きを残す。
 - Development / Preview / CI の未設定時は `LINE_INTEGRATION_MODE=mock` と `RECEIPT_IMAGE_EXTRACTOR_MODE=mock` を既定にする。preview-deploy と e2e は既存の `LINE_INTEGRATION_MODE=real` を上書きしない。`real` のときは共有 DEV / Preview deployment から実 LINE API を呼びうる。テストコード自体は mock client のまま実 LINE に依存しない。

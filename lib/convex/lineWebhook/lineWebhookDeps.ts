@@ -17,6 +17,7 @@ import { createLineWebhookScheduler } from "./convexLineWebhookScheduler";
 import { createLineWebhookUserReader } from "./convexLineWebhookUserReader";
 import {
   createLineActionScheduler,
+  createLineImageAnalysisQuotaRunner,
   createLineImageContextReader,
   createLineImageDraftRunner,
   createLineImageJobRunner,
@@ -51,6 +52,7 @@ export function createLineWebhookActionDeps(ctx: ActionCtx) {
     imageJobs: createLineImageJobRunner(ctx),
     imageContext: createLineImageContextReader(ctx),
     drafts: createLineImageDraftRunner(ctx),
+    analysisQuota: createLineImageAnalysisQuotaRunner(ctx),
     replySender: createLineReplySender(),
     summary: createLineSummaryRunner(ctx),
     actionScheduler: createLineActionScheduler(ctx),

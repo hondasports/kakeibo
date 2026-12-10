@@ -39,6 +39,7 @@ export const LINE_IMAGE_SKIP_REASONS = [
   "fetch_failed",
   "invalid_image",
   "too_large",
+  "daily_limit",
 ] as const;
 
 /** LINE 画像ジョブのスキップ理由。 */
@@ -52,6 +53,8 @@ export type LineImageJobFields = {
   skipReason?: LineImageSkipReason;
   /** aiExpenseDrafts のドキュメントID。 */
   draftId?: string;
+  /** 日次利用枠を消費済みか。消費と同じ transaction でのみ立つ。 */
+  analysisQuotaConsumed?: boolean;
   createdAt: number;
   updatedAt: number;
 };
