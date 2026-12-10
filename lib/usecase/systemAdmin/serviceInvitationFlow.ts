@@ -5,6 +5,7 @@
  */
 import { ConvexError } from "convex/values";
 import type { TransactionalEmailJobStatus } from "../../domain/email/model";
+import { hashSearchQuery } from "../../domain/systemAdmin/searchQuery";
 import {
   SERVICE_INVITATION_ERRORS,
   SERVICE_INVITATION_EXPIRES_IN_DAYS,
@@ -93,7 +94,12 @@ export type ServiceInvitationBackendPort = {
     invitationId: string;
     reason: string;
   }): Promise<unknown>;
-  enrichList(args: { clerkInvitationIds: string[]; groupIds: string[] }): Promise<{
+  enrichList(args: {
+    clerkInvitationIds: string[];
+    groupIds: string[];
+    queryHash: string;
+    resultCount: number;
+  }): Promise<{
     groupNames: Array<{ groupId: string; name: string }>;
     emailStatuses: Array<{
       clerkInvitationId: string;
@@ -539,6 +545,8 @@ export async function listServiceInvitations(
   const enrichment = await deps.backend.enrichList({
     clerkInvitationIds: data.map((i) => i.id),
     groupIds,
+    queryHash: await hashSearchQuery(args.query ?? ""),
+    resultCount: data.length,
   });
   const groupNames = new Map(enrichment.groupNames.map((g) => [g.groupId, g.name]));
   const emailStatuses = new Map(enrichment.emailStatuses.map((e) => [e.clerkInvitationId, e]));

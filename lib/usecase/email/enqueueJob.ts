@@ -1,5 +1,6 @@
 import { ConvexError } from "convex/values";
-import { normalizeEmail, type TransactionalEmailType } from "../../email/model";
+import type { TransactionalEmailType } from "../../email/model";
+import { normalizeEmail } from "../../domain/users/email";
 import { getTemplateSubject, validatePayloadForTemplate } from "../../email/templateDefinitions";
 import { buildNewEmailJobFields } from "../../domain/email/rules";
 import type { EmailJobScheduler, TransactionalEmailJobStore } from "../../domain/email/store";
@@ -36,7 +37,7 @@ export async function enqueueTransactionalEmailJob(
   }
 
   const subject = getTemplateSubject(args.templateType);
-  const normalized = normalizeEmail(args.recipientEmail);
+  const normalized = normalizeEmail(args.recipientEmail) ?? "";
   const now = (deps.now ?? Date.now)();
 
   if (args.businessDedupeKey) {

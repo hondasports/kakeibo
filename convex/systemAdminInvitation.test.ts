@@ -95,7 +95,11 @@ describe("system admin service invitation (convex)", () => {
         "query",
         { groupInvitationToken: "tok", clerkInvitationId: "inv_1" },
       ],
-      ["enrichList", "query", { clerkInvitationIds: ["inv_1"], groupIds: [] }],
+      [
+        "enrichList",
+        "mutation",
+        { clerkInvitationIds: ["inv_1"], groupIds: [], queryHash: "h", resultCount: 1 },
+      ],
       ["cancelEmailJobs", "mutation", { clerkInvitationId: "inv_1" }],
       ["findRevokeOperation", "query", { clerkInvitationId: "inv_1" }],
       [
@@ -511,9 +515,11 @@ describe("system admin service invitation (convex)", () => {
         }
       });
 
-      const result = await admin.query(internal.systemAdminInvitation.enrichList, {
+      const result = await admin.mutation(internal.systemAdminInvitation.enrichList, {
         clerkInvitationIds: ["inv_1", "inv_10", "inv_none"],
         groupIds: [],
+        queryHash: "h",
+        resultCount: 3,
       });
       expect(result.emailStatuses).toEqual([
         { clerkInvitationId: "inv_1", status: "bounced", errorCode: "bounce", updatedAt: 20_000 },
@@ -551,9 +557,11 @@ describe("system admin service invitation (convex)", () => {
     async function latestStatus(t: T) {
       const result = await t
         .withIdentity(identity("admin"))
-        .query(internal.systemAdminInvitation.enrichList, {
+        .mutation(internal.systemAdminInvitation.enrichList, {
           clerkInvitationIds: ["inv_1"],
           groupIds: [],
+          queryHash: "h",
+          resultCount: 1,
         });
       return result.emailStatuses[0]?.status;
     }
@@ -648,9 +656,11 @@ describe("system admin service invitation (convex)", () => {
       );
       const result = await t
         .withIdentity(identity("admin"))
-        .query(internal.systemAdminInvitation.enrichList, {
+        .mutation(internal.systemAdminInvitation.enrichList, {
           clerkInvitationIds: [],
           groupIds: [groupId, "not-a-valid-id", "users:abc"],
+          queryHash: "h",
+          resultCount: 0,
         });
       expect(result.groupNames).toEqual([{ groupId, name: "山田家" }]);
     });

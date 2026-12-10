@@ -29,6 +29,14 @@ export function createServiceInvitationReadDeps(ctx: Pick<QueryCtx, "db">) {
   };
 }
 
+/** 一覧のenrichと監査を1つのmutationで行う向け。 */
+export function createServiceInvitationEnrichDeps(ctx: Pick<MutationCtx, "db">) {
+  return {
+    ...createServiceInvitationReadDeps(ctx),
+    auditLogs: createSystemAdminAuditLogStore(ctx),
+  };
+}
+
 /** 送信ジョブと監査ログを書く mutation 向け。 */
 export function createServiceInvitationCommitDeps(ctx: Pick<MutationCtx, "db" | "scheduler">) {
   return {

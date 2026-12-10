@@ -3,6 +3,7 @@
  * displayName にはメールアドレスがfallbackで入ることがあるため、外部送信前にメールアドレス形式を除外する。
  */
 import { validateInvitationEmail } from "./email";
+import { normalizeEmail } from "../users/email";
 
 export function resolveGroupInvitationInviterName(args: {
   displayName?: string;
@@ -12,7 +13,7 @@ export function resolveGroupInvitationInviterName(args: {
   if (!displayName) return undefined;
 
   const normalizedDisplayName = displayName.toLowerCase();
-  const normalizedEmail = args.email?.trim().toLowerCase();
+  const normalizedEmail = normalizeEmail(args.email);
   if (normalizedEmail && normalizedDisplayName === normalizedEmail) return undefined;
   if (validateInvitationEmail(displayName).success) return undefined;
 

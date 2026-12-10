@@ -598,5 +598,52 @@ describe("system admin service invitation actions", () => {
       emailStatus: null,
     });
     expect(clerk.revokeInvitation).not.toHaveBeenCalled();
+
+    const audits = await t.run((ctx) =>
+      ctx.db
+        .query("systemAdminAuditLogs")
+        .collect()
+        .then((rows) =>
+          rows.filter((row) => row.action === "system_admin_service_invitation_searched"),
+        ),
+    );
+    expect(audits).toHaveLength(1);
+    expect(audits[0]).toMatchObject({
+      actorType: "system_admin",
+      targetKind: "invitation",
+      queryHash: "3c68f5a90d6064af85a05bca9cd70c3675d43534d4dfbd47add47b3a31232261",
+      resultCount: 2,
+    });
+    const serialized = JSON.stringify(audits[0]);
+    expect(serialized).not.toContain("invitee");
+    expect(serialized).not.toContain("example.test");
+  });
+
+  it("一覧: クエリなしでも監査を1件だけ残し、招待メールを監査に書かない", async () => {
+    const t = convexTest(schema, convexTestModules);
+    await seedAdmin(t);
+    clerk.getInvitationList.mockResolvedValue({
+      data: [clerkInvitation()],
+      totalCount: 1,
+    });
+    const admin = t.withIdentity(identity("admin"));
+
+    await admin.action(api.systemAdminInvitationAction.systemAdminServiceInvitationList, {
+      limit: 20,
+      offset: 0,
+    });
+
+    const audits = await t.run((ctx) => ctx.db.query("systemAdminAuditLogs").collect());
+    expect(audits).toHaveLength(1);
+    expect(audits[0]).toMatchObject({
+      action: "system_admin_service_invitation_searched",
+      actorType: "system_admin",
+      targetKind: "invitation",
+      queryHash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      resultCount: 1,
+    });
+    const serialized = JSON.stringify(audits[0]);
+    expect(serialized).not.toContain("invitee");
+    expect(serialized).not.toContain("example.test");
   });
 });

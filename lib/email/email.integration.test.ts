@@ -5,7 +5,7 @@ import { promisify } from "node:util";
 import { readFile } from "node:fs/promises";
 import { ConvexHttpClient } from "convex/browser";
 import { internal } from "../../convex/_generated/api.js";
-import { normalizeEmail } from "./model";
+import { normalizeEmail } from "../domain/users/email";
 
 const execFileAsync = promisify(execFile);
 
@@ -84,7 +84,7 @@ async function waitForJob(
 
 async function cleanupTestRecords(client: ConvexHttpClient, email: string): Promise<void> {
   await client.mutation(internal.email.internal.deleteTestEmailRecords, {
-    normalizedEmail: normalizeEmail(email),
+    normalizedEmail: normalizeEmail(email) ?? "",
   });
 }
 
