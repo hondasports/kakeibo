@@ -11,6 +11,9 @@ on:
   # 再検証用に手動実行を残す。
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 # workflow 単位の paths-ignore は使わない。.md だけの変更でも workflow を起動し、
 # 先頭の CI scope ジョブで「.md 以外の変更があるか」を判定して各ジョブを skip する
 # （e2e.yml の classify と同じ考え方。required checks では skip されたジョブは合格扱い）。
