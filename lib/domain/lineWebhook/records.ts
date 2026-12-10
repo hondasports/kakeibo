@@ -39,6 +39,7 @@ export const LINE_IMAGE_SKIP_REASONS = [
   "fetch_failed",
   "invalid_image",
   "too_large",
+  "daily_limit",
 ] as const;
 
 /** LINE 画像ジョブのスキップ理由。 */

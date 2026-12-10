@@ -9,14 +9,12 @@ import {
 } from "../../lib/convex/receiptAnalysisJobs/convexReceiptAnalysisStore";
 import { createReceiptAnalysisMutationDeps } from "../../lib/convex/receiptAnalysisJobs/receiptAnalysisDeps";
 import { ReceiptAnalysisJobDomainError } from "../../lib/domain/receiptAnalysisJobs/rules";
-import { getTodayDateStringInJapan } from "../../lib/domain/common/date";
 import {
-  isReceiptAnalysisDailyLimitReached,
   RECEIPT_ANALYSIS_DAILY_LIMIT_WARNING_TAG,
-  resolveEffectiveDailyUsageCount,
   withDailyLimitWarningTag,
   withoutDailyLimitWarningTag,
 } from "../../lib/domain/receiptAnalysisJobs/dailyUsage";
+import { consumeReceiptAnalysisDailyUsage } from "../../lib/convex/receiptAnalysisJobs/dailyUsageConsumption";
 import {
   deleteReceiptAnalysisDataByUserBatch as deleteUserDataBatch,
   finalizeReceiptAnalysisAttempt,
@@ -167,25 +165,12 @@ async function prepareRunningStatusUpdate(ctx: MutationCtx, args: UpdateJobStatu
   // 所属・グループを確認できない場合は throw して開始を確定しない（書き込み前なので
   // rollback してよい）。
   const membership = await requireGroupMembershipForGroup(ctx, job.groupId);
-  const group = await ctx.db.get(job.groupId);
-  if (!group) throw new ConvexError("グループが見つかりません");
   const now = Date.now();
-  const todayJstDate = getTodayDateStringInJapan(now);
-  const effectiveCount = resolveEffectiveDailyUsageCount(
-    group.receiptAnalysisDailyUsage ?? null,
-    todayJstDate,
-  );
   const deps = createReceiptAnalysisMutationDeps(ctx);
-  if (isReceiptAnalysisDailyLimitReached(effectiveCount)) {
+  const consumption = await consumeReceiptAnalysisDailyUsage(ctx, job.groupId, now);
+  if (!consumption.consumed) {
     return failJobForDailyLimit({ ctx, deps, job, now, userId: membership.userId });
   }
-  await ctx.db.patch(group._id, {
-    receiptAnalysisDailyUsage: {
-      jstDate: todayJstDate,
-      count: effectiveCount + 1,
-      updatedAt: now,
-    },
-  });
   // 上限を通過して既存下書きの再解析開始が確定したので、前回の上限タグはここで外す。
   // 正常終了・別理由の失敗・停止回復のどの終端でも古い上限理由が残らないよう、
   // 開始確定の入口で一律に処理する。完全一致タグだけを外し、他の警告・編集・更新時刻は維持する。
@@ -330,4 +315,18 @@ export const deleteReceiptAnalysisDataByUserBatch = internalMutation({
 export const recoverStaleReceiptAnalysisJobs = internalMutation({
   args: {},
   handler: recoverStaleReceiptAnalysisJobsHandler,
+});
+
+/**
+ * LINE画像経路の有料解析の開始に先立って、グループの日次利用枠を1消費する。
+ * Web経路と同じ枠（groups.receiptAnalysisDailyUsage・日本時間の暦日100回）を共有する。
+ * 認証は行わない。LINE経路は連携・同意・グループ解決を webhook 処理側で済ませた上で
+ * この internal mutation を呼ぶ（Web のジョブ開始経路の所属再確認とは経路が異なる）。
+ */
+export const consumeAnalysisDailyUsage = internalMutation({
+  args: { groupId: v.id("groups") },
+  returns: v.object({ consumed: v.boolean() }),
+  handler: async (ctx, args) => {
+    return await consumeReceiptAnalysisDailyUsage(ctx, args.groupId, Date.now());
+  },
 });

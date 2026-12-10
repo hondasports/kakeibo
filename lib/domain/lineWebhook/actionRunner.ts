@@ -54,6 +54,11 @@ export interface LineImageDraftRunner {
   }): Promise<LineImageDraftResult>;
 }
 
+/** レシート画像解析の日次利用枠（Webと共有）の消費。 */
+export interface LineImageAnalysisQuotaRunner {
+  consumeAnalysisQuota(input: { groupId: string }): Promise<{ consumed: boolean }>;
+}
+
 /** LINE のメッセージコンテンツ取得。 */
 export type LineImageContent = { bytes: Uint8Array; contentType: string };
 

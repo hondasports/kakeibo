@@ -25,6 +25,8 @@ import {
   LineImageContentTooLargeError,
   MAX_LINE_IMAGE_RAW_BYTES,
 } from "../../lib/domain/lineImage/content";
+import { RECEIPT_ANALYSIS_DAILY_LIMIT_ERROR } from "../../lib/domain/receiptAnalysisJobs/dailyUsage";
+import { getTodayDateStringInJapan } from "../../lib/domain/common/date";
 
 const USER_A = "kakeibo-user-a";
 const USER_B = "kakeibo-user-b";
@@ -502,5 +504,129 @@ describe("LINE linked image processing", () => {
     await expect(t.run(async (ctx) => ctx.db.query("lineImageJobs").collect())).resolves.toEqual([
       expect.objectContaining({ webhookEventId: WEBHOOK_EVENT_ID, status: "failed" }),
     ]);
+  });
+
+  describe("日次上限の共有枠", () => {
+    async function setGroupUsage(
+      t: ReturnType<typeof convexTest>,
+      groupId: unknown,
+      usage: { jstDate: string; count: number },
+    ) {
+      await t.run(async (ctx) => {
+        await ctx.db.patch(groupId as never, {
+          receiptAnalysisDailyUsage: { ...usage, updatedAt: 1 },
+        });
+      });
+    }
+
+    async function readGroupUsage(t: ReturnType<typeof convexTest>, groupId: unknown) {
+      return await t.run(async (ctx) => {
+        const group = await ctx.db.get(groupId as never);
+        return (group as { receiptAnalysisDailyUsage?: { jstDate: string; count: number } } | null)
+          ?.receiptAnalysisDailyUsage;
+      });
+    }
+
+    it("上限に達したグループでは有料解析を実行せず、上限の案内を返し、件数を増やさない", async () => {
+      const t = convexTest(schema, convexTestModules);
+      vi.stubEnv("APP_ENV", "development");
+      vi.stubEnv("RECEIPT_IMAGE_EXTRACTOR_MODE", "mock");
+      vi.stubEnv("APP_BASE_URL", "https://suzumemo.test");
+      const { groupId } = await seedHousehold(t, {
+        userId: USER_A,
+        lineUserId: LINE_USER_A,
+        consent: true,
+      });
+      await setGroupUsage(t, groupId, {
+        jstDate: getTodayDateStringInJapan(Date.now()),
+        count: 100,
+      });
+      const getContent = vi.fn().mockResolvedValue(jpegContent());
+
+      const reply = await buildLinkedImageReply(
+        asActionCtx(t),
+        {
+          replyToken: "reply-token-private",
+          userId: USER_A,
+          webhookEventId: WEBHOOK_EVENT_ID,
+          messageId: MESSAGE_ID,
+        },
+        getContent,
+      );
+
+      expect(reply).toBe(RECEIPT_ANALYSIS_DAILY_LIMIT_ERROR);
+      const state = await t.run(async (ctx) => ({
+        drafts: await ctx.db.query("aiExpenseDrafts").collect(),
+        jobs: await ctx.db.query("lineImageJobs").collect(),
+      }));
+      expect(state.drafts).toHaveLength(0);
+      expect(state.jobs[0]).toMatchObject({ status: "skipped", skipReason: "daily_limit" });
+      expect(await readGroupUsage(t, groupId)).toMatchObject({ count: 100 });
+    });
+
+    it("枠に空きがあるときは解析ごとに共有の件数を1だけ消費する", async () => {
+      const t = convexTest(schema, convexTestModules);
+      vi.stubEnv("APP_ENV", "development");
+      vi.stubEnv("RECEIPT_IMAGE_EXTRACTOR_MODE", "mock");
+      vi.stubEnv("APP_BASE_URL", "https://suzumemo.test");
+      const { groupId } = await seedHousehold(t, {
+        userId: USER_A,
+        lineUserId: LINE_USER_A,
+        consent: true,
+      });
+      await setGroupUsage(t, groupId, {
+        jstDate: getTodayDateStringInJapan(Date.now()),
+        count: 99,
+      });
+      const getContent = vi.fn().mockResolvedValue(jpegContent());
+
+      const reply = await buildLinkedImageReply(
+        asActionCtx(t),
+        {
+          replyToken: "reply-token-private",
+          userId: USER_A,
+          webhookEventId: WEBHOOK_EVENT_ID,
+          messageId: MESSAGE_ID,
+        },
+        getContent,
+      );
+
+      expect(reply).toBe(formatLineImageDraftCreatedReply(buildLineImageReviewUrl()));
+      expect(await readGroupUsage(t, groupId)).toMatchObject({
+        jstDate: getTodayDateStringInJapan(Date.now()),
+        count: 100,
+      });
+    });
+
+    it("当日でない使用レコードは0にリセットされ、解析できる", async () => {
+      const t = convexTest(schema, convexTestModules);
+      vi.stubEnv("APP_ENV", "development");
+      vi.stubEnv("RECEIPT_IMAGE_EXTRACTOR_MODE", "mock");
+      vi.stubEnv("APP_BASE_URL", "https://suzumemo.test");
+      const { groupId } = await seedHousehold(t, {
+        userId: USER_A,
+        lineUserId: LINE_USER_A,
+        consent: true,
+      });
+      await setGroupUsage(t, groupId, { jstDate: "2000-01-01", count: 100 });
+      const getContent = vi.fn().mockResolvedValue(jpegContent());
+
+      const reply = await buildLinkedImageReply(
+        asActionCtx(t),
+        {
+          replyToken: "reply-token-private",
+          userId: USER_A,
+          webhookEventId: WEBHOOK_EVENT_ID,
+          messageId: MESSAGE_ID,
+        },
+        getContent,
+      );
+
+      expect(reply).toBe(formatLineImageDraftCreatedReply(buildLineImageReviewUrl()));
+      expect(await readGroupUsage(t, groupId)).toMatchObject({
+        jstDate: getTodayDateStringInJapan(Date.now()),
+        count: 1,
+      });
+    });
   });
 });
