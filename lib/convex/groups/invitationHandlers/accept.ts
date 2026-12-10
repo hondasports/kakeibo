@@ -2,7 +2,6 @@ import type {
   InvitationAcceptanceConsent,
   InvitationRecipient,
 } from "../../../domain/groups/groupInvitation";
-import { ConvexError } from "convex/values";
 import type { MutationCtx } from "../../../../convex/_generated/server";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { acceptGroupInvitationForVerifiedEmails } from "../../../usecase/groups/acceptGroupInvitationForVerifiedEmails";
@@ -26,20 +25,4 @@ export async function previewGroupInvitationForVerifiedEmailsHandler(
     { ...deps, invitationEligibility: deps.invitationCleanup },
     args,
   );
-}
-
-export async function acceptGroupInvitationHandler(
-  ctx: MutationCtx,
-  args: { token: string } & InvitationAcceptanceConsent,
-) {
-  const identity = await ctx.auth.getUserIdentity();
-  if (identity === null) {
-    throw new ConvexError("Not authenticated");
-  }
-
-  return await acceptGroupInvitationForVerifiedEmailsHandler(ctx, {
-    ...args,
-    acceptedUserId: identity.tokenIdentifier,
-    acceptedEmails: [identity.email ?? ""],
-  });
 }

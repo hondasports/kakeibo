@@ -30,7 +30,6 @@ export { revokeGroupInvitationsForEmailInGroup } from "../../lib/convex/groups/i
 export {
   previewGroupInvitationForVerifiedEmailsHandler,
   acceptGroupInvitationForVerifiedEmailsHandler,
-  acceptGroupInvitationHandler,
 } from "../../lib/convex/groups/invitationHandlers/accept";
 
 import {

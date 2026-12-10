@@ -1,8 +1,5 @@
 import type { Id } from "../_generated/dataModel";
-import {
-  acceptGroupInvitationForVerifiedEmailsHandler,
-  acceptGroupInvitationHandler,
-} from "./invitations";
+import { acceptGroupInvitationForVerifiedEmailsHandler } from "./invitations";
 import { listPendingGroupInvitationsHandler } from "./queries";
 import { ConvexError } from "convex/values";
 import { describe, expect, it, vi } from "vitest";
@@ -43,7 +40,7 @@ describe("groups (invitations) (acceptance)", () => {
     );
   });
 
-  it("acceptGroupInvitationHandler は一致するメールだけを受け入れ、activeGroupId を更新する", async () => {
+  it("acceptGroupInvitationForVerifiedEmailsHandler は一致するメールだけを受け入れ、activeGroupId を更新する", async () => {
     const userId = "https://issuer.example|invitee";
     const ctx = createMockDb({
       users: [
@@ -78,13 +75,13 @@ describe("groups (invitations) (acceptance)", () => {
         },
       ],
     });
-    ctx.auth.getUserIdentity = vi
-      .fn()
-      .mockResolvedValue(createIdentity(userId, "invitee@example.com"));
-
-    await expect(acceptGroupInvitationHandler(ctx, { token: "invite-token" })).resolves.toEqual(
-      "group-100",
-    );
+    await expect(
+      acceptGroupInvitationForVerifiedEmailsHandler(ctx, {
+        token: "invite-token",
+        acceptedUserId: userId,
+        acceptedEmails: ["invitee@example.com"],
+      }),
+    ).resolves.toEqual("group-100");
     expect(ctx.db.insert).toHaveBeenCalledWith(
       "groupMembers",
       expect.objectContaining({
@@ -103,7 +100,7 @@ describe("groups (invitations) (acceptance)", () => {
     );
   });
 
-  it("acceptGroupInvitationHandler は受け入れ後に同一メールの他 pending を revoked にする", async () => {
+  it("acceptGroupInvitationForVerifiedEmailsHandler は受け入れ後に同一メールの他 pending を revoked にする", async () => {
     const userId = "https://issuer.example|invitee";
     const ctx = createMockDb({
       users: [
@@ -148,13 +145,13 @@ describe("groups (invitations) (acceptance)", () => {
         },
       ],
     });
-    ctx.auth.getUserIdentity = vi
-      .fn()
-      .mockResolvedValue(createIdentity(userId, "invitee@example.com"));
-
-    await expect(acceptGroupInvitationHandler(ctx, { token: "invite-token" })).resolves.toEqual(
-      "group-100",
-    );
+    await expect(
+      acceptGroupInvitationForVerifiedEmailsHandler(ctx, {
+        token: "invite-token",
+        acceptedUserId: userId,
+        acceptedEmails: ["invitee@example.com"],
+      }),
+    ).resolves.toEqual("group-100");
     expect(ctx.db.patch).toHaveBeenCalledWith(
       "invite-duplicate",
       expect.objectContaining({ status: "revoked" }),
@@ -165,7 +162,7 @@ describe("groups (invitations) (acceptance)", () => {
     );
   });
 
-  it("acceptGroupInvitationHandler はメール不一致なら拒否する", async () => {
+  it("acceptGroupInvitationForVerifiedEmailsHandler はメール不一致なら拒否する", async () => {
     const userId = "https://issuer.example|invitee";
     const ctx = createMockDb({
       groupInvitations: [
@@ -181,13 +178,13 @@ describe("groups (invitations) (acceptance)", () => {
         },
       ],
     });
-    ctx.auth.getUserIdentity = vi
-      .fn()
-      .mockResolvedValue(createIdentity(userId, "other@example.com"));
-
-    await expect(acceptGroupInvitationHandler(ctx, { token: "invite-token" })).rejects.toThrow(
-      ConvexError,
-    );
+    await expect(
+      acceptGroupInvitationForVerifiedEmailsHandler(ctx, {
+        token: "invite-token",
+        acceptedUserId: userId,
+        acceptedEmails: ["other@example.com"],
+      }),
+    ).rejects.toThrow(ConvexError);
   });
 
   it("acceptGroupInvitationForVerifiedEmailsHandler は検証済みメール候補が一致すれば受け入れる", async () => {
