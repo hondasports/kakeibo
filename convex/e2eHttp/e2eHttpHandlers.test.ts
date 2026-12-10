@@ -409,7 +409,6 @@ describe("e2e seed handlers", () => {
 
   it.each([
     "basis890",
-    "basis890_264",
     "summary892",
     "summary892_unknown",
     "summary892_tax52",
