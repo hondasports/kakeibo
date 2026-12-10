@@ -4,6 +4,7 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import {
   createServiceInvitationCommitDeps,
+  createServiceInvitationEnrichDeps,
   createServiceInvitationReadDeps,
 } from "../lib/convex/systemAdmin/serviceInvitationDeps";
 import {
@@ -204,8 +205,13 @@ export const findPendingGroupInvitation = internalQuery({
   },
 });
 
-export const enrichList = internalQuery({
-  args: { clerkInvitationIds: v.array(v.string()), groupIds: v.array(v.string()) },
+export const enrichList = internalMutation({
+  args: {
+    clerkInvitationIds: v.array(v.string()),
+    groupIds: v.array(v.string()),
+    queryHash: v.string(),
+    resultCount: v.number(),
+  },
   returns: v.object({
     groupNames: v.array(v.object({ groupId: v.string(), name: v.string() })),
     emailStatuses: v.array(
@@ -219,7 +225,7 @@ export const enrichList = internalQuery({
   }),
   handler: async (ctx, args) => {
     const tokenIdentifier = await requireTokenIdentifier(ctx);
-    return await enrichServiceInvitationList(createServiceInvitationReadDeps(ctx), {
+    return await enrichServiceInvitationList(createServiceInvitationEnrichDeps(ctx), {
       tokenIdentifier,
       ...args,
     });

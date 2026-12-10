@@ -91,6 +91,21 @@ export type ServiceInvitationLookupDeps = AuthDeps & {
   };
 };
 
+/** 一覧のenrichで監査を書くために必要な依存（mutation）。 */
+export type ServiceInvitationListEnrichDeps = ServiceInvitationLookupDeps & {
+  auditLogs: {
+    insert(fields: {
+      action: "system_admin_service_invitation_searched";
+      actorType: "system_admin";
+      actorUserId: string;
+      targetKind: "invitation";
+      queryHash: string;
+      resultCount: number;
+      createdAt: number;
+    }): Promise<unknown>;
+  };
+};
+
 /** 招待先メールアドレスを検証して正規化する（Clerk呼び出しより前）。 */
 function resolveEmailOrThrow(email: string): string {
   try {
@@ -438,12 +453,22 @@ export type ServiceInvitationListEnrichment = {
   }>;
 };
 
-/** 一覧に出すグループ名と、招待メールの送信状況（送信ジョブ）をまとめて引く。 */
+/**
+ * 一覧に出すグループ名と、招待メールの送信状況（送信ジョブ）をまとめて引き、一覧の実行を監査ログに残す。
+ * 招待メールアドレスや検索語の平文は監査に書かず、検索語のハッシュと件数だけを記録する。
+ * 監査を書けなければ enrichment ごと失敗させる（1つのmutationで呼ぶこと）。
+ */
 export async function enrichServiceInvitationList(
-  deps: ServiceInvitationLookupDeps,
-  args: { tokenIdentifier: string; clerkInvitationIds: string[]; groupIds: string[] },
+  deps: ServiceInvitationListEnrichDeps,
+  args: {
+    tokenIdentifier: string;
+    clerkInvitationIds: string[];
+    groupIds: string[];
+    queryHash: string;
+    resultCount: number;
+  },
 ): Promise<ServiceInvitationListEnrichment> {
-  await requireSystemAdminActor(deps, args.tokenIdentifier);
+  const { user } = await requireSystemAdminActor(deps, args.tokenIdentifier);
   const groupNames: ServiceInvitationListEnrichment["groupNames"] = [];
   for (const groupId of new Set(args.groupIds)) {
     const name = await deps.groupNames.findName(groupId);
@@ -454,5 +479,14 @@ export async function enrichServiceInvitationList(
     const latest = await deps.emailStatuses.findLatest(clerkInvitationId);
     if (latest) emailStatuses.push({ clerkInvitationId, ...latest });
   }
+  await deps.auditLogs.insert({
+    action: "system_admin_service_invitation_searched",
+    actorType: "system_admin",
+    actorUserId: user.docId,
+    targetKind: "invitation",
+    queryHash: args.queryHash,
+    resultCount: args.resultCount,
+    createdAt: Date.now(),
+  });
   return { groupNames, emailStatuses };
 }
