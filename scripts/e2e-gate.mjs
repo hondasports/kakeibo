@@ -2,8 +2,6 @@ import { appendFileSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const PASSING_E2E_RESULTS = new Set(["success", "skipped"]);
-
 const E2E_JOB_PREFIX = "E2E (Playwright / Chromium / ";
 
 /**

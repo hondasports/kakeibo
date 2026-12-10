@@ -21,45 +21,6 @@ function useWeekDayGridState(weekStartDate: string, weekEndDate: string, selecte
   return { columnCount, gridRef, tabbableIndex, weekDays };
 }
 
-/** Enter/Space選択と方向キー移動を処理するhandlerを作る。 */
-function createWeekDayKeyDown({
-  columnCount,
-  gridRef,
-  onSelectDate,
-  weekDays,
-}: {
-  columnCount: number;
-  gridRef: React.RefObject<HTMLDivElement | null>;
-  onSelectDate: (date: string) => void;
-  weekDays: WeekDay[];
-}) {
-  return (event: KeyboardEvent<HTMLElement>, index: number) => {
-    const day = weekDays[index];
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      onSelectDate(day.isoDate);
-      return;
-    }
-    const targetIndex = getListboxTargetIndex({
-      columnCount,
-      currentIndex: index,
-      itemCount: weekDays.length,
-      key: event.key,
-    });
-    if (targetIndex === null) {
-      return;
-    }
-    event.preventDefault();
-    if (targetIndex !== index) {
-      onSelectDate(weekDays[targetIndex].isoDate);
-    }
-    const target = gridRef.current?.children[targetIndex];
-    if (target instanceof HTMLElement) {
-      target.focus();
-    }
-  };
-}
-
 /** 週内1日の選択optionを表示する。 */
 function WeekDayOption({
   day,
@@ -125,12 +86,32 @@ export function WeekDaySelector({
     weekEndDate,
     selectedDate,
   );
-  const handleKeyDown = createWeekDayKeyDown({
-    columnCount,
-    gridRef,
-    onSelectDate,
-    weekDays,
-  });
+  // Enter/Space選択と方向キー移動を処理する。refのcurrentへのアクセスはevent時にのみ行う。
+  const handleKeyDown = (event: KeyboardEvent<HTMLElement>, index: number) => {
+    const day = weekDays[index];
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onSelectDate(day.isoDate);
+      return;
+    }
+    const targetIndex = getListboxTargetIndex({
+      columnCount,
+      currentIndex: index,
+      itemCount: weekDays.length,
+      key: event.key,
+    });
+    if (targetIndex === null) {
+      return;
+    }
+    event.preventDefault();
+    if (targetIndex !== index) {
+      onSelectDate(weekDays[targetIndex].isoDate);
+    }
+    const target = gridRef.current?.children[targetIndex];
+    if (target instanceof HTMLElement) {
+      target.focus();
+    }
+  };
 
   return (
     <Box

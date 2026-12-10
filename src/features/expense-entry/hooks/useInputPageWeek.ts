@@ -126,7 +126,16 @@ function useInputPageSessionLoader({
     return () => {
       cancelled = true;
     };
-  }, [getOrCreateSession, settingsApplied, userProfile, weekStartDate, sessionRetryCount]);
+  }, [
+    getOrCreateSession,
+    settingsApplied,
+    userProfile,
+    weekStartDate,
+    sessionRetryCount,
+    setIsLoading,
+    setSessionError,
+    setWeekSession,
+  ]);
 }
 
 /** 前週・次週への移動操作を組み立てる。 */

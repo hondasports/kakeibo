@@ -50,7 +50,7 @@ function useSyncReadySelection({
       return next;
     });
     previousReadyItemIdsRef.current = readyItemIds;
-  }, [readyItemIds]);
+  }, [previousReadyItemIdsRef, readyItemIds, setSelectedReadyIds]);
 }
 
 /** 選択したready下書きを支出entryへ登録する。 */

@@ -30,6 +30,10 @@ export function useInputPagePrefill({
   // 週移動でフォームが再マウントされても保存済みの内容を再適用しないため。
   useEffect(() => {
     if (initialPrefill !== undefined && categoriesLoaded && weekSessionReady) {
+      // 非同期データの到着を待って消費済みに latch する正当な effect 同期。
+      // render 中の setState へ変えると初回 commit が破棄され、フォームが
+      // prefill を受け取る前に prefillApplied だけが先に立って適用が一度も行われない。
+      // oxlint-disable-next-line react/set-state-in-effect
       setPrefillApplied(true);
     }
   }, [initialPrefill, categoriesLoaded, weekSessionReady]);
