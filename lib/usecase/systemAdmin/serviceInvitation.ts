@@ -341,7 +341,10 @@ export async function commitServiceInvitationResend(
   return null;
 }
 
-/** Clerkへ取り消しを出す前に、回復用の操作記録を開始する。同じ招待では既存の操作を使う。 */
+/**
+ * Clerkへ取り消しを出す前に、回復用の操作記録を開始し、同じmutationで未送信の送信ジョブを止める。
+ * 同じ招待では既存の操作を使う。Clerkの取り消しや確定が失敗しても、招待URLは送られない。
+ */
 export async function beginServiceInvitationRevokeOperation(
   deps: ServiceInvitationCommitDeps,
   args: {
@@ -355,6 +358,8 @@ export async function beginServiceInvitationRevokeOperation(
   const actor = await requireSystemAdminActor(deps, args.tokenIdentifier);
   const reason = requireNormalizedReason(args.reason);
   const email = resolveEmailOrThrow(args.email);
+  const now = Date.now();
+  await deps.openEmailJobs.cancelOpen(args.clerkInvitationId, now);
   const existing = await deps.revocationOperations.findLatestRevocation(args.clerkInvitationId);
   if (existing) return existing;
   return await deps.revocationOperations.insertStarted({
@@ -363,7 +368,7 @@ export async function beginServiceInvitationRevokeOperation(
     email,
     actorUserId: actor.user.docId,
     reason,
-    now: Date.now(),
+    now,
   });
 }
 
