@@ -218,6 +218,23 @@ E2Eをどのbackendで実行するかは次の通り。cloudのConvexはDatabase
 
 `@staging` は `@smoke` のうち、ローカルbackendでは検知できないstaging固有の確認だけに付ける。付ける数を増やす前に、ローカルbackendで足りないか確認する。
 
+#### `@smoke` の構成と実行時間の計測（2026-12-10 時点）
+
+CI の authenticated job は workers=1 の直列実行である。単一の Clerk テストユーザーを共有し、認証・cleanup 競合を避けるためで、並列化には複数テストユーザーによるデータ分離の基盤が必要になる。`@public` は workers=3 で約10秒で終わる。
+
+run 48462845660（12.4分・72件）のspec別計測は次の通り（上位6specで約7割）。
+
+| spec | 件数 | 時間 | 仕分け |
+| --- | --- | --- | --- |
+| `receipt-form.spec.ts` | 13 | 101.7s | E2Eで必要（保存→一覧→サマリーの中核受入パス）。#359のメモ折りたたみは `scrollHeight` の実レイアウト計測に依存するため component/jsdom では原理的に検証できない |
+| `notifications.spec.ts` | 4 | 90.7s | E2Eで必要（設定のreload永続化・LINE連携の多段結合）。管理監査はserver結合でも担保するがUI配線の代表として残す |
+| `ai-expense-queue.tax-evidence.spec.ts` | 5 | 82.8s | E2Eで必要（税計算本体はserver結合で担保済みだが、#1015/#1548 はUI配線のregressionが発生源） |
+| `group-access.spec.ts` | 8 | 81.9s | E2Eで必要（複数ユーザー・認証・権限の統合はserver結合の対象外） |
+| `ai-expense-queue.spec.ts` | 9 | 73.7s | E2Eで必要（登録フロー）。capture属性など一部はcomponentでも見えるが、削減効果は数十秒規模で移動の対費用が合わない |
+| `navigation.spec.ts` | 8 | 57.6s | E2Eで必要（viewportによるレイアウト切替は実ブラウザが必須。server依存は薄い） |
+
+仕分けの結論（監査 tests#4、2026-12-10 のラウンドで確認）: 誤配分は限定的で、実行時間は直列の実ブラウザ検証に固有のコストである。現行の配分を維持し、下位レイヤへの移動は行わない。大幅な短縮が必要になった場合の選択肢は (a) `@smoke` を最小critical pathに絞り詳細regressionを別タグ・夜間/RCへ分ける（検出遅延のリスクあり）、(b) 複数テストユーザー基盤で並列化する（最大の投資）の2つで、導入するときはこの文書と `skills/e2e-spec-authoring/SKILL.md` を同時に更新する。再検討の目安は authenticated job が PR あたり20分を恒常的に超える場合とする。
+
 CIで失敗したE2Eをローカルで再現するときは `pnpm run e2e:isolated -- <spec>` で対象を指定する（複数指定可）。`verify:prepush` の `--include` は unit test だけを受け付ける。
 
 ```bash
