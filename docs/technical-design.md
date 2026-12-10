@@ -980,7 +980,7 @@ Convex関数を実装する時点で、未認証の場合に拒否されるこ�
 この運用では、次の制約を前提にする。
 
 - 1ユーザーは同時に複数グループへ所属できる。
-- 招待受諾はトークンと認証ユーザーのメール候補を照合して所属を追加する。
+- 招待受諾はトークンと、Clerk APIで `verified` と確認できた認証ユーザーのメールだけを照合して所属を追加する。JWT identity のメールは検証状態を表さないため受諾候補に使わず、Clerk照会に失敗した場合は受諾・previewを拒否する。
 - `setActiveGroup` は、ログイン中ユーザーが所属しているグループだけを active にできる。
 - `removeMember` はユーザー本人の `users` レコードや Clerk アカウントは削除しない。
 - `requestGroupDeletion` はjob作成、`groups.status = deleting`、依頼者の`activeGroupId`解除を同一transactionで行い、bounded workerへ委譲する。Clerk アカウントや`users`レコードは削除しない（#224）。
