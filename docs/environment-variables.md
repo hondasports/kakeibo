@@ -15,6 +15,8 @@ PROD 反映は `.github/workflows/production-release.yml` を正規ルートと�
 
 ## 環境変数一覧
 
+この一覧は、デプロイ環境・CI workflow・ローカル補助スクリプト向けに利用者が設定する変数、および workflow が設定・受け渡しを行うアプリ／テスト制御用の独自変数を対象とする。GitHub Actions 組み込み変数（`GITHUB_*`）、workflow 内のステップ／ジョブ間受け渡し変数（`CLASSIFY_RESULT`・`E2E_JOBS_FILE`・`E2E_RESULT` 等）、テストライブラリが実行時に `process.env` へ自動注入する変数（`@clerk/testing` の `CLERK_TESTING_TOKEN` 等）は一覧の対象外とする。
+
 ### LINE連携基盤関連（N2 / P1）
 
 | 変数名 | 用途 | Local / DEV / Preview | PROD | Secret扱い | 設定場所 |
@@ -118,7 +120,7 @@ Clerk Dashboard の JWT template `convex` には `email`（`{{user.primary_email
 >
 > **system admin の環境ラベルについて**: `APP_ENV` は実行モード（`development` / `production`）の意味に限定し、表示用の環境名は `APP_DISPLAY_ENV`（`development` / `preview` / `production`）から解決する。PREVIEW / RC は実行モード上 `APP_ENV=development` で動くが、管理画面・通知では `APP_DISPLAY_ENV=preview` により preview と区別して表示する。bootstrap等の `expectedEnvironment` は操作対象との一致確認用で、`systemAdmins` テーブルに `environment` 列はない。管理者の環境分離はConvex deploymentのデータ境界で行う（`docs/system-admin-authorization.md`）。`APP_DISPLAY_ENV` 未設定・未知値は `development` へフォールバックせず、不明な環境として拒否する。`APP_ENV=preview` はどの機能でも不正値であり、設定する運用は想定しない。
 >
-> 各環境の設定元: Local は `pnpm run e2e:env-sync`（`APP_ENV` は `development`）、CI E2E は `scripts/start-ci-convex.mjs`（`development`）、PREVIEW / PREVIEW RC は `preview-deploy.yml` / `production-release.yml`（`APP_ENV` は `development`、`APP_DISPLAY_ENV` は `preview`）、PROD は `production-release.yml`（ともに `production`）。`APP_DISPLAY_ENV` は Local では任意（未設定なら管理機能の環境ラベルは不明として拒否される）。
+> 各環境の設定元: Local は `pnpm run e2e:env-sync`（`APP_ENV`・`APP_DISPLAY_ENV` ともに `development`）、CI E2E は `scripts/start-ci-convex.mjs`（`APP_ENV`・`APP_DISPLAY_ENV` ともに `development`）、PREVIEW / PREVIEW RC は `preview-deploy.yml` / `production-release.yml`（`APP_ENV` は `development`、`APP_DISPLAY_ENV` は `preview`）、PROD は `production-release.yml`（ともに `production`）。`APP_DISPLAY_ENV` は Local では任意（未設定なら管理機能の環境ラベルは不明として拒否される）。
 > `convex env set APP_ENV ...` / `convex env set APP_DISPLAY_ENV ...` を手動で行う環境（新規 Convex deployment など）は、機能を使う前に必ず設定する。
 
 ### E2E テストクリーンアップ関連
@@ -130,6 +132,7 @@ Clerk Dashboard の JWT template `convex` には `email`（`{{user.primary_email
 | `E2E_SYSTEM_ADMIN_MEMBERSHIP_FIXTURE` | system admin のメンバーシップ E2E（`e2e/system-admin-membership.spec.ts`・`e2e/notifications.spec.ts`）を有効にする。`"true"` のみ有効 | 任意 | 認証付き matrix で `true` | ❌ | workflow（`e2e.yml`・`preview-deploy.yml`） |
 | `E2E_SYSTEM_ADMIN_SEARCH_FIXTURE` | system admin の検索 E2E（`e2e/system-admin-search.spec.ts`）を有効にする。`"true"` のみ有効 | 任意 | 認証付き matrix で `true` | ❌ | workflow（`e2e.yml`・`preview-deploy.yml`） |
 | `PLAYWRIGHT_BYPASS_SECRET` | Playwright が Vercel Protection Bypass を使うための変数。設定時に `e2e/global-setup.ts` から `scripts/lib/vercel-protection.ts` を呼び、対象ホストの bypass cookie を storageState に保存する。`playwright.config.ts` はそのファイルを参照する | 任意 | `production-release.yml` が渡す | ✅ | workflow のみ（GitHub Secret `VERCEL_AUTOMATION_BYPASS_SECRET` の値を渡す） |
+| `E2E_GLOBAL_TIMEOUT_MS` | GitHub Actions 上の Playwright 実行全体のタイムアウト（ミリ秒、正の整数）。`GITHUB_ACTIONS=true` のときだけ `scripts/lib/e2e-ci-limits.ts` が参照し、ローカルでは無視する（正本は `docs/development-process.md`「PR CI E2Eの差分判定」） | 不要（無視） | `e2e.yml` の matrix から指定 | ❌ | workflow のみ（`.github/workflows/e2e.yml`） |
 
 Vercel の bypass cookie は Preview へのアクセスに使う。アプリの Clerk 認証には別途 Clerk Testing Token を使う。
 
@@ -183,8 +186,9 @@ publishable keyから得たissuerとユーザーIDを組み合わせて`E2E_CLER
 | 変数名 | 用途 | Local | CI | Secret扱い | 設定場所 |
 | --- | --- | --- | --- | --- | --- |
 | `COVERAGE_MAX_WORKERS` | `pnpm test:coverage`（`scripts/run-coverage.mjs`）が起動する Vitest の worker 数。未設定なら `4` | 任意 | ❌（workflow・Vercel Env では設定しない） | ❌ | 実行時の shell（例 `COVERAGE_MAX_WORKERS=2 pnpm test:coverage`） |
+| `KAKEIBO_E2E_ENV_CANONICAL` | `setup-worktree.mjs` / `sync-e2e-env.mjs` が参照する `.env.local` の正本ファイルパス。設定時は指定先が存在しなければ失敗する（正本は `docs/development-process.md`「3. `.env.local` とローカル環境」） | 任意 | ❌ | ❌ | 実行時の shell（正本パスを明示上書きするときのみ） |
 
-`scripts/run-coverage.mjs` は `process.env.COVERAGE_MAX_WORKERS` を直接読み、dotenv を読み込まない。そのため `.env.local` に書いても反映されない。
+`scripts/run-coverage.mjs`・`scripts/setup-worktree.mjs`・`scripts/sync-e2e-env.mjs` は各変数を `process.env` から直接読み取り、dotenv 経由の `.env.local` からは読み込まない。
 
 ## 環境ごとの設定方針
 
@@ -258,6 +262,7 @@ Convex staging deployment には次を設定する。
 - `CLERK_SECRET_KEY`
 - `RECEIPT_IMAGE_EXTRACTOR_MODE=mock`
 - `APP_ENV=development`
+- `APP_DISPLAY_ENV=preview`
 
 PREVIEW では Clerk Development instance を使う。Production instance や `pk_live_*` / `sk_live_*` は使わない。
 
@@ -394,10 +399,11 @@ Convex Dashboard (Deployment Settings > Environment Variables) に以下を設�
 - `E2E_CLERK_USER_ID` — DEV / PREVIEW でE2E操作を許可する固定テストユーザー。本番には設定しない
 - `RECEIPT_IMAGE_EXTRACTOR_MODE` — `mock`（Local / DEV / PREVIEW）/ `real`（PRODのみ）
 - `APP_ENV` — **必須**。`development`（Local / DEV / PREVIEW）/ `production`（PROD）。未設定・不正値は mock / 開発専用機能が fail-closed で拒否される
+- `APP_DISPLAY_ENV` — **DEV / PREVIEW RC / PROD で必須**。`development`（Local / DEV）/ `preview`（PREVIEW RC）/ `production`（PROD）。system admin の画面表示・`expectedEnvironment` 照合・管理通知payloadに使う
 - `INVITATION_REDIRECT_ORIGINS` — 招待メールのリンク先として許可する origin（カンマ区切り・完全一致）。PROD は本番の公開 origin、staging は `https://preview.suzumemo.jp`。localhost / 127.0.0.1 を指定しても `APP_ENV=development` 以外では無視される（拒否される）
 - `OPENAI_API_KEY` — OpenAI API 認証キー（production deployment のみ設定。dev deployment には設定しない）
 
-Convex staging deployment では、`APP_ENV=development`、
+Convex staging deployment では、`APP_ENV=development`、`APP_DISPLAY_ENV=preview`、
 `RECEIPT_IMAGE_EXTRACTOR_MODE=mock` を使う。PREVIEW には `OPENAI_API_KEY` を設定しない。
 
 CLI での設定例:
@@ -406,6 +412,7 @@ CLI での設定例:
 # ローカル / dev deployment（mock mode）
 pnpm exec convex env set RECEIPT_IMAGE_EXTRACTOR_MODE mock
 pnpm exec convex env set APP_ENV development
+pnpm exec convex env set APP_DISPLAY_ENV development
 pnpm exec convex env set INVITATION_REDIRECT_ORIGINS https://preview.suzumemo.jp
 pnpm exec convex env set E2E_CLERK_USER_ID 'https://your-clerk-frontend-api-url.clerk.accounts.dev|user_...'
 pnpm exec convex env set E2E_CLEANUP_SECRET '...'
@@ -413,6 +420,7 @@ pnpm exec convex env set E2E_CLEANUP_SECRET '...'
 # production deployment（real mode）
 pnpm exec convex env set RECEIPT_IMAGE_EXTRACTOR_MODE real
 pnpm exec convex env set APP_ENV production
+pnpm exec convex env set APP_DISPLAY_ENV production
 pnpm exec convex env set INVITATION_REDIRECT_ORIGINS https://www.suzumemo.jp
 pnpm exec convex env set OPENAI_API_KEY sk-...
 # production には E2E_CLERK_USER_ID / E2E_CLEANUP_SECRET を設定しない
