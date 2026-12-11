@@ -186,9 +186,12 @@ publishable keyから得たissuerとユーザーIDを組み合わせて`E2E_CLER
 | 変数名 | 用途 | Local | CI | Secret扱い | 設定場所 |
 | --- | --- | --- | --- | --- | --- |
 | `COVERAGE_MAX_WORKERS` | `pnpm test:coverage`（`scripts/run-coverage.mjs`）が起動する Vitest の worker 数。未設定なら `4` | 任意 | ❌（workflow・Vercel Env では設定しない） | ❌ | 実行時の shell（例 `COVERAGE_MAX_WORKERS=2 pnpm test:coverage`） |
-| `KAKEIBO_E2E_ENV_CANONICAL` | `setup-worktree.mjs` / `sync-e2e-env.mjs` が参照する `.env.local` の正本ファイルパス。設定時は指定先が存在しなければ失敗する（正本は `docs/development-process.md`「3. `.env.local` とローカル環境」） | 任意 | ❌ | ❌ | 実行時の shell（正本パスを明示上書きするときのみ） |
+| `KAKEIBO_E2E_ENV_CANONICAL` | `setup-worktree.mjs` / `sync-e2e-env.mjs` が正本 `.env.local` を参照するときのファイルパス。既存の `.env.local` が local deployment を選択している場合は正本を参照せず維持するため、`--copy-only` でも指定先の有無を検査せず正常終了する。正本を参照する場合だけ、指定先が存在しなければ失敗する（正本は `docs/development-process.md`「3. `.env.local` とローカル環境」） | 任意 | ❌ | ❌ | 実行時の shell（正本パスを明示上書きするときのみ） |
+| `E2E_VITE_PORT` | `e2e:isolated` / `start-ci-convex.mjs` が使う Vite dev サーバーのポート番号。未設定時は `5173`（正本は `docs/development-process.md`「Functional E2E」） | 任意 | 任意（通常は既定値） | ❌ | 実行時の shell（並行実行時に別ポートを指定するとき） |
+| `E2E_CONVEX_CLOUD_PORT` | `e2e:isolated` / `start-ci-convex.mjs` が使う Convex local API のポート番号。未設定時は `3210`（同上） | 任意 | 任意（通常は既定値） | ❌ | 実行時の shell（同上） |
+| `E2E_CONVEX_SITE_PORT` | `e2e:isolated` / `start-ci-convex.mjs` が使う Convex local HTTP actions のポート番号。未設定時は `3211`（同上） | 任意 | 任意（通常は既定値） | ❌ | 実行時の shell（同上） |
 
-`scripts/run-coverage.mjs`・`scripts/setup-worktree.mjs`・`scripts/sync-e2e-env.mjs` は各変数を `process.env` から直接読み取り、dotenv 経由の `.env.local` からは読み込まない。
+`scripts/run-coverage.mjs`・`scripts/setup-worktree.mjs`・`scripts/sync-e2e-env.mjs`・`scripts/lib/isolated-e2e-ports.ts` は各変数を `process.env` から直接読み取り、dotenv 経由の `.env.local` からは読み込まない。
 
 ## 環境ごとの設定方針
 
@@ -406,23 +409,23 @@ Convex Dashboard (Deployment Settings > Environment Variables) に以下を設�
 Convex staging deployment では、`APP_ENV=development`、`APP_DISPLAY_ENV=preview`、
 `RECEIPT_IMAGE_EXTRACTOR_MODE=mock` を使う。PREVIEW には `OPENAI_API_KEY` を設定しない。
 
-CLI での設定例:
+CLI での設定例（実行前に `pnpm exec convex env list --deployment <exact-deployment-name>` 等で対象 deployment を確認し、本番では `--deployment <exact-production-deployment-name>` を明示して選択中の local / dev deployment へ誤って `production` を書き込まないようにする）:
 
 ```bash
 # ローカル / dev deployment（mock mode）
-pnpm exec convex env set RECEIPT_IMAGE_EXTRACTOR_MODE mock
-pnpm exec convex env set APP_ENV development
-pnpm exec convex env set APP_DISPLAY_ENV development
-pnpm exec convex env set INVITATION_REDIRECT_ORIGINS https://preview.suzumemo.jp
-pnpm exec convex env set E2E_CLERK_USER_ID 'https://your-clerk-frontend-api-url.clerk.accounts.dev|user_...'
-pnpm exec convex env set E2E_CLEANUP_SECRET '...'
+pnpm exec convex env set --deployment <dev-or-local-deployment> RECEIPT_IMAGE_EXTRACTOR_MODE mock
+pnpm exec convex env set --deployment <dev-or-local-deployment> APP_ENV development
+pnpm exec convex env set --deployment <dev-or-local-deployment> APP_DISPLAY_ENV development
+pnpm exec convex env set --deployment <dev-or-local-deployment> INVITATION_REDIRECT_ORIGINS https://preview.suzumemo.jp
+pnpm exec convex env set --deployment <dev-or-local-deployment> E2E_CLERK_USER_ID 'https://your-clerk-frontend-api-url.clerk.accounts.dev|user_...'
+pnpm exec convex env set --deployment <dev-or-local-deployment> E2E_CLEANUP_SECRET '...'
 
 # production deployment（real mode）
-pnpm exec convex env set RECEIPT_IMAGE_EXTRACTOR_MODE real
-pnpm exec convex env set APP_ENV production
-pnpm exec convex env set APP_DISPLAY_ENV production
-pnpm exec convex env set INVITATION_REDIRECT_ORIGINS https://www.suzumemo.jp
-pnpm exec convex env set OPENAI_API_KEY sk-...
+pnpm exec convex env set --deployment <exact-production-deployment-name> RECEIPT_IMAGE_EXTRACTOR_MODE real
+pnpm exec convex env set --deployment <exact-production-deployment-name> APP_ENV production
+pnpm exec convex env set --deployment <exact-production-deployment-name> APP_DISPLAY_ENV production
+pnpm exec convex env set --deployment <exact-production-deployment-name> INVITATION_REDIRECT_ORIGINS https://www.suzumemo.jp
+pnpm exec convex env set --deployment <exact-production-deployment-name> OPENAI_API_KEY sk-...
 # production には E2E_CLERK_USER_ID / E2E_CLEANUP_SECRET を設定しない
 ```
 

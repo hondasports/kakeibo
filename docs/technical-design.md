@@ -498,7 +498,7 @@ feature（例: `summary-shared`、`receipt-review`）へ分離し、特定の表
 
 `systemAdmin`（管理コンソール系）も同じハイブリッド方針で 4 層へ移行済み。
 
-- **既存純粋関数の維持**: `environment`（`APP_DISPLAY_ENV` による表示用環境ラベル解決。実行モード `APP_ENV` の解決は `lib/domain/common/appEnv.ts` へ分離）・`groupDeletion`
+- **既存純粋関数の維持**: `environment`（`APP_DISPLAY_ENV` による表示用環境ラベル解決。fail-closed 系の実行モード `APP_ENV` の allow-list 判定は `lib/domain/common/appEnv.ts` へ分離し、`lib/convex/email/emailProvider.ts` のように `process.env.APP_ENV` を直接参照して未設定時 `"development"` 扱いとする経路と区別する）・`groupDeletion`
   （エラーカテゴリ sanitize）・`membershipOperation`（操作 shape 検証）・
   `reason`（理由正規化）は既に `lib/domain/systemAdmin/` に存在するためそのまま
   利用し、検索クエリ正規化・SHA-256 ハッシュ・ページ件数検証を `searchQuery`、
