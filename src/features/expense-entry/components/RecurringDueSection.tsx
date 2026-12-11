@@ -11,12 +11,11 @@ import {
   isRuleDue,
   latestOccurrenceDate,
 } from "../../../../lib/domain/recurringRules/recurringRule";
-
-const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
+import { WEEKDAY_LABELS } from "../../../utils/date";
 
 export function recurringRuleScheduleLabel(rule: Doc<"recurringEntryRules">): string {
   if (rule.frequency === "weekly") {
-    return `毎週${WEEKDAYS[rule.dayOfWeek ?? 0]}曜日`;
+    return `毎週${WEEKDAY_LABELS[rule.dayOfWeek ?? 0]}曜日`;
   }
   return `毎月${rule.dayOfMonth ?? 1}日`;
 }

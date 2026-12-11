@@ -11,6 +11,7 @@ import {
   Typography,
 } from "@mui/material";
 import type { PageResult } from "../types";
+import { SEARCH_PAGE_SIZE } from "./useSystemAdminPagedSearch";
 
 /** 検索条件の入力フォームを表示する。 */
 export function SystemAdminSearchForm<TType extends string>({
@@ -102,7 +103,7 @@ export function SystemAdminSearchResults<TItem>({
   result: PageResult<TItem>;
 }) {
   if (result.page.length === 0) return <>{emptyState}</>;
-  const resultStart = cursorHistory.length * 20 + 1;
+  const resultStart = cursorHistory.length * SEARCH_PAGE_SIZE + 1;
   const resultEnd = resultStart + result.page.length - 1;
   return (
     <Stack aria-live="polite" spacing={1}>

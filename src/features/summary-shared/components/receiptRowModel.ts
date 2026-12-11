@@ -1,5 +1,4 @@
-import { formatDateForDisplay } from "../../week";
-import { formatDateWithYearForDisplay } from "../../../utils/date";
+import { formatDateForDisplay, formatDateWithYearForDisplay } from "../../../utils/date";
 import type { ReceiptDateFormat, ReceiptItem } from "../types/types";
 import type { CategoryPreview } from "./ReceiptRow";
 

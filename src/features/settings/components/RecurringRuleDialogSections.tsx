@@ -12,6 +12,7 @@ import type { Doc } from "../../../../convex/_generated/dataModel";
 import type { EntryKind } from "../../../../lib/domain/common/entryKind";
 import type { RecurringFrequency } from "../../../../lib/domain/recurringRules/recurringRule";
 import type { RuleForm } from "../hooks/useRecurringRuleDialog";
+import { WEEKDAY_LABELS } from "../../../utils/date";
 
 type FormSetter = Dispatch<SetStateAction<RuleForm>>;
 
@@ -147,7 +148,7 @@ function RecurringRuleWeeklyDaySelect({
         onChange={(e) => setForm((f) => ({ ...f, dayOfWeek: Number(e.target.value) }))}
         value={dayOfWeek}
       >
-        {["日", "月", "火", "水", "木", "金", "土"].map((label, index) => (
+        {WEEKDAY_LABELS.map((label, index) => (
           <MenuItem key={label} value={index}>
             {label}曜日
           </MenuItem>
