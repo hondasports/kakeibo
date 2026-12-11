@@ -191,7 +191,7 @@ publishable keyから得たissuerとユーザーIDを組み合わせて`E2E_CLER
 | `E2E_CONVEX_CLOUD_PORT` | `e2e:isolated` / `start-ci-convex.mjs` が使う Convex local API のポート番号。未設定時は `3210`（同上） | 任意 | 任意（通常は既定値） | ❌ | 実行時の shell（同上） |
 | `E2E_CONVEX_SITE_PORT` | `e2e:isolated` / `start-ci-convex.mjs` が使う Convex local HTTP actions のポート番号。未設定時は `3211`（同上） | 任意 | 任意（通常は既定値） | ❌ | 実行時の shell（同上） |
 
-`scripts/run-coverage.mjs`・`scripts/setup-worktree.mjs`・`scripts/sync-e2e-env.mjs`・`scripts/lib/isolated-e2e-ports.ts` は各変数を `process.env` から直接読み取り、dotenv 経由の `.env.local` からは読み込まない。
+`scripts/run-coverage.mjs`・`scripts/setup-worktree.mjs`・`scripts/sync-e2e-env.mjs`・`scripts/start-ci-convex.mjs`（`pnpm run e2e:isolated`）は dotenv で `.env.local` を読み込まず、各変数を `process.env` から直接読み取るため、`.env.local` に書いても反映されない。一方、`pnpm exec playwright test` を直接実行する場合は `playwright.config.ts` が `.env.local` を読み込んだ後に `resolveE2EPorts()` を呼ぶため、`.env.local` に記載された `E2E_VITE_PORT` 等のポート変数も `baseURL` や起動ポートに反映される。
 
 ## 環境ごとの設定方針
 
