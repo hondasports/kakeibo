@@ -1,6 +1,5 @@
 import { Box, Chip, Stack, Typography } from "@mui/material";
-import { formatDateForDisplay } from "../../week";
-import { formatDateWithYearForDisplay } from "../../../utils/date";
+import { formatDateForDisplay, formatDateWithYearForDisplay } from "../../../utils/date";
 import { ReceiptRow, ReceiptRowDate, type CategoryPreview } from "./ReceiptRow";
 import type { ReceiptDateFormat, ReceiptGroup, ReceiptItem } from "../types/types";
 import { formatYen } from "../../../../lib/domain/common/currency";

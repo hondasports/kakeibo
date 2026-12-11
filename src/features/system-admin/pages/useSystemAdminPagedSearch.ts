@@ -14,7 +14,7 @@ type SearchParams<TType extends string> = {
 
 type SearchNavigation = { push?: string | null; pop?: boolean };
 
-const SEARCH_PAGE_SIZE = 20;
+export const SEARCH_PAGE_SIZE = 20;
 
 /** 今回実行する検索条件を決める。 */
 function resolveEffectiveSearchParams<TType extends string>({
