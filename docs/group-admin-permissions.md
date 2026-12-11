@@ -178,6 +178,7 @@ group admin から他ユーザーの Clerk アカウントを削除する機能�
 | 一覧表示 | `listPendingGroupInvitations` は同一メール（Gmail alias 含む）を最新 1 件にまとめて返す |
 | 受け入れ | `groups.clerkInvitations.acceptInvitation` が `acceptGroupInvitationForVerifiedEmails` で受け入れた後、同一メールの他 pending も `revoked` にする |
 | メンバー解除 | `removeMember` 時に対象メールの pending と、所属外となった accepted を `revoked` にする |
+| 有効期限 | 作成から 7 日間（`GROUP_INVITATION_EXPIRY_MS`、`now >= createdAt + 7日` で期限切れ）。期限切れの `pending` 招待は `previewInvitation` / `acceptInvitation` の前段で `settleGroupInvitationExpiry` が遅延的に `expired` へ確定し、本体 mutation で拒否する（`settleGroupInvitationExpiry` 時点では期限前で、直後の本体 mutation 判定時に境界を跨いで期限切れとなった場合は、本体が `GROUP_INVITATION_EXPIRED_ERROR` で拒否する一方、DB上の状態は次回の `settleGroupInvitationExpiry` 呼び出しまで `pending` のまま残る） |
 | 再参加 | 上記により削除済みメンバーへ再招待可能 |
 
 `#219` の pending 取り消しは、一覧行の `_id` ではなく **メール単位で同一メールの pending をまとめて無効化** する実装を前提とする（表示は dedupe 済みのため）。
