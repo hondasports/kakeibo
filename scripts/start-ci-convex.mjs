@@ -160,7 +160,7 @@ async function main() {
     // CLERK_JWT_ISSUER_DOMAIN が無い初回pushは失敗するが、`convex dev` は
     // env vars 型の失敗後に deployment env の変更を購読して自動再pushする。
     const clerkIssuer = resolveClerkIssuer(fallbackEnv);
-    const secretValues = [clerkSecretKey, process.env.E2E_CLERK_USER_PASSWORD, e2eClerkUserId];
+    const secretValues = [clerkSecretKey, e2eClerkUserId];
     const cleanupSecret = await applyConvexEnv({
       env,
       envFile: localConfig.envFile,

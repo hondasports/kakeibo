@@ -40,7 +40,6 @@ Local / DEV / Preview / CI では未設定時の既定を `LINE_INTEGRATION_MODE
 | `CLERK_SECRET_KEY`           | サーバー用秘密鍵。Convex Action から Clerk Backend API を呼ぶためにも使う | ✅ | ✅ | ✅ | ✅ | ✅ | .env.local / GitHub Actions Secret / Convex Dashboard |
 | `CLERK_JWT_ISSUER_DOMAIN`    | Convex認証用JWT issuerドメイン | ✅    | ✅             | ✅         | ✅   | ❌         | Convex Dashboard / Vercel Env       |
 | `E2E_CLERK_USER_EMAIL`       | E2Eテスト用メール              | ✅    | ✅             | 任意       | ❌   | ✅         | .env.local / GitHub Actions Secret  |
-| `E2E_CLERK_USER_PASSWORD`    | E2Eテスト用パスワード（レガシー） | 任意  | 任意           | 任意       | ❌   | ✅         | `.env.example` に残存。**現行 E2E auth helper（`e2e/helpers/auth.ts`）では未使用** |
 
 Clerk Dashboard の JWT template `convex` には `email`（`{{user.primary_email_address}}`）と `name`（`{{user.full_name}}`）claim が必要。未設定だと `identity.email` / `identity.name` が空になり、`users.email` / `users.displayName` が補完されない。特に `users.email` が空のユーザーはトランザクションメールの宛先解決でスキップされるため、メール通知が一切 enqueue されない。Dev / Production 両 instance で設定する。
 
@@ -208,7 +207,6 @@ CLERK_SECRET_KEY=sk_test_...
 E2E_CLERK_USER_EMAIL=codex+clerk_test@example.com
 E2E_CLERK_USER_ID=https://your-clerk-frontend-api-url.clerk.accounts.dev|user_...
 E2E_CLEANUP_SECRET=...
-# E2E_CLERK_USER_PASSWORD は .env.example に残存するが、現行 auth helper では未使用
 
 # Convex projectへの初期リンク。`pnpm run convex:dev` の実行後は
 # local deployment用の値へ自動更新される。
@@ -363,7 +361,6 @@ PROD 反映では、`main` への push で `production-release.yml` が自動起
 - `CLERK_PUBLISHABLE_KEY` — Clerk Dev instance の公開鍵
 - `CLERK_SECRET_KEY` — Clerk Dev instance の秘密鍵
 - `E2E_CLERK_USER_EMAIL` — E2E テストユーザーのメールアドレス
-- `E2E_CLERK_USER_PASSWORD` — レガシー。現行 E2E は Testing Token 方式のため未使用
 - `E2E_CLEANUP_SECRET` — 固定 staging deployment の E2E クリーンアップ API 認証シークレット（`preview-deploy.yml` / `production-release.yml` 用。引き続き必要）
 - `E2E_CLERK_USER_ID` — CIでは設定不要。各workflowが`E2E_CLERK_USER_EMAIL`からジョブ内で生成する
 
@@ -389,7 +386,7 @@ Production 用の secret / variable は `production` environment にだけ置く
 
 1. **Secrets限定**: 秘匿情報はGitHub Actions Secretsにのみ保存
 2. **ログ出力禁止**: Secretsをログ、PRコメント、チャットに出力しない
-3. **E2E用認証情報**: CIでは `CLERK_SECRET_KEY` / `E2E_CLERK_USER_EMAIL` をGitHub Actions Secretsから渡し、ログ・PRコメント・チャットへ出力しない。現行helperはTesting Token方式で、`E2E_CLERK_USER_PASSWORD` は未使用
+3. **E2E用認証情報**: CIでは `CLERK_SECRET_KEY` / `E2E_CLERK_USER_EMAIL` をGitHub Actions Secretsから渡し、ログ・PRコメント・チャットへ出力しない（現行helperはTesting Token方式）
 4. **公開情報**: `VITE_*` はVercel DashboardのEnvironment Variablesに設定
 
 ## Convex Dashboard設定
@@ -440,7 +437,6 @@ pnpm exec convex env set --deployment <exact-production-deployment-name> OPENAI_
 ### 渡さないSecret情報
 
 - `CLERK_SECRET_KEY`
-- `E2E_CLERK_USER_PASSWORD`
 - `VERCEL_AUTOMATION_BYPASS_SECRET`（E2E導入後も渡さない）
 - `CONVEX_DEPLOY_KEY`
 - `OPENAI_API_KEY`
