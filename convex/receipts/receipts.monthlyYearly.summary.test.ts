@@ -11,7 +11,6 @@ import {
   otherGroupCategory,
   sampleCategory,
   sampleReceipt,
-  otherGroupReceipt,
 } from "./testHelpers";
 
 describe("getMonthSummaryWithCategoriesHandler", () => {

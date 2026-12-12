@@ -7,6 +7,7 @@
   ".github/workflows/ci.yml": ["scripts/ci-change-scope.test.mjs"],
   ".github/workflows/e2e.yml": [
     "scripts/classify-e2e-relevance.test.mjs",
+    "scripts/e2e-gate.test.mjs",
     "tests/workflow/e2eWorkflow.test.ts"
   ],
   ".github/workflows/preview-deploy.yml": [
@@ -27,8 +28,8 @@
   "scripts/check-pr-product-update.ts": ["tests/workflow/prUpdateSpecWorkflow.test.ts"],
   "scripts/generate-product-updates.ts": ["tests/workflow/productionReleaseWorkflow.test.ts"],
   "skills/local-dev-env/SKILL.md": ["tests/workflow/localConvexWorkflow.test.ts"],
-  "src/**/*.ts": ["src/featureImportBoundary.test.ts"],
-  "src/**/*.tsx": ["src/featureImportBoundary.test.ts"],
+  "src/**/*.ts": ["src/featureImportBoundary.test.ts", "src/App.breakpoints.test.ts"],
+  "src/**/*.tsx": ["src/featureImportBoundary.test.ts", "src/App.breakpoints.test.ts"],
   "src/App.css": [
     "src/App.breakpoints.test.ts",
     "src/features/ai-expense-queue/components/QueueContent.responsive.test.ts",

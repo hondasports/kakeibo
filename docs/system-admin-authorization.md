@@ -216,11 +216,11 @@ pnpm exec convex run internal.systemAdmins.bootstrapSystemAdmin \
 ```
 
 `--prod` のような短縮指定ではなく deployment 名を指定し、mutation 内でも `expectedEnvironment` と
-`APP_ENV` の完全一致を検証する。不一致、`APP_ENV` 未設定、未知の値では書き込み前に拒否する。
+`APP_DISPLAY_ENV` の完全一致を検証する。不一致、`APP_DISPLAY_ENV` 未設定、未知の値では書き込み前に拒否する。
 
 手順:
 
-1. 対象環境と `APP_ENV` が一致することを二者確認する
+1. 対象環境と `APP_DISPLAY_ENV` が一致することを二者確認する
 2. 対象者がその環境の `users` に存在することを確認する
 3. Convex Dashboard または認証済み CLI の管理チャネルから、server-only の bootstrap operation を実行する
 4. operation 内の同一 mutation で `systemAdmins` の active レコードと

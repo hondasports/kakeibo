@@ -2,9 +2,10 @@ import { appendFileSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const PASSING_E2E_RESULTS = new Set(["success", "skipped"]);
-
 const E2E_JOB_PREFIX = "E2E (Playwright / Chromium / ";
+export const EXPECTED_E2E_JOB_NAMES = ["public", "authenticated-1", "authenticated-2"];
+
+const expectedJobName = (name) => `${E2E_JOB_PREFIX}${name})`;
 
 /**
  * classifyがsuccessで、e2eがskipped、またはmatrixの各jobがすべてsuccessのときだけ通す。
@@ -28,13 +29,25 @@ export function evaluateE2EGate({ classifyResult, e2eResult, jobs }) {
     return { passed: false, reason: "E2E job の一覧を取得できないため、成功を確認できません" };
   }
   const e2eJobs = jobs.filter((job) => String(job?.name).startsWith(E2E_JOB_PREFIX));
+  const notSuccess = e2eJobs.filter((job) => job.conclusion !== "success");
+  const actualNames = new Set(e2eJobs.map((job) => job.name));
+  const missing = EXPECTED_E2E_JOB_NAMES.map(expectedJobName).filter(
+    (name) => !actualNames.has(name),
+  );
+  if (notSuccess.length > 0 || missing.length > 0) {
+    const reasons = [];
+    if (notSuccess.length > 0) {
+      const detail = notSuccess.map((job) => `${job.name}: ${job.conclusion ?? "(未確定)"}`);
+      reasons.push(`成功していない E2E job があります（${detail.join(", ")}）`);
+    }
+    if (missing.length > 0) {
+      reasons.push(`期待する E2E job が一覧にありません（${missing.join(", ")}）`);
+    }
+    return { passed: false, reason: reasons.join(" / ") };
+  }
+  // EXPECTED_E2E_JOB_NAMES が空になった変更でも0件を成功に倒さないための保険として残す
   if (e2eJobs.length === 0) {
     return { passed: false, reason: "E2E job が一覧に見つからないため、成功を確認できません" };
-  }
-  const notSuccess = e2eJobs.filter((job) => job.conclusion !== "success");
-  if (notSuccess.length > 0) {
-    const detail = notSuccess.map((job) => `${job.name}: ${job.conclusion ?? "(未確定)"}`);
-    return { passed: false, reason: `成功していない E2E job があります（${detail.join(", ")}）` };
   }
   return { passed: true, reason: "すべての E2E job が成功しました" };
 }

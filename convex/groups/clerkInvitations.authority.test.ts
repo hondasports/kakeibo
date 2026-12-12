@@ -1,8 +1,6 @@
 // @vitest-environment edge-runtime
 /// <reference types="vite/client" />
 
-import { acceptGroupInvitationHandler } from "./invitations";
-
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { inviteMemberHandler } from "../../lib/convex/groups/clerkInvitationLib/inviteActions";
@@ -21,6 +19,12 @@ const identity = (userId: string) => ({
   issuer: "https://issuer.example",
   email: userId === recipient ? "recipient@example.com" : "owner@example.com",
 });
+
+const recipientAcceptArgs = {
+  token,
+  acceptedUserId: recipient,
+  acceptedEmails: ["recipient@example.com"],
+};
 
 async function setup() {
   const t = convexTest(schema, convexTestModules);
@@ -244,9 +248,10 @@ describe("招待の予約・確定の認可", () => {
         expect(await s.listInvitations()).toEqual([]);
         expect(s.revokeInvitation).toHaveBeenCalledWith("clerk-invite");
         await expect(
-          s.t
-            .withIdentity(identity(recipient))
-            .run((ctx) => acceptGroupInvitationHandler(ctx, { token })),
+          s.t.mutation(
+            internal.groups.invitations.acceptGroupInvitationForVerifiedEmails,
+            recipientAcceptArgs,
+          ),
         ).rejects.toThrow();
       } finally {
         warn.mockRestore();
@@ -257,17 +262,22 @@ describe("招待の予約・確定の認可", () => {
   it("予約中は受諾できず、正常確定後に受諾できる", async () => {
     const s = await setup();
     await s.authed.mutation(internal.groups.invitations.createGroupInvitationRecord, s.record);
-    const receiver = s.t.withIdentity(identity(recipient));
     await expect(
-      receiver.run((ctx) => acceptGroupInvitationHandler(ctx, { token })),
+      s.t.mutation(
+        internal.groups.invitations.acceptGroupInvitationForVerifiedEmails,
+        recipientAcceptArgs,
+      ),
     ).rejects.toThrow();
     await s.authed.mutation(internal.groups.invitations.createGroupInvitationRecord, {
       ...s.record,
       clerkInvitationId: "clerk-invite",
     });
-    await expect(receiver.run((ctx) => acceptGroupInvitationHandler(ctx, { token }))).resolves.toBe(
-      s.groupId,
-    );
+    await expect(
+      s.t.mutation(
+        internal.groups.invitations.acceptGroupInvitationForVerifiedEmails,
+        recipientAcceptArgs,
+      ),
+    ).resolves.toBe(s.groupId);
   });
 
   it("active group が切り替わっても開始時の対象に owner として確定する", async () => {
@@ -317,9 +327,10 @@ describe("招待の予約・確定の認可", () => {
         expect.objectContaining({ deliveryPending: true }),
       ]);
       await expect(
-        s.t
-          .withIdentity(identity(recipient))
-          .run((ctx) => acceptGroupInvitationHandler(ctx, { token })),
+        s.t.mutation(
+          internal.groups.invitations.acceptGroupInvitationForVerifiedEmails,
+          recipientAcceptArgs,
+        ),
       ).rejects.toThrow();
     },
   );
@@ -414,9 +425,10 @@ describe("招待の予約・確定の認可", () => {
         expect.objectContaining({ deliveryPending: true }),
       ]);
       await expect(
-        s.t
-          .withIdentity(identity(recipient))
-          .run((ctx) => acceptGroupInvitationHandler(ctx, { token })),
+        s.t.mutation(
+          internal.groups.invitations.acceptGroupInvitationForVerifiedEmails,
+          recipientAcceptArgs,
+        ),
       ).rejects.toThrow();
       expect(warn.mock.calls).toEqual([
         ["[groups.clerkInvitations.inviteMember] failed to clean up reserved invitation", "Error"],
@@ -437,9 +449,10 @@ describe("招待の予約・確定の認可", () => {
     await expect(
       s.authed.mutation(cleanup, { token, clerkInvitationId: "other" }),
     ).resolves.toBeNull();
-    await s.t
-      .withIdentity(identity(recipient))
-      .run((ctx) => acceptGroupInvitationHandler(ctx, { token }));
+    await s.t.mutation(
+      internal.groups.invitations.acceptGroupInvitationForVerifiedEmails,
+      recipientAcceptArgs,
+    );
     await expect(
       s.authed.mutation(cleanup, { token, clerkInvitationId: "clerk-invite" }),
     ).resolves.toBeNull();
@@ -485,14 +498,15 @@ describe("招待の予約・確定の認可", () => {
       ctx.db.insert("groupInvitations", {
         ...s.record,
         status: "pending",
-        createdAt: 1,
+        createdAt: Date.now(),
         updatedAt: 1,
       }),
     );
     await expect(
-      s.t
-        .withIdentity(identity(recipient))
-        .run((ctx) => acceptGroupInvitationHandler(ctx, { token })),
+      s.t.mutation(
+        internal.groups.invitations.acceptGroupInvitationForVerifiedEmails,
+        recipientAcceptArgs,
+      ),
     ).resolves.toBe(s.groupId);
   });
 });

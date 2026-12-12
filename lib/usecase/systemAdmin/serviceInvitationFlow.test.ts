@@ -779,6 +779,8 @@ describe("listServiceInvitations", () => {
     expect(backend.enrichList).toHaveBeenCalledWith({
       clerkInvitationIds: ["inv_a", "inv_b", "inv_c"],
       groupIds: ["g1"],
+      queryHash: "3c68f5a90d6064af85a05bca9cd70c3675d43534d4dfbd47add47b3a31232261",
+      resultCount: 3,
     });
     expect(result.totalCount).toBe(3);
     expect(result.items).toEqual([
@@ -830,5 +832,17 @@ describe("listServiceInvitations", () => {
     clerk.getInvitationList.mockResolvedValue({ data: [], totalCount: 0 });
     await listServiceInvitations(deps, { limit: 9999, offset: -5 });
     expect(clerk.getInvitationList).toHaveBeenCalledWith({ limit: 50, offset: 0 });
+  });
+
+  it("クエリなしでも、空クエリのハッシュと結果件数をenrichへ渡す", async () => {
+    const { deps, backend, clerk } = createDeps();
+    clerk.getInvitationList.mockResolvedValue({ data: [], totalCount: 0 });
+    await listServiceInvitations(deps, { limit: 20, offset: 0 });
+    expect(backend.enrichList).toHaveBeenCalledWith({
+      clerkInvitationIds: [],
+      groupIds: [],
+      queryHash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      resultCount: 0,
+    });
   });
 });

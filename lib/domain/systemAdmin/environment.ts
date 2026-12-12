@@ -13,6 +13,11 @@ export function getResolveAppEnvironmentErrorMessage(error: ResolveAppEnvironmen
   return resolveAppEnvironmentErrorMessages[error];
 }
 
+/** 表示用の環境ラベル（APP_DISPLAY_ENV）を allow-list で解決する。未設定・未知値は undefined。 */
+export function parseAppEnvironmentLabel(value: string | undefined): AppEnvironment | undefined {
+  return APP_ENVIRONMENTS.find((known) => known === value);
+}
+
 export function resolveAppEnvironment(
   currentEnv: string | undefined,
   expectedEnv?: string,

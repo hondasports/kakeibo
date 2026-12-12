@@ -21,7 +21,7 @@
 
 1. 依頼から完了地点を1つ決めて宣言する: 回答 / `local_verified` / `pr_created` / `merge_ready` / `merged`。調査・質問・相談は回答で、repository fileを変更しない。`merged` はユーザーがマージを明示したときだけ。
 2. 最新HEADを観測して、次の1手を自分で打つ。HEADかbaseが変わったら観測からやり直す。
-3. 完了地点の前でturnを終えてよいのは、承認待ち・ユーザー判断待ち（調査で解消できない要求の矛盾を含む）・外部待ち・同一原因の失敗・検証手段なし、のときだけ。進捗報告や「続けますか」の確認のためには止めない。
+3. 完了地点の前でturnを終えてよいのは、承認待ち・ユーザー判断待ち（調査で解消できない要求の矛盾を含む）・ユーザー操作待ち（ユーザーにしかできない操作に限る）・外部待ち・同一原因の失敗・検証手段なし、のときだけ。進捗報告や「続けますか」の確認のためには止めない。
 4. 待つためにturnを終えるなら、完了時に再開する仕組み（背景コマンドの完了通知等）を先に仕掛ける。
 5. レビュー指摘への対応は1 PRあたり5周まで。5周目の再レビュー後にも未対応が残れば、再試行せず `GATE: ESCALATE` でユーザー判断待ちにする。
 6. turnを終えるときは「完了地点: 到達 | 未到達（停止理由）」、対象ごとの状態、次の1手を返す。未到達なら再開情報を添える。repository外に作った一時ファイル・スクリプトがあれば、それも書く。
@@ -51,7 +51,6 @@
 | `e2e/**` の追加・修正 | `skills/e2e-spec-authoring` |
 | `lib/domain/receipt/tax/**`、またはファイル名に `tax`/`Tax` を含む `lib/**`・`src/**`・`e2e/**` | `skills/receipt-tax-domain` |
 | `convex/line*/**`・`lib/**/line*/**`、パスに `LineLink` を含むファイル、`convex/notifications/**`・`lib/**/notifications/**` のうちファイル名に `line`/`Line` を含むもの、`scripts/*line*`、LINE連携・通知・リッチメニュー・連携modeの操作 | `skills/line-integration` |
-| baseが `preview` のPRの作成・本文の編集 | `skills/pr-update-spec` |
 | 実装・PR依頼の完了地点を決める（迷うときを含む）、PR作成後の監視・指摘対応・マージ、複数のIssue・PRをまとめて進める、完了地点の前でturnを終える・区切って報告する | `skills/delivery-loop` |
 | ローカル `preview` とリモートの同期、`preview` → `main` 昇格PRの作成・監視・マージ | `skills/preview-promotion` |
 | 別のAgentへの委譲、依頼・報告ファイルでの受け渡し（委譲先として受け取ったときを含む） | `skills/agent-handoff` |

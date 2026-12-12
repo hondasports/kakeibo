@@ -10,7 +10,6 @@ name: E2E
 #   CLERK_PUBLISHABLE_KEY            — Clerk Dev instance の pk_test_...
 #   CLERK_SECRET_KEY                 — Clerk Dev instance の sk_test_...
 #   E2E_CLERK_USER_EMAIL             — テストユーザーのメールアドレス
-#   E2E_CLERK_USER_PASSWORD          — テストユーザーのパスワード
 #   E2E_CLERK_USER_ID                — CIジョブ内でE2E_CLERK_USER_EMAILから解決する値
 #
 # E2Eは PRの Convex関数を反映した PR/ジョブ専用の匿名使い捨て backend
@@ -51,7 +50,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
 
-      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
       - name: Classify changed paths
         id: classify
@@ -105,10 +104,20 @@ jobs:
             timeout: 10
             # job timeout - 4分（backend起動待ち等のPlaywright前の時間を見込む）。超えたらfailureで止める
             global_timeout_ms: 360000
-          - name: authenticated
-            e2e_command: pnpm run e2e:smoke --project=chromium --grep-invert @public --workers=1
+            system_admin_fixtures: false
+            fail_on_skipped: false
+          - name: authenticated-1
+            e2e_command: pnpm run e2e:smoke --project=chromium --grep-invert @public --workers=1 --shard=1/2
             timeout: 20
             global_timeout_ms: 960000
+            system_admin_fixtures: true
+            fail_on_skipped: true
+          - name: authenticated-2
+            e2e_command: pnpm run e2e:smoke --project=chromium --grep-invert @public --workers=1 --shard=2/2
+            timeout: 20
+            global_timeout_ms: 960000
+            system_admin_fixtures: true
+            fail_on_skipped: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -116,7 +125,7 @@ jobs:
           # merge commit ではなく、PR で push された head commit を検証する。
           ref: ${{ github.event.pull_request.head.sha }}
 
-      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
@@ -169,12 +178,15 @@ jobs:
           CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
           # E2E テストユーザー認証情報（ログ出力禁止）
           E2E_CLERK_USER_EMAIL: ${{ secrets.E2E_CLERK_USER_EMAIL }}
-          E2E_CLERK_USER_PASSWORD: ${{ secrets.E2E_CLERK_USER_PASSWORD }}
-          # authenticated smoke だけシステム管理系fixtureを有効化する。
-          E2E_SYSTEM_ADMIN_MEMBERSHIP_FIXTURE: ${{ matrix.name == 'authenticated' }}
-          E2E_SYSTEM_ADMIN_SEARCH_FIXTURE: ${{ matrix.name == 'authenticated' }}
+          # authenticated smoke だけシステム管理系fixtureを有効化する（matrix名比較に依存しない）。
+          E2E_SYSTEM_ADMIN_MEMBERSHIP_FIXTURE: ${{ matrix.system_admin_fixtures }}
+          E2E_SYSTEM_ADMIN_SEARCH_FIXTURE: ${{ matrix.system_admin_fixtures }}
           # playwright.config.ts がCIのときだけ globalTimeout として使う（#1550）
           E2E_GLOBAL_TIMEOUT_MS: ${{ matrix.global_timeout_ms }}
+
+      - name: Check skipped E2E tests
+        if: matrix.fail_on_skipped == true
+        run: node scripts/check-e2e-skipped.mjs
 
       # 失敗時のみ artifact を保存（認証情報が含まれる可能性があるため短期保存）
       - name: Upload test results on failure
@@ -215,7 +227,7 @@ jobs:
           # Secretsを使わない判定scriptだけを動かすため、他jobと同じhead commitを使う。
           ref: ${{ github.event.pull_request.head.sha }}
 
-      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
       - name: Fetch latest E2E job results
         env:

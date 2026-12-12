@@ -74,6 +74,7 @@ push前のゲートは pnpm run verify:prepush（型・lint/format・差分に�
 <!--
 preview 向けPRは、ユーザー向け更新履歴への掲載方針を必ず記入してください。
 未記入・プレースホルダー・矛盾した指定は CI でエラーになります。
+規則の正本（例外・対象外の条件を含む）は docs/development-process.md の「PR本文の更新履歴ブロック」を参照してください。
 
 掲載する場合: publish: true にし、category を feature / improvement / fix / performance / stability から選び、
 description にユーザー向けの原稿を記入してください(UI変更以外のバグ修正や処理改善も掲載対象です)。
@@ -115,11 +116,3 @@ description: |
 - 指摘件数: 
 - 受入条件: 
 - 証跡: 
-
-## 最終確認
-
-- [ ] Issueの完了条件を満たしている
-- [ ] Issueとの差分を記載した
-- [ ] 必要な検証を実行した
-- [ ] 意図しない変更が含まれていない
-- [ ] 必要なドキュメントを更新した、または更新不要であることを確認した

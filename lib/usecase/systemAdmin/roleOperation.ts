@@ -6,6 +6,7 @@ import {
   getNormalizeReasonErrorMessage,
   normalizeSystemAdminReason,
 } from "../../domain/systemAdmin/reason";
+import { parseAppEnvironmentLabel } from "../../domain/systemAdmin/environment";
 import type { GroupRole } from "../../domain/groups/role";
 import { assertAccountDeletionNotInProgress } from "../accountDeletion/classification";
 import type { SystemAdminMutationDeps } from "./deps";
@@ -58,7 +59,7 @@ async function notify(
         operation,
         groupId,
         targetUserId,
-        environment: process.env.APP_ENV ?? "development",
+        environment: parseAppEnvironmentLabel(process.env.APP_DISPLAY_ENV) ?? "unknown",
       }),
       createdAt: Date.now(),
     });

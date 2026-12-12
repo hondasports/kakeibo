@@ -14,6 +14,7 @@ import { replyForCompletedImageJob, replyForImageSkipReason } from "../../domain
 import type { LineImageSkipReason } from "../../domain/lineWebhook/records";
 import type {
   LineActionScheduler,
+  LineImageAnalysisQuotaRunner,
   LineImageContentReader,
   LineImageContextReader,
   LineImageDraftRunner,
@@ -32,6 +33,7 @@ export type ProcessLinkedImageDeps = {
   contentReader: LineImageContentReader;
   replySender: LineReplySender;
   actionScheduler: LineActionScheduler;
+  analysisQuota: LineImageAnalysisQuotaRunner;
 };
 
 export type ProcessLinkedImageArgs = {
@@ -117,6 +119,20 @@ export async function buildLinkedImageReply(
   const imageData = await loadImageDataUrlOrSkip(deps, job.messageId);
   if ("skipReason" in imageData) {
     return await skipJob(deps, args.webhookEventId, imageData.skipReason);
+  }
+
+  // 有料解析の開始前に、Webと共有の日次利用枠を消費する。
+  // 消費はjobごとに高々1回で、消費時点の所属を atomic に再確認する。
+  // 上限に達していれば有料解析（createDraftFromImage）は実行せず、上限の案内を返す。
+  const consumption = await deps.analysisQuota.consumeAnalysisQuota({
+    groupId: groupResolution.groupId,
+    webhookEventId: args.webhookEventId,
+  });
+  if (consumption.outcome === "capped") {
+    return await skipJob(deps, args.webhookEventId, "daily_limit");
+  }
+  if (consumption.outcome === "membership_lost") {
+    return await skipJob(deps, args.webhookEventId, "no_group");
   }
 
   const draft = await deps.drafts.createDraftFromImage({

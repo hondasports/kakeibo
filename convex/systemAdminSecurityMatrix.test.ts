@@ -137,9 +137,10 @@ describe("system admin security matrix", () => {
     expect(rows.filter((row) => row.kind === "mutation")).toEqual([]);
   });
 
-  // APP_ENV 未設定は fail-closed のため、環境ラベルを明示して検証する
+  // 環境ラベル未設定は fail-closed のため、明示して検証する
   beforeEach(() => {
     vi.stubEnv("APP_ENV", "development");
+    vi.stubEnv("APP_DISPLAY_ENV", "development");
   });
   afterEach(() => {
     vi.unstubAllEnvs();

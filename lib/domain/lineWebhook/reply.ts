@@ -11,6 +11,7 @@ import {
   formatLineImageDraftCreatedReply,
 } from "../lineImage/reply";
 import { LINE_NO_GROUP_MESSAGE, LINE_UNRESOLVED_GROUP_MESSAGE } from "../lineSummary/reply";
+import { RECEIPT_ANALYSIS_DAILY_LIMIT_ERROR } from "../receiptAnalysisJobs/dailyUsage";
 import type { LineImageJobStatus, LineImageSkipReason } from "./records";
 
 export const LINE_UNLINKED_GUIDANCE_MESSAGE =
@@ -32,6 +33,8 @@ export function replyForImageSkipReason(reason: LineImageSkipReason): string {
       return LINE_IMAGE_TOO_LARGE_MESSAGE;
     case "fetch_failed":
       return LINE_IMAGE_FETCH_FAILED_MESSAGE;
+    case "daily_limit":
+      return RECEIPT_ANALYSIS_DAILY_LIMIT_ERROR;
   }
 }
 

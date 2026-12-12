@@ -470,7 +470,7 @@ feature（例: `summary-shared`、`receipt-review`）へ分離し、特定の表
   公開入口は `convex/accountDeletionActions.ts` の `"use node"` action である。
   この action は退会開始の本人再認証の条件（正本は `docs/auth-guard.md`）を検証し、
   不足時は `useReverification` 用の再認証ヒントを返す。
-  token 検証は `lib/convex/accountDeletion/clerkSessionTokenVerifier.ts` の
+  token 検証は `lib/convex/auth/clerkSessionTokenVerifier.ts` の
   差し替え可能な adapter に隔離し、内部 mutation には token ではなく
   Convex identity の `tokenIdentifier` / `subject` を渡す。退会処理の
   Clerk 削除 action は従来どおり同じファイルに置く。
@@ -498,7 +498,7 @@ feature（例: `summary-shared`、`receipt-review`）へ分離し、特定の表
 
 `systemAdmin`（管理コンソール系）も同じハイブリッド方針で 4 層へ移行済み。
 
-- **既存純粋関数の維持**: `environment`（APP_ENV 解決）・`groupDeletion`
+- **既存純粋関数の維持**: `environment`（`APP_DISPLAY_ENV` による表示用環境ラベル解決。fail-closed 系の実行モード `APP_ENV` の allow-list 判定は `lib/domain/common/appEnv.ts` へ分離し、`lib/convex/email/emailProvider.ts` のように `process.env.APP_ENV` を直接参照して未設定時 `"development"` 扱いとする経路と区別する）・`groupDeletion`
   （エラーカテゴリ sanitize）・`membershipOperation`（操作 shape 検証）・
   `reason`（理由正規化）は既に `lib/domain/systemAdmin/` に存在するためそのまま
   利用し、検索クエリ正規化・SHA-256 ハッシュ・ページ件数検証を `searchQuery`、
@@ -980,7 +980,8 @@ Convex関数を実装する時点で、未認証の場合に拒否されるこ�
 この運用では、次の制約を前提にする。
 
 - 1ユーザーは同時に複数グループへ所属できる。
-- 招待受諾はトークンと認証ユーザーのメール候補を照合して所属を追加する。
+- 招待受諾はトークンと、Clerk APIで `verified` と確認できた認証ユーザーのメールだけを照合して所属を追加する。JWT identity のメールは検証状態を表さないため受諾候補に使わず、Clerk照会に失敗した場合は受諾・previewを拒否する。
+- 招待の有効期限は作成（`createdAt`）から7日間で、案内メールの「有効期限は7日間です」と一致させる。ちょうど7日の境界は期限切れとする。期限切れの判定は受諾・preview のたびに行い、pending のまま期限を過ぎた招待は `expired` へ遷移させる遅延更新とする（期限管理のバッチ処理は持たない）。遅延更新は専用の `settleGroupInvitationExpiry` mutation が担い、action は本体の preview/accept を呼ぶ前にこれを呼んで状態を確定させる。本体の mutation で patch してから例外を返すと rollback で確定が取り消され招待が pending のまま残り続けるため、この分離が必要である。期限切れ招待の受諾・preview は「招待の有効期限が切れています。招待者に再送を依頼してください」を返す。
 - `setActiveGroup` は、ログイン中ユーザーが所属しているグループだけを active にできる。
 - `removeMember` はユーザー本人の `users` レコードや Clerk アカウントは削除しない。
 - `requestGroupDeletion` はjob作成、`groups.status = deleting`、依頼者の`activeGroupId`解除を同一transactionで行い、bounded workerへ委譲する。Clerk アカウントや`users`レコードは削除しない（#224）。
@@ -1393,7 +1394,7 @@ job の現状態を検査する。`retryImageJob` が `failed` / `needs_review` 
 `MAX_RECEIPT_ANALYSIS_ACTIVE_JOBS`（100枚）を超える場合は受付を拒否する。
 再試行で `queued` に戻す場合にも同じ枠を使う。枠の確認とジョブの書き込みは同じ mutation の中で行う。
 
-Web 画像解析の開始確定時には、グループごとに日本時間の暦日で開始回数を数える。モックの解析も対象に含む。上限は `lib/domain/receiptAnalysisJobs/dailyUsage.ts` の `RECEIPT_ANALYSIS_DAILY_LIMIT`（100回）で、開始を確定した再試行も1回として数える。上限に達すると画像解析を行わず、ジョブを失敗に確定する。初回は案内付きの失敗下書きを作り、再試行元の下書きがある場合はその下書きを維持する。上限は日本時間の毎日午前0時にリセットされる。
+Web 画像解析の開始確定時には、グループごとに日本時間の暦日で開始回数を数える。LINE画像経路の解析開始も同じ枠を消費する。モックの解析も対象に含む。上限は `lib/domain/receiptAnalysisJobs/dailyUsage.ts` の `RECEIPT_ANALYSIS_DAILY_LIMIT`（100回）で、開始を確定した再試行も1回として数える。上限に達すると画像解析を行わず、ジョブを失敗に確定する。初回は案内付きの失敗下書きを作り、再試行元の下書きがある場合はその下書きを維持する。上限は日本時間の毎日午前0時にリセットされる。
 
 `running` または `queued` のまま `updatedAt` が `RECEIPT_ANALYSIS_STALE_JOB_MS`（45分）を
 超えた job は、起動元の action が実行上限（Convex runtime の action は30分）で既に
@@ -1991,6 +1992,7 @@ Messaging API channel の default Rich Menu は、既存の読み取り専用テ
 - 未連携、複数active linkの不整合、グループ未所属、activeグループ未解決では下書きを作らず、家計金額も返さない。未所属・未解決の返信文は読み取り専用サマリーと同じ文言を使う。
 - OpenAI へ送る前に、既存Webと同じ `users.receiptImageExternalApiConsentAcceptedAt` を確認する。LINE画像送信そのものを同意とは扱わない。同意UIはLINE側に作らない。
 - 抽出と下書き作成は Web と同じ `extractReceiptFieldsFromImage` と `classifyCreatedDraft()` を使う。画像作成直後は `user_confirmation_required` により常に `needs_review` とする。`expenseEntries` / `receipts` への自動登録はしない。
+- 有料解析の開始前に、Webと同じグループごと・日本時間の暦日100回の日次利用枠を同じtransactionで消費する。上限に達していれば有料解析は実行せず、jobを `daily_limit` でスキップし、上限に達した案内を返信する。枠の判定・消費は `lib/convex/receiptAnalysisJobs/dailyUsageConsumption.ts` をWeb経路と共有する。
 - 返信は Messaging API の reply のみとし、Push は使わない。確認導線は `APP_BASE_URL` の `/weeks/current/input` へ誘導する。返信文に家計金額を含めない。
 - 過大または非対応画像はリサイズせずスキップして失敗返信する。解析失敗時は Web と同じ failed 下書きを残す。
 - Development / Preview / CI の未設定時は `LINE_INTEGRATION_MODE=mock` と `RECEIPT_IMAGE_EXTRACTOR_MODE=mock` を既定にする。preview-deploy と e2e は既存の `LINE_INTEGRATION_MODE=real` を上書きしない。`real` のときは共有 DEV / Preview deployment から実 LINE API を呼びうる。テストコード自体は mock client のまま実 LINE に依存しない。

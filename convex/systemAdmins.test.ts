@@ -52,9 +52,10 @@ async function addAdmin(
 }
 
 describe("system admin authorization lifecycle", () => {
-  // APP_ENV 未設定は fail-closed のため、環境ラベルを明示して検証する
+  // 環境ラベル未設定は fail-closed のため、表示用ラベルを明示して検証する
   beforeEach(() => {
     vi.stubEnv("APP_ENV", "development");
+    vi.stubEnv("APP_DISPLAY_ENV", "development");
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -86,8 +87,8 @@ describe("system admin authorization lifecycle", () => {
   it("bootstrapはserver-onlyで初回だけ作成し、監査と通知を残す", async () => {
     const t = convexTest(schema, convexTestModules);
     const users = await seedUsers(t, ["first"]);
-    const original = process.env.APP_ENV;
-    process.env.APP_ENV = "development";
+    const original = process.env.APP_DISPLAY_ENV;
+    process.env.APP_DISPLAY_ENV = "development";
     try {
       await expect(
         t.mutation(internal.systemAdmins.bootstrapSystemAdmin, {
@@ -104,7 +105,7 @@ describe("system admin authorization lifecycle", () => {
         }),
       ).rejects.toThrow();
     } finally {
-      process.env.APP_ENV = original;
+      process.env.APP_DISPLAY_ENV = original;
     }
     const state = await t.run(async (ctx) => ({
       admins: await ctx.db.query("systemAdmins").collect(),
@@ -345,8 +346,8 @@ describe("system admin authorization lifecycle", () => {
           revokeReason: "復旧テスト",
         });
     });
-    const original = process.env.APP_ENV;
-    process.env.APP_ENV = "development";
+    const original = process.env.APP_DISPLAY_ENV;
+    process.env.APP_DISPLAY_ENV = "development";
     try {
       await expect(
         t.mutation(internal.systemAdmins.recoverSystemAdmin, {
@@ -356,15 +357,15 @@ describe("system admin authorization lifecycle", () => {
         }),
       ).resolves.toMatchObject({ status: "active" });
     } finally {
-      process.env.APP_ENV = original;
+      process.env.APP_DISPLAY_ENV = original;
     }
   });
 
-  it("bootstrap/recoverはAPP_ENV不一致を変更前に拒否する", async () => {
+  it("bootstrap/recoverは環境ラベル不一致を変更前に拒否する", async () => {
     const t = convexTest(schema, convexTestModules);
     const users = await seedUsers(t, ["first"]);
-    const original = process.env.APP_ENV;
-    process.env.APP_ENV = "development";
+    const original = process.env.APP_DISPLAY_ENV;
+    process.env.APP_DISPLAY_ENV = "development";
     try {
       await expect(
         t.mutation(internal.systemAdmins.bootstrapSystemAdmin, {
@@ -374,7 +375,7 @@ describe("system admin authorization lifecycle", () => {
         }),
       ).rejects.toThrow();
     } finally {
-      process.env.APP_ENV = original;
+      process.env.APP_DISPLAY_ENV = original;
     }
     await expect(
       t.run(async (ctx) => ctx.db.query("systemAdmins").collect()),
@@ -530,5 +531,50 @@ describe("listSystemAdminAuditLogs: groupRelation", () => {
       targetUserId: users.targetUser,
     });
     expect(scoped.page.map((log) => log.reason)).toEqual(["actorA-target"]);
+  });
+});
+
+describe("環境ラベルは APP_DISPLAY_ENV から解決する", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("APP_ENV が development でも APP_DISPLAY_ENV=preview なら preview と表示する", async () => {
+    vi.stubEnv("APP_ENV", "development");
+    vi.stubEnv("APP_DISPLAY_ENV", "preview");
+    const t = convexTest(schema, convexTestModules);
+    const users = await seedUsers(t, ["admin"]);
+    await addAdmin(t, users.admin, "active");
+
+    await expect(
+      t.withIdentity(identity("admin")).query(api.systemAdmins.getMySystemAdminContext, {}),
+    ).resolves.toMatchObject({ status: "active", environment: "preview" });
+  });
+
+  it("bootstrap の expectedEnvironment 照合も APP_DISPLAY_ENV を使う", async () => {
+    vi.stubEnv("APP_ENV", "development");
+    vi.stubEnv("APP_DISPLAY_ENV", "preview");
+    const t = convexTest(schema, convexTestModules);
+    const users = await seedUsers(t, ["first"]);
+
+    await expect(
+      t.mutation(internal.systemAdmins.bootstrapSystemAdmin, {
+        targetUserId: users.first,
+        reason: "preview環境の初期管理者",
+        expectedEnvironment: "preview",
+      }),
+    ).resolves.toMatchObject({ status: "active" });
+  });
+
+  it("APP_DISPLAY_ENV 未設定・未知値は development にフォールバックせず拒否する", async () => {
+    vi.stubEnv("APP_ENV", "development");
+    vi.stubEnv("APP_DISPLAY_ENV", "");
+    const t = convexTest(schema, convexTestModules);
+    const users = await seedUsers(t, ["admin"]);
+    await addAdmin(t, users.admin, "active");
+
+    await expect(
+      t.withIdentity(identity("admin")).query(api.systemAdmins.getMySystemAdminContext, {}),
+    ).rejects.toThrow("不明な環境");
   });
 });

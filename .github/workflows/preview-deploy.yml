@@ -43,16 +43,20 @@ jobs:
             # フラグは script 名の直後に付ける
             e2e_command: pnpm run e2e:public --project=chromium --workers=3
             timeout: 10
+            system_admin_fixtures: false
+            fail_on_skipped: false
           - name: authenticated
             e2e_command: pnpm run e2e:smoke --project=chromium --grep-invert @public --workers=1
             timeout: 20
+            system_admin_fixtures: true
+            fail_on_skipped: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
           ref: ${{ env.SOURCE_REF }}
 
-      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
@@ -97,10 +101,13 @@ jobs:
           CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
           CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
           E2E_CLERK_USER_EMAIL: ${{ secrets.E2E_CLERK_USER_EMAIL }}
-          E2E_CLERK_USER_PASSWORD: ${{ secrets.E2E_CLERK_USER_PASSWORD }}
-          # authenticated smoke だけシステム管理系fixtureを有効化する。
-          E2E_SYSTEM_ADMIN_MEMBERSHIP_FIXTURE: ${{ matrix.name == 'authenticated' }}
-          E2E_SYSTEM_ADMIN_SEARCH_FIXTURE: ${{ matrix.name == 'authenticated' }}
+          # authenticated smoke だけシステム管理系fixtureを有効化する（matrix名比較に依存しない）。
+          E2E_SYSTEM_ADMIN_MEMBERSHIP_FIXTURE: ${{ matrix.system_admin_fixtures }}
+          E2E_SYSTEM_ADMIN_SEARCH_FIXTURE: ${{ matrix.system_admin_fixtures }}
+
+      - name: Check skipped E2E tests
+        if: matrix.fail_on_skipped == true
+        run: node scripts/check-e2e-skipped.mjs
 
       - name: Upload test results on failure
         if: failure()
@@ -194,7 +201,7 @@ jobs:
           persist-credentials: false
           ref: ${{ env.SOURCE_REF }}
 
-      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
@@ -222,6 +229,7 @@ jobs:
           E2E_CLEANUP_SECRET: ${{ secrets.E2E_CLEANUP_SECRET }}
         run: |
           pnpm exec convex env set APP_ENV development
+          pnpm exec convex env set APP_DISPLAY_ENV preview
           pnpm exec convex env set INVITATION_REDIRECT_ORIGINS "https://$PREVIEW_DOMAIN"
           pnpm exec convex env set RECEIPT_IMAGE_EXTRACTOR_MODE mock
           pnpm exec convex env set E2E_CLERK_USER_ID "$E2E_CLERK_USER_ID"
@@ -313,7 +321,6 @@ jobs:
           CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
           CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
           E2E_CLERK_USER_EMAIL: ${{ secrets.E2E_CLERK_USER_EMAIL }}
-          E2E_CLERK_USER_PASSWORD: ${{ secrets.E2E_CLERK_USER_PASSWORD }}
           VITE_CONVEX_SITE_URL: ${{ vars.VITE_CONVEX_SITE_URL }}
           E2E_CLEANUP_SECRET: ${{ secrets.E2E_CLEANUP_SECRET }}
 

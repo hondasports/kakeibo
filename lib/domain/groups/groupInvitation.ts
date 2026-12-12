@@ -18,6 +18,21 @@ export const MAX_PENDING_GROUP_INVITATIONS = 20;
  */
 export const MAX_OWNED_GROUPS_PER_USER = 10;
 
+/** グループ招待の有効期限（作成から7日）。招待メールの案内文「有効期限は7日間です」に対応する。 */
+export const GROUP_INVITATION_EXPIRY_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** 招待の有効期限切れの利用者向けエラー。 */
+export const GROUP_INVITATION_EXPIRED_ERROR =
+  "招待の有効期限が切れています。招待者に再送を依頼してください";
+
+/**
+ * 招待が期限切れか。createdAt から GROUP_INVITATION_EXPIRY_MS 経過で期限切れとし、
+ * ちょうど7日の境界は期限切れ側とする（案内文と素直に一致させるため）。
+ */
+export function isGroupInvitationExpired(invite: { createdAt: number }, now: number): boolean {
+  return now >= invite.createdAt + GROUP_INVITATION_EXPIRY_MS;
+}
+
 /** グループ招待の宛先が配信停止中のときの利用者向けエラー。停止理由は一般ユーザーに返さない。 */
 export const GROUP_INVITATION_EMAIL_SUPPRESSED_ERROR =
   "このメールアドレスには招待メールを送れません。別のアドレスを指定してください";

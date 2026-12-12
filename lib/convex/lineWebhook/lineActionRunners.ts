@@ -10,6 +10,7 @@ import { getSafeFailureWarning } from "../receiptImageExtraction/analyzeReceiptI
 import { extractReceiptFieldsFromImage } from "../../../convex/receiptImageExtraction/extraction";
 import type {
   LineActionScheduler,
+  LineImageAnalysisQuotaRunner,
   LineImageContextReader,
   LineImageDraftRunner,
   LineImageJobRunner,
@@ -118,6 +119,21 @@ export function createLineImageDraftRunner(ctx: ActionCtx): LineImageDraftRunner
         );
         return { status: draft.status, draftId: draft._id };
       }
+    },
+  };
+}
+
+/** レシート画像解析の日次利用枠の消費（内部 mutation 呼び出し）。 */
+export function createLineImageAnalysisQuotaRunner(ctx: ActionCtx): LineImageAnalysisQuotaRunner {
+  return {
+    async consumeAnalysisQuota({ groupId, webhookEventId }) {
+      return await ctx.runMutation(
+        internal.lineWebhook.internal.consumeAnalysisDailyUsageForImageJob,
+        {
+          groupId: groupId as Id<"groups">,
+          webhookEventId,
+        },
+      );
     },
   };
 }

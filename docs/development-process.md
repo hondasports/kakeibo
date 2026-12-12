@@ -43,11 +43,19 @@ Production
 
 通常のAgent Delivery baseは `preview`、targetは `merge_ready`。
 
-preview向けPRの本文には、`.github/pull_request_template.md` の更新履歴欄（`suzumemo-update` ブロック）を記入する。書き方・CIの検証・bot PRの例外は `skills/pr-update-spec` を正本とする。
-
 PR作成後にどこまで確認するかは完了地点で決まる（`skills/delivery-loop`）。
 
 公開前にstaged diffを確認し、タスク固有の作業ファイルや秘密値を含めない。
+
+### PR本文の更新履歴ブロック
+
+base が `preview` のPRは、`.github/pull_request_template.md` の更新履歴欄（`<!-- suzumemo-update:start -->` 〜 `<!-- suzumemo-update:end -->` の `yaml` ブロック）を必須とし、この節を規則の正本とする。`.github/workflows/pr-update-spec.yml` が `scripts/check-pr-product-update.ts` と `src/lib/productUpdateSpec.ts` でCI検証し、欠落・不正はエラーになる。
+
+- 掲載: `publish: true` + `category`（`feature` / `improvement` / `fix` / `performance` / `stability` のいずれか）+ `description`（ユーザー向け原稿。UI変更以外の修正・改善も掲載対象）。`reason` は記入できない
+- 非掲載: `publish: false` + `reason`（非掲載理由）。`category` / `description` は記入できない
+- `publish` は必須のboolean。`todo` / `tbd` / `fixme` / `placeholder` / `example` / `sample` や `<...>` 等のプレースホルダー文字列は拒否される
+- 例外はマーカー自体を持たないbot作成PR（dependabot等）のみ。マーカーを記入したbot PRは人間のPRと同じく検証される
+- base が `preview` 以外のPRは対象外
 
 ---
 
@@ -86,7 +94,7 @@ task worktreeを作ったら、最初の編集前にworktree rootで次を実行
 pnpm run setup:worktree
 ```
 
-`scripts/setup-worktree.mjs` が `mise install`（miseがあれば）→ `pnpm install` → `pnpm exec husky` → `pnpm run e2e:env-sync -- --copy-only` → `indexion digest build .`（indexionがあれば）→ `node scripts/check-task-worktree.mjs --require-clean` を順に実行し、失敗した手順で止まる。最終行が `SETUP_WORKTREE status: PASS` なら編集を始めてよい。`.env.local` はdevサーバーとローカルE2Eの事前条件で、編集とpush前ゲートには要らない。同期できる正本（[3. `.env.local` とローカル環境](#3-envlocal-とローカル環境)）が無いcheckout（preview worktreeの無いclone、cloudのAgent環境等）では、この手順だけを警告つきで飛ばす。`KAKEIBO_E2E_ENV_CANONICAL` を指定したときは常に同期し、指定先が無ければ失敗する。
+`scripts/setup-worktree.mjs` が `mise install`（miseがあれば）→ `pnpm install` → `pnpm exec husky` → `pnpm run e2e:env-sync -- --copy-only` → `indexion digest build .`（indexionがあれば）→ `node scripts/check-task-worktree.mjs --require-clean` を順に実行し、失敗した手順で止まる。最終行が `SETUP_WORKTREE status: PASS` なら編集を始めてよい。`.env.local` はdevサーバーとローカルE2Eの事前条件で、編集とpush前ゲートには要らない。同期できる正本（[3. `.env.local` とローカル環境](#3-envlocal-とローカル環境)）が無いcheckout（preview worktreeの無いclone、cloudのAgent環境等）では、この手順だけを警告つきで飛ばす。`KAKEIBO_E2E_ENV_CANONICAL` を指定したときは常に `e2e:env-sync -- --copy-only` を実行し、既存の `.env.local` が local Convex 未選択で正本を参照する場合に指定先が無ければ失敗する（local Convex を選択済みの場合は正本を参照せずそのまま維持して成功する）。
 
 - `pnpm exec husky`: `pnpm-workspace.yaml` の `ignoreScripts: true` で `prepare` が走らないため、hookを手動で有効にする。`core.hooksPath` は `.husky/_` を指すので、`.husky/_` が無いworktreeでは `pre-commit` / `pre-push` が実行されないままcommit・pushが通る。preflight（`--require-clean`）は `.husky/_/pre-push` と `node_modules` が無ければFAILにする。
 - `e2e:env-sync -- --copy-only`: `.env.local` がlocal Convexを選択していなければ正本からコピーし、選択済みならそのまま維持する（[3. `.env.local` とローカル環境](#3-envlocal-とローカル環境)）。
@@ -102,7 +110,7 @@ repository fileを変更するtaskは、**最初の編集前**にtask worktree r
 
 ## 3. `.env.local` とローカル環境
 
-`preview` worktreeの `.env.local` をローカルE2E用の正本とする。`KAKEIBO_E2E_ENV_CANONICAL` が設定されていればそのpathを正本とし、指定先に無ければ同期は失敗する（`scripts/sync-e2e-env.mjs`）。
+`preview` worktreeの `.env.local` をローカルE2E用の正本とする。`KAKEIBO_E2E_ENV_CANONICAL` が設定されていればそのpathを正本とし、`.env.local` が local Convex 未選択で正本を参照するときに指定先が無ければ同期は失敗する（既に local Convex を選択済みの場合は正本を参照せず既存の `.env.local` を維持し、`--copy-only` でも成功する。`scripts/sync-e2e-env.mjs`）。
 
 初回bootstrap時、preview側に無ければclone元の `.env.local` からコピーできる。どちらにも無い場合は、devサーバー・ローカルE2Eが要る作業を、環境を復旧するまで進めない。
 
@@ -218,6 +226,23 @@ E2Eをどのbackendで実行するかは次の通り。cloudのConvexはDatabase
 
 `@staging` は `@smoke` のうち、ローカルbackendでは検知できないstaging固有の確認だけに付ける。付ける数を増やす前に、ローカルbackendで足りないか確認する。
 
+#### `@smoke` の構成と実行時間の計測（2026-12-10 時点）
+
+PR CI（`e2e.yml`）の authenticated は Playwright 標準の `--shard=1/2`・`--shard=2/2` で job 単位に 2 分割して並列実行する。各 job は使い捨て Convex backend を個別に持つ一方で、Clerk テストユーザーは単一アカウントを共有する（`preview-deploy.yml` の `local-e2e` は未分割）。各 job 内は同一 backend での認証・cleanup 競合を避けるため `workers=1` の直列実行のまま維持し、job 内並列化や Clerk ユーザー分離が必要になった場合は複数テストユーザーによるデータ分離の基盤を導入する。`@public` は `workers=3` で約10秒で終わる。
+
+run 48462845660（12.4分・72件）のspec別計測は次の通り（上位6specで約7割）。
+
+| spec | 件数 | 時間 | 仕分け |
+| --- | --- | --- | --- |
+| `receipt-form.spec.ts` | 13 | 101.7s | E2Eで必要（保存→一覧→サマリーの中核受入パス）。#359のメモ折りたたみは `scrollHeight` の実レイアウト計測に依存するため component/jsdom では原理的に検証できない |
+| `notifications.spec.ts` | 4 | 90.7s | E2Eで必要（設定のreload永続化・LINE連携の多段結合）。管理監査はserver結合でも担保するがUI配線の代表として残す |
+| `ai-expense-queue.tax-evidence.spec.ts` | 5 | 82.8s | E2Eで必要（税計算本体はserver結合で担保済みだが、#1015/#1548 はUI配線のregressionが発生源） |
+| `group-access.spec.ts` | 8 | 81.9s | E2Eで必要（複数ユーザー・認証・権限の統合はserver結合の対象外） |
+| `ai-expense-queue.spec.ts` | 9 | 73.7s | E2Eで必要（登録フロー）。capture属性など一部はcomponentでも見えるが、削減効果は数十秒規模で移動の対費用が合わない |
+| `navigation.spec.ts` | 8 | 57.6s | E2Eで必要（viewportによるレイアウト切替は実ブラウザが必須。server依存は薄い） |
+
+仕分けの結論（監査 tests#4、2026-12-10 のラウンドで確認）: 誤配分は限定的で、実行時間は直列の実ブラウザ検証に固有のコストである。現行の配分を維持し、下位レイヤへの移動は行わない。大幅な短縮が必要になった場合の選択肢は (a) `@smoke` を最小critical pathに絞り詳細regressionを別タグ・夜間/RCへ分ける（検出遅延のリスクあり）、(b) 複数テストユーザー基盤で並列化する（最大の投資）の2つで、導入するときはこの文書と `skills/e2e-spec-authoring/SKILL.md` を同時に更新する。再検討の目安は authenticated job が PR あたり20分を恒常的に超える場合とする。
+
 CIで失敗したE2Eをローカルで再現するときは `pnpm run e2e:isolated -- <spec>` で対象を指定する（複数指定可）。`verify:prepush` の `--include` は unit test だけを受け付ける。
 
 ```bash
@@ -255,9 +280,9 @@ PRのE2E workflowは、まずPRのbase/head間のchanged pathを機械的に分�
 
 判定ロジックは [`scripts/classify-e2e-relevance.mjs`](../scripts/classify-e2e-relevance.mjs) とそのunit testで検証する。判定スクリプトやE2E workflow自身の変更はruntime-relevantとして扱い、E2Eの実行条件を弱めた変更を見逃しにくくする。
 
-PRのE2E workflowは、集約job `E2E gate`（`needs: [classify, e2e]`、`if: always()`）で結果をまとめる。マージ判定に使うcheckはこれ1つで、`E2E (Playwright / Chromium / …)` のmatrix checkはskip時に展開前の名前で報告されるため直接は必須にしない。gateは `classify` が `success` で、かつ `e2e` が `skipped`（runtime_relevant=false、fork・Dependabot PR）、または最新attemptのmatrix job（`E2E (Playwright / Chromium / …)`）がすべて `success` のときだけ成功し、failure・cancelled・classify失敗・job一覧の取得失敗・対象job0件は失敗する（`needs.e2e.result` はmatrix全体で1つのため、片方だけ再実行しても通らないようjob単位で照合する）（判定は [`scripts/e2e-gate.mjs`](../scripts/e2e-gate.mjs)、結果と理由はsummaryへ出力）。`preview` のruleset（ownerが設定）は `E2E gate`・`Lint`・`Build`・`Test` を必須checkにする。現在の一覧は `gh api repos/{owner}/{repo}/rules/branches/preview` で確認する。
+PRのE2E workflowは、集約job `E2E gate`（`needs: [classify, e2e]`、`if: always()`）で結果をまとめる。マージ判定に使うcheckはこれ1つで、`E2E (Playwright / Chromium / …)` のmatrix checkはskip時に展開前の名前で報告されるため直接は必須にしない。gateは `classify` が `success` で、かつ `e2e` が `skipped`（runtime_relevant=false、fork・Dependabot PR）、または最新attemptのmatrix job（`E2E (Playwright / Chromium / …)`）に期待するjobがすべて揃い全件 `success` のときだけ成功し、failure・cancelled・classify失敗・job一覧の取得失敗・対象job0件・期待jobの欠落（正本: [`scripts/e2e-gate.mjs`](../scripts/e2e-gate.mjs) の `EXPECTED_E2E_JOB_NAMES`）は失敗する（`needs.e2e.result` はmatrix全体で1つのため、一部だけ再実行しても通らないようjob単位で照合する。判定は [`scripts/e2e-gate.mjs`](../scripts/e2e-gate.mjs)、結果と理由はsummaryへ出力）。また、`.github/workflows/e2e.yml` のmatrixで `fail_on_skipped: true` としたjobは、Playwright JSON reportからskipped・テスト結果0件・report不正を検出すると [`scripts/check-e2e-skipped.mjs`](../scripts/check-e2e-skipped.mjs) によりそのjobが失敗し、結果として `E2E gate` も失敗する。`preview` のruleset（ownerが設定）は `E2E gate`・`Lint`・`Build`・`Test` を必須checkにする。現在の一覧は `gh api repos/{owner}/{repo}/rules/branches/preview` で確認する。
 
-CIのPlaywrightだけ、失敗が10件に達した時点で打ち切る（`maxFailures`）。また各matrixのjob timeoutより4分短い `globalTimeout`（public 6分・authenticated 16分、workflowから `E2E_GLOBAL_TIMEOUT_MS` で渡す）で止め、job timeoutによるcancelledではなくfailureで確定させる。どちらも GitHub Actions（`GITHUB_ACTIONS=true`）のときだけ有効で（`e2e:isolated` はローカルでも子へ `CI=true` を渡すため `CI` では判定しない）、ローカル（`e2e:isolated` 等）の挙動は変えない（[`scripts/lib/e2e-ci-limits.ts`](../scripts/lib/e2e-ci-limits.ts)）。E2E jobがfailure・cancelledのときもPlaywright reportとtest-resultsをartifactとして保存する。
+CIのPlaywrightだけ、失敗が10件に達した時点で打ち切る（`maxFailures`）。また各matrixのjob timeoutより4分短い `globalTimeout`（public 6分・authenticated 各shard 16分、workflowから `E2E_GLOBAL_TIMEOUT_MS` で渡す）で止め、job timeoutによるcancelledではなくfailureで確定させる。どちらも GitHub Actions（`GITHUB_ACTIONS=true`）のときだけ有効で（`e2e:isolated` はローカルでも子へ `CI=true` を渡すため `CI` では判定しない）、ローカル（`e2e:isolated` 等）の挙動は変えない（[`scripts/lib/e2e-ci-limits.ts`](../scripts/lib/e2e-ci-limits.ts)）。E2E jobがfailure・cancelledのときもPlaywright reportとtest-resultsをartifactとして保存する。
 
 CIで実行するbackendは共有cloud devではなく、ジョブごとの `CONVEX_AGENT_MODE=anonymous` な使い捨てlocal deployment（`scripts/start-ci-convex.mjs`）である。PR HEADの `convex/**` がpushされてからPlaywrightが走るため、「CIでこける→ローカルで確認→またCIでこける」の往復が起きにくい。共有状態を持たないのでpublic/authenticatedの直列化もなく、draft PRでもE2Eが走る。
 
@@ -439,4 +464,4 @@ Hotfixも原則Pull Requestを経由する。
 - **Delivery**: 検証済みの変更を許可されたbranch / PRへ公開する工程。
 - **Checker chain**: 必須条件（セルフレビュー必須項目、policy・ユーザー指定のCIと承認）と補助観点（利用可能なボット指摘）に分けた確認系列。自己評価は独立レビューの代替にならない。
 - **収束（convergence）**: open findingが0件（全件に根拠あり）になった状態。受入条件を満たせない指摘の先送りは収束に数えない。
-- **再開情報**: 区切り・待機時に作業報告へ書き、別のAgent・セッションが読める場所にも残す再開用の最小情報（目的と完了地点・branch/HEAD・未コミット作業・未解決findingと根拠・検証証跡・次の1手・外部待ち解除条件）。残す場所は `skills/delivery-loop` の「報告」。
+- **再開情報**: 区切り・待機時に作業報告へ書き、別のAgent・セッションが読める場所にも残す再開用の最小情報（目的と完了地点・branch/HEAD・未コミット作業・未解決findingと根拠・棄却した指摘とその理由・ユーザーがchatで下した判断・レビュー対応の周回数と同じ原因での失敗回数・検証証跡・次の1手・待ちの解除条件（外部待ち・ユーザー操作待ち））。残す場所は `skills/delivery-loop` の「報告」。

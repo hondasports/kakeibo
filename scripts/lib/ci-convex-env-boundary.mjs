@@ -156,6 +156,7 @@ export async function applyConvexEnv({
     await setConvexEnv(env, envFile, "CLERK_JWT_ISSUER_DOMAIN", clerkIssuerDomain, allSecrets);
   }
   await setConvexEnv(env, envFile, "APP_ENV", "development", allSecrets);
+  await setConvexEnv(env, envFile, "APP_DISPLAY_ENV", "development", allSecrets);
   await setConvexEnv(env, envFile, "RECEIPT_IMAGE_EXTRACTOR_MODE", "mock", allSecrets);
   if (e2eClerkUserId) {
     await setConvexEnv(env, envFile, "E2E_CLERK_USER_ID", e2eClerkUserId, allSecrets);
