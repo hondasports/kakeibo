@@ -217,9 +217,13 @@ VITE_CONVEX_SITE_URL=https://your-deployment.convex.site
 
 local deploymentの識別子とURLはConvex CLIが `.env.local` に生成するため、固定値をリポジトリへ記録しない。
 
-E2E 認証は `@clerk/testing` の Testing Token + `email_code` 方式（`e2e/helpers/auth.ts`）。
-`CLERK_SECRET_KEY` と `E2E_CLERK_USER_EMAIL` が必須。Playwright は `CLERK_PUBLISHABLE_KEY`
-（`VITE_` なし）も参照する（`playwright.config.ts` が `VITE_CLERK_PUBLISHABLE_KEY` から設定）。
+E2E 認証は `@clerk/testing` の Testing Token + `email_code` 方式（`e2e/helpers/auth.ts` の `gotoAuthenticated`）。
+`CLERK_SECRET_KEY` と `E2E_CLERK_USER_EMAIL` が必須。`CLERK_SECRET_KEY` は `e2e/global-setup.ts` の
+`clerkSetup()` が Testing Token を発行するために使う。サインイン自体は `clerk.signIn` の
+`email_code` 方式で行い、`E2E_CLERK_USER_EMAIL` に `+clerk_test` を含むテスト用アドレスを指定すると、
+Clerk のテスト用固定確認コード（`424242`）で照合してサインインする。Playwright は
+`CLERK_PUBLISHABLE_KEY`（`VITE_` なし）も参照する（`playwright.config.ts` が
+`VITE_CLERK_PUBLISHABLE_KEY` から設定）。
 
 `CLERK_JWT_ISSUER_DOMAIN` と `CLERK_SECRET_KEY` は、通常のローカル開発ではlocal deploymentにCLIで別途設定が必要。
 特にグループ招待は Convex Action から Clerk Backend API で invitation を作成し、
