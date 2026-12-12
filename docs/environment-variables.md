@@ -219,9 +219,13 @@ local deploymentの識別子とURLはConvex CLIが `.env.local` に生成する�
 
 E2E 認証は `@clerk/testing` の Testing Token + `email_code` 方式（`e2e/helpers/auth.ts` の `gotoAuthenticated`）。
 `CLERK_SECRET_KEY` と `E2E_CLERK_USER_EMAIL` が必須。`CLERK_SECRET_KEY` は `e2e/global-setup.ts` の
-`clerkSetup()` が Testing Token を発行するために使う。サインイン自体は `clerk.signIn` の
+`clerkSetup()` が Testing Token（`CLERK_TESTING_TOKEN`）を発行するために使う。サインイン自体は `clerk.signIn` の
 `email_code` 方式で行い、`E2E_CLERK_USER_EMAIL` に `+clerk_test` を含むテスト用アドレスを指定すると、
-Clerk のテスト用固定確認コード（`424242`）で照合してサインインする。Playwright は
+Clerk のテスト用固定確認コード（`424242`）で照合してサインインする。また、GitHub Actions のような
+データセンター IP のヘッドレス環境では、実デプロイ（非 localhost ドメイン）上のコールドな Clerk 初期化が
+ボット検出に掛かり、`isLoaded` が立ち上がらずログイン画面が描画されないことがあるため、サインインを伴わない
+未認証画面の検証でも `e2e/helpers/auth.ts` の `bypassClerkBotDetection` で Testing Token
+（`setupClerkTestingToken`）を事前に登録する。Playwright は
 `CLERK_PUBLISHABLE_KEY`（`VITE_` なし）も参照する（`playwright.config.ts` が
 `VITE_CLERK_PUBLISHABLE_KEY` から設定）。
 
