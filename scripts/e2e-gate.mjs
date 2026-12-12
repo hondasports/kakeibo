@@ -45,6 +45,7 @@ export function evaluateE2EGate({ classifyResult, e2eResult, jobs }) {
     }
     return { passed: false, reason: reasons.join(" / ") };
   }
+  // EXPECTED_E2E_JOB_NAMES が空になった変更でも0件を成功に倒さないための保険として残す
   if (e2eJobs.length === 0) {
     return { passed: false, reason: "E2E job が一覧に見つからないため、成功を確認できません" };
   }
