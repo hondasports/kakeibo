@@ -79,10 +79,34 @@ describe("evaluateE2EGate with matrix jobs", () => {
   });
 
   it("対象jobが0件、またはjobs未取得は失敗する（fail closed）", () => {
-    expect(evaluate("success", []).passed).toBe(false);
-    expect(
-      evaluate("success", [{ name: "Classify E2E relevance", conclusion: "success" }]).passed,
-    ).toBe(false);
+    const emptyJobs = evaluate("success", []);
+    expect(emptyJobs.passed).toBe(false);
+    expect(emptyJobs.reason).toContain("E2E (Playwright / Chromium / public)");
+    expect(emptyJobs.reason).toContain("E2E (Playwright / Chromium / authenticated)");
+    const emptySummary = renderGateSummary(
+      { classifyResult: "success", e2eResult: "success", jobs: [] },
+      emptyJobs,
+    );
+    expect(emptySummary).toContain("E2E (Playwright / Chromium / public)");
+    expect(emptySummary).toContain("E2E (Playwright / Chromium / authenticated)");
+
+    const otherJobsOnly = evaluate("success", [
+      { name: "Classify E2E relevance", conclusion: "success" },
+    ]);
+    expect(otherJobsOnly.passed).toBe(false);
+    expect(otherJobsOnly.reason).toContain("E2E (Playwright / Chromium / public)");
+    expect(otherJobsOnly.reason).toContain("E2E (Playwright / Chromium / authenticated)");
+    const otherJobsSummary = renderGateSummary(
+      {
+        classifyResult: "success",
+        e2eResult: "success",
+        jobs: [{ name: "Classify E2E relevance", conclusion: "success" }],
+      },
+      otherJobsOnly,
+    );
+    expect(otherJobsSummary).toContain("E2E (Playwright / Chromium / public)");
+    expect(otherJobsSummary).toContain("E2E (Playwright / Chromium / authenticated)");
+
     expect(evaluate("success", undefined).passed).toBe(false);
   });
 
@@ -192,6 +216,13 @@ describe("e2e-gate CLI", () => {
     const jobs = ndjson({ name: "E2E (Playwright / Chromium / public)", conclusion: "success" });
     const { status, summary } = run({ CLASSIFY_RESULT: "success", E2E_RESULT: "success" }, jobs);
     expect(status).toBe(1);
+    expect(summary).toContain("E2E (Playwright / Chromium / authenticated)");
+  });
+
+  it("E2E jobが0件のときは終了コード1でsummaryに欠けた期待job名を書く", () => {
+    const { status, summary } = run({ CLASSIFY_RESULT: "success", E2E_RESULT: "success" }, "");
+    expect(status).toBe(1);
+    expect(summary).toContain("E2E (Playwright / Chromium / public)");
     expect(summary).toContain("E2E (Playwright / Chromium / authenticated)");
   });
 

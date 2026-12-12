@@ -29,9 +29,6 @@ export function evaluateE2EGate({ classifyResult, e2eResult, jobs }) {
     return { passed: false, reason: "E2E job の一覧を取得できないため、成功を確認できません" };
   }
   const e2eJobs = jobs.filter((job) => String(job?.name).startsWith(E2E_JOB_PREFIX));
-  if (e2eJobs.length === 0) {
-    return { passed: false, reason: "E2E job が一覧に見つからないため、成功を確認できません" };
-  }
   const notSuccess = e2eJobs.filter((job) => job.conclusion !== "success");
   const actualNames = new Set(e2eJobs.map((job) => job.name));
   const missing = EXPECTED_E2E_JOB_NAMES.map(expectedJobName).filter(
@@ -47,6 +44,9 @@ export function evaluateE2EGate({ classifyResult, e2eResult, jobs }) {
       reasons.push(`期待する E2E job が一覧にありません（${missing.join(", ")}）`);
     }
     return { passed: false, reason: reasons.join(" / ") };
+  }
+  if (e2eJobs.length === 0) {
+    return { passed: false, reason: "E2E job が一覧に見つからないため、成功を確認できません" };
   }
   return { passed: true, reason: "すべての E2E job が成功しました" };
 }

@@ -122,6 +122,33 @@ describe("collectSkippedTests / evaluateSkippedReport", () => {
     expect(evaluateSkippedReport(undefined).passed).toBe(false);
     expect(evaluateSkippedReport({}).passed).toBe(false);
   });
+
+  it("テスト結果が1件も無いreportは失敗に倒し、テスト結果が無いことをreasonに出す（fail closed）", () => {
+    const emptyReports = [
+      { suites: [] },
+      { suites: [{}] },
+      {
+        suites: [
+          {
+            title: "smoke.spec.ts",
+            file: "smoke.spec.ts",
+            specs: [{ file: "smoke.spec.ts", title: "@smoke empty", tests: [] }],
+          },
+        ],
+      },
+    ];
+
+    for (const report of emptyReports) {
+      const verdict = evaluateSkippedReport(report);
+      expect(verdict.passed).toBe(false);
+      expect(verdict.skipped).toBeNull();
+      expect(verdict.reason).toContain("テスト結果が無い");
+      const summary = renderSkippedSummary(verdict);
+      expect(summary).toContain("- result: `fail`");
+      expect(summary).toContain("テスト結果が無い");
+      expect(summary).not.toContain("- skipped: `0`");
+    }
+  });
 });
 
 describe("check-e2e-skipped CLI", () => {
@@ -215,5 +242,14 @@ describe("check-e2e-skipped CLI", () => {
   it("レポート不在または壊れたJSONは終了コード1", () => {
     expect(run(undefined).status).toBe(1);
     expect(run("{broken").status).toBe(1);
+  });
+
+  it("テスト結果が0件のレポートは終了コード1でsummaryに理由を書く", () => {
+    for (const content of [JSON.stringify({ suites: [] }), JSON.stringify({ suites: [{}] })]) {
+      const { status, summary } = run(content);
+      expect(status).toBe(1);
+      expect(summary).toContain("- result: `fail`");
+      expect(summary).toContain("テスト結果が無い");
+    }
   });
 });
