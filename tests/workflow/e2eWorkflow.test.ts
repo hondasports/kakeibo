@@ -42,17 +42,52 @@ describe("e2e workflow", () => {
     expect(yaml).not.toContain("PLAYWRIGHT_BYPASS_SECRET:");
   });
 
+  test("splits authenticated smoke E2E into 2 Playwright shards sharing one Clerk user with isolated backends", () => {
+    const e2eJob = jobs().e2e;
+    const include = e2eJob.strategy.matrix.include as Array<Record<string, unknown>>;
+    const names = include.map((entry) => entry.name);
+    const shard1 = include.find((entry) => entry.name === "authenticated-1");
+    const shard2 = include.find((entry) => entry.name === "authenticated-2");
+
+    expect(names).toEqual(["public", "authenticated-1", "authenticated-2"]);
+    expect(shard1?.e2e_command).toBe(
+      "pnpm run e2e:smoke --project=chromium --grep-invert @public --workers=1 --shard=1/2",
+    );
+    expect(shard2?.e2e_command).toBe(
+      "pnpm run e2e:smoke --project=chromium --grep-invert @public --workers=1 --shard=2/2",
+    );
+    expect(shard1?.timeout).toBe(20);
+    expect(shard2?.timeout).toBe(20);
+    expect(shard1?.global_timeout_ms).toBe(960000);
+    expect(shard2?.global_timeout_ms).toBe(960000);
+
+    expect(e2eJob.concurrency.group).toBe(
+      "e2e-${{ matrix.name }}-${{ github.event.pull_request.number }}",
+    );
+    expect(e2eJob.concurrency["cancel-in-progress"]).toBe(true);
+
+    const uploadStep = e2eJob.steps.find(
+      (step: Record<string, unknown>) => step.name === "Upload test results on failure",
+    );
+    expect(uploadStep?.with?.name).toBe(
+      "playwright-report-${{ github.run_id }}-${{ matrix.name }}",
+    );
+  });
+
   test("passes system admin fixture envs from matrix flags and checks skipped tests only when enabled", () => {
     const yaml = workflow();
     const e2eJob = jobs().e2e;
     const include = e2eJob.strategy.matrix.include as Array<Record<string, unknown>>;
     const publicMatrix = include.find((entry) => entry.name === "public");
-    const authMatrix = include.find((entry) => entry.name === "authenticated");
+    const authShard1 = include.find((entry) => entry.name === "authenticated-1");
+    const authShard2 = include.find((entry) => entry.name === "authenticated-2");
 
     expect(publicMatrix?.system_admin_fixtures).toBe(false);
-    expect(authMatrix?.system_admin_fixtures).toBe(true);
+    expect(authShard1?.system_admin_fixtures).toBe(true);
+    expect(authShard2?.system_admin_fixtures).toBe(true);
     expect(publicMatrix?.fail_on_skipped).toBe(false);
-    expect(authMatrix?.fail_on_skipped).toBe(true);
+    expect(authShard1?.fail_on_skipped).toBe(true);
+    expect(authShard2?.fail_on_skipped).toBe(true);
 
     const runStepIndex = e2eJob.steps.findIndex(
       (step: Record<string, unknown>) => step.name === "Run E2E tests on isolated backend",

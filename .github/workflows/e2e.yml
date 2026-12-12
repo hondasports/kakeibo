@@ -106,8 +106,14 @@ jobs:
             global_timeout_ms: 360000
             system_admin_fixtures: false
             fail_on_skipped: false
-          - name: authenticated
-            e2e_command: pnpm run e2e:smoke --project=chromium --grep-invert @public --workers=1
+          - name: authenticated-1
+            e2e_command: pnpm run e2e:smoke --project=chromium --grep-invert @public --workers=1 --shard=1/2
+            timeout: 20
+            global_timeout_ms: 960000
+            system_admin_fixtures: true
+            fail_on_skipped: true
+          - name: authenticated-2
+            e2e_command: pnpm run e2e:smoke --project=chromium --grep-invert @public --workers=1 --shard=2/2
             timeout: 20
             global_timeout_ms: 960000
             system_admin_fixtures: true

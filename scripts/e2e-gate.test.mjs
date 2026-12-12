@@ -17,7 +17,8 @@ describe("evaluateE2EGate", () => {
         e2eResult: "success",
         jobs: [
           { name: "E2E (Playwright / Chromium / public)", conclusion: "success" },
-          { name: "E2E (Playwright / Chromium / authenticated)", conclusion: "success" },
+          { name: "E2E (Playwright / Chromium / authenticated-1)", conclusion: "success" },
+          { name: "E2E (Playwright / Chromium / authenticated-2)", conclusion: "success" },
         ],
       }).passed,
     ).toBe(true);
@@ -60,21 +61,41 @@ describe("evaluateE2EGate with matrix jobs", () => {
   const evaluate = (e2eResult, jobs) =>
     evaluateE2EGate({ classifyResult: "success", e2eResult, jobs });
 
-  it("e2eがsuccessでも、jobsにfailureがあれば失敗する（片方の再実行対策）", () => {
-    const result = evaluate("success", [job("public", "success"), job("authenticated", "failure")]);
-    expect(result.passed).toBe(false);
-    expect(result.reason).toContain("authenticated");
+  it("e2eがsuccessでも、authenticated shardのどちらかがfailureなら失敗する（片方の再実行対策）", () => {
+    const failedShard1 = evaluate("success", [
+      job("public", "success"),
+      job("authenticated-1", "failure"),
+      job("authenticated-2", "success"),
+    ]);
+    expect(failedShard1.passed).toBe(false);
+    expect(failedShard1.reason).toContain("E2E (Playwright / Chromium / authenticated-1)");
+
+    const failedShard2 = evaluate("success", [
+      job("public", "success"),
+      job("authenticated-1", "success"),
+      job("authenticated-2", "failure"),
+    ]);
+    expect(failedShard2.passed).toBe(false);
+    expect(failedShard2.reason).toContain("E2E (Playwright / Chromium / authenticated-2)");
   });
 
   it("対象jobがすべてsuccessなら成功する", () => {
     expect(
-      evaluate("success", [job("public", "success"), job("authenticated", "success")]).passed,
+      evaluate("success", [
+        job("public", "success"),
+        job("authenticated-1", "success"),
+        job("authenticated-2", "success"),
+      ]).passed,
     ).toBe(true);
   });
 
   it("cancelledを含めば失敗する", () => {
     expect(
-      evaluate("success", [job("public", "success"), job("authenticated", "cancelled")]).passed,
+      evaluate("success", [
+        job("public", "success"),
+        job("authenticated-1", "success"),
+        job("authenticated-2", "cancelled"),
+      ]).passed,
     ).toBe(false);
   });
 
@@ -82,20 +103,23 @@ describe("evaluateE2EGate with matrix jobs", () => {
     const emptyJobs = evaluate("success", []);
     expect(emptyJobs.passed).toBe(false);
     expect(emptyJobs.reason).toContain("E2E (Playwright / Chromium / public)");
-    expect(emptyJobs.reason).toContain("E2E (Playwright / Chromium / authenticated)");
+    expect(emptyJobs.reason).toContain("E2E (Playwright / Chromium / authenticated-1)");
+    expect(emptyJobs.reason).toContain("E2E (Playwright / Chromium / authenticated-2)");
     const emptySummary = renderGateSummary(
       { classifyResult: "success", e2eResult: "success", jobs: [] },
       emptyJobs,
     );
     expect(emptySummary).toContain("E2E (Playwright / Chromium / public)");
-    expect(emptySummary).toContain("E2E (Playwright / Chromium / authenticated)");
+    expect(emptySummary).toContain("E2E (Playwright / Chromium / authenticated-1)");
+    expect(emptySummary).toContain("E2E (Playwright / Chromium / authenticated-2)");
 
     const otherJobsOnly = evaluate("success", [
       { name: "Classify E2E relevance", conclusion: "success" },
     ]);
     expect(otherJobsOnly.passed).toBe(false);
     expect(otherJobsOnly.reason).toContain("E2E (Playwright / Chromium / public)");
-    expect(otherJobsOnly.reason).toContain("E2E (Playwright / Chromium / authenticated)");
+    expect(otherJobsOnly.reason).toContain("E2E (Playwright / Chromium / authenticated-1)");
+    expect(otherJobsOnly.reason).toContain("E2E (Playwright / Chromium / authenticated-2)");
     const otherJobsSummary = renderGateSummary(
       {
         classifyResult: "success",
@@ -105,7 +129,8 @@ describe("evaluateE2EGate with matrix jobs", () => {
       otherJobsOnly,
     );
     expect(otherJobsSummary).toContain("E2E (Playwright / Chromium / public)");
-    expect(otherJobsSummary).toContain("E2E (Playwright / Chromium / authenticated)");
+    expect(otherJobsSummary).toContain("E2E (Playwright / Chromium / authenticated-1)");
+    expect(otherJobsSummary).toContain("E2E (Playwright / Chromium / authenticated-2)");
 
     expect(evaluate("success", undefined).passed).toBe(false);
   });
@@ -125,27 +150,58 @@ describe("evaluateE2EGate with matrix jobs", () => {
     ).toBe(false);
   });
 
-  it("期待jobの一部が欠けていれば失敗し、欠けたjob名を理由とsummaryに出す", () => {
-    const missingAuth = evaluate("success", [job("public", "success")]);
-    expect(missingAuth.passed).toBe(false);
-    expect(missingAuth.reason).toContain("E2E (Playwright / Chromium / authenticated)");
+  it("期待jobの一部（2つのshardのどちらかを含む）が欠けていれば失敗し、欠けたjob名を理由とsummaryに出す", () => {
+    const missingShard1 = evaluate("success", [
+      job("public", "success"),
+      job("authenticated-2", "success"),
+    ]);
+    expect(missingShard1.passed).toBe(false);
+    expect(missingShard1.reason).toContain("E2E (Playwright / Chromium / authenticated-1)");
     expect(
       renderGateSummary(
-        { classifyResult: "success", e2eResult: "success", jobs: [job("public", "success")] },
-        missingAuth,
+        {
+          classifyResult: "success",
+          e2eResult: "success",
+          jobs: [job("public", "success"), job("authenticated-2", "success")],
+        },
+        missingShard1,
       ),
-    ).toContain("E2E (Playwright / Chromium / authenticated)");
+    ).toContain("E2E (Playwright / Chromium / authenticated-1)");
 
-    const missingPublic = evaluate("success", [job("authenticated", "success")]);
+    const missingShard2 = evaluate("success", [
+      job("public", "success"),
+      job("authenticated-1", "success"),
+    ]);
+    expect(missingShard2.passed).toBe(false);
+    expect(missingShard2.reason).toContain("E2E (Playwright / Chromium / authenticated-2)");
+    expect(
+      renderGateSummary(
+        {
+          classifyResult: "success",
+          e2eResult: "success",
+          jobs: [job("public", "success"), job("authenticated-1", "success")],
+        },
+        missingShard2,
+      ),
+    ).toContain("E2E (Playwright / Chromium / authenticated-2)");
+
+    const missingPublic = evaluate("success", [
+      job("authenticated-1", "success"),
+      job("authenticated-2", "success"),
+    ]);
     expect(missingPublic.passed).toBe(false);
     expect(missingPublic.reason).toContain("E2E (Playwright / Chromium / public)");
   });
 
   it("summaryにjobごとの名前とconclusionを出す", () => {
-    const jobs = [job("public", "success"), job("authenticated", "failure")];
+    const jobs = [
+      job("public", "success"),
+      job("authenticated-1", "success"),
+      job("authenticated-2", "failure"),
+    ];
     const results = { classifyResult: "success", e2eResult: "success", jobs };
     const summary = renderGateSummary(results, evaluateE2EGate(results));
-    expect(summary).toContain("E2E (Playwright / Chromium / authenticated)");
+    expect(summary).toContain("E2E (Playwright / Chromium / authenticated-2)");
     expect(summary).toContain("failure");
   });
 });
@@ -194,7 +250,8 @@ describe("e2e-gate CLI", () => {
   it("e2eがsuccessでjobsがすべてsuccessなら終了コード0", () => {
     const jobs = ndjson(
       { name: "E2E (Playwright / Chromium / public)", conclusion: "success" },
-      { name: "E2E (Playwright / Chromium / authenticated)", conclusion: "success" },
+      { name: "E2E (Playwright / Chromium / authenticated-1)", conclusion: "success" },
+      { name: "E2E (Playwright / Chromium / authenticated-2)", conclusion: "success" },
     );
     expect(run({ CLASSIFY_RESULT: "success", E2E_RESULT: "success" }, jobs).status).toBe(0);
   });
@@ -202,7 +259,8 @@ describe("e2e-gate CLI", () => {
   it("e2eがsuccessでもjobsにfailureがあれば終了コード1", () => {
     const jobs = ndjson(
       { name: "E2E (Playwright / Chromium / public)", conclusion: "success" },
-      { name: "E2E (Playwright / Chromium / authenticated)", conclusion: "failure" },
+      { name: "E2E (Playwright / Chromium / authenticated-1)", conclusion: "success" },
+      { name: "E2E (Playwright / Chromium / authenticated-2)", conclusion: "failure" },
     );
     expect(run({ CLASSIFY_RESULT: "success", E2E_RESULT: "success" }, jobs).status).toBe(1);
   });
@@ -213,17 +271,21 @@ describe("e2e-gate CLI", () => {
   });
 
   it("期待jobが欠けているときは終了コード1でsummaryに欠けたjob名を書く", () => {
-    const jobs = ndjson({ name: "E2E (Playwright / Chromium / public)", conclusion: "success" });
+    const jobs = ndjson(
+      { name: "E2E (Playwright / Chromium / public)", conclusion: "success" },
+      { name: "E2E (Playwright / Chromium / authenticated-1)", conclusion: "success" },
+    );
     const { status, summary } = run({ CLASSIFY_RESULT: "success", E2E_RESULT: "success" }, jobs);
     expect(status).toBe(1);
-    expect(summary).toContain("E2E (Playwright / Chromium / authenticated)");
+    expect(summary).toContain("E2E (Playwright / Chromium / authenticated-2)");
   });
 
   it("E2E jobが0件のときは終了コード1でsummaryに欠けた期待job名を書く", () => {
     const { status, summary } = run({ CLASSIFY_RESULT: "success", E2E_RESULT: "success" }, "");
     expect(status).toBe(1);
     expect(summary).toContain("E2E (Playwright / Chromium / public)");
-    expect(summary).toContain("E2E (Playwright / Chromium / authenticated)");
+    expect(summary).toContain("E2E (Playwright / Chromium / authenticated-1)");
+    expect(summary).toContain("E2E (Playwright / Chromium / authenticated-2)");
   });
 
   it("失敗時は終了コード1でsummaryを書く", () => {

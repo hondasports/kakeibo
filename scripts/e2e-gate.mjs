@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const E2E_JOB_PREFIX = "E2E (Playwright / Chromium / ";
-export const EXPECTED_E2E_JOB_NAMES = ["public", "authenticated"];
+export const EXPECTED_E2E_JOB_NAMES = ["public", "authenticated-1", "authenticated-2"];
 
 const expectedJobName = (name) => `${E2E_JOB_PREFIX}${name})`;
 

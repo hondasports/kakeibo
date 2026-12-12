@@ -228,7 +228,7 @@ E2Eをどのbackendで実行するかは次の通り。cloudのConvexはDatabase
 
 #### `@smoke` の構成と実行時間の計測（2026-12-10 時点）
 
-CI の authenticated job は workers=1 の直列実行である。単一の Clerk テストユーザーを共有し、認証・cleanup 競合を避けるためで、並列化には複数テストユーザーによるデータ分離の基盤が必要になる。`@public` は workers=3 で約10秒で終わる。
+PR CI（`e2e.yml`）の authenticated は Playwright 標準の `--shard=1/2`・`--shard=2/2` で job 単位に 2 分割して並列実行する。各 job は使い捨て Convex backend を個別に持つ一方で、Clerk テストユーザーは単一アカウントを共有する（`preview-deploy.yml` の `local-e2e` は未分割）。各 job 内は同一 backend での認証・cleanup 競合を避けるため `workers=1` の直列実行のまま維持し、job 内並列化や Clerk ユーザー分離が必要になった場合は複数テストユーザーによるデータ分離の基盤を導入する。`@public` は `workers=3` で約10秒で終わる。
 
 run 48462845660（12.4分・72件）のspec別計測は次の通り（上位6specで約7割）。
 
@@ -282,7 +282,7 @@ PRのE2E workflowは、まずPRのbase/head間のchanged pathを機械的に分�
 
 PRのE2E workflowは、集約job `E2E gate`（`needs: [classify, e2e]`、`if: always()`）で結果をまとめる。マージ判定に使うcheckはこれ1つで、`E2E (Playwright / Chromium / …)` のmatrix checkはskip時に展開前の名前で報告されるため直接は必須にしない。gateは `classify` が `success` で、かつ `e2e` が `skipped`（runtime_relevant=false、fork・Dependabot PR）、または最新attemptのmatrix job（`E2E (Playwright / Chromium / …)`）がすべて `success` のときだけ成功し、failure・cancelled・classify失敗・job一覧の取得失敗・対象job0件は失敗する（`needs.e2e.result` はmatrix全体で1つのため、片方だけ再実行しても通らないようjob単位で照合する）（判定は [`scripts/e2e-gate.mjs`](../scripts/e2e-gate.mjs)、結果と理由はsummaryへ出力）。`preview` のruleset（ownerが設定）は `E2E gate`・`Lint`・`Build`・`Test` を必須checkにする。現在の一覧は `gh api repos/{owner}/{repo}/rules/branches/preview` で確認する。
 
-CIのPlaywrightだけ、失敗が10件に達した時点で打ち切る（`maxFailures`）。また各matrixのjob timeoutより4分短い `globalTimeout`（public 6分・authenticated 16分、workflowから `E2E_GLOBAL_TIMEOUT_MS` で渡す）で止め、job timeoutによるcancelledではなくfailureで確定させる。どちらも GitHub Actions（`GITHUB_ACTIONS=true`）のときだけ有効で（`e2e:isolated` はローカルでも子へ `CI=true` を渡すため `CI` では判定しない）、ローカル（`e2e:isolated` 等）の挙動は変えない（[`scripts/lib/e2e-ci-limits.ts`](../scripts/lib/e2e-ci-limits.ts)）。E2E jobがfailure・cancelledのときもPlaywright reportとtest-resultsをartifactとして保存する。
+CIのPlaywrightだけ、失敗が10件に達した時点で打ち切る（`maxFailures`）。また各matrixのjob timeoutより4分短い `globalTimeout`（public 6分・authenticated 各shard 16分、workflowから `E2E_GLOBAL_TIMEOUT_MS` で渡す）で止め、job timeoutによるcancelledではなくfailureで確定させる。どちらも GitHub Actions（`GITHUB_ACTIONS=true`）のときだけ有効で（`e2e:isolated` はローカルでも子へ `CI=true` を渡すため `CI` では判定しない）、ローカル（`e2e:isolated` 等）の挙動は変えない（[`scripts/lib/e2e-ci-limits.ts`](../scripts/lib/e2e-ci-limits.ts)）。E2E jobがfailure・cancelledのときもPlaywright reportとtest-resultsをartifactとして保存する。
 
 CIで実行するbackendは共有cloud devではなく、ジョブごとの `CONVEX_AGENT_MODE=anonymous` な使い捨てlocal deployment（`scripts/start-ci-convex.mjs`）である。PR HEADの `convex/**` がpushされてからPlaywrightが走るため、「CIでこける→ローカルで確認→またCIでこける」の往復が起きにくい。共有状態を持たないのでpublic/authenticatedの直列化もなく、draft PRでもE2Eが走る。
 
