@@ -67,7 +67,8 @@ describe("repository skills", () => {
   });
 
   // Claude Codeは .claude/skills/ のskillだけを一覧に出す。正本は skills/ のまま、symlinkで見せる。
-  test("every skill is exposed to Claude Code through a .claude/skills symlink and nothing else is", () => {
+  // ローカル導入の外部skillを禁止しないため、未追跡のsymlinkは検査対象外とする。
+  test("every skill is exposed to Claude Code through a tracked .claude/skills symlink and no other tracked entries exist", () => {
     const linkDir = path.join(REPO_ROOT, ".claude", "skills");
     const tracked = execFileSync("git", ["ls-files", "-s", ".claude/skills"], {
       cwd: REPO_ROOT,
