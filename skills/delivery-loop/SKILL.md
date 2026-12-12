@@ -107,5 +107,5 @@ PRはDraftで作らず、ゲートを通したbranchからReadyで作る。途�
 
 ## 他のskillとの関係
 
-- コミット前の検証（対応表・red→green・終了コード）とPR本文・検証結果は `skills/implementation`、更新履歴は `skills/pr-update-spec`。
+- コミット前の検証（対応表・red→green・終了コード）とPR本文・検証結果は `skills/implementation`、更新履歴ブロックの規則は `docs/development-process.md` の「PR本文の更新履歴ブロック」。
 - レビューと投稿は `skills/repo-code-review`、preview同期・main昇格は `skills/preview-promotion`、委譲は `skills/agent-handoff`。

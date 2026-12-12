@@ -34,7 +34,7 @@ license: Apache-2.0
 - base `main`、head `preview`。branchを新しく作らない。
 - タイトルは `release: <取り込む変更の要約> を main に反映`。
 - 本文は「概要」「変更内容」「リスク・確認事項」「検証」。概要に作成時のbase・head SHAと関連PR・Issue、リスクにschema・認可・環境設定の変更有無と未検証の項目を書く。
-- baseが `preview` ではないため、更新履歴ブロック（`skills/pr-update-spec`）は書かない。原稿は取り込む元PRの本文が正本。
+- baseが `preview` ではないため、更新履歴ブロック（`docs/development-process.md` の「PR本文の更新履歴ブロック」）は書かない。原稿は取り込む元PRの本文が正本。
 
 ### 監視とマージ
 
