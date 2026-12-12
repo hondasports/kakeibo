@@ -210,7 +210,8 @@ describe("E2E workflow classification contract", () => {
     expect(workflow).not.toContain("shared-dev");
     expect(workflow).not.toContain("github.event.pull_request.draft");
     expect(workflow).not.toContain("DEV_");
-    expect(workflow).toContain("name: authenticated");
+    expect(workflow).toContain("name: authenticated-1");
+    expect(workflow).toContain("name: authenticated-2");
     expect(workflow).toContain("printf '%s\\n' \"- runtime_relevant: \\`$RUNTIME_RELEVANT\\`\"");
     expect(workflow).toContain("printf '%s\\n' \"- reason: \\`$REASON\\`\"");
     expect(workflow).toContain("printf '%s\\n' \"- changed_paths: \\`$CHANGED_COUNT\\`\"");
