@@ -43,11 +43,19 @@ Production
 
 通常のAgent Delivery baseは `preview`、targetは `merge_ready`。
 
-preview向けPRの本文には、`.github/pull_request_template.md` の更新履歴欄（`suzumemo-update` ブロック）を記入する。書き方・CIの検証・bot PRの例外は `skills/pr-update-spec` を正本とする。
-
 PR作成後にどこまで確認するかは完了地点で決まる（`skills/delivery-loop`）。
 
 公開前にstaged diffを確認し、タスク固有の作業ファイルや秘密値を含めない。
+
+### PR本文の更新履歴ブロック
+
+base が `preview` のPRは、`.github/pull_request_template.md` の更新履歴欄（`<!-- suzumemo-update:start -->` 〜 `<!-- suzumemo-update:end -->` の `yaml` ブロック）を必須とし、この節を規則の正本とする。`.github/workflows/pr-update-spec.yml` が `scripts/check-pr-product-update.ts` と `src/lib/productUpdateSpec.ts` でCI検証し、欠落・不正はエラーになる。
+
+- 掲載: `publish: true` + `category`（`feature` / `improvement` / `fix` / `performance` / `stability` のいずれか）+ `description`（ユーザー向け原稿。UI変更以外の修正・改善も掲載対象）。`reason` は記入できない
+- 非掲載: `publish: false` + `reason`（非掲載理由）。`category` / `description` は記入できない
+- `publish` は必須のboolean。`todo` / `tbd` / `fixme` / `placeholder` / `example` / `sample` や `<...>` 等のプレースホルダー文字列は拒否される
+- 例外はマーカー自体を持たないbot作成PR（dependabot等）のみ。マーカーを記入したbot PRは人間のPRと同じく検証される
+- base が `preview` 以外のPRは対象外
 
 ---
 
