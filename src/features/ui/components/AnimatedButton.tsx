@@ -35,6 +35,7 @@ export function AnimatedButton({
 }: AnimatedButtonProps) {
   return (
     <motion.div
+      tabIndex={-1}
       whileTap={!disabled && !loading ? "tap" : undefined}
       whileHover={!disabled && !loading ? "hover" : undefined}
       variants={buttonVariants}
