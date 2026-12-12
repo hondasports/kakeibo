@@ -23,18 +23,8 @@ export async function bypassClerkBotDetection(page: Page): Promise<void> {
 }
 
 /**
- * Clerk Testing Token + email_code 方式でサインインしてページに遷移する認証ヘルパー。
- *
- * clerk.signIn({ page, signInParams: { strategy: "email_code", identifier: email } }) は
- * 内部で次の処理を行う:
- *   1. setupClerkTestingToken でルートハンドラーを登録（ボット検出バイパス）
- *   2. 事前に開いたページ上で window.Clerk のロード完了を待機
- *   3. email が `+clerk_test` を含むテスト用アドレスであることを確認し、
- *      email_code ストラテジーで固定の確認コード（424242）を照合してサインイン
- *
- * 必要な環境変数:
- *   - E2E_CLERK_USER_EMAIL: email_code サインインに使うテスト用メールアドレス（`+clerk_test` を含む）
- *   - CLERK_SECRET_KEY: e2e/global-setup.ts の clerkSetup() が Testing Token を発行するために使用
+ * テストユーザーでサインインして指定パスへ遷移する E2E 認証ヘルパー。
+ * 認証方式と必要な環境変数の詳細は `docs/environment-variables.md` の「E2E 認証」を参照。
  *
  * @param page - Playwright の Page オブジェクト
  * @param path - サインイン後に遷移するパス（デフォルト: '/'）
