@@ -53,4 +53,40 @@ describe("preview-deploy workflow", () => {
     expect(yaml).toContain("node scripts/ensure-line-integration-mode.mjs");
     expect(yaml).not.toContain("pnpm exec convex env set LINE_INTEGRATION_MODE mock");
   });
+
+  test("passes system admin fixture envs from matrix flags and checks skipped tests only when enabled", () => {
+    const yaml = workflow();
+    const localE2e = jobs()["local-e2e"];
+    const include = localE2e.strategy.matrix.include as Array<Record<string, unknown>>;
+    const publicMatrix = include.find((entry) => entry.name === "public");
+    const authMatrix = include.find((entry) => entry.name === "authenticated");
+
+    expect(publicMatrix?.system_admin_fixtures).toBe(false);
+    expect(authMatrix?.system_admin_fixtures).toBe(true);
+    expect(publicMatrix?.fail_on_skipped).toBe(false);
+    expect(authMatrix?.fail_on_skipped).toBe(true);
+
+    const runStepIndex = localE2e.steps.findIndex(
+      (step: Record<string, unknown>) => step.name === "Run E2E tests on isolated backend",
+    );
+    const skipStepIndex = localE2e.steps.findIndex(
+      (step: Record<string, unknown>) => step.run === "node scripts/check-e2e-skipped.mjs",
+    );
+    const uploadStepIndex = localE2e.steps.findIndex(
+      (step: Record<string, unknown>) => step.name === "Upload test results on failure",
+    );
+
+    expect(runStepIndex).toBeGreaterThanOrEqual(0);
+    expect(localE2e.steps[runStepIndex].env.E2E_SYSTEM_ADMIN_MEMBERSHIP_FIXTURE).toBe(
+      "${{ matrix.system_admin_fixtures }}",
+    );
+    expect(localE2e.steps[runStepIndex].env.E2E_SYSTEM_ADMIN_SEARCH_FIXTURE).toBe(
+      "${{ matrix.system_admin_fixtures }}",
+    );
+    expect(yaml).not.toContain("matrix.name == 'authenticated'");
+
+    expect(skipStepIndex).toBeGreaterThan(runStepIndex);
+    expect(skipStepIndex).toBeLessThan(uploadStepIndex);
+    expect(localE2e.steps[skipStepIndex].if).toBe("matrix.fail_on_skipped == true");
+  });
 });

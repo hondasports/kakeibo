@@ -3,8 +3,9 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
-import { evaluateE2EGate, renderGateSummary } from "./e2e-gate.mjs";
+import { EXPECTED_E2E_JOB_NAMES, evaluateE2EGate, renderGateSummary } from "./e2e-gate.mjs";
 
 const SCRIPT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "e2e-gate.mjs");
 
@@ -14,7 +15,10 @@ describe("evaluateE2EGate", () => {
       evaluateE2EGate({
         classifyResult: "success",
         e2eResult: "success",
-        jobs: [{ name: "E2E (Playwright / Chromium / public)", conclusion: "success" }],
+        jobs: [
+          { name: "E2E (Playwright / Chromium / public)", conclusion: "success" },
+          { name: "E2E (Playwright / Chromium / authenticated)", conclusion: "success" },
+        ],
       }).passed,
     ).toBe(true);
     expect(evaluateE2EGate({ classifyResult: "success", e2eResult: "skipped" }).passed).toBe(true);
@@ -97,6 +101,22 @@ describe("evaluateE2EGate with matrix jobs", () => {
     ).toBe(false);
   });
 
+  it("期待jobの一部が欠けていれば失敗し、欠けたjob名を理由とsummaryに出す", () => {
+    const missingAuth = evaluate("success", [job("public", "success")]);
+    expect(missingAuth.passed).toBe(false);
+    expect(missingAuth.reason).toContain("E2E (Playwright / Chromium / authenticated)");
+    expect(
+      renderGateSummary(
+        { classifyResult: "success", e2eResult: "success", jobs: [job("public", "success")] },
+        missingAuth,
+      ),
+    ).toContain("E2E (Playwright / Chromium / authenticated)");
+
+    const missingPublic = evaluate("success", [job("authenticated", "success")]);
+    expect(missingPublic.passed).toBe(false);
+    expect(missingPublic.reason).toContain("E2E (Playwright / Chromium / public)");
+  });
+
   it("summaryにjobごとの名前とconclusionを出す", () => {
     const jobs = [job("public", "success"), job("authenticated", "failure")];
     const results = { classifyResult: "success", e2eResult: "success", jobs };
@@ -168,6 +188,13 @@ describe("e2e-gate CLI", () => {
     expect(run({ CLASSIFY_RESULT: "success", E2E_RESULT: "success" }, "{not json").status).toBe(1);
   });
 
+  it("期待jobが欠けているときは終了コード1でsummaryに欠けたjob名を書く", () => {
+    const jobs = ndjson({ name: "E2E (Playwright / Chromium / public)", conclusion: "success" });
+    const { status, summary } = run({ CLASSIFY_RESULT: "success", E2E_RESULT: "success" }, jobs);
+    expect(status).toBe(1);
+    expect(summary).toContain("E2E (Playwright / Chromium / authenticated)");
+  });
+
   it("失敗時は終了コード1でsummaryを書く", () => {
     const { status, summary } = run({ CLASSIFY_RESULT: "success", E2E_RESULT: "cancelled" });
     expect(status).toBe(1);
@@ -198,5 +225,11 @@ describe("E2E workflow gate contract", () => {
   it("failure・cancelledのどちらでもartifactを保存し、globalTimeoutをmatrixから渡す", () => {
     expect(workflow).toContain("if: failure() || cancelled()");
     expect(workflow).toContain("E2E_GLOBAL_TIMEOUT_MS: ${{ matrix.global_timeout_ms }}");
+  });
+
+  it("期待するjob一覧がe2e.ymlのmatrix定義と一致する", () => {
+    const parsed = parse(workflow);
+    const matrixNames = parsed.jobs.e2e.strategy.matrix.include.map((entry) => entry.name);
+    expect(matrixNames).toEqual(EXPECTED_E2E_JOB_NAMES);
   });
 });

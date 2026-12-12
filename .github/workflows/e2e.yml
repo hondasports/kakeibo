@@ -105,10 +105,14 @@ jobs:
             timeout: 10
             # job timeout - 4分（backend起動待ち等のPlaywright前の時間を見込む）。超えたらfailureで止める
             global_timeout_ms: 360000
+            system_admin_fixtures: false
+            fail_on_skipped: false
           - name: authenticated
             e2e_command: pnpm run e2e:smoke --project=chromium --grep-invert @public --workers=1
             timeout: 20
             global_timeout_ms: 960000
+            system_admin_fixtures: true
+            fail_on_skipped: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -170,11 +174,15 @@ jobs:
           # E2E テストユーザー認証情報（ログ出力禁止）
           E2E_CLERK_USER_EMAIL: ${{ secrets.E2E_CLERK_USER_EMAIL }}
           E2E_CLERK_USER_PASSWORD: ${{ secrets.E2E_CLERK_USER_PASSWORD }}
-          # authenticated smoke だけシステム管理系fixtureを有効化する。
-          E2E_SYSTEM_ADMIN_MEMBERSHIP_FIXTURE: ${{ matrix.name == 'authenticated' }}
-          E2E_SYSTEM_ADMIN_SEARCH_FIXTURE: ${{ matrix.name == 'authenticated' }}
+          # authenticated smoke だけシステム管理系fixtureを有効化する（matrix名比較に依存しない）。
+          E2E_SYSTEM_ADMIN_MEMBERSHIP_FIXTURE: ${{ matrix.system_admin_fixtures }}
+          E2E_SYSTEM_ADMIN_SEARCH_FIXTURE: ${{ matrix.system_admin_fixtures }}
           # playwright.config.ts がCIのときだけ globalTimeout として使う（#1550）
           E2E_GLOBAL_TIMEOUT_MS: ${{ matrix.global_timeout_ms }}
+
+      - name: Check skipped E2E tests
+        if: matrix.fail_on_skipped == true
+        run: node scripts/check-e2e-skipped.mjs
 
       # 失敗時のみ artifact を保存（認証情報が含まれる可能性があるため短期保存）
       - name: Upload test results on failure
