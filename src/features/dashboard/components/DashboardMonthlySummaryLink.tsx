@@ -6,7 +6,7 @@ import { Link } from "react-router-dom";
 import { formatYen } from "../../../../lib/domain/common/currency";
 import { monthlyBudgetProgress } from "../../../../lib/domain/groups/monthlyBudget";
 
-export function DashboardMonthlySummaryLink({ month }: { month: string }) {
+export function DashboardMonthlyBudgetStatus({ month }: { month: string }) {
   const myGroup = useQuery(api.groups.queries.getMyGroup);
   const monthSummary = useQuery(api.receipts.summaries.getMonthSummaryWithCategories, { month });
   const budgetYen = myGroup?.monthlyBudgetYen;
@@ -14,6 +14,25 @@ export function DashboardMonthlySummaryLink({ month }: { month: string }) {
   const progress =
     budgetYen != null && spentYen !== undefined ? monthlyBudgetProgress(budgetYen, spentYen) : null;
 
+  if (progress === null) {
+    return null;
+  }
+
+  return (
+    <Typography
+      aria-label="月予算の状況"
+      color={progress.remainingYen < 0 ? "error.main" : "text.secondary"}
+      sx={{ mt: 0.5, textAlign: "center" }}
+      variant="caption"
+    >
+      {progress.remainingYen < 0
+        ? `月予算を ${formatYen(-progress.remainingYen)} 超過しています`
+        : `月予算の残りは ${formatYen(progress.remainingYen)} です（${progress.usedPercent}% 使用）`}
+    </Typography>
+  );
+}
+
+export function DashboardMonthlySummaryLink({ month }: { month: string }) {
   return (
     <Box>
       <Button
@@ -26,18 +45,7 @@ export function DashboardMonthlySummaryLink({ month }: { month: string }) {
       >
         今月の月次サマリーを見る
       </Button>
-      {progress !== null && (
-        <Typography
-          aria-label="月予算の状況"
-          color={progress.remainingYen < 0 ? "error.main" : "text.secondary"}
-          sx={{ mt: 0.5, textAlign: "center" }}
-          variant="caption"
-        >
-          {progress.remainingYen < 0
-            ? `月予算を ${formatYen(-progress.remainingYen)} 超過しています`
-            : `月予算の残りは ${formatYen(progress.remainingYen)} です（${progress.usedPercent}% 使用）`}
-        </Typography>
-      )}
+      <DashboardMonthlyBudgetStatus month={month} />
     </Box>
   );
 }

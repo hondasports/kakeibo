@@ -97,11 +97,20 @@ describe("DashboardPage", () => {
   });
 
   it("サマリー取得後に主要セクションを表示する", () => {
-    useQueryMock.mockReturnValue({
-      byCategory: [],
-      count: 3,
-      prevWeekTotalAmountYen: 7000,
-      totalAmountYen: 6280,
+    useQueryMock.mockImplementation((...args: unknown[]) => {
+      const queryArgs = args[1] as { month?: string; weekStartDate?: string } | undefined;
+      if (queryArgs?.weekStartDate) {
+        return {
+          byCategory: [],
+          count: 3,
+          prevWeekTotalAmountYen: 7000,
+          totalAmountYen: 6280,
+        };
+      }
+      if (queryArgs?.month) {
+        return { totalAmountYen: 40_000 };
+      }
+      return { monthlyBudgetYen: 100_000 };
     });
 
     render(
@@ -123,6 +132,9 @@ describe("DashboardPage", () => {
     expect(
       screen.queryByRole("link", { name: "今月の月次サマリーを見る" }),
     ).not.toBeInTheDocument();
+    expect(screen.getByLabelText("月予算の状況")).toHaveTextContent(
+      "月予算の残りは 60,000円 です（40% 使用）",
+    );
     expect(screen.getByRole("link", { name: "今年の年次サマリーを見る ›" })).toHaveAttribute(
       "href",
       expect.stringMatching(/^\/years\/\d{4}$/),
