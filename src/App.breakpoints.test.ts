@@ -5,8 +5,11 @@ import { theme } from "./theme";
 
 describe("App.css のレスポンシブ境界", () => {
   const css = readFileSync(resolve(process.cwd(), "src/App.css"), "utf8");
-  const mediaWidths = [...css.matchAll(/\(\s*(min|max)-width:\s*(\d+)px\s*\)/g)].map(
-    (match) => `${match[1]}-width: ${match[2]}px`,
+  const mediaQueries = css.match(/@media\s+[^{]+/g) ?? [];
+  const mediaWidths = mediaQueries.flatMap((query) =>
+    [...query.matchAll(/\(\s*(min|max)-width:\s*(\d+)px\s*\)/g)].map(
+      (match) => `${match[1]}-width: ${match[2]}px`,
+    ),
   );
 
   it("スマートフォンとPCの境界はMUIのmd（900px）で、スマートフォン側はPC側の補集合で書く", () => {
