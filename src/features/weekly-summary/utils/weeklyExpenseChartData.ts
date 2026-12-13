@@ -7,6 +7,7 @@ import {
   type ChartCategory,
 } from "../../../utils/chartSeries";
 import { formatDateForDisplay } from "../../../utils/date";
+import { calcWeeklySummaryPrevWeekDiff } from "./prevWeekComparison";
 
 export { MAX_STACKED_CATEGORIES } from "../../../utils/chartSeries";
 export type WeeklyCategoryBreakdown = ChartCategory;
@@ -64,7 +65,7 @@ function compareWeekSpending(weeks: WeeklyExpenseSource[], index: number) {
       ? previousTwo.reduce((sum, week) => sum + week.totalAmountYen, 0) / previousTwo.length
       : 0;
   return {
-    previousDiff: previousWeek ? amount - previousWeek.totalAmountYen : null,
+    previousDiff: calcWeeklySummaryPrevWeekDiff(amount, previousWeek?.totalAmountYen ?? null),
     averageDiff: average !== 0 ? Math.round(amount - average) : null,
     averageRate: average !== 0 ? Math.round(((amount - average) / average) * 100) : null,
   };

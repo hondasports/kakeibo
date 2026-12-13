@@ -1,6 +1,8 @@
 import { Button, Chip, Stack } from "@mui/material";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import type { AiExpenseQueueItem } from "../../../../types/aiExpenseQueue";
 import { queueSectionLabels } from "../../../receipt-review/components/labels";
+import { getActiveQueueItemCount } from "../../utils/queueContent";
 
 type QueueStatusHeaderProps = {
   groupedItems: {
@@ -11,14 +13,27 @@ type QueueStatusHeaderProps = {
     registered: AiExpenseQueueItem[];
   };
   firstReviewItem?: AiExpenseQueueItem;
+  queueDetailsCollapsed?: boolean;
+  queueDetailsCollapsible?: boolean;
+  queueDetailsId?: string;
   onOpenReview: (itemId: string) => void;
+  onToggleQueueDetails?: () => void;
 };
 
 export function QueueStatusHeader({
   groupedItems,
   firstReviewItem,
+  queueDetailsCollapsed = false,
+  queueDetailsCollapsible = false,
+  queueDetailsId,
   onOpenReview,
+  onToggleQueueDetails,
 }: QueueStatusHeaderProps) {
+  const reviewCount = groupedItems.needs_review.length;
+  const activeItemCount = getActiveQueueItemCount(groupedItems);
+  const queueDetailsLabel =
+    reviewCount > 0 ? `確認する（${reviewCount}件）` : `下書きを見る（${activeItemCount}件）`;
+  const showCollapseToggle = queueDetailsCollapsible && activeItemCount > 0;
   return (
     <Stack direction={{ xs: "column", md: "row" }} spacing={1} sx={{ alignItems: "stretch" }}>
       <Stack
@@ -46,15 +61,34 @@ export function QueueStatusHeader({
             />
           ))}
       </Stack>
-      {firstReviewItem && (
+      {showCollapseToggle && (
         <Button
-          aria-label={`確認する（${groupedItems.needs_review.length}件）`}
+          aria-controls={queueDetailsId}
+          aria-expanded={!queueDetailsCollapsed}
+          aria-label={queueDetailsLabel}
+          endIcon={<ExpandMoreIcon />}
+          onClick={() => onToggleQueueDetails?.()}
+          type="button"
+          variant="outlined"
+          sx={{
+            alignSelf: { xs: "stretch", md: "flex-start" },
+            ...(!queueDetailsCollapsed && {
+              "& .MuiButton-endIcon": { transform: "rotate(180deg)" },
+            }),
+          }}
+        >
+          {queueDetailsLabel}
+        </Button>
+      )}
+      {!queueDetailsCollapsible && firstReviewItem && (
+        <Button
+          aria-label={`確認する（${reviewCount}件）`}
           onClick={() => onOpenReview(firstReviewItem.id)}
           type="button"
           variant="outlined"
           sx={{ alignSelf: { xs: "stretch", md: "flex-start" } }}
         >
-          確認する（{groupedItems.needs_review.length}件）
+          確認する（{reviewCount}件）
         </Button>
       )}
     </Stack>

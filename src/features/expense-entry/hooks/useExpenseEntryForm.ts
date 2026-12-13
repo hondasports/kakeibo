@@ -50,6 +50,8 @@ export function useExpenseEntryForm({
     memoError: mode.memoError,
     difference: mode.difference,
     status: submit.status,
+    saveCount: submit.saveCount,
+    isUndoInProgress: submit.isUndoInProgress,
     apiError: submit.apiError,
     snackbar: submit.snackbar,
     showConfirmDialog: submit.showConfirmDialog,
@@ -71,5 +73,6 @@ export function useExpenseEntryForm({
     handleConfirmSave: submit.handleConfirmSave,
     handleCancelConfirm: submit.handleCancelConfirm,
     handleSnackbarClose: submit.handleSnackbarClose,
+    handleUndoSavedExpense: submit.handleUndoSavedExpense,
   };
 }

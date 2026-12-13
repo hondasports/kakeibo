@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AiExpenseQueueItem, AiExpenseQueuePanelProps } from "../../../types/aiExpenseQueue";
 import { useAiExpenseQueueData } from "./useAiExpenseQueueData";
 import { useBulkRegister } from "./useBulkRegister";
@@ -6,6 +6,7 @@ import { useImageUpload } from "./useImageUpload";
 import { useQueueDelete } from "./useQueueDelete";
 import { useRetry } from "./useRetry";
 import { useReviewDialog } from "../../receipt-review/hooks/useReviewDialog";
+import { getActiveQueueItemCount } from "../utils/queueContent";
 
 type AiExpenseQueuePanelArgs = Required<
   Pick<AiExpenseQueuePanelProps, "categories" | "initialReviewDrafts">
@@ -47,6 +48,36 @@ function useAiExpenseQueuePanelDependencies({
 }
 
 type AiExpenseQueuePanelDependencies = ReturnType<typeof useAiExpenseQueuePanelDependencies>;
+
+/** SPのキュー操作部の開閉状態を保持し、この画面での画像追加後は自動で開く。 */
+function useQueueDetailsDisclosure({
+  groupedItems,
+  imageUploadVersion,
+}: {
+  groupedItems: AiExpenseQueuePanelDependencies["queueData"]["groupedItems"];
+  imageUploadVersion: number;
+}) {
+  const activeItemCount = getActiveQueueItemCount(groupedItems);
+  const [queueDetailsOpen, setQueueDetailsOpen] = useState(false);
+  const openedImageUploadVersionRef = useRef(0);
+
+  useEffect(() => {
+    if (activeItemCount === 0) {
+      setQueueDetailsOpen(false);
+      return;
+    }
+    if (imageUploadVersion > openedImageUploadVersionRef.current) {
+      openedImageUploadVersionRef.current = imageUploadVersion;
+      setQueueDetailsOpen(true);
+    }
+  }, [activeItemCount, imageUploadVersion]);
+
+  const toggleQueueDetails = useCallback(() => {
+    setQueueDetailsOpen((open) => !open);
+  }, []);
+
+  return { queueDetailsOpen, toggleQueueDetails };
+}
 
 /** 自動レビュー対象jobの完了後に必要ならreviewを開く。 */
 function useAutoOpenCompletedReview({
@@ -138,12 +169,14 @@ function buildAiExpenseQueuePanelResult(
     reviewDialog,
   }: AiExpenseQueuePanelDependencies,
   actions: AiExpenseQueuePanelActions,
+  queueDetailsDisclosure: ReturnType<typeof useQueueDetailsDisclosure>,
 ) {
   return {
     cameraInputRef: imageUpload.cameraInputRef,
     clearableItems: queueData.clearableItems,
     deletingIds: queueDelete.deletingIds,
     groupedItems: queueData.groupedItems,
+    queueDetailsOpen: queueDetailsDisclosure.queueDetailsOpen,
     inputRef: imageUpload.inputRef,
     consentIsLoading: imageUpload.consentIsLoading,
     consentDialogOpen: imageUpload.consentDialogOpen,
@@ -202,6 +235,7 @@ function buildAiExpenseQueuePanelResult(
     isApplyingReceiptTax: reviewDialog.isApplyingReceiptTax,
     handleApplyReceiptTaxSettings: reviewDialog.handleApplyReceiptTaxSettings,
     handleToggleReadySelection: bulkRegister.handleToggleReadySelection,
+    handleToggleQueueDetails: queueDetailsDisclosure.toggleQueueDetails,
     deleteQueueItem: actions.deleteQueueItem,
   };
 }
@@ -221,8 +255,12 @@ export function useAiExpenseQueuePanel({
     initialReviewDraftItems,
     onReviewSubmit,
   });
+  const queueDetailsDisclosure = useQueueDetailsDisclosure({
+    groupedItems: dependencies.queueData.groupedItems,
+    imageUploadVersion: dependencies.imageUpload.imageUploadVersion,
+  });
   useAutoOpenCompletedReview(dependencies);
   const actions = useAiExpenseQueuePanelActions(dependencies);
 
-  return buildAiExpenseQueuePanelResult(dependencies, actions);
+  return buildAiExpenseQueuePanelResult(dependencies, actions, queueDetailsDisclosure);
 }

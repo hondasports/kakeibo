@@ -41,9 +41,29 @@ test.describe("月次サマリー（Issue #87）", () => {
     await expect(page.getByRole("heading", { name: "支出カレンダー", level: 2 })).toBeVisible();
 
     const dayButton = page.locator('[data-date="2026-08-12"]');
+    const noExpenseDayButton = page.locator('[data-date="2026-08-11"]');
     await expect(dayButton).toHaveAttribute("data-expense-intensity", /[1-4]/);
     await expect(dayButton).toHaveAttribute("data-has-income", "true");
+    await expect(dayButton).toHaveAttribute(
+      "aria-label",
+      "2026年8月12日、支出1,234円、収入77,777円",
+    );
+    await expect(dayButton.getByText("1,234円")).toBeVisible();
+    await expect(dayButton.getByText("7.8万円")).toBeVisible();
+    await expect(noExpenseDayButton.getByText("支出なし")).toBeVisible();
 
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(dayButton.getByText("1,234円")).toBeHidden();
+      await expect(dayButton.getByText("7.8万円")).toBeHidden();
+      await expect(noExpenseDayButton.getByText("支出なし")).toBeHidden();
+      const renderedDayText = await dayButton.evaluate((element) =>
+        (element as HTMLElement).innerText.replace(/\s+/g, ""),
+      );
+      expect(renderedDayText).toBe("12");
+    }
+
+    await page.setViewportSize({ width: 390, height: 844 });
     await dayButton.click();
     await expect(page).toHaveURL(`/months/${currentMonth}?date=${currentMonth}-12`);
     await expect(page.getByRole("heading", { name: "2026年8月12日の明細" })).toBeVisible();

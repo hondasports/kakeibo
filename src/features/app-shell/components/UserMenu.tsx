@@ -45,6 +45,7 @@ export function UserMenu() {
         color="secondary"
         disabled={isSigningOut}
         onClick={(event) => setAnchorEl(event.currentTarget)}
+        sx={{ flexShrink: 0 }}
         variant="outlined"
       >
         <Avatar alt={displayName} src={user?.imageUrl} sx={{ height: 24, width: 24 }}>

@@ -3,10 +3,11 @@ import { getCurrentClerkTokenIdentifier, gotoAuthenticated } from "./helpers/aut
 import {
   cleanupAiExpenseQueue,
   cleanupE2eExpenseEntries,
+  cleanupTestCategories,
   cleanupTestReceipts,
 } from "./helpers/cleanup";
 import { seedTaxReviewDraftByUser } from "./helpers/seed";
-import { expandDetailsIfClosed } from "./helpers/receiptQueue";
+import { expandDetailsIfClosed, expandReviewListIfCollapsed } from "./helpers/receiptQueue";
 
 async function confirmProducts(page: Page, dialog: Locator) {
   for (let index = 1; index <= 5; index++) {
@@ -74,7 +75,9 @@ test(`@smoke Issue #1015 1280px 商品確認→自動計算→即時保存→再
     await expect(queue.getByRole("region", { name: "登録済み" })).toContainText("4,810円");
   } finally {
     await cleanupTestReceipts();
+    await cleanupE2eExpenseEntries();
     await cleanupAiExpenseQueue();
+    await cleanupTestCategories();
   }
 });
 
@@ -109,6 +112,7 @@ test("@smoke Issue #1548 印字税内訳に矛盾があっても、支払額と�
   } finally {
     await cleanupE2eExpenseEntries();
     await cleanupAiExpenseQueue();
+    await cleanupTestCategories();
   }
 });
 
@@ -175,7 +179,9 @@ test("@smoke Issue #1015 片軸確認を保存してから残りを確認でき�
     await expect(queue.getByRole("region", { name: "登録済み" })).toContainText("108円");
   } finally {
     await cleanupTestReceipts();
+    await cleanupE2eExpenseEntries();
     await cleanupAiExpenseQueue();
+    await cleanupTestCategories();
   }
 });
 
@@ -190,6 +196,7 @@ for (const saveBeforeRate of [false, true]) {
       await seedTaxReviewDraftByUser(await getCurrentClerkTokenIdentifier(page));
       await page.reload();
       const queue = page.locator(".input-workbench--expense");
+      await expandReviewListIfCollapsed(queue);
       const queued = queue.locator(".ai-expense-queue-item").filter({ hasText: "E2E税レビュー店" });
       await queued.getByRole("button", { name: "確認する", exact: true }).click();
       const dialog = page.getByRole("dialog", { name: "下書き確認" });
@@ -263,7 +270,9 @@ for (const saveBeforeRate of [false, true]) {
       await expect(queue.getByRole("region", { name: "登録済み" })).toContainText("108円");
     } finally {
       await cleanupTestReceipts();
+      await cleanupE2eExpenseEntries();
       await cleanupAiExpenseQueue();
+      await cleanupTestCategories();
     }
   });
 }

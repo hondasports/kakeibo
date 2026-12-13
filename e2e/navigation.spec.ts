@@ -1,8 +1,48 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 import { gotoAuthenticated } from "./helpers/auth";
 import { cleanupE2eExpenseEntries } from "./helpers/cleanup";
 import { getCurrentMonth, getCurrentWeekStartDate } from "./helpers/currentPeriod";
 import { saveExpense } from "./helpers/expenseEntry";
+import {
+  expectNoContentOverflow,
+  expectNoHorizontalOverflow,
+  expectNoOverlapWithin,
+} from "./helpers/viewport";
+
+const historyLinkLabels = ["週次サマリー", "月次サマリー", "履歴検索"] as const;
+
+async function measureHistoryLinkBoxes(historyMenu: Locator) {
+  return Promise.all(
+    historyLinkLabels.map((label) => historyMenu.getByRole("link", { name: label }).boundingBox()),
+  );
+}
+
+async function expectHistoryLinksInSingleRow(
+  historyMenu: Locator,
+  viewportWidth: number,
+  { expectEqualWidths }: { expectEqualWidths: boolean },
+) {
+  await expect
+    .poll(
+      async () => {
+        const boxes = await measureHistoryLinkBoxes(historyMenu);
+        if (boxes.some((box) => box === null)) return false;
+
+        const [first, second, third] = boxes;
+        if (!first || !second || !third) return false;
+
+        const sameRow = [second, third].every((box) => Math.abs(box.y - first.y) <= 1);
+        const ordered = first.x < second.x && second.x < third.x;
+        const withinViewport = first.x >= -1 && third.x + third.width <= viewportWidth + 1;
+        const widths = boxes.map((box) => box?.width ?? 0);
+        const equalWidths = Math.max(...widths) - Math.min(...widths) <= 1.5;
+
+        return sameRow && ordered && withinViewport && (!expectEqualWidths || equalWidths);
+      },
+      { timeout: 5000 },
+    )
+    .toBe(true);
+}
 
 test.describe("ナビゲーション（Issue #49）", () => {
   test("@smoke @navigation シナリオN-1.1: SP幅でBottomNavigationの非選択項目と選択状態が視認できる", async ({
@@ -39,6 +79,90 @@ test.describe("ナビゲーション（Issue #49）", () => {
       (element) => getComputedStyle(element).backgroundColor,
     );
     expect(selectedBackground).not.toBe("rgba(0, 0, 0, 0)");
+  });
+
+  test("@smoke @navigation [Issue #1738] /exportではSPヘッダーとナビ、PCドロワーが設定配下になる", async ({
+    page,
+  }) => {
+    await gotoAuthenticated(page, "/export");
+
+    const viewport = { width: 390, height: 844 };
+    await page.setViewportSize(viewport);
+    await page.goto("/export");
+    await expect(page.getByRole("heading", { name: "データの書き出し", level: 1 })).toBeVisible();
+
+    const header = page.locator("header");
+    const title = header.getByText("設定", { exact: true });
+    await expect(title).toBeVisible();
+    await expect(title).toHaveCSS("white-space", "nowrap");
+
+    const titleBox = await title.boundingBox();
+    const searchBox = await header.locator(".app-header-search").boundingBox();
+    if (!titleBox || !searchBox) {
+      throw new Error("ヘッダータイトルまたは検索欄の描画範囲を取得できません");
+    }
+    expect(titleBox.x).toBeGreaterThanOrEqual(0);
+    expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(viewport.width);
+    expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(searchBox.x + 1);
+
+    const bottomNav = page.getByRole("navigation", { name: "ボトムナビゲーション" });
+    const settingsItem = bottomNav.getByRole("link", { name: "設定", exact: true });
+    await expect(settingsItem).toHaveClass(/Mui-selected/);
+    const selectedBackground = await settingsItem.evaluate(
+      (element) => getComputedStyle(element).backgroundColor,
+    );
+    expect(selectedBackground).not.toBe("rgba(0, 0, 0, 0)");
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/export");
+    const drawerSettingsItem = page
+      .getByLabel("サイドメニュー")
+      .getByRole("link", { name: "設定", exact: true });
+    await expect(drawerSettingsItem).toHaveClass(/Mui-selected/);
+    const drawerSelectedBackground = await drawerSettingsItem.evaluate(
+      (element) => getComputedStyle(element).backgroundColor,
+    );
+    expect(drawerSelectedBackground).not.toBe("rgba(0, 0, 0, 0)");
+  });
+
+  test("@smoke @navigation 320px幅で全ナビ画面のヘッダー画面名が検索欄と重ならず省略されない", async ({
+    page,
+  }) => {
+    const viewport = { width: 320, height: 844 };
+    await page.setViewportSize(viewport);
+    await gotoAuthenticated(page);
+
+    const bottomNav = page.getByRole("navigation", { name: "ボトムナビゲーション" });
+    for (const label of ["ホーム", "入力", "履歴", "使い方", "設定"]) {
+      await bottomNav.getByRole("link", { name: label, exact: true }).click();
+
+      const header = page.locator("header");
+      const title = header.locator(".app-header-title");
+      await expect(title).toHaveText(label);
+      await expect(title).toBeVisible();
+      await expectNoContentOverflow(title);
+      await expectNoOverlapWithin(header, ".app-header-title", ".app-header-search");
+      await expectNoHorizontalOverflow(page);
+
+      const titleBox = await title.boundingBox();
+      if (!titleBox) {
+        throw new Error("ヘッダー画面名の描画範囲を取得できません");
+      }
+      expect(titleBox.x).toBeGreaterThanOrEqual(0);
+      expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(viewport.width + 1);
+
+      for (const button of [
+        header.getByRole("button", { name: "検索する" }),
+        header.getByRole("button", { name: "ユーザーメニューを開く" }),
+      ]) {
+        const buttonBox = await button.boundingBox();
+        if (!buttonBox) {
+          throw new Error("ヘッダーボタンの描画範囲を取得できません");
+        }
+        expect(buttonBox.width).toBeGreaterThanOrEqual(44);
+        expect(buttonBox.height).toBeGreaterThanOrEqual(44);
+      }
+    }
   });
 
   test("@smoke @navigation シナリオN-1: SP幅でBottomNavigation 5タブが表示され、タップで各画面に遷移できる", async ({
@@ -130,6 +254,37 @@ test.describe("ナビゲーション（Issue #49）", () => {
     await drawer.getByRole("button", { name: "サイドバーを開く" }).click();
     await expect(drawer.getByText("ホーム")).toBeVisible();
     await expect(drawer.getByRole("button", { name: "サイドバーを閉じる" })).toBeVisible();
+  });
+
+  test("@smoke @navigation [Issue #1734] SP幅で履歴メニューが3等分1行になり320pxでも横スクロールしない", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await gotoAuthenticated(page, "/weeks/2026-04-27");
+
+    const historyMenu = page.getByRole("navigation", { name: "履歴メニュー" });
+    await expect(historyMenu).toBeVisible();
+
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 320, height: 844 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await expectHistoryLinksInSingleRow(historyMenu, viewport.width, {
+        expectEqualWidths: true,
+      });
+
+      const boxes = await measureHistoryLinkBoxes(historyMenu);
+      for (const box of boxes) {
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
+      await expectNoHorizontalOverflow(page);
+      await expect(historyMenu.getByRole("heading", { name: "履歴", exact: true })).toBeHidden();
+    }
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expectHistoryLinksInSingleRow(historyMenu, 1280, { expectEqualWidths: false });
+    await expect(historyMenu.getByRole("heading", { name: "履歴", exact: true })).toBeVisible();
   });
 
   test("@smoke @navigation [Issue #618] 履歴メニューから週次・月次・検索を切り替えられる", async ({
@@ -244,10 +399,24 @@ test.describe("ナビゲーション（Issue #49）", () => {
           viewport.expectedChartHeight,
         );
 
-        const noHorizontalOverflow = await page.evaluate(
-          () => document.documentElement.scrollWidth <= window.innerWidth,
-        );
-        expect(noHorizontalOverflow).toBe(true);
+        let previousChartBox = "";
+        await expect
+          .poll(
+            async () => {
+              const currentChartBox = JSON.stringify(await chart.boundingBox());
+              const stable = currentChartBox === previousChartBox;
+              previousChartBox = currentChartBox;
+              return stable;
+            },
+            { timeout: 10_000 },
+          )
+          .toBe(true);
+        await expect
+          .poll(
+            () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+            { timeout: 5000 },
+          )
+          .toBe(true);
       }
     } finally {
       await cleanupE2eExpenseEntries({ page });

@@ -1,7 +1,13 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { getCurrentClerkTokenIdentifier, gotoAuthenticated } from "./helpers/auth";
-import { cleanupAiExpenseQueue, cleanupTestReceipts } from "./helpers/cleanup";
+import {
+  cleanupAiExpenseQueue,
+  cleanupE2eExpenseEntries,
+  cleanupTestCategories,
+  cleanupTestReceipts,
+} from "./helpers/cleanup";
 import { seedTaxReviewDraftByUser } from "./helpers/seed";
+import { expandReviewListIfCollapsed } from "./helpers/receiptQueue";
 
 async function expectResolved(dialog: Locator) {
   await expect(dialog.getByRole("region", { name: "確認件数" })).toHaveCount(0);
@@ -16,6 +22,7 @@ async function seedLegacySummaryDraft(page: Page) {
   await seedTaxReviewDraftByUser(await getCurrentClerkTokenIdentifier(page), "summary892");
   await page.reload();
   const queue = page.locator(".input-workbench--expense");
+  await expandReviewListIfCollapsed(queue);
   const item = queue.locator(".ai-expense-queue-item").filter({ hasText: "E2E税内訳補完店" });
   await expect(item).toContainText("金額・税内訳の確認が必要");
   await item.getByRole("button", { name: "確認する", exact: true }).click();
@@ -27,7 +34,9 @@ async function seedLegacySummaryDraft(page: Page) {
 test.describe("Issue #1015 旧形式の税内訳", () => {
   test.afterEach(async () => {
     await cleanupTestReceipts();
+    await cleanupE2eExpenseEntries();
     await cleanupAiExpenseQueue();
+    await cleanupTestCategories();
   });
 
   test("@smoke summary892 確認済み商品から保存・再表示・登録で1782円を維持する", async ({

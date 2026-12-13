@@ -33,40 +33,39 @@ describe("DashboardInputPanel", () => {
     expect(!!container.querySelector(".dashboard-input-panel--compact")).toBe(compact);
   });
 
-  it("入力中かつ件数がある場合は入力を再開を表示する", () => {
+  it("入力中かつ件数がある場合は支出・収入を入力するだけを表示する", () => {
     renderPanel({ count: 12, status: "draft", weekStartDate: "2026-06-15" });
 
-    expect(screen.getByRole("link", { name: "入力を再開" })).toHaveAttribute(
-      "href",
-      "/weeks/current/input",
-    );
+    const inputLinks = screen.getAllByRole("link", { name: "支出・収入を入力する" });
+    expect(inputLinks).toHaveLength(1);
+    expect(inputLinks[0]).toHaveAttribute("href", "/weeks/current/input");
+    expect(screen.queryByRole("link", { name: "入力を再開" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "新しく入力する" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("これまでの記録を残したまま、今週にさらに記録を追加します"),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByText((_, element) => element?.getAttribute("data-value") === "12 件入力済み"),
     ).toBeInTheDocument();
   });
 
-  it("件数0の場合は支出・収入を入力するを表示する", () => {
+  it("件数0の場合も支出・収入を入力するを表示する", () => {
     renderPanel({ count: 0, status: "draft", weekStartDate: "2026-06-15" });
 
-    expect(screen.getByRole("link", { name: "支出・収入を入力する" })).toBeInTheDocument();
-  });
-
-  it("件数0の場合は同義の「新しく入力する」を並べない", () => {
-    renderPanel({ count: 0, status: "draft", weekStartDate: "2026-06-15" });
-
+    expect(screen.getAllByRole("link", { name: "支出・収入を入力する" })).toHaveLength(1);
     expect(screen.queryByRole("link", { name: "新しく入力する" })).not.toBeInTheDocument();
   });
 
-  it("入力途中は「新しく入力する」と役割を説明する補助文を表示する", () => {
-    renderPanel({ count: 3, status: "draft", weekStartDate: "2026-06-15" });
+  it("コンパクト表示でも入力中の主ボタンは1つだけ", () => {
+    stubViewportWidth(390);
+    renderPanel({ count: 12, status: "draft", weekStartDate: "2026-06-15" });
 
-    expect(screen.getByRole("link", { name: "新しく入力する" })).toHaveAttribute(
-      "href",
-      "/weeks/current/input",
-    );
+    expect(screen.getAllByRole("link", { name: "支出・収入を入力する" })).toHaveLength(1);
+    expect(screen.queryByRole("link", { name: "入力を再開" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "新しく入力する" })).not.toBeInTheDocument();
     expect(
-      screen.getByText("これまでの記録を残したまま、今週にさらに記録を追加します"),
-    ).toBeInTheDocument();
+      screen.queryByText((_, element) => element?.getAttribute("data-value") === "12 件入力済み"),
+    ).not.toBeInTheDocument();
   });
 
   it("完了済みの場合は今週のサマリーを見るを表示する", () => {

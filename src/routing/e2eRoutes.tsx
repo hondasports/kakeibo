@@ -17,6 +17,7 @@ import {
   devAiExpenseQueueItems,
   devAiExpenseReviewDraftItems,
   devAiExpenseReviewDrafts,
+  devAiExpenseSecondReviewQueueItem,
   devAiExpenseTotalOnlyQueueItem,
 } from "./e2eFixtures";
 
@@ -69,34 +70,46 @@ function E2eAiExpenseQueuePage() {
 
 /** Issue #400 / #401 E2E: 入力ワークベンチの DOM/CSS 契約を検証する */
 function E2eInputWorkbenchPage() {
+  const params = new URLSearchParams(window.location.search);
+  const baseItems =
+    params.get("review") === "2"
+      ? [...devAiExpenseQueueItems, devAiExpenseSecondReviewQueueItem]
+      : devAiExpenseQueueItems;
+  const initialItems =
+    params.get("registered") === "0"
+      ? baseItems.filter((item) => item.status !== "registered")
+      : baseItems;
+
   return (
     <Box className="app-main" sx={{ minWidth: 0, maxWidth: "100%" }}>
       <AiExpenseQueuePanelProvider
         categories={devAiExpenseQueueCategories}
-        initialItems={devAiExpenseQueueItems}
+        initialItems={initialItems}
       >
-        <Box className="input-workbench input-workbench--expense">
-          <QueuePanelHeader
-            className="input-workbench-queue-header ai-expense-queue"
-            component="section"
-          />
-          <QueuePanelActive className="input-workbench-queue-active input-workbench-queue-block" />
-          <form
-            className="input-workbench-form"
-            noValidate
-            onSubmit={(event) => {
-              event.preventDefault();
-            }}
-          >
-            <Stack spacing={2} sx={{ maxWidth: "100%", minWidth: 0 }}>
-              <TextField autoComplete="off" label="店舗名 / 支払先" name="shopName" />
-              <Button type="submit" variant="contained">
-                保存して次へ
-              </Button>
-            </Stack>
-          </form>
-          <QueuePanelRegistered className="input-workbench-queue-registered input-workbench-queue-block" />
-          <QueuePanelDialogs categories={devAiExpenseQueueCategories} />
+        <Box className="input-workbench-container">
+          <Box className="input-workbench input-workbench--expense">
+            <QueuePanelHeader
+              className="input-workbench-queue-header ai-expense-queue"
+              component="section"
+            />
+            <QueuePanelActive className="input-workbench-queue-active input-workbench-queue-block" />
+            <form
+              className="input-workbench-form"
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+              }}
+            >
+              <Stack spacing={2} sx={{ maxWidth: "100%", minWidth: 0 }}>
+                <TextField autoComplete="off" label="店舗名 / 支払先" name="shopName" />
+                <Button type="submit" variant="contained">
+                  保存して次へ
+                </Button>
+              </Stack>
+            </form>
+            <QueuePanelRegistered className="input-workbench-queue-registered input-workbench-queue-block" />
+            <QueuePanelDialogs categories={devAiExpenseQueueCategories} />
+          </Box>
         </Box>
       </AiExpenseQueuePanelProvider>
     </Box>

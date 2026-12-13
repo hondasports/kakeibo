@@ -7,7 +7,10 @@ import { CategoryBreakdownCard } from "../../summary-shared/components/CategoryB
 import { SummarySectionErrorBoundary } from "../../summary-shared/components/SummarySectionErrorBoundary";
 import { SuzumemoLoadingState } from "../../ui";
 import { DashboardInputPanel } from "../components/DashboardInputPanel";
-import { DashboardMonthlySummaryLink } from "../components/DashboardMonthlySummaryLink";
+import {
+  DashboardMonthlyBudgetStatus,
+  DashboardMonthlySummaryLink,
+} from "../components/DashboardMonthlySummaryLink";
 import { DashboardYearlySummaryLink } from "../components/DashboardYearlySummaryLink";
 import { DashboardPeriodRow } from "../components/DashboardPeriodRow";
 import { DashboardSummaryLink } from "../components/DashboardSummaryLink";
@@ -113,7 +116,7 @@ function DashboardSummarySection({
         prevWeekTotalAmountYen={prevWeekTotalAmountYen}
       />
 
-      <DashboardMonthlySummaryLink month={currentMonth} />
+      <DashboardMonthlyBudgetStatus month={currentMonth} />
     </>
   );
 }

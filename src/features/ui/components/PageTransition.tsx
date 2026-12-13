@@ -24,7 +24,7 @@ function getPageVariants(reduceMotion: boolean): Variants {
   if (reduceMotion) {
     return {
       initial: { opacity: 0 },
-      animate: { opacity: 1 },
+      animate: { opacity: 1, x: 0 },
       exit: { opacity: 0 },
     };
   }

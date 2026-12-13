@@ -79,6 +79,8 @@ describe("ExpenseEntryForm（multi）", () => {
           }),
         );
       });
+      expect(await screen.findByText("スーパー北浜 5,000円を保存しました")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "元に戻す" })).not.toBeInTheDocument();
     });
 
     it("差額がマイナスの場合、保存ボタンが無効化される", async () => {
@@ -438,6 +440,58 @@ describe("ExpenseEntryForm（multi）", () => {
       expect(screen.getByRole("button", { name: "項目を追加" })).toBeDisabled();
       expect(screen.getByRole("button", { name: "項目1を削除" })).toBeDisabled();
       expect(screen.getByRole("button", { name: "項目2を削除" })).toBeDisabled();
+    });
+
+    it("複数支出項目モードで保存に成功すると、単一モードへ戻り「店舗名 / 支払先」にフォーカスが戻る", async () => {
+      const user = userEvent.setup();
+      renderWithProviders(
+        <ExpenseEntryForm
+          weekStartDate="2026-06-02"
+          weekEndDate="2026-06-08"
+          categories={categories}
+        />,
+      );
+
+      await user.type(screen.getByLabelText("店舗名 / 支払先"), "スーパー北浜");
+      await user.type(screen.getByLabelText("合計金額"), "3000");
+      await user.click(screen.getByRole("button", { name: "カテゴリ別の内訳を追加" }));
+
+      const item0 = screen.getByTestId("expense-item-0");
+      await user.type(within(item0).getByLabelText("金額"), "3000");
+      await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+
+      await waitFor(() => {
+        const shopNameInput = screen.getByLabelText("店舗名 / 支払先");
+        expect(shopNameInput).toHaveValue("");
+        expect(shopNameInput).toHaveFocus();
+      });
+    });
+
+    it("差額確認ダイアログから「このまま保存」で保存に成功すると、「店舗名 / 支払先」にフォーカスが戻る", async () => {
+      const user = userEvent.setup();
+      renderWithProviders(
+        <ExpenseEntryForm
+          weekStartDate="2026-06-02"
+          weekEndDate="2026-06-08"
+          categories={categories}
+        />,
+      );
+
+      await user.type(screen.getByLabelText("店舗名 / 支払先"), "スーパー北浜");
+      await user.type(screen.getByLabelText("合計金額"), "5000");
+      await user.click(screen.getByRole("button", { name: "カテゴリ別の内訳を追加" }));
+
+      const item0 = screen.getByTestId("expense-item-0");
+      await user.type(within(item0).getByLabelText("金額"), "3000");
+      await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+
+      await user.click(await screen.findByRole("button", { name: "このまま保存" }));
+
+      await waitFor(() => {
+        const shopNameInput = screen.getByLabelText("店舗名 / 支払先");
+        expect(shopNameInput).toHaveValue("");
+        expect(shopNameInput).toHaveFocus();
+      });
     });
   });
 });

@@ -1,7 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { gotoAuthenticated, getCurrentClerkTokenIdentifier } from "./helpers/auth";
 import { seedTaxReviewDraftByUser } from "./helpers/seed";
-import { cleanupAiExpenseQueueByUser, cleanupE2eExpenseEntriesByUser } from "./helpers/cleanup";
+import {
+  cleanupAiExpenseQueueByUser,
+  cleanupE2eExpenseEntriesByUser,
+  cleanupTestCategoriesByUser,
+} from "./helpers/cleanup";
 import { expandDetailsIfClosed } from "./helpers/receiptQueue";
 
 // 税抜明細と税込対象額の数値パターン（264円/税19円を含む）は lib/domain/receipt/tax の
@@ -90,5 +94,6 @@ test(`@smoke #890 税抜補正・再保存・登録で税込${receipt.paidYen}�
   } finally {
     await cleanupAiExpenseQueueByUser(userId);
     await cleanupE2eExpenseEntriesByUser(userId);
+    await cleanupTestCategoriesByUser(userId);
   }
 });

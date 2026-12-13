@@ -31,7 +31,7 @@ function Metric({
       <Typography color="text.secondary" variant="body2">
         {label}
       </Typography>
-      <Typography color={color} sx={{ fontWeight: 700 }} variant="h5">
+      <Typography sx={{ color, fontWeight: 700 }} variant="h5">
         {value}
       </Typography>
     </Box>

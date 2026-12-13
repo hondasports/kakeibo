@@ -90,10 +90,10 @@ export function YearNavigator({
         aria-label="今年へ"
         disabled={year === currentYear}
         onClick={onCurrentYear}
-        sx={{ minWidth: { xs: 44, sm: 80 }, px: { xs: 1, sm: 2 } }}
+        sx={{ minWidth: { xs: 44, sm: 80 }, px: { xs: 0.5, sm: 2 } }}
         variant="outlined"
       >
-        <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
+        <Box component="span" sx={{ display: "inline", whiteSpace: "nowrap" }}>
           今年
         </Box>
       </Button>

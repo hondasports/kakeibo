@@ -1,7 +1,8 @@
 import { api } from "../../../../convex/_generated/api";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation } from "convex/react";
 import type { Id } from "../../../../convex/_generated/dataModel";
+import { formatYen } from "../../../../lib/domain/common/currency";
 import {
   validateExpenseItems,
   validateExpenseMemoEntry,
@@ -11,6 +12,16 @@ import {
 import type { ExpenseItemState } from "./useExpenseEntryMode";
 
 type ItemValidationResult = ReturnType<typeof validateExpenseItems>;
+
+type ExpenseSnackbarState = {
+  open: boolean;
+  message: string;
+  severity: "success" | "error";
+  undo?: {
+    expenseEntryId: Id<"expenseEntries">;
+    status: "idle" | "pending" | "success" | "failed";
+  };
+};
 
 /** 保存用の明細入力を現在の入力モードから組み立てる。 */
 function buildExpenseItemInputs({
@@ -196,17 +207,21 @@ type UseExpenseEntrySubmitArgs = {
 function useExpenseSubmitState() {
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [apiError, setApiError] = useState("");
-  const [snackbar, setSnackbar] = useState<{ open: boolean; message: string }>({
+  const [snackbar, setSnackbar] = useState<ExpenseSnackbarState>({
     open: false,
     message: "",
+    severity: "success",
   });
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [pendingDifference, setPendingDifference] = useState(0);
+  const [saveCount, setSaveCount] = useState(0);
   return {
     apiError,
     pendingDifference,
+    saveCount,
     setApiError,
     setPendingDifference,
+    setSaveCount,
     setShowConfirmDialog,
     setSnackbar,
     setStatus,
@@ -231,23 +246,42 @@ type ExpenseSaveInput = Pick<
   | "setMemoError"
 >;
 
+/** 保存成功通知に出す店舗名 / 支払先と金額を組み立てる。 */
+function buildSavedExpenseMessage({
+  shopName,
+  validation,
+}: {
+  shopName: string;
+  validation: Extract<ItemValidationResult, { success: true }>;
+}) {
+  const totalAmountYen = validation.data.items.reduce((sum, item) => sum + item.amountYen, 0);
+  const displayName = shopName.trim() || validation.data.items[0]?.title || "支出項目";
+  return `${displayName} ${formatYen(totalAmountYen)}を保存しました`;
+}
+
 /** 検証済みの支出entryをConvexへ保存し、結果を画面状態へ反映する。 */
 function useExpenseEntrySave({
   createExpenseEntries,
   input,
+  isUndoInProgress,
   setApiError,
+  setSaveCount,
   setSnackbar,
   setStatus,
 }: {
   createExpenseEntries: (
     args: ReturnType<typeof buildCreateExpenseEntriesArgs>,
-  ) => Promise<unknown>;
+  ) => Promise<Id<"expenseEntries">[]>;
   input: ExpenseSaveInput;
+  isUndoInProgress: boolean;
   setApiError: (error: string) => void;
-  setSnackbar: React.Dispatch<React.SetStateAction<{ open: boolean; message: string }>>;
+  setSaveCount: React.Dispatch<React.SetStateAction<number>>;
+  setSnackbar: React.Dispatch<React.SetStateAction<ExpenseSnackbarState>>;
   setStatus: (status: "idle" | "submitting" | "success" | "error") => void;
 }) {
   return async () => {
+    if (isUndoInProgress) return;
+
     setStatus("submitting");
     setApiError("");
 
@@ -267,7 +301,7 @@ function useExpenseEntrySave({
     if (!validation) return;
 
     try {
-      await createExpenseEntries(
+      const createdExpenseEntryIds = await createExpenseEntries(
         buildCreateExpenseEntriesArgs({
           date: input.date,
           shopName: input.shopName,
@@ -279,11 +313,66 @@ function useExpenseEntrySave({
       // 保存成功 → リセット
       input.resetAfterSave();
       setStatus("idle");
-      setSnackbar({ open: true, message: "支出項目を保存しました" });
+      setSnackbar({
+        open: true,
+        message: buildSavedExpenseMessage({ shopName: input.shopName, validation }),
+        severity: "success",
+        ...(createdExpenseEntryIds.length === 1
+          ? { undo: { expenseEntryId: createdExpenseEntryIds[0], status: "idle" as const } }
+          : {}),
+      });
+      setSaveCount((prev) => prev + 1);
     } catch (err) {
       setStatus("error");
       setApiError(
         err instanceof Error ? err.message : "保存に失敗しました。もう一度お試しください。",
+      );
+    }
+  };
+}
+
+/** 保存直後の支出を既存の削除mutationで取り消す操作を組み立てる。 */
+function useExpenseEntryUndo({
+  deleteExpenseEntry,
+  setSnackbar,
+  snackbar,
+}: {
+  deleteExpenseEntry: (args: { expenseEntryId: Id<"expenseEntries"> }) => Promise<null>;
+  setSnackbar: React.Dispatch<React.SetStateAction<ExpenseSnackbarState>>;
+  snackbar: ExpenseSnackbarState;
+}) {
+  const undoRequestedForRef = useRef<Id<"expenseEntries"> | null>(null);
+
+  return async () => {
+    const undo = snackbar.undo;
+    if (!undo || undo.status !== "idle" || undoRequestedForRef.current === undo.expenseEntryId) {
+      return;
+    }
+    undoRequestedForRef.current = undo.expenseEntryId;
+    setSnackbar((prev) =>
+      prev.undo?.expenseEntryId === undo.expenseEntryId
+        ? { ...prev, undo: { ...undo, status: "pending" } }
+        : prev,
+    );
+
+    try {
+      await deleteExpenseEntry({ expenseEntryId: undo.expenseEntryId });
+      setSnackbar((prev) =>
+        prev.undo?.expenseEntryId === undo.expenseEntryId
+          ? { ...prev, open: false, undo: { ...undo, status: "success" } }
+          : prev,
+      );
+    } catch {
+      setSnackbar((prev) =>
+        prev.undo?.expenseEntryId === undo.expenseEntryId
+          ? {
+              ...prev,
+              open: true,
+              message: "保存の取り消しに失敗しました。支出は残っています。",
+              severity: "error",
+              undo: { ...undo, status: "failed" },
+            }
+          : prev,
       );
     }
   };
@@ -370,6 +459,8 @@ export function useExpenseEntrySubmit({
 }: UseExpenseEntrySubmitArgs) {
   const state = useExpenseSubmitState();
   const createExpenseEntries = useMutation(api.expenseEntries.mutations.createExpenseEntries);
+  const deleteExpenseEntry = useMutation(api.expenseEntries.mutations.deleteExpenseEntry);
+  const isUndoInProgress = state.snackbar.undo?.status === "pending";
   const doSave = useExpenseEntrySave({
     createExpenseEntries,
     input: {
@@ -385,9 +476,16 @@ export function useExpenseEntrySubmit({
       sourceAmount,
       sourceAmountNum,
     },
+    isUndoInProgress,
     setApiError: state.setApiError,
+    setSaveCount: state.setSaveCount,
     setSnackbar: state.setSnackbar,
     setStatus: state.setStatus,
+  });
+  const handleUndoSavedExpense = useExpenseEntryUndo({
+    deleteExpenseEntry,
+    setSnackbar: state.setSnackbar,
+    snackbar: state.snackbar,
   });
   const actions = useExpenseEntrySubmitActions({
     difference,
@@ -404,11 +502,14 @@ export function useExpenseEntrySubmit({
 
   return {
     status: state.status,
+    saveCount: state.saveCount,
+    isUndoInProgress,
     apiError: state.apiError,
     snackbar: state.snackbar,
     showConfirmDialog: state.showConfirmDialog,
     pendingDifference: state.pendingDifference,
     ...actions,
     handleSnackbarClose: () => state.setSnackbar((prev) => ({ ...prev, open: false })),
+    handleUndoSavedExpense,
   };
 }

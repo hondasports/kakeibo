@@ -102,10 +102,25 @@ describe("buildWeeklyExpenseChartData", () => {
     });
 
     expect(result.items[2]).toMatchObject({
-      previousDiff: 5_000,
+      previousDiff: null,
       averageDiff: null,
       averageRate: null,
     });
+  });
+
+  it("前週が0円なら前週差を計算しない", () => {
+    const result = buildWeeklyExpenseChartData({
+      currentWeekStartDate: "2026-06-15",
+      targetWeekStartDate: "2026-06-15",
+      weeks: [
+        { weekStartDate: "2026-05-25", totalAmountYen: 8_000, byCategory: [] },
+        { weekStartDate: "2026-06-01", totalAmountYen: 4_000, byCategory: [] },
+        { weekStartDate: "2026-06-08", totalAmountYen: 0, byCategory: [] },
+        { weekStartDate: "2026-06-15", totalAmountYen: 5_000, byCategory: [] },
+      ],
+    });
+
+    expect(result.items[2].previousDiff).toBeNull();
   });
 
   it("直前2週間の平均が0.5円単位でも平均との差に小数を残さない", () => {

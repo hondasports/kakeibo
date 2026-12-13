@@ -21,6 +21,9 @@
   ".github/workflows/pr-update-spec.yml": ["tests/workflow/prUpdateSpecWorkflow.test.ts"],
   "vercel.json": ["tests/workflow/securityHeaders.test.ts"],
   "package.json": ["tests/workflow/localConvexWorkflow.test.ts"],
+  "e2e/*.spec.ts": ["tests/e2e-helpers/e2eSeedCategoryCleanup.test.ts"],
+  "e2e/responsive.spec.ts": ["tests/e2e-helpers/categoryOptions.test.ts"],
+  "e2e/helpers/categoryOptions.ts": ["tests/e2e-helpers/categoryOptions.test.ts"],
   "README.md": ["tests/workflow/localConvexWorkflow.test.ts"],
   "docs/environment-variables.md": ["tests/workflow/localConvexWorkflow.test.ts"],
   "docs/service-tooling-setup.md": ["tests/workflow/localConvexWorkflow.test.ts"],
@@ -33,6 +36,7 @@
   "src/App.css": [
     "src/App.breakpoints.test.ts",
     "src/features/ai-expense-queue/components/QueueContent.responsive.test.ts",
+    "src/features/settings/components/CategorySettingsRowSummary.responsive.test.ts",
     "src/features/summary-shared/components/ReceiptListCard.responsive.test.ts"
   ],
   "src/features/ui/components/SuzumemoLoading.css": [

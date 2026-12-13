@@ -13,6 +13,7 @@ function queueContentProps(queue: ReturnType<typeof useAiExpenseQueuePanelContex
     clearableCount: queue.clearableItems.length,
     deletingIds: queue.deletingIds,
     groupedItems: queue.groupedItems,
+    queueDetailsOpen: queue.queueDetailsOpen,
     itemCount: queue.items.length,
     readyItems: queue.readyItems,
     registeringIds: queue.registeringIds,
@@ -29,6 +30,7 @@ function queueContentProps(queue: ReturnType<typeof useAiExpenseQueuePanelContex
     sessionBatchSummaries: queue.sessionBatchSummaries,
     unbatchedReadyItems: queue.unbatchedReadyItems,
     onToggleReadySelection: queue.handleToggleReadySelection,
+    onToggleQueueDetails: queue.handleToggleQueueDetails,
   };
 }
 
@@ -102,7 +104,7 @@ export function QueuePanelActive({ className }: { className?: string }) {
 export function QueuePanelRegistered({ className }: { className?: string }) {
   const queue = useAiExpenseQueuePanelContext();
 
-  if (queue.items.length === 0) {
+  if (queue.groupedItems.registered.length === 0) {
     return null;
   }
 

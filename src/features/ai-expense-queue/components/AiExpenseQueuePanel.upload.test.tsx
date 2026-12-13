@@ -4,6 +4,7 @@ import { CssBaseline, ThemeProvider } from "@mui/material";
 import { describe, expect, it } from "vitest";
 import "./AiExpenseQueuePanelTestMocks";
 import { renderWithProviders } from "../../../test/render";
+import { stubViewportWidth } from "../../../test/viewport";
 import { theme } from "../../../theme";
 import { AiExpenseQueuePanel } from "./AiExpenseQueuePanel";
 import { categories, rejectImageDecoding } from "../../receipt-review/utils/testFixtures";
@@ -416,6 +417,71 @@ describe("AiExpenseQueuePanel（アップロード）", () => {
     expect(createBatchMock).not.toHaveBeenCalled();
     expect(analyzeImageJobMock).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { inputLabel: "読み取り用画像を追加", fileName: "added-receipt.png", source: "画像選択" },
+    {
+      inputLabel: "読み取り用カメラ画像を追加",
+      fileName: "added-camera.png",
+      source: "カメラ撮影",
+    },
+  ])(
+    "SPで$sourceから画像を追加すると操作部を開いて追加アイテムを表示する",
+    async ({ inputLabel, fileName }) => {
+      stubViewportWidth(390);
+      const user = userEvent.setup();
+      let jobs: Array<{ _id: string; batchId: string; fileName: string; status: string }> = [];
+      createBatchMock.mockResolvedValueOnce({
+        batch: { _id: "batch-added-1" },
+        jobs: [{ _id: "job-added-1" }],
+      });
+      useQueryMock.mockImplementation((reference: string, _args: unknown) => {
+        if (reference === "receiptAnalysisJobs.queries.listActiveJobs") {
+          return jobs.filter((job) => job.status === "queued" || job.status === "running");
+        }
+        if (reference === "receiptAnalysisJobs.queries.listJobsByBatch") return jobs;
+        if (reference === "users.queries.getReceiptImageConsent") {
+          return { hasAcceptedExternalApiConsent: true, acceptedAt: 1234567890 };
+        }
+        return [];
+      });
+      const { rerender } = renderWithProviders(<AiExpenseQueuePanel />);
+
+      await user.upload(
+        screen.getByLabelText(inputLabel),
+        new File(["receipt"], fileName, { type: "image/png" }),
+      );
+      await waitFor(() => {
+        expect(createBatchMock).toHaveBeenCalledWith({ fileNames: [fileName] });
+      });
+
+      jobs = [
+        {
+          _id: "job-added-1",
+          batchId: "batch-added-1",
+          fileName,
+          status: "queued",
+        },
+      ];
+      rerender(
+        <ThemeProvider theme={theme}>
+          <CssBaseline />
+          <AiExpenseQueuePanel />
+        </ThemeProvider>,
+      );
+
+      const toggle = await screen.findByRole("button", { name: "下書きを見る（1件）" });
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByRole("region", { name: "読み取り中" })).toBeVisible();
+      expect(screen.getByText(fileName)).toBeVisible();
+
+      await user.click(toggle);
+      expect(toggle).toHaveAttribute("aria-expanded", "false");
+      await waitFor(() => {
+        expect(screen.queryByRole("region", { name: "読み取り中" })).not.toBeInTheDocument();
+      });
+    },
+  );
 
   it("撮影導線から画像を追加してもキューへ解析待ちとして追加される", async () => {
     const user = userEvent.setup();

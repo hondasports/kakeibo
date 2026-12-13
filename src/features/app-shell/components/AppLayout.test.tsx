@@ -5,10 +5,11 @@ import { renderWithProviders } from "../../../test/render";
 import { getCurrentWeekStartDate } from "../../week";
 import { AppLayout } from "./AppLayout";
 
-const { useClerkMock, useUserMock, useMediaQueryMock } = vi.hoisted(() => ({
+const { useClerkMock, useUserMock, useMediaQueryMock, useLocationMock } = vi.hoisted(() => ({
   useClerkMock: vi.fn(),
   useUserMock: vi.fn(),
   useMediaQueryMock: vi.fn(),
+  useLocationMock: vi.fn(),
 }));
 const useQueryMock = vi.hoisted(() => vi.fn());
 
@@ -22,11 +23,17 @@ vi.mock("convex/react", () => ({
 }));
 
 vi.mock("react-router-dom", () => ({
-  Link: ({ children, to }: { children: React.ReactNode; to: string }) => (
-    <a href={to}>{children}</a>
+  Link: ({
+    children,
+    to,
+    ...props
+  }: { children: React.ReactNode; to: string } & React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a {...props} href={to}>
+      {children}
+    </a>
   ),
   Outlet: () => <div>Outlet</div>,
-  useLocation: () => ({ pathname: "/" }),
+  useLocation: () => useLocationMock(),
   useNavigation: () => ({ location: undefined, state: "idle" }),
   useNavigate: () => vi.fn(),
   useSearchParams: () => [new URLSearchParams(), vi.fn()],
@@ -48,6 +55,7 @@ describe("AppLayout サイドバー開閉", () => {
     });
     useUserMock.mockReturnValue({ user: null });
     useQueryMock.mockReturnValue({ weeklyStartDay: 1 });
+    useLocationMock.mockReturnValue({ pathname: "/" });
   });
 
   describe("PC表示（isPC=true）", () => {
@@ -102,6 +110,15 @@ describe("AppLayout サイドバー開閉", () => {
         `/weeks/${getCurrentWeekStartDate(3)}`,
       );
     });
+
+    it("/export ではドロワーの設定を選択中にする", () => {
+      useLocationMock.mockReturnValue({ pathname: "/export" });
+
+      renderWithProviders(<AppLayout />);
+
+      const drawer = screen.getByLabelText("サイドメニュー");
+      expect(within(drawer).getByRole("link", { name: "設定" })).toHaveClass("Mui-selected");
+    });
   });
 
   describe("スマートフォン表示（isPC=false）", () => {
@@ -150,6 +167,36 @@ describe("AppLayout サイドバー開閉", () => {
 
       // 日本語は1文字ずつ折り返せるため、折り返し禁止を明示する（縦並び防止）
       expect(title).toHaveStyle("white-space: nowrap");
+    });
+
+    it("/export ではヘッダーを設定にし、下部ナビの設定を選択中にする", () => {
+      useLocationMock.mockReturnValue({ pathname: "/export" });
+
+      const { container } = renderWithProviders(<AppLayout />);
+      const header = container.querySelector("header");
+
+      expect(header).not.toBeNull();
+      expect(within(header as HTMLElement).getByText("設定")).toBeInTheDocument();
+      expect(within(header as HTMLElement).queryByText("Suzumemo")).not.toBeInTheDocument();
+      const bottomNavigation = screen.getByLabelText("ボトムナビゲーション");
+      expect(within(bottomNavigation).getByRole("link", { name: "設定" })).toHaveClass(
+        "Mui-selected",
+      );
+    });
+
+    it("狭いSPでは画面名側を縮めず、検索欄側が縮むflex契約にする", () => {
+      const { container } = renderWithProviders(<AppLayout />);
+      const header = container.querySelector("header");
+      const title = within(header as HTMLElement).getByText("ホーム");
+      const titleArea = title.parentElement;
+      const searchForm = container.querySelector(".app-header-search");
+      const actionArea = searchForm?.parentElement;
+      const userMenuButton = screen.getByRole("button", { name: "ユーザーメニューを開く" });
+
+      expect(title).toHaveStyle("flex-shrink: 0");
+      expect(titleArea).toHaveStyle("flex-shrink: 0");
+      expect(actionArea).toHaveStyle("min-width: 0");
+      expect(userMenuButton).toHaveStyle("flex-shrink: 0");
     });
   });
 });

@@ -123,7 +123,8 @@ export async function cleanupAiExpenseQueue(options?: CleanupOptions): Promise<v
 }
 
 /**
- * テスト中に作成した E2E 専用 expenseEntries を削除する。
+ * 利用中のグループにある、E2Eユーザーを作成者とする expenseEntries を
+ * テスト中に作成したかに関係なく全件削除する。
  */
 export async function cleanupE2eExpenseEntries(options?: CleanupOptions): Promise<void> {
   await callCleanupEndpoint({

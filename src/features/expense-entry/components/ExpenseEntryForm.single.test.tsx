@@ -1,13 +1,82 @@
 import "./ExpenseEntryFormTestMocks";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../test/render";
 import { ExpenseEntryForm } from "./ExpenseEntryForm";
-import { createExpenseEntriesMock, categories } from "./ExpenseEntryFormTestMocks";
+import {
+  createExpenseEntriesMock,
+  deleteExpenseEntryMock,
+  categories,
+} from "./ExpenseEntryFormTestMocks";
+
+function stubReducedMotion() {
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn().mockImplementation((query: string) => ({
+      matches: query === "(prefers-reduced-motion: reduce)",
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(() => false),
+    })),
+  );
+}
+
+function renderSingleExpenseEntryForm() {
+  renderWithProviders(
+    <ExpenseEntryForm
+      weekStartDate="2026-06-02"
+      weekEndDate="2026-06-08"
+      categories={categories}
+    />,
+  );
+}
+
+function submitSingleExpenseEntry(shopName: string, amount: string) {
+  fireEvent.change(screen.getByLabelText("店舗名 / 支払先"), { target: { value: shopName } });
+  fireEvent.change(screen.getByLabelText("合計金額"), { target: { value: amount } });
+  const form = screen.getByRole("button", { name: "保存して次へ" }).closest("form");
+  expect(form).not.toBeNull();
+  fireEvent.submit(form as HTMLFormElement);
+}
+
+async function flushSingleExpenseEntrySave() {
+  await act(async () => {});
+}
+
+function createDeferred<T>() {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise;
+    reject = rejectPromise;
+  });
+  return { promise, resolve, reject };
+}
+
+function mockPendingDelete() {
+  const deferred = createDeferred<null>();
+  deleteExpenseEntryMock.mockReturnValueOnce(deferred.promise);
+  return deferred;
+}
+
+async function saveAndStartPendingUndo() {
+  submitSingleExpenseEntry("1件目の店", "1000");
+  await flushSingleExpenseEntrySave();
+  const undoButton = await screen.findByRole("button", { name: "元に戻す" });
+  fireEvent.click(undoButton);
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "元に戻す" })).toBeDisabled();
+  });
+}
 
 describe("ExpenseEntryForm（single）", () => {
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 
@@ -31,6 +100,20 @@ describe("ExpenseEntryForm（single）", () => {
       expect(screen.getByRole("button", { name: "保存して次へ" })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "カテゴリ別の内訳を追加" })).toBeInTheDocument();
       expect(screen.getByRole("option", { name: /食費/ })).toHaveAttribute("aria-selected", "true");
+    });
+
+    it("支出ワークベンチをcontainer queryの幅コンテナで包む", () => {
+      renderWithProviders(
+        <ExpenseEntryForm
+          weekStartDate="2026-06-02"
+          weekEndDate="2026-06-08"
+          categories={categories}
+        />,
+      );
+
+      expect(
+        document.querySelector(".input-workbench-container > .input-workbench--expense"),
+      ).not.toBeNull();
     });
 
     it("表示週に今日が含まれるとき、日付の初期選択は今日になる", () => {
@@ -231,7 +314,8 @@ describe("ExpenseEntryForm（single）", () => {
       expect(screen.getByLabelText("合計金額")).toHaveValue("2,000");
     });
 
-    it("保存成功時はSnackbarで通知する", async () => {
+    it("保存成功時はSnackbarに店舗名・金額と「元に戻す」を表示する", async () => {
+      createExpenseEntriesMock.mockResolvedValueOnce(["entry-created-1"]);
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
@@ -245,7 +329,228 @@ describe("ExpenseEntryForm（single）", () => {
       await user.type(screen.getByLabelText("合計金額"), "2000");
       await user.click(screen.getByRole("button", { name: "保存して次へ" }));
 
-      expect(await screen.findByText("支出項目を保存しました")).toBeInTheDocument();
+      expect(await screen.findByText("スーパー北浜 2,000円を保存しました")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "元に戻す" })).toBeInTheDocument();
+    });
+
+    it("連続保存で2件目の通知は1件目の終了時刻を過ぎても「元に戻す」を押せる", async () => {
+      vi.useFakeTimers();
+      stubReducedMotion();
+      createExpenseEntriesMock
+        .mockResolvedValueOnce(["entry-created-1"])
+        .mockResolvedValueOnce(["entry-created-2"]);
+      renderSingleExpenseEntryForm();
+
+      submitSingleExpenseEntry("1件目の店", "1000");
+      await flushSingleExpenseEntrySave();
+      expect(screen.getByText("1件目の店 1,000円を保存しました")).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(5_000);
+      });
+      submitSingleExpenseEntry("2件目の店", "2000");
+      await flushSingleExpenseEntrySave();
+      expect(screen.getByText("2件目の店 2,000円を保存しました")).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(1_001);
+      });
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.getByText("2件目の店 2,000円を保存しました")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "元に戻す" }));
+      await flushSingleExpenseEntrySave();
+
+      expect(deleteExpenseEntryMock).toHaveBeenCalledWith({ expenseEntryId: "entry-created-2" });
+    });
+
+    it("連続保存で2件目の通知は2件目の保存から6秒で閉じる", async () => {
+      vi.useFakeTimers();
+      stubReducedMotion();
+      createExpenseEntriesMock
+        .mockResolvedValueOnce(["entry-created-1"])
+        .mockResolvedValueOnce(["entry-created-2"]);
+      renderSingleExpenseEntryForm();
+
+      submitSingleExpenseEntry("1件目の店", "1000");
+      await flushSingleExpenseEntrySave();
+      act(() => {
+        vi.advanceTimersByTime(5_000);
+      });
+      submitSingleExpenseEntry("2件目の店", "2000");
+      await flushSingleExpenseEntrySave();
+      expect(screen.getByText("2件目の店 2,000円を保存しました")).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(1_001);
+      });
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.getByText("2件目の店 2,000円を保存しました")).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(4_498);
+      });
+      expect(screen.getByText("2件目の店 2,000円を保存しました")).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.queryByText("2件目の店 2,000円を保存しました")).not.toBeInTheDocument();
+    });
+
+    it("「元に戻す」を押すと保存した支出1件だけを削除する", async () => {
+      createExpenseEntriesMock.mockResolvedValueOnce(["entry-created-1"]);
+      const user = userEvent.setup();
+      renderWithProviders(
+        <ExpenseEntryForm
+          weekStartDate="2026-06-02"
+          weekEndDate="2026-06-08"
+          categories={categories}
+        />,
+      );
+
+      await user.type(screen.getByLabelText("店舗名 / 支払先"), "スーパー北浜");
+      await user.type(screen.getByLabelText("合計金額"), "2000");
+      await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+      await user.click(await screen.findByRole("button", { name: "元に戻す" }));
+
+      await waitFor(() => {
+        expect(deleteExpenseEntryMock).toHaveBeenCalledWith({
+          expenseEntryId: "entry-created-1",
+        });
+      });
+      expect(deleteExpenseEntryMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("「元に戻す」の削除に失敗したときは失敗を表示する", async () => {
+      createExpenseEntriesMock.mockResolvedValueOnce(["entry-created-1"]);
+      deleteExpenseEntryMock.mockRejectedValueOnce(new Error("delete failed"));
+      const user = userEvent.setup();
+      renderWithProviders(
+        <ExpenseEntryForm
+          weekStartDate="2026-06-02"
+          weekEndDate="2026-06-08"
+          categories={categories}
+        />,
+      );
+
+      await user.type(screen.getByLabelText("店舗名 / 支払先"), "スーパー北浜");
+      await user.type(screen.getByLabelText("合計金額"), "2000");
+      await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+      await user.click(await screen.findByRole("button", { name: "元に戻す" }));
+
+      expect(
+        await screen.findByText("保存の取り消しに失敗しました。支出は残っています。"),
+      ).toBeInTheDocument();
+      expect(deleteExpenseEntryMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("「元に戻す」を二重に押しても削除は1回だけ実行する", async () => {
+      createExpenseEntriesMock.mockResolvedValueOnce(["entry-created-1"]);
+      const user = userEvent.setup();
+      renderWithProviders(
+        <ExpenseEntryForm
+          weekStartDate="2026-06-02"
+          weekEndDate="2026-06-08"
+          categories={categories}
+        />,
+      );
+
+      await user.type(screen.getByLabelText("店舗名 / 支払先"), "スーパー北浜");
+      await user.type(screen.getByLabelText("合計金額"), "2000");
+      await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+      const undoButton = await screen.findByRole("button", { name: "元に戻す" });
+      fireEvent.click(undoButton);
+      fireEvent.click(undoButton);
+
+      await waitFor(() => {
+        expect(deleteExpenseEntryMock).toHaveBeenCalledTimes(1);
+      });
+      expect(deleteExpenseEntryMock).toHaveBeenCalledWith({
+        expenseEntryId: "entry-created-1",
+      });
+    });
+
+    it("取り消し処理中は保存ボタンを押しても次の支出を保存しない", async () => {
+      mockPendingDelete();
+      const user = userEvent.setup();
+      renderSingleExpenseEntryForm();
+      await saveAndStartPendingUndo();
+
+      await user.type(screen.getByLabelText("店舗名 / 支払先"), "次の店");
+      await user.type(screen.getByLabelText("合計金額"), "2000");
+      const saveButton = screen.getByRole("button", { name: "保存して次へ" });
+      expect(saveButton).toBeDisabled();
+      expect(screen.getByText("取り消し処理が完了するまで保存できません")).toBeInTheDocument();
+
+      fireEvent.click(saveButton);
+
+      expect(createExpenseEntriesMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("取り消し処理中はEnterで送信しても次の支出を保存しない", async () => {
+      mockPendingDelete();
+      const user = userEvent.setup();
+      renderSingleExpenseEntryForm();
+      await saveAndStartPendingUndo();
+
+      await user.type(screen.getByLabelText("店舗名 / 支払先"), "次の店");
+      await user.type(screen.getByLabelText("合計金額"), "2000{Enter}");
+      await flushSingleExpenseEntrySave();
+
+      expect(createExpenseEntriesMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("取り消しに失敗したときは失敗を表示し、その後は保存できる", async () => {
+      createExpenseEntriesMock
+        .mockResolvedValueOnce(["entry-created-1"])
+        .mockResolvedValueOnce(["entry-created-2"]);
+      const deleteDeferred = mockPendingDelete();
+      const user = userEvent.setup();
+      renderSingleExpenseEntryForm();
+      await saveAndStartPendingUndo();
+
+      submitSingleExpenseEntry("次の店", "2000");
+      await flushSingleExpenseEntrySave();
+      deleteDeferred.reject(new Error("delete failed"));
+
+      expect(
+        await screen.findByText("保存の取り消しに失敗しました。支出は残っています。"),
+      ).toBeInTheDocument();
+      const saveButton = screen.getByRole("button", { name: "保存して次へ" });
+      expect(saveButton).toBeEnabled();
+
+      await user.click(saveButton);
+
+      await waitFor(() => {
+        expect(createExpenseEntriesMock).toHaveBeenCalledTimes(2);
+      });
+    });
+
+    it("取り消しが成功した後は保存できる", async () => {
+      const deleteDeferred = mockPendingDelete();
+      const user = userEvent.setup();
+      renderSingleExpenseEntryForm();
+      await saveAndStartPendingUndo();
+
+      deleteDeferred.resolve(null);
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: "保存して次へ" })).toBeEnabled();
+      });
+
+      await user.type(screen.getByLabelText("店舗名 / 支払先"), "次の店");
+      await user.type(screen.getByLabelText("合計金額"), "2000");
+      await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+
+      await waitFor(() => {
+        expect(createExpenseEntriesMock).toHaveBeenCalledTimes(2);
+      });
     });
 
     it("500文字を超えるメモは保存せずエラーを表示する", async () => {
@@ -266,6 +571,107 @@ describe("ExpenseEntryForm（single）", () => {
       expect(await screen.findByText("メモは 500 文字以内です")).toBeInTheDocument();
       expect(createExpenseEntriesMock).not.toHaveBeenCalled();
       expect(screen.getByLabelText("店舗名 / 支払先")).toHaveValue("スーパー北浜");
+    });
+
+    it("初期表示では「店舗名 / 支払先」に自動フォーカスしない", () => {
+      renderWithProviders(
+        <ExpenseEntryForm
+          weekStartDate="2026-06-02"
+          weekEndDate="2026-06-08"
+          categories={categories}
+        />,
+      );
+
+      expect(screen.getByLabelText("店舗名 / 支払先")).not.toHaveFocus();
+    });
+
+    it("合計金額でEnterを押して保存に成功すると、「店舗名 / 支払先」にフォーカスが戻る", async () => {
+      const user = userEvent.setup();
+      renderWithProviders(
+        <ExpenseEntryForm
+          weekStartDate="2026-06-02"
+          weekEndDate="2026-06-08"
+          categories={categories}
+        />,
+      );
+
+      const shopNameInput = screen.getByLabelText("店舗名 / 支払先");
+      const amountInput = screen.getByLabelText("合計金額");
+      await user.type(shopNameInput, "スーパー北浜");
+      await user.type(amountInput, "2000{Enter}");
+
+      await waitFor(() => {
+        expect(shopNameInput).toHaveValue("");
+        expect(shopNameInput).toHaveFocus();
+      });
+    });
+
+    it("「保存して次へ」をクリックして保存に成功すると、「店舗名 / 支払先」にフォーカスが戻る", async () => {
+      const user = userEvent.setup();
+      renderWithProviders(
+        <ExpenseEntryForm
+          weekStartDate="2026-06-02"
+          weekEndDate="2026-06-08"
+          categories={categories}
+        />,
+      );
+
+      const shopNameInput = screen.getByLabelText("店舗名 / 支払先");
+      await user.type(shopNameInput, "スーパー北浜");
+      await user.type(screen.getByLabelText("合計金額"), "2000");
+      await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+
+      await waitFor(() => {
+        expect(shopNameInput).toHaveValue("");
+        expect(shopNameInput).toHaveFocus();
+      });
+    });
+
+    it("保存失敗時は「店舗名 / 支払先」へフォーカスを移さない", async () => {
+      createExpenseEntriesMock.mockRejectedValueOnce(new Error("保存に失敗しました"));
+      const user = userEvent.setup();
+      renderWithProviders(
+        <ExpenseEntryForm
+          weekStartDate="2026-06-02"
+          weekEndDate="2026-06-08"
+          categories={categories}
+        />,
+      );
+
+      const shopNameInput = screen.getByLabelText("店舗名 / 支払先");
+      const amountInput = screen.getByLabelText("合計金額");
+      await user.type(shopNameInput, "スーパー北浜");
+      await user.type(amountInput, "2000{Enter}");
+
+      await waitFor(() => {
+        expect(screen.getByText("保存に失敗しました")).toBeInTheDocument();
+      });
+      expect(shopNameInput).toHaveValue("スーパー北浜");
+      expect(shopNameInput).not.toHaveFocus();
+    });
+
+    it("保存後に収入タブへ切り替えて支出タブへ戻したとき、「店舗名 / 支払先」へ自動フォーカスしない", async () => {
+      const user = userEvent.setup();
+      renderWithProviders(
+        <ExpenseEntryForm
+          weekStartDate="2026-06-02"
+          weekEndDate="2026-06-08"
+          categories={categories}
+        />,
+      );
+
+      await user.type(screen.getByLabelText("店舗名 / 支払先"), "スーパー北浜");
+      await user.type(screen.getByLabelText("合計金額"), "2000");
+      await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+
+      await waitFor(() => {
+        expect(screen.getByLabelText("店舗名 / 支払先")).toHaveFocus();
+      });
+
+      await user.click(screen.getByRole("tab", { name: "収入" }));
+      await user.click(screen.getByRole("tab", { name: "支出" }));
+
+      expect(screen.getByLabelText("店舗名 / 支払先")).not.toHaveFocus();
     });
   });
 });
