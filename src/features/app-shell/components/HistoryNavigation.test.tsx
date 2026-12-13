@@ -1,6 +1,11 @@
 import { screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
+import {
+  collectDocumentCssText,
+  findEmotionClassName,
+  mediaMinWidthRule,
+} from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { HistoryNavigation } from "./HistoryNavigation";
 
@@ -51,9 +56,44 @@ describe("HistoryNavigation", () => {
       "aria-current",
       "page",
     );
+    expect(within(navigation).getByRole("link", { name: "週次サマリー" })).toHaveClass(
+      "MuiButton-contained",
+    );
     expect(within(navigation).getByRole("link", { name: "月次サマリー" })).not.toHaveAttribute(
       "aria-current",
     );
+    expect(within(navigation).getByRole("link", { name: "月次サマリー" })).toHaveClass(
+      "MuiButton-outlined",
+    );
+  });
+
+  it("SP幅でも切替を1行3等分に並べ、PCでは従来のflex rowに戻す", () => {
+    renderNavigation(paths.weekly);
+
+    const navigation = screen.getByRole("navigation", { name: "履歴メニュー" });
+    const links = within(navigation).getAllByRole("link");
+    const row = links[0]?.parentElement;
+    expect(row).toBeTruthy();
+
+    const rowClassName = findEmotionClassName(row as Element, "grid-template-columns");
+    expect(rowClassName).toBeTruthy();
+
+    const css = collectDocumentCssText();
+    expect(css).toMatch(mediaMinWidthRule(rowClassName!, "0px", "display:\\s*grid"));
+    expect(css).toMatch(
+      mediaMinWidthRule(
+        rowClassName!,
+        "0px",
+        "grid-template-columns:[^;}]*repeat\\(3\\s*,\\s*minmax\\(0(?:px)?\\s*,\\s*1fr\\)",
+      ),
+    );
+    expect(css).toMatch(mediaMinWidthRule(rowClassName!, "600px", "display:\\s*flex"));
+
+    for (const link of links) {
+      const linkClassName = findEmotionClassName(link, "min-width");
+      expect(linkClassName).toBeTruthy();
+      expect(css).toMatch(mediaMinWidthRule(linkClassName!, "0px", "min-width:\\s*0(?:px)?"));
+    }
   });
 
   it("月次の選択日と検索のraw queryを導線に保持する", () => {

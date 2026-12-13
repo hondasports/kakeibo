@@ -1,8 +1,44 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 import { gotoAuthenticated } from "./helpers/auth";
 import { cleanupE2eExpenseEntries } from "./helpers/cleanup";
 import { getCurrentMonth, getCurrentWeekStartDate } from "./helpers/currentPeriod";
 import { saveExpense } from "./helpers/expenseEntry";
+import { expectNoHorizontalOverflow } from "./helpers/viewport";
+
+const historyLinkLabels = ["週次サマリー", "月次サマリー", "履歴検索"] as const;
+
+async function measureHistoryLinkBoxes(historyMenu: Locator) {
+  return Promise.all(
+    historyLinkLabels.map((label) => historyMenu.getByRole("link", { name: label }).boundingBox()),
+  );
+}
+
+async function expectHistoryLinksInSingleRow(
+  historyMenu: Locator,
+  viewportWidth: number,
+  { expectEqualWidths }: { expectEqualWidths: boolean },
+) {
+  await expect
+    .poll(
+      async () => {
+        const boxes = await measureHistoryLinkBoxes(historyMenu);
+        if (boxes.some((box) => box === null)) return false;
+
+        const [first, second, third] = boxes;
+        if (!first || !second || !third) return false;
+
+        const sameRow = [second, third].every((box) => Math.abs(box.y - first.y) <= 1);
+        const ordered = first.x < second.x && second.x < third.x;
+        const withinViewport = first.x >= -1 && third.x + third.width <= viewportWidth + 1;
+        const widths = boxes.map((box) => box?.width ?? 0);
+        const equalWidths = Math.max(...widths) - Math.min(...widths) <= 1.5;
+
+        return sameRow && ordered && withinViewport && (!expectEqualWidths || equalWidths);
+      },
+      { timeout: 5000 },
+    )
+    .toBe(true);
+}
 
 test.describe("ナビゲーション（Issue #49）", () => {
   test("@smoke @navigation シナリオN-1.1: SP幅でBottomNavigationの非選択項目と選択状態が視認できる", async ({
@@ -130,6 +166,37 @@ test.describe("ナビゲーション（Issue #49）", () => {
     await drawer.getByRole("button", { name: "サイドバーを開く" }).click();
     await expect(drawer.getByText("ホーム")).toBeVisible();
     await expect(drawer.getByRole("button", { name: "サイドバーを閉じる" })).toBeVisible();
+  });
+
+  test("@smoke @navigation [Issue #1734] SP幅で履歴メニューが3等分1行になり320pxでも横スクロールしない", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await gotoAuthenticated(page, "/weeks/2026-04-27");
+
+    const historyMenu = page.getByRole("navigation", { name: "履歴メニュー" });
+    await expect(historyMenu).toBeVisible();
+
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 320, height: 844 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await expectHistoryLinksInSingleRow(historyMenu, viewport.width, {
+        expectEqualWidths: true,
+      });
+
+      const boxes = await measureHistoryLinkBoxes(historyMenu);
+      for (const box of boxes) {
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
+      await expectNoHorizontalOverflow(page);
+      await expect(historyMenu.getByRole("heading", { name: "履歴", exact: true })).toBeHidden();
+    }
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expectHistoryLinksInSingleRow(historyMenu, 1280, { expectEqualWidths: false });
+    await expect(historyMenu.getByRole("heading", { name: "履歴", exact: true })).toBeVisible();
   });
 
   test("@smoke @navigation [Issue #618] 履歴メニューから週次・月次・検索を切り替えられる", async ({
