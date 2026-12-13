@@ -42,12 +42,15 @@ function MonthNavigationButton({
       endIcon={endIcon}
       onClick={onClick}
       startIcon={startIcon}
-      sx={{ minWidth, px: { xs: 1, sm: 2 } }}
+      sx={{ minWidth, px: { xs: showLabelOnXs ? 0.5 : 1, sm: 2 } }}
       variant="outlined"
     >
       <Box
         component="span"
-        sx={{ display: showLabelOnXs ? "inline" : { xs: "none", sm: "inline" } }}
+        sx={{
+          display: showLabelOnXs ? "inline" : { xs: "none", sm: "inline" },
+          whiteSpace: "nowrap",
+        }}
       >
         {label}
       </Box>

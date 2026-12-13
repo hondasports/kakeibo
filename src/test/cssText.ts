@@ -31,25 +31,26 @@ export function findEmotionClassName(
     .find((name) => new RegExp(`\\.${name}\\s*\\{[^}]*${declarationPattern}`).test(css));
 }
 
-export function firstNonEmptyEmotionRuleBody(element: Element): string | undefined {
+export function collectEmotionDeclarations(element: Element): string {
   const className = Array.from(element.classList).find((name) => name.startsWith("css-"));
-  if (!className) return undefined;
+  if (!className) return "";
 
   const css = collectDocumentCssText();
+  const declarations: string[] = [];
   let searchStart = 0;
   while (searchStart < css.length) {
     const ruleStart = css.indexOf(`.${className}`, searchStart);
-    if (ruleStart < 0) return undefined;
+    if (ruleStart < 0) break;
 
     const bodyStart = css.indexOf("{", ruleStart);
     const bodyEnd = css.indexOf("}", bodyStart);
-    if (bodyStart < 0 || bodyEnd < 0) return undefined;
+    if (bodyStart < 0 || bodyEnd < 0) break;
 
     const body = css.slice(bodyStart + 1, bodyEnd);
-    if (body.trim()) return body;
+    if (body.trim()) declarations.push(body);
     searchStart = bodyEnd + 1;
   }
-  return undefined;
+  return declarations.join("\n");
 }
 
 /**

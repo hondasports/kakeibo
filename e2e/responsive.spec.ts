@@ -103,6 +103,21 @@ async function expectCategoryTouchTargets(row: Locator, categoryName: string) {
   }
 }
 
+async function expectSameHeight(locator: Locator, reference: Locator) {
+  await expect
+    .poll(
+      async () => {
+        const [height, referenceHeight] = await Promise.all([
+          locator.evaluate((element) => element.getBoundingClientRect().height),
+          reference.evaluate((element) => element.getBoundingClientRect().height),
+        ]);
+        return Math.abs(height - referenceHeight);
+      },
+      { timeout: 5000 },
+    )
+    .toBeLessThanOrEqual(1);
+}
+
 /**
  * レスポンシブ表示 E2E テスト（Issue #20「MVPレスポンシブ確認」の受け入れ確認）
  * レシート・カテゴリを作成しないため cleanup は持たない。
@@ -321,11 +336,21 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
       });
       const monthNavigator = page.locator(".month-navigator");
       const currentMonthButton = page.getByRole("button", { name: "今月へ" });
+      const previousMonthButton = page.getByRole("button", { name: "前月へ" });
+      const monthPickerInput = page.getByLabel("2026年7月を選択");
       await expect(monthNavigator).toBeVisible();
       await expect(currentMonthButton).toBeEnabled();
       await expect(currentMonthButton.getByText("今月", { exact: true })).toBeVisible();
-      await waitForStableBounds(monthNavigator);
+      await expect(monthPickerInput).toBeVisible();
+      await waitForStableBounds(
+        monthNavigator,
+        currentMonthButton,
+        previousMonthButton,
+        monthPickerInput,
+      );
+      await expectSameHeight(currentMonthButton, previousMonthButton);
       await expectNoContentOverflow(monthNavigator);
+      await expectNoContentOverflow(monthPickerInput);
       await expectLocatorInsideViewport(monthNavigator);
       await expectLocatorLeftInsideViewport(monthNavigator);
 
@@ -335,11 +360,21 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
       });
       const yearNavigator = page.locator(".year-navigator");
       const currentYearButton = page.getByRole("button", { name: "今年へ" });
+      const previousYearButton = page.getByRole("button", { name: "前年へ" });
+      const yearPickerInput = page.getByLabel("2025年を選択");
       await expect(yearNavigator).toBeVisible();
       await expect(currentYearButton).toBeEnabled();
       await expect(currentYearButton.getByText("今年", { exact: true })).toBeVisible();
-      await waitForStableBounds(yearNavigator);
+      await expect(yearPickerInput).toBeVisible();
+      await waitForStableBounds(
+        yearNavigator,
+        currentYearButton,
+        previousYearButton,
+        yearPickerInput,
+      );
+      await expectSameHeight(currentYearButton, previousYearButton);
       await expectNoContentOverflow(yearNavigator);
+      await expectNoContentOverflow(yearPickerInput);
       await expectLocatorInsideViewport(yearNavigator);
       await expectLocatorLeftInsideViewport(yearNavigator);
     }
