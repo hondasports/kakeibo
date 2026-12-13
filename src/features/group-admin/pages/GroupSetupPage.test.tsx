@@ -77,7 +77,16 @@ describe("GroupSetupPage", () => {
     expect(screen.getByRole("textbox", { name: "グループ名" })).toBeInTheDocument();
   });
 
-  it("グループ作成後にホームへ遷移する", async () => {
+  it("初回の流れで、いまがグループ作成の段階であることを示す", () => {
+    renderPage();
+
+    const steps = screen.getByRole("list", { name: "はじめての流れ" });
+    expect(steps).toHaveTextContent("1. サインイン（済）");
+    expect(screen.getByText("2. グループを作る")).toHaveAttribute("aria-current", "step");
+    expect(steps).toHaveTextContent("3. 最初の1件");
+  });
+
+  it("グループ作成後に最初の1件の画面へ遷移する", async () => {
     const user = userEvent.setup();
     const navigate = vi.fn();
     useNavigateMock.mockReturnValue(navigate);
@@ -87,7 +96,7 @@ describe("GroupSetupPage", () => {
     await user.click(screen.getByRole("button", { name: "グループを作成" }));
 
     expect(createGroupMock).toHaveBeenCalledWith({ name: "佐藤家" });
-    expect(navigate).toHaveBeenCalledWith("/", { replace: true });
+    expect(navigate).toHaveBeenCalledWith("/welcome", { replace: true });
   });
 
   it("空のグループ名で送信すると項目直下にエラーを表示する", async () => {

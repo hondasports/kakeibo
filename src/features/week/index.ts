@@ -1,5 +1,7 @@
 export { WeekNavigator } from "./components/WeekNavigator";
 export { WeekStatusPanel } from "./components/WeekStatusPanel";
+export { WeekWeatherBand } from "./components/WeekWeatherBand";
+export { buildWeekBandDays, type WeekBandDay, type WeekBandExpense } from "./lib/weekBand";
 export {
   addDays,
   addWeeks,

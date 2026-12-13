@@ -3,7 +3,7 @@ import type { SxProps, Theme } from "@mui/material/styles";
 /**
  * 「保存して次へ」領域を900px未満で画面下部に固定する共通スタイル。
  * 週ナビ（--size-bottom-nav-height）とセーフエリアに被らないオフセットを含む。
- * 支出フォームのアクション行と収入フォームの保存ボタンで共用する。
+ * 支出フォームのアクション行、収入フォームの保存ボタン、最初の1件の保存ボタンで共用する。
  */
 export const stickyBottomBarSx: SxProps<Theme> = {
   bottom: {

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { getCurrentClerkTokenIdentifier, gotoAuthenticated } from "./helpers/auth";
 import {
+  cleanupE2eExpenseEntriesByUser,
   cleanupGroupInvitationsByUser,
   cleanupGroupMembershipsByUser,
   setE2eGroupMemberRole,
@@ -39,6 +40,8 @@ async function waitForGroupSetupRedirect(page: Page) {
 test.describe("グループアクセス", () => {
   let currentUserIdForCleanup: string | undefined;
   let seededMemberUserIdForCleanup: string | undefined;
+  /** 作成したグループで保存した支出。所属の削除だけでは消えないため、先に消す */
+  let createdExpenseInNewGroup = false;
 
   test.afterEach(async ({ page }, testInfo) => {
     try {
@@ -75,6 +78,10 @@ test.describe("グループアクセス", () => {
       } finally {
         if (currentUserIdForCleanup) {
           try {
+            if (createdExpenseInNewGroup) {
+              await cleanupE2eExpenseEntriesByUser(currentUserIdForCleanup);
+              createdExpenseInNewGroup = false;
+            }
             await cleanupGroupInvitationsByUser(currentUserIdForCleanup);
           } finally {
             try {
@@ -89,7 +96,7 @@ test.describe("グループアクセス", () => {
   });
 
   // グループ作成直後に続けて名称変更まで確認し、未所属→作成の重いセットアップを共有する（#1159）。
-  test("@smoke @group-access 未所属ユーザーは /group/setup に誘導され、グループ作成・設定・名称変更まで進める", async ({
+  test("@smoke @group-access 未所属ユーザーは /group/setup に誘導され、グループ作成・最初の1件・設定・名称変更まで進める", async ({
     page,
   }) => {
     await gotoAuthenticated(page, "/", { ensureGroup: false });
@@ -112,10 +119,35 @@ test.describe("グループアクセス", () => {
     await page.getByRole("textbox", { name: "グループ名" }).fill("佐藤家");
     await page.getByRole("button", { name: "グループを作成" }).click();
 
-    await expect(page).toHaveURL("/");
-    await expect(page.getByRole("heading", { name: "今週のダッシュボード" })).toBeVisible({
+    // 作成後は最初の1件の画面へ進み、金額と種類だけで保存すると今日のマスが埋まる
+    await expect(page).toHaveURL("/welcome");
+    await expect(page.getByRole("heading", { level: 1, name: "今日の1件" })).toBeVisible({
       timeout: 15_000,
     });
+    const todayCell = page
+      .getByRole("list", { name: "今週の記録" })
+      .locator('li[aria-current="date"]');
+    await expect(todayCell).toContainText("記録なし");
+    await page.getByRole("textbox", { name: "金額" }).fill("1280");
+    createdExpenseInNewGroup = true;
+    await page.getByRole("button", { name: "保存する" }).click();
+    await expect(todayCell).toContainText("1件", { timeout: 15_000 });
+    await expect(todayCell).toContainText("1,280円");
+    await expect(todayCell).toContainText("✓ 保存");
+
+    // スマホ幅では、入力欄（金額・種類・お店・日付）と保存ボタンが最初の画面に収まる
+    const desktopViewport = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/welcome");
+    await expect(page.getByRole("heading", { level: 1, name: "今日の1件" })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByRole("textbox", { name: "金額" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "その他" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("textbox", { name: "お店（任意）" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("combobox", { name: "日付" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "保存する" })).toBeInViewport({ ratio: 1 });
+    if (desktopViewport) await page.setViewportSize(desktopViewport);
 
     await page.goto("/settings");
     await expect(page.getByRole("heading", { name: "グループ", level: 2 })).toBeVisible();

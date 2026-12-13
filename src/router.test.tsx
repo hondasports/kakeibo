@@ -47,6 +47,17 @@ describe("service invitation accept route", () => {
   });
 });
 
+describe("first entry route", () => {
+  it("/welcome は GroupRouteGuard の配下にあり、top-level には置かない", () => {
+    const groupGuardRoute = router.routes.find((route) =>
+      route.children?.some((child) => child.path === "/"),
+    );
+
+    expect(groupGuardRoute?.children?.some((route) => route.path === "/welcome")).toBe(true);
+    expect(router.routes.some((route) => route.path === "/welcome")).toBe(false);
+  });
+});
+
 describe("monthly summary route", () => {
   it("月次サマリーのルートを登録している", () => {
     const monthlyRoute = router.routes

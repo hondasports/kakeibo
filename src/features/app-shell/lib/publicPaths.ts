@@ -23,6 +23,7 @@ export function isPublicPath(pathname: string): boolean {
 
 const AUTHENTICATED_APP_EXACT_PATHS = [
   "/",
+  "/welcome",
   "/guide",
   "/search",
   "/categories",

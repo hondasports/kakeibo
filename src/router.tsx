@@ -12,6 +12,7 @@ import {
   UpdatesPage,
 } from "./features/app-shell";
 import { DashboardPage } from "./features/dashboard";
+import { FirstEntryPage } from "./features/first-run";
 import { InputPage } from "./features/expense-entry";
 import {
   GroupInvitationAcceptPage,
@@ -100,6 +101,10 @@ const appRoutes: RouteObject[] = [
   {
     path: "/",
     element: <DashboardPage />,
+  },
+  {
+    path: "/welcome",
+    element: <FirstEntryPage />,
   },
   {
     path: "/weeks/current/input",

@@ -131,6 +131,10 @@ describe("App authentication states", () => {
     expect(screen.getByAltText("Suzumemo スズメモ")).toBeInTheDocument();
     expect(screen.getByText("小さな支出と日々のメモを、軽く残せます。")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Googleでログイン" })).toBeEnabled();
+    expect(screen.getByText("1. サインイン")).toHaveAttribute("aria-current", "step");
+    expect(screen.getByRole("list", { name: "はじめての流れ" })).toHaveTextContent(
+      "1. サインイン2. グループを作る3. 最初の1件",
+    );
     expect(screen.getByText("© 2026 Tatsuya Miyamoto")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "プライバシーポリシー" })).toHaveAttribute(
       "href",
