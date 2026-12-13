@@ -80,6 +80,7 @@ export function ExpenseEntryInputFields({
     memoError,
     difference,
     status,
+    isUndoInProgress,
     apiError,
     setShopName,
     setSourceAmount,
@@ -154,6 +155,7 @@ export function ExpenseEntryInputFields({
         isMultiMode={isMultiMode}
         isOverExceeded={isOverExceeded}
         isSubmitting={status === "submitting"}
+        isUndoInProgress={isUndoInProgress}
         onEnterMultiMode={handleEnterMultiMode}
       />
     </Stack>

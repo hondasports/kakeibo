@@ -263,6 +263,7 @@ function buildSavedExpenseMessage({
 function useExpenseEntrySave({
   createExpenseEntries,
   input,
+  isUndoInProgress,
   setApiError,
   setSaveCount,
   setSnackbar,
@@ -272,12 +273,15 @@ function useExpenseEntrySave({
     args: ReturnType<typeof buildCreateExpenseEntriesArgs>,
   ) => Promise<Id<"expenseEntries">[]>;
   input: ExpenseSaveInput;
+  isUndoInProgress: boolean;
   setApiError: (error: string) => void;
   setSaveCount: React.Dispatch<React.SetStateAction<number>>;
   setSnackbar: React.Dispatch<React.SetStateAction<ExpenseSnackbarState>>;
   setStatus: (status: "idle" | "submitting" | "success" | "error") => void;
 }) {
   return async () => {
+    if (isUndoInProgress) return;
+
     setStatus("submitting");
     setApiError("");
 
@@ -456,6 +460,7 @@ export function useExpenseEntrySubmit({
   const state = useExpenseSubmitState();
   const createExpenseEntries = useMutation(api.expenseEntries.mutations.createExpenseEntries);
   const deleteExpenseEntry = useMutation(api.expenseEntries.mutations.deleteExpenseEntry);
+  const isUndoInProgress = state.snackbar.undo?.status === "pending";
   const doSave = useExpenseEntrySave({
     createExpenseEntries,
     input: {
@@ -471,6 +476,7 @@ export function useExpenseEntrySubmit({
       sourceAmount,
       sourceAmountNum,
     },
+    isUndoInProgress,
     setApiError: state.setApiError,
     setSaveCount: state.setSaveCount,
     setSnackbar: state.setSnackbar,
@@ -497,6 +503,7 @@ export function useExpenseEntrySubmit({
   return {
     status: state.status,
     saveCount: state.saveCount,
+    isUndoInProgress,
     apiError: state.apiError,
     snackbar: state.snackbar,
     showConfirmDialog: state.showConfirmDialog,

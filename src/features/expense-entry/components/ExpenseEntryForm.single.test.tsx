@@ -48,6 +48,32 @@ async function flushSingleExpenseEntrySave() {
   await act(async () => {});
 }
 
+function createDeferred<T>() {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise;
+    reject = rejectPromise;
+  });
+  return { promise, resolve, reject };
+}
+
+function mockPendingDelete() {
+  const deferred = createDeferred<null>();
+  deleteExpenseEntryMock.mockReturnValueOnce(deferred.promise);
+  return deferred;
+}
+
+async function saveAndStartPendingUndo() {
+  submitSingleExpenseEntry("1件目の店", "1000");
+  await flushSingleExpenseEntrySave();
+  const undoButton = await screen.findByRole("button", { name: "元に戻す" });
+  fireEvent.click(undoButton);
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "元に戻す" })).toBeDisabled();
+  });
+}
+
 describe("ExpenseEntryForm（single）", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -448,6 +474,82 @@ describe("ExpenseEntryForm（single）", () => {
       });
       expect(deleteExpenseEntryMock).toHaveBeenCalledWith({
         expenseEntryId: "entry-created-1",
+      });
+    });
+
+    it("取り消し処理中は保存ボタンを押しても次の支出を保存しない", async () => {
+      mockPendingDelete();
+      const user = userEvent.setup();
+      renderSingleExpenseEntryForm();
+      await saveAndStartPendingUndo();
+
+      await user.type(screen.getByLabelText("店舗名 / 支払先"), "次の店");
+      await user.type(screen.getByLabelText("合計金額"), "2000");
+      const saveButton = screen.getByRole("button", { name: "保存して次へ" });
+      expect(saveButton).toBeDisabled();
+      expect(screen.getByText("取り消し処理が完了するまで保存できません")).toBeInTheDocument();
+
+      fireEvent.click(saveButton);
+
+      expect(createExpenseEntriesMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("取り消し処理中はEnterで送信しても次の支出を保存しない", async () => {
+      mockPendingDelete();
+      const user = userEvent.setup();
+      renderSingleExpenseEntryForm();
+      await saveAndStartPendingUndo();
+
+      await user.type(screen.getByLabelText("店舗名 / 支払先"), "次の店");
+      await user.type(screen.getByLabelText("合計金額"), "2000{Enter}");
+      await flushSingleExpenseEntrySave();
+
+      expect(createExpenseEntriesMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("取り消しに失敗したときは失敗を表示し、その後は保存できる", async () => {
+      createExpenseEntriesMock
+        .mockResolvedValueOnce(["entry-created-1"])
+        .mockResolvedValueOnce(["entry-created-2"]);
+      const deleteDeferred = mockPendingDelete();
+      const user = userEvent.setup();
+      renderSingleExpenseEntryForm();
+      await saveAndStartPendingUndo();
+
+      submitSingleExpenseEntry("次の店", "2000");
+      await flushSingleExpenseEntrySave();
+      deleteDeferred.reject(new Error("delete failed"));
+
+      expect(
+        await screen.findByText("保存の取り消しに失敗しました。支出は残っています。"),
+      ).toBeInTheDocument();
+      const saveButton = screen.getByRole("button", { name: "保存して次へ" });
+      expect(saveButton).toBeEnabled();
+
+      await user.click(saveButton);
+
+      await waitFor(() => {
+        expect(createExpenseEntriesMock).toHaveBeenCalledTimes(2);
+      });
+    });
+
+    it("取り消しが成功した後は保存できる", async () => {
+      const deleteDeferred = mockPendingDelete();
+      const user = userEvent.setup();
+      renderSingleExpenseEntryForm();
+      await saveAndStartPendingUndo();
+
+      deleteDeferred.resolve(null);
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: "保存して次へ" })).toBeEnabled();
+      });
+
+      await user.type(screen.getByLabelText("店舗名 / 支払先"), "次の店");
+      await user.type(screen.getByLabelText("合計金額"), "2000");
+      await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+
+      await waitFor(() => {
+        expect(createExpenseEntriesMock).toHaveBeenCalledTimes(2);
       });
     });
 
