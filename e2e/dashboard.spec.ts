@@ -41,10 +41,10 @@ test.describe("ダッシュボード", () => {
       const inputLink = inputPanel.getByRole("link", { name: "支出・収入を入力する" });
       await expect(inputLink).toHaveCount(1);
       await expect(inputLink).toHaveAttribute("href", "/weeks/current/input");
-      await expect(inputPanel.getByRole("link", { name: "入力を再開" })).toHaveCount(0);
-      await expect(inputPanel.getByRole("link", { name: "新しく入力する" })).toHaveCount(0);
+      await expect(inputPanel.getByRole("link", { name: "入力を再開" })).toHaveCount(0); // e2e-copy-drift: allow
+      await expect(inputPanel.getByRole("link", { name: "新しく入力する" })).toHaveCount(0); // e2e-copy-drift: allow
       await expect(
-        inputPanel.getByText("これまでの記録を残したまま、今週にさらに記録を追加します"),
+        inputPanel.getByText("これまでの記録を残したまま、今週にさらに記録を追加します"), // e2e-copy-drift: allow
       ).toHaveCount(0);
 
       if (viewport.width >= 900) {
