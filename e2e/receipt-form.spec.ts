@@ -46,9 +46,7 @@ async function expectSnackbarAnimationSettled(alert: Locator) {
           const animationTargets = [target, ...target.querySelectorAll("*")];
           return animationTargets
             .flatMap((element) => element.getAnimations())
-            .filter(
-              (animation) => animation.playState === "pending" || animation.playState === "running",
-            ).length;
+            .filter((animation) => animation.pending || animation.playState === "running").length;
         }),
       { timeout: 2_000 },
     )
