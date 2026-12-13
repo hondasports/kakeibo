@@ -1,9 +1,12 @@
-import { screen } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { ThemeProvider } from "@mui/material";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { renderWithProviders } from "../../../test/render";
+import { theme } from "../../../theme";
 import { FirstEntryForm } from "./FirstEntryForm";
 
 const { createExpenseEntriesMock } = vi.hoisted(() => ({
@@ -177,6 +180,39 @@ describe("FirstEntryForm", () => {
 
     expect(onEditStart).toHaveBeenCalled();
     expect(screen.queryByText(/を記録しました。/)).not.toBeInTheDocument();
+  });
+
+  it("選んでいた種類が一覧から消えたら、先頭の種類を選んだ表示にし、その種類で保存する", async () => {
+    const user = userEvent.setup();
+    const props = {
+      dateOptions,
+      defaultDate: "2026-12-08",
+      onEditStart: vi.fn(),
+      onSaved: vi.fn(),
+    };
+    // 同じ Provider のまま描き直し、フォームの状態（選んだ種類）を保つ
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <ThemeProvider theme={theme}>
+        <MemoryRouter>{children}</MemoryRouter>
+      </ThemeProvider>
+    );
+    const { rerender } = render(<FirstEntryForm categories={categories} {...props} />, {
+      wrapper,
+    });
+    await user.click(screen.getByRole("button", { name: "日用品" }));
+    expect(screen.getByRole("button", { name: "日用品", pressed: true })).toBeInTheDocument();
+
+    // 日用品が無効化され、購読しているカテゴリ一覧から消えた
+    rerender(<FirstEntryForm categories={[categories[0]]} {...props} />);
+
+    expect(screen.getByRole("button", { name: "食費", pressed: true })).toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: "金額" }), "300");
+    await user.click(screen.getByRole("button", { name: "保存する" }));
+    expect(createExpenseEntriesMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        items: [{ categoryId: "cat-food", amountYen: 300, title: "食費" }],
+      }),
+    );
   });
 
   it("カテゴリが無いときは保存できず、カテゴリ設定への案内を出す", () => {
