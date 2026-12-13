@@ -51,6 +51,7 @@ export function useExpenseEntryForm({
     difference: mode.difference,
     status: submit.status,
     saveCount: submit.saveCount,
+    isUndoInProgress: submit.isUndoInProgress,
     apiError: submit.apiError,
     snackbar: submit.snackbar,
     showConfirmDialog: submit.showConfirmDialog,

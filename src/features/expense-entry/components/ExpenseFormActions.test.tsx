@@ -13,6 +13,7 @@ function renderActions() {
       isMultiMode={false}
       isOverExceeded={false}
       isSubmitting={false}
+      isUndoInProgress={false}
       onEnterMultiMode={() => {}}
     />,
   );

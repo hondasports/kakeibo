@@ -1,4 +1,4 @@
-import { Button, Stack } from "@mui/material";
+import { Button, Stack, Typography } from "@mui/material";
 import { AnimatedButton } from "../../ui";
 import { stickyBottomBarSx } from "./stickyBottomBarSx";
 
@@ -6,6 +6,7 @@ interface ExpenseFormActionsProps {
   isMultiMode: boolean;
   isOverExceeded: boolean;
   isSubmitting: boolean;
+  isUndoInProgress: boolean;
   onEnterMultiMode: () => void;
 }
 
@@ -13,8 +14,10 @@ export function ExpenseFormActions({
   isMultiMode,
   isOverExceeded,
   isSubmitting,
+  isUndoInProgress,
   onEnterMultiMode,
 }: ExpenseFormActionsProps) {
+  const isSaveUnavailable = isSubmitting || isUndoInProgress;
   return (
     <Stack
       direction="row"
@@ -40,11 +43,23 @@ export function ExpenseFormActions({
       <AnimatedButton
         type="submit"
         variant="contained"
-        disabled={isSubmitting || isOverExceeded}
-        loading={isSubmitting}
+        aria-describedby={isUndoInProgress ? "expense-save-blocked-reason" : undefined}
+        disabled={isSaveUnavailable || isOverExceeded}
+        loading={isSaveUnavailable}
       >
         保存して次へ
       </AnimatedButton>
+      {isUndoInProgress && (
+        <Typography
+          aria-live="polite"
+          color="text.secondary"
+          id="expense-save-blocked-reason"
+          sx={{ flexBasis: "100%", textAlign: "right" }}
+          variant="body2"
+        >
+          取り消し処理が完了するまで保存できません
+        </Typography>
+      )}
     </Stack>
   );
 }
