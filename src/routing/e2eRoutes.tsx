@@ -69,11 +69,17 @@ function E2eAiExpenseQueuePage() {
 
 /** Issue #400 / #401 E2E: 入力ワークベンチの DOM/CSS 契約を検証する */
 function E2eInputWorkbenchPage() {
+  const params = new URLSearchParams(window.location.search);
+  const initialItems =
+    params.get("registered") === "0"
+      ? devAiExpenseQueueItems.filter((item) => item.status !== "registered")
+      : devAiExpenseQueueItems;
+
   return (
     <Box className="app-main" sx={{ minWidth: 0, maxWidth: "100%" }}>
       <AiExpenseQueuePanelProvider
         categories={devAiExpenseQueueCategories}
-        initialItems={devAiExpenseQueueItems}
+        initialItems={initialItems}
       >
         <Box className="input-workbench input-workbench--expense">
           <QueuePanelHeader

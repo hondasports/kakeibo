@@ -211,4 +211,28 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
       }
     }
   });
+
+  test("@smoke シナリオR-4e: 確認待ちがあり登録済み0件では登録済みの空枠を表示しない", async ({
+    page,
+  }) => {
+    await gotoAuthenticated(page, "/__e2e__/input-workbench?registered=0");
+
+    const reviewRegion = page.getByRole("region", { name: "確認待ち" });
+    const shopNameInput = page.getByLabel("店舗名 / 支払先");
+    const registeredBlock = page.locator(".input-workbench-queue-registered");
+    const registeredRegion = page.getByRole("region", { name: "登録済み" });
+
+    for (const viewport of [
+      { width: 320, height: 844 },
+      { width: 390, height: 844 },
+      { width: 1280, height: 900 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await expect(reviewRegion).toBeVisible();
+      await expect(shopNameInput).toBeVisible();
+      await expect(registeredBlock).toHaveCount(0);
+      await expect(registeredRegion).toHaveCount(0);
+      await expectNoHorizontalOverflow(page);
+    }
+  });
 });
