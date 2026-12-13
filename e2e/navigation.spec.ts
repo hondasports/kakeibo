@@ -399,10 +399,19 @@ test.describe("ナビゲーション（Issue #49）", () => {
           viewport.expectedChartHeight,
         );
 
-        const noHorizontalOverflow = await page.evaluate(
-          () => document.documentElement.scrollWidth <= window.innerWidth,
-        );
-        expect(noHorizontalOverflow).toBe(true);
+        let previousChartBox = "";
+        await expect
+          .poll(
+            async () => {
+              const currentChartBox = JSON.stringify(await chart.boundingBox());
+              const stable = currentChartBox === previousChartBox;
+              previousChartBox = currentChartBox;
+              return stable;
+            },
+            { timeout: 10_000 },
+          )
+          .toBe(true);
+        await expectNoHorizontalOverflow(page);
       }
     } finally {
       await cleanupE2eExpenseEntries({ page });
