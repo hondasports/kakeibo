@@ -179,7 +179,11 @@ export function FirstEntryForm({
         {isUnavailable ? (
           <NoCategoryNotice />
         ) : (
-          <CategoryChoice categories={categories} onChange={setCategoryId} value={categoryId} />
+          <CategoryChoice
+            categories={categories}
+            onChange={setCategoryId}
+            value={selectedCategory?._id ?? ""}
+          />
         )}
 
         <Stack direction="row" spacing={1.5}>
