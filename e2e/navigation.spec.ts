@@ -3,7 +3,11 @@ import { gotoAuthenticated } from "./helpers/auth";
 import { cleanupE2eExpenseEntries } from "./helpers/cleanup";
 import { getCurrentMonth, getCurrentWeekStartDate } from "./helpers/currentPeriod";
 import { saveExpense } from "./helpers/expenseEntry";
-import { expectNoHorizontalOverflow } from "./helpers/viewport";
+import {
+  expectNoContentOverflow,
+  expectNoHorizontalOverflow,
+  expectNoOverlapWithin,
+} from "./helpers/viewport";
 
 const historyLinkLabels = ["週次サマリー", "月次サマリー", "履歴検索"] as const;
 
@@ -119,6 +123,46 @@ test.describe("ナビゲーション（Issue #49）", () => {
       (element) => getComputedStyle(element).backgroundColor,
     );
     expect(drawerSelectedBackground).not.toBe("rgba(0, 0, 0, 0)");
+  });
+
+  test("@smoke @navigation 320px幅で全ナビ画面のヘッダー画面名が検索欄と重ならず省略されない", async ({
+    page,
+  }) => {
+    const viewport = { width: 320, height: 844 };
+    await gotoAuthenticated(page);
+    await page.setViewportSize(viewport);
+
+    const bottomNav = page.getByRole("navigation", { name: "ボトムナビゲーション" });
+    for (const label of ["ホーム", "入力", "履歴", "使い方", "設定"]) {
+      await bottomNav.getByRole("link", { name: label, exact: true }).click();
+
+      const header = page.locator("header");
+      const title = header.locator(".app-header-title");
+      await expect(title).toHaveText(label);
+      await expect(title).toBeVisible();
+      await expectNoContentOverflow(title);
+      await expectNoOverlapWithin(header, ".app-header-title", ".app-header-search");
+      await expectNoHorizontalOverflow(page);
+
+      const titleBox = await title.boundingBox();
+      if (!titleBox) {
+        throw new Error("ヘッダー画面名の描画範囲を取得できません");
+      }
+      expect(titleBox.x).toBeGreaterThanOrEqual(0);
+      expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(viewport.width + 1);
+
+      for (const button of [
+        header.getByRole("button", { name: "検索する" }),
+        header.getByRole("button", { name: "ユーザーメニューを開く" }),
+      ]) {
+        const buttonBox = await button.boundingBox();
+        if (!buttonBox) {
+          throw new Error("ヘッダーボタンの描画範囲を取得できません");
+        }
+        expect(buttonBox.width).toBeGreaterThanOrEqual(44);
+        expect(buttonBox.height).toBeGreaterThanOrEqual(44);
+      }
+    }
   });
 
   test("@smoke @navigation シナリオN-1: SP幅でBottomNavigation 5タブが表示され、タップで各画面に遷移できる", async ({

@@ -51,7 +51,7 @@ export function AppLayout() {
           }}
         >
           {showHeaderBrand ? (
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0, flexShrink: 0 }}>
               <Box
                 alt=""
                 component="img"
@@ -59,6 +59,7 @@ export function AppLayout() {
                 sx={{ height: 28, width: 28, flex: "0 0 auto" }}
               />
               <Typography
+                className="app-header-title"
                 component="span"
                 noWrap
                 sx={{ fontSize: "0.95rem", fontWeight: 800, flexShrink: 0 }}
@@ -70,7 +71,7 @@ export function AppLayout() {
           ) : (
             <Box />
           )}
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 0 }}>
             <ExpenseSearchBox />
             <UserMenu />
           </Box>
