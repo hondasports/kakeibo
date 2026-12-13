@@ -198,6 +198,7 @@ function CalendarDayExpenseAmount({
       component="span"
       noWrap
       sx={{
+        display: { xs: "none", sm: "block" },
         fontSize: { xs: "0.7rem", sm: "0.75rem" },
         fontVariantNumeric: "tabular-nums",
         mt: 0.5,
@@ -239,6 +240,7 @@ function CalendarDayIncomeAmount({
         noWrap
         sx={{
           color: intensity >= 4 ? "inherit" : "success.dark",
+          display: { xs: "none", sm: "block" },
           fontSize: { xs: "0.7rem", sm: "0.75rem" },
           fontVariantNumeric: "tabular-nums",
           fontWeight: 700,
