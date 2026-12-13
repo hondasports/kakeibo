@@ -340,6 +340,27 @@ describe("CategorySettingsPanel", () => {
     expect(screen.getByText("無効")).toBeInTheDocument();
   });
 
+  it("概要行のDOM順は色と名前・状態・並び替え・編集のままにする", () => {
+    renderWithProviders(<CategorySettingsPanel />);
+
+    const row = screen.getByRole("listitem", { name: "カテゴリ 食費" });
+    const summary = row.querySelector(".category-settings-summary");
+    expect(summary?.children).toHaveLength(4);
+    const [nameAndColor, status, moveControls, editControl] = Array.from(
+      summary?.children ?? [],
+    ) as HTMLElement[];
+
+    expect(nameAndColor).toHaveTextContent("食費");
+    expect(status).toHaveTextContent("使用中");
+    expect(
+      within(moveControls).getByRole("button", { name: "食費を上に移動" }),
+    ).toBeInTheDocument();
+    expect(
+      within(moveControls).getByRole("button", { name: "食費を下に移動" }),
+    ).toBeInTheDocument();
+    expect(editControl).toBe(screen.getByRole("button", { name: "食費を編集" }));
+  });
+
   it("カテゴリが0件なら追加導線のある空状態を表示する", () => {
     useQueryMock.mockReturnValue([]);
 

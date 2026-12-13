@@ -1049,9 +1049,12 @@
     padding: var(--space-md);
   }
 
-  .settings-row,
-  .category-settings-summary {
+  .settings-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .category-settings-summary {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .category-settings-editor-fields,
