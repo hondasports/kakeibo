@@ -76,6 +76,7 @@ test.describe("支出項目保存フロー（Issue #13 / #181 受け入れ確認
   // テスト中に作成した支出項目を Dev DB から削除してゴミを防ぐ
   test.afterEach(async () => {
     await cleanupTestReceipts();
+    await cleanupE2eExpenseEntries();
     await cleanupTestCategories();
   });
 
