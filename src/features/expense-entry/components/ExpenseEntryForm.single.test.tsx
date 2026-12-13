@@ -1,5 +1,5 @@
 import "./ExpenseEntryFormTestMocks";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../test/render";
@@ -10,8 +10,47 @@ import {
   categories,
 } from "./ExpenseEntryFormTestMocks";
 
+function stubReducedMotion() {
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn().mockImplementation((query: string) => ({
+      matches: query === "(prefers-reduced-motion: reduce)",
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(() => false),
+    })),
+  );
+}
+
+function renderSingleExpenseEntryForm() {
+  renderWithProviders(
+    <ExpenseEntryForm
+      weekStartDate="2026-06-02"
+      weekEndDate="2026-06-08"
+      categories={categories}
+    />,
+  );
+}
+
+function submitSingleExpenseEntry(shopName: string, amount: string) {
+  fireEvent.change(screen.getByLabelText("店舗名 / 支払先"), { target: { value: shopName } });
+  fireEvent.change(screen.getByLabelText("合計金額"), { target: { value: amount } });
+  const form = screen.getByRole("button", { name: "保存して次へ" }).closest("form");
+  expect(form).not.toBeNull();
+  fireEvent.submit(form as HTMLFormElement);
+}
+
+async function flushSingleExpenseEntrySave() {
+  await act(async () => {});
+}
+
 describe("ExpenseEntryForm（single）", () => {
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 
@@ -252,6 +291,77 @@ describe("ExpenseEntryForm（single）", () => {
 
       expect(await screen.findByText("スーパー北浜 2,000円を保存しました")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "元に戻す" })).toBeInTheDocument();
+    });
+
+    it("連続保存で2件目の通知は1件目の終了時刻を過ぎても「元に戻す」を押せる", async () => {
+      vi.useFakeTimers();
+      stubReducedMotion();
+      createExpenseEntriesMock
+        .mockResolvedValueOnce(["entry-created-1"])
+        .mockResolvedValueOnce(["entry-created-2"]);
+      renderSingleExpenseEntryForm();
+
+      submitSingleExpenseEntry("1件目の店", "1000");
+      await flushSingleExpenseEntrySave();
+      expect(screen.getByText("1件目の店 1,000円を保存しました")).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(5_000);
+      });
+      submitSingleExpenseEntry("2件目の店", "2000");
+      await flushSingleExpenseEntrySave();
+      expect(screen.getByText("2件目の店 2,000円を保存しました")).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(1_001);
+      });
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.getByText("2件目の店 2,000円を保存しました")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "元に戻す" }));
+      await flushSingleExpenseEntrySave();
+
+      expect(deleteExpenseEntryMock).toHaveBeenCalledWith({ expenseEntryId: "entry-created-2" });
+    });
+
+    it("連続保存で2件目の通知は2件目の保存から6秒で閉じる", async () => {
+      vi.useFakeTimers();
+      stubReducedMotion();
+      createExpenseEntriesMock
+        .mockResolvedValueOnce(["entry-created-1"])
+        .mockResolvedValueOnce(["entry-created-2"]);
+      renderSingleExpenseEntryForm();
+
+      submitSingleExpenseEntry("1件目の店", "1000");
+      await flushSingleExpenseEntrySave();
+      act(() => {
+        vi.advanceTimersByTime(5_000);
+      });
+      submitSingleExpenseEntry("2件目の店", "2000");
+      await flushSingleExpenseEntrySave();
+      expect(screen.getByText("2件目の店 2,000円を保存しました")).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(1_001);
+      });
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.getByText("2件目の店 2,000円を保存しました")).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(4_498);
+      });
+      expect(screen.getByText("2件目の店 2,000円を保存しました")).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.queryByText("2件目の店 2,000円を保存しました")).not.toBeInTheDocument();
     });
 
     it("「元に戻す」を押すと保存した支出1件だけを削除する", async () => {
