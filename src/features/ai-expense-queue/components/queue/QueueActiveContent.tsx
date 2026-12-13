@@ -1,4 +1,5 @@
-import { Alert, Button, Divider, Stack, Typography } from "@mui/material";
+import { useEffect, useId, useState } from "react";
+import { Alert, Button, Divider, Stack, Typography, useMediaQuery, useTheme } from "@mui/material";
 import DeleteIcon from "@mui/icons-material/Delete";
 import type { QueueContentProps } from "./queueContentTypes";
 import { getQueueContentSummary } from "../../utils/queueContent";
@@ -28,11 +29,24 @@ export function QueueActiveContent({
   retryingItemId = null,
   onToggleReadySelection,
 }: QueueContentProps) {
+  const theme = useTheme();
+  const isPc = useMediaQuery(theme.breakpoints.up("md"));
+  const [reviewListOpen, setReviewListOpen] = useState(false);
+  const reviewListId = useId();
+  const reviewItemCount = groupedItems.needs_review.length;
+  const reviewListCollapsible = !isPc && reviewItemCount > 0;
+  const reviewListCollapsed = reviewListCollapsible && !reviewListOpen;
   const { firstReviewItem, prioritizedReviewItems } = getQueueContentSummary({
     groupedItems,
     readyItems,
     selectedReadyIds,
   });
+
+  useEffect(() => {
+    if (reviewItemCount === 0) {
+      setReviewListOpen(false);
+    }
+  }, [reviewItemCount]);
 
   return (
     <Stack className="queue-content queue-content-active" spacing={2}>
@@ -66,7 +80,11 @@ export function QueueActiveContent({
       <QueueStatusHeader
         firstReviewItem={firstReviewItem}
         groupedItems={groupedItems}
+        reviewListCollapsed={reviewListCollapsed}
+        reviewListCollapsible={reviewListCollapsible}
+        reviewListId={reviewListId}
         onOpenReview={onOpenReview}
+        onToggleReviewList={() => setReviewListOpen((open) => !open)}
       />
 
       {clearableCount > 0 && (
@@ -115,6 +133,8 @@ export function QueueActiveContent({
         onToggleReadySelection={onToggleReadySelection}
         prioritizedReviewItems={prioritizedReviewItems}
         registeringIds={registeringIds}
+        reviewListCollapsed={reviewListCollapsed}
+        reviewListId={reviewListId}
         selectedReadyIds={selectedReadyIds}
       />
     </Stack>

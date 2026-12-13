@@ -42,7 +42,19 @@ export const devAiExpenseQueueItems: AiExpenseQueueItem[] = [
   },
 ];
 
-/** totalOnly 確認用の追加fixture。`?totalOnly=1` 指定時のみキューへ混ぜる */
+/** 確認待ち2件のレイアウト確認用の追加fixture。`?review=2` 指定時のみキューへ混ぜる */
+export const devAiExpenseSecondReviewQueueItem: AiExpenseQueueItem = {
+  id: "e2e-review-draft-2",
+  fileName: "review-receipt-2.png",
+  status: "needs_review",
+  documentType: "receipt",
+  title: "スーパー南浜",
+  reviewReasons: ["low_confidence"],
+  amountYen: 1280,
+  date: "2026-06-02",
+  categoryName: "食費",
+};
+
 export const devAiExpenseTotalOnlyQueueItem: AiExpenseQueueItem = {
   id: "e2e-totalonly-draft",
   fileName: "review-totalonly.png",

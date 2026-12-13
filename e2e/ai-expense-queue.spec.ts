@@ -20,7 +20,11 @@ import {
   seedTaxSummaryConflictDraftByUser,
 } from "./helpers/seed";
 import { createSyntheticReceiptImage } from "./helpers/syntheticImage";
-import { expandDetailsIfClosed, waitForReceiptInputQueue } from "./helpers/receiptQueue";
+import {
+  expandDetailsIfClosed,
+  expandReviewListIfCollapsed,
+  waitForReceiptInputQueue,
+} from "./helpers/receiptQueue";
 
 const INPUT_PATH = "/weeks/current/input";
 
@@ -377,6 +381,7 @@ test.describe("Issue #670 混在レシートの商品単位修正", () => {
     await page.reload();
 
     const queue = await waitForReceiptInputQueue(page);
+    await expandReviewListIfCollapsed(queue);
     const item = queue.locator(".ai-expense-queue-item").filter({ hasText: "E2E混在税レビュー店" });
     await item.getByRole("button", { name: "確認する" }).click();
     const dialog = page.getByRole("dialog", { name: "下書き確認" });

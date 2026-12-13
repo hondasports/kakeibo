@@ -1,4 +1,5 @@
 import { Button, Chip, Stack } from "@mui/material";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import type { AiExpenseQueueItem } from "../../../../types/aiExpenseQueue";
 import { queueSectionLabels } from "../../../receipt-review/components/labels";
 
@@ -11,14 +12,23 @@ type QueueStatusHeaderProps = {
     registered: AiExpenseQueueItem[];
   };
   firstReviewItem?: AiExpenseQueueItem;
+  reviewListCollapsed?: boolean;
+  reviewListCollapsible?: boolean;
+  reviewListId?: string;
   onOpenReview: (itemId: string) => void;
+  onToggleReviewList?: () => void;
 };
 
 export function QueueStatusHeader({
   groupedItems,
   firstReviewItem,
+  reviewListCollapsed = false,
+  reviewListCollapsible = false,
+  reviewListId,
   onOpenReview,
+  onToggleReviewList,
 }: QueueStatusHeaderProps) {
+  const reviewCount = groupedItems.needs_review.length;
   return (
     <Stack direction={{ xs: "column", md: "row" }} spacing={1} sx={{ alignItems: "stretch" }}>
       <Stack
@@ -48,13 +58,34 @@ export function QueueStatusHeader({
       </Stack>
       {firstReviewItem && (
         <Button
-          aria-label={`確認する（${groupedItems.needs_review.length}件）`}
-          onClick={() => onOpenReview(firstReviewItem.id)}
+          aria-controls={reviewListCollapsible ? reviewListId : undefined}
+          aria-expanded={reviewListCollapsible ? !reviewListCollapsed : undefined}
+          aria-label={
+            reviewListCollapsible && !reviewListCollapsed
+              ? "確認待ちを閉じる"
+              : `確認する（${reviewCount}件）`
+          }
+          endIcon={reviewListCollapsible ? <ExpandMoreIcon /> : undefined}
+          onClick={() => {
+            if (reviewListCollapsible) {
+              onToggleReviewList?.();
+              return;
+            }
+            onOpenReview(firstReviewItem.id);
+          }}
           type="button"
           variant="outlined"
-          sx={{ alignSelf: { xs: "stretch", md: "flex-start" } }}
+          sx={{
+            alignSelf: { xs: "stretch", md: "flex-start" },
+            ...(reviewListCollapsible &&
+              !reviewListCollapsed && {
+                "& .MuiButton-endIcon": { transform: "rotate(180deg)" },
+              }),
+          }}
         >
-          確認する（{groupedItems.needs_review.length}件）
+          {reviewListCollapsible && !reviewListCollapsed
+            ? "確認待ちを閉じる"
+            : `確認する（${reviewCount}件）`}
         </Button>
       )}
     </Stack>

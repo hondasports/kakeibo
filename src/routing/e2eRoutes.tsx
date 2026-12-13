@@ -17,6 +17,7 @@ import {
   devAiExpenseQueueItems,
   devAiExpenseReviewDraftItems,
   devAiExpenseReviewDrafts,
+  devAiExpenseSecondReviewQueueItem,
   devAiExpenseTotalOnlyQueueItem,
 } from "./e2eFixtures";
 
@@ -70,10 +71,14 @@ function E2eAiExpenseQueuePage() {
 /** Issue #400 / #401 E2E: 入力ワークベンチの DOM/CSS 契約を検証する */
 function E2eInputWorkbenchPage() {
   const params = new URLSearchParams(window.location.search);
+  const baseItems =
+    params.get("review") === "2"
+      ? [...devAiExpenseQueueItems, devAiExpenseSecondReviewQueueItem]
+      : devAiExpenseQueueItems;
   const initialItems =
     params.get("registered") === "0"
-      ? devAiExpenseQueueItems.filter((item) => item.status !== "registered")
-      : devAiExpenseQueueItems;
+      ? baseItems.filter((item) => item.status !== "registered")
+      : baseItems;
 
   return (
     <Box className="app-main" sx={{ minWidth: 0, maxWidth: "100%" }}>
