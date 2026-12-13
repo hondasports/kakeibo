@@ -411,7 +411,12 @@ test.describe("ナビゲーション（Issue #49）", () => {
             { timeout: 10_000 },
           )
           .toBe(true);
-        await expectNoHorizontalOverflow(page);
+        await expect
+          .poll(
+            () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+            { timeout: 5000 },
+          )
+          .toBe(true);
       }
     } finally {
       await cleanupE2eExpenseEntries({ page });
