@@ -122,7 +122,7 @@ export async function createExpenseEntries(
   ctx: UsecaseGroupContext,
   deps: CreateExpenseEntriesDeps,
   args: CreateExpenseEntriesUsecaseArgs,
-): Promise<void> {
+): Promise<string[]> {
   validateCreateExpenseEntriesArgs(args);
   if (args.sourceDocumentId !== undefined) {
     await assertUsableExistingSourceDocument(deps, ctx.groupId, args.sourceDocumentId);
@@ -130,10 +130,12 @@ export async function createExpenseEntries(
 
   const now = Date.now();
   const sourceDocumentId = await createManualSourceDocumentIfNeeded(ctx, deps, args, now);
+  const expenseEntryIds: string[] = [];
 
   for (const item of args.items) {
     const entry = createManualExpenseEntry(ctx, args, item, sourceDocumentId, now);
     await assertUsableCategory(deps.categories, item.categoryId, ctx.groupId);
-    await deps.expenseEntries.insert(entry.toInsertFields());
+    expenseEntryIds.push(await deps.expenseEntries.insert(entry.toInsertFields()));
   }
+  return expenseEntryIds;
 }

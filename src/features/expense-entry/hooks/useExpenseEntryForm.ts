@@ -72,5 +72,6 @@ export function useExpenseEntryForm({
     handleConfirmSave: submit.handleConfirmSave,
     handleCancelConfirm: submit.handleCancelConfirm,
     handleSnackbarClose: submit.handleSnackbarClose,
+    handleUndoSavedExpense: submit.handleUndoSavedExpense,
   };
 }

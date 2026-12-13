@@ -61,9 +61,9 @@ export async function createIncomeEntryHandler(
 export async function createExpenseEntriesHandler(
   ctx: Pick<MutationCtx, "auth" | "db">,
   args: CreateExpenseEntriesArgs,
-): Promise<void> {
+): Promise<Id<"expenseEntries">[]> {
   const { groupId, userId } = await requireGroupMembership(ctx);
-  await createExpenseEntries(
+  return (await createExpenseEntries(
     { groupId, userId },
     {
       expenseEntries: createExpenseEntryRepository(ctx),
@@ -71,7 +71,7 @@ export async function createExpenseEntriesHandler(
       categories: createCategoryRepository(ctx),
     },
     args,
-  );
+  )) as Id<"expenseEntries">[];
 }
 
 export async function updateExpenseEntryHandler(

@@ -79,6 +79,8 @@ describe("ExpenseEntryForm（multi）", () => {
           }),
         );
       });
+      expect(await screen.findByText("スーパー北浜 5,000円を保存しました")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "元に戻す" })).not.toBeInTheDocument();
     });
 
     it("差額がマイナスの場合、保存ボタンが無効化される", async () => {

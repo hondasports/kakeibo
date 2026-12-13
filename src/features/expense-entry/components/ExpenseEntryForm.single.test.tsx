@@ -4,7 +4,11 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../test/render";
 import { ExpenseEntryForm } from "./ExpenseEntryForm";
-import { createExpenseEntriesMock, categories } from "./ExpenseEntryFormTestMocks";
+import {
+  createExpenseEntriesMock,
+  deleteExpenseEntryMock,
+  categories,
+} from "./ExpenseEntryFormTestMocks";
 
 describe("ExpenseEntryForm（single）", () => {
   afterEach(() => {
@@ -245,7 +249,8 @@ describe("ExpenseEntryForm（single）", () => {
       expect(screen.getByLabelText("合計金額")).toHaveValue("2,000");
     });
 
-    it("保存成功時はSnackbarで通知する", async () => {
+    it("保存成功時はSnackbarに店舗名・金額と「元に戻す」を表示する", async () => {
+      createExpenseEntriesMock.mockResolvedValueOnce(["entry-created-1"]);
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
@@ -259,7 +264,81 @@ describe("ExpenseEntryForm（single）", () => {
       await user.type(screen.getByLabelText("合計金額"), "2000");
       await user.click(screen.getByRole("button", { name: "保存して次へ" }));
 
-      expect(await screen.findByText("支出項目を保存しました")).toBeInTheDocument();
+      expect(await screen.findByText("スーパー北浜 2,000円を保存しました")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "元に戻す" })).toBeInTheDocument();
+    });
+
+    it("「元に戻す」を押すと保存した支出1件だけを削除する", async () => {
+      createExpenseEntriesMock.mockResolvedValueOnce(["entry-created-1"]);
+      const user = userEvent.setup();
+      renderWithProviders(
+        <ExpenseEntryForm
+          weekStartDate="2026-06-02"
+          weekEndDate="2026-06-08"
+          categories={categories}
+        />,
+      );
+
+      await user.type(screen.getByLabelText("店舗名 / 支払先"), "スーパー北浜");
+      await user.type(screen.getByLabelText("合計金額"), "2000");
+      await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+      await user.click(await screen.findByRole("button", { name: "元に戻す" }));
+
+      await waitFor(() => {
+        expect(deleteExpenseEntryMock).toHaveBeenCalledWith({
+          expenseEntryId: "entry-created-1",
+        });
+      });
+      expect(deleteExpenseEntryMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("「元に戻す」の削除に失敗したときは失敗を表示する", async () => {
+      createExpenseEntriesMock.mockResolvedValueOnce(["entry-created-1"]);
+      deleteExpenseEntryMock.mockRejectedValueOnce(new Error("delete failed"));
+      const user = userEvent.setup();
+      renderWithProviders(
+        <ExpenseEntryForm
+          weekStartDate="2026-06-02"
+          weekEndDate="2026-06-08"
+          categories={categories}
+        />,
+      );
+
+      await user.type(screen.getByLabelText("店舗名 / 支払先"), "スーパー北浜");
+      await user.type(screen.getByLabelText("合計金額"), "2000");
+      await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+      await user.click(await screen.findByRole("button", { name: "元に戻す" }));
+
+      expect(
+        await screen.findByText("保存の取り消しに失敗しました。支出は残っています。"),
+      ).toBeInTheDocument();
+      expect(deleteExpenseEntryMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("「元に戻す」を二重に押しても削除は1回だけ実行する", async () => {
+      createExpenseEntriesMock.mockResolvedValueOnce(["entry-created-1"]);
+      const user = userEvent.setup();
+      renderWithProviders(
+        <ExpenseEntryForm
+          weekStartDate="2026-06-02"
+          weekEndDate="2026-06-08"
+          categories={categories}
+        />,
+      );
+
+      await user.type(screen.getByLabelText("店舗名 / 支払先"), "スーパー北浜");
+      await user.type(screen.getByLabelText("合計金額"), "2000");
+      await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+      const undoButton = await screen.findByRole("button", { name: "元に戻す" });
+      fireEvent.click(undoButton);
+      fireEvent.click(undoButton);
+
+      await waitFor(() => {
+        expect(deleteExpenseEntryMock).toHaveBeenCalledTimes(1);
+      });
+      expect(deleteExpenseEntryMock).toHaveBeenCalledWith({
+        expenseEntryId: "entry-created-1",
+      });
     });
 
     it("500文字を超えるメモは保存せずエラーを表示する", async () => {

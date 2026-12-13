@@ -195,16 +195,32 @@ export function ExpenseEntryWorkbenchDialogs({
 
 /** 支出入力の成功通知を表示する。 */
 export function ExpenseEntrySuccessSnackbar({ props }: { props: ExpenseEntryWorkbenchProps }) {
+  const undo = props.snackbar.undo;
+  const keepOpen = props.snackbar.severity === "error" || undo?.status === "pending";
   return (
     <Snackbar
       anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-      autoHideDuration={3000}
+      autoHideDuration={keepOpen ? null : 6000}
       onClose={props.handleSnackbarClose}
       open={props.snackbar.open}
     >
       <Alert
+        action={
+          undo ? (
+            <Button
+              color="inherit"
+              disabled={undo.status !== "idle"}
+              onClick={() => void props.handleUndoSavedExpense()}
+              size="small"
+              sx={{ minHeight: 44 }}
+              type="button"
+            >
+              元に戻す
+            </Button>
+          ) : undefined
+        }
         onClose={props.handleSnackbarClose}
-        severity="success"
+        severity={props.snackbar.severity}
         sx={{ width: "100%" }}
         variant="filled"
       >
