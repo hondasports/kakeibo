@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { Alert, Button, Snackbar, Stack } from "@mui/material";
 import { ConfirmDifferenceDialog } from "./ConfirmDifferenceDialog";
 import { EntryFavoritesDialog } from "./EntryFavoritesDialog";
@@ -55,10 +56,12 @@ export function ExpenseEntryFavoriteMessage({ favorites }: { favorites: Favorite
 export function ExpenseEntryInputFields({
   favorites,
   props,
+  shopNameInputRef,
   sourceAmountNum,
 }: {
   favorites: Favorites;
   props: ExpenseEntryWorkbenchProps;
+  shopNameInputRef?: Ref<HTMLInputElement>;
   sourceAmountNum: number;
 }) {
   const {
@@ -117,6 +120,7 @@ export function ExpenseEntryInputFields({
           memoError={memoError}
           shopName={shopName}
           shopNameError={shopNameError}
+          shopNameInputRef={shopNameInputRef}
           sourceAmount={sourceAmount}
           sourceAmountError={sourceAmountError}
           onCategoryChange={(categoryId) => handleItemChange(0, "categoryId", categoryId)}
