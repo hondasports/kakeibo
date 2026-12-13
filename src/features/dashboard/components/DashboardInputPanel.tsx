@@ -1,5 +1,4 @@
 import { Link } from "react-router-dom";
-import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import TaskAltIcon from "@mui/icons-material/TaskAlt";
 import { Box, Button, Paper, Skeleton, Stack, Typography, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
@@ -14,7 +13,6 @@ type DashboardInputPanelProps = {
 
 type DashboardInputState = {
   count: number;
-  isCompleted: boolean;
   isLoading: boolean;
   primaryHref: string;
   primaryLabel: string;
@@ -28,14 +26,9 @@ function deriveDashboardInputState({
   weekStartDate,
 }: DashboardInputPanelProps): DashboardInputState {
   const isCompleted = status === "completed";
-  const primaryLabel = isCompleted
-    ? "今週のサマリーを見る"
-    : count === 0
-      ? "支出・収入を入力する"
-      : "入力を再開";
+  const primaryLabel = isCompleted ? "今週のサマリーを見る" : "支出・収入を入力する";
   return {
     count,
-    isCompleted,
     isLoading,
     primaryHref: isCompleted ? `/weeks/${weekStartDate}` : "/weeks/current/input",
     primaryLabel,
@@ -96,47 +89,21 @@ function CompactDashboardInputPanel({ state }: { state: DashboardInputState }) {
   );
 }
 
-/** desktop幅の主操作と追加入力導線を表示する。 */
+/** desktop幅の主操作を表示する。 */
 function DesktopDashboardInputActions({ state }: { state: DashboardInputState }) {
   if (state.isLoading) {
-    return (
-      <>
-        <Skeleton height={44} sx={{ borderRadius: 1 }} variant="rectangular" width="100%" />
-        {!state.isCompleted && (
-          <Skeleton height={44} sx={{ borderRadius: 1 }} variant="rectangular" width="100%" />
-        )}
-      </>
-    );
+    return <Skeleton height={44} sx={{ borderRadius: 1 }} variant="rectangular" width="100%" />;
   }
   return (
-    <>
-      <Button
-        component={Link}
-        size="large"
-        sx={{ minHeight: 44 }}
-        to={state.primaryHref}
-        variant="contained"
-      >
-        {state.primaryLabel}
-      </Button>
-      {!state.isCompleted && state.count > 0 && (
-        <>
-          <Button
-            component={Link}
-            size="large"
-            startIcon={<EditOutlinedIcon />}
-            sx={{ minHeight: 44 }}
-            to="/weeks/current/input"
-            variant="outlined"
-          >
-            新しく入力する
-          </Button>
-          <Typography color="text.secondary" variant="caption">
-            これまでの記録を残したまま、今週にさらに記録を追加します
-          </Typography>
-        </>
-      )}
-    </>
+    <Button
+      component={Link}
+      size="large"
+      sx={{ minHeight: 44 }}
+      to={state.primaryHref}
+      variant="contained"
+    >
+      {state.primaryLabel}
+    </Button>
   );
 }
 

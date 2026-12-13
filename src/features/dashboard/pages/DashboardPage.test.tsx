@@ -114,7 +114,7 @@ describe("DashboardPage", () => {
     expect(screen.getByRole("heading", { name: "支出カテゴリ" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "今週の入力" })).toBeInTheDocument();
     expect(screen.getByTestId("week-comparison-chart")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "入力を再開" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "支出・収入を入力する" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "今月の月次サマリーを見る ›" })).toHaveAttribute(
       "href",
       expect.stringMatching(/^\/months\/\d{4}-\d{2}$/),
@@ -152,7 +152,7 @@ describe("DashboardPage", () => {
     expect(screen.getByRole("heading", { name: "今週のダッシュボード" })).toBeInTheDocument();
     expect(screen.getByText(/集計期間：6\/15（月）〜6\/21（日）/)).toBeInTheDocument();
     const inputPanel = screen
-      .getByRole("link", { name: "入力を再開" })
+      .getByRole("link", { name: "支出・収入を入力する" })
       .closest(".dashboard-input-panel--compact");
     const categoryHeading = screen.getByRole("heading", { name: "支出カテゴリ" });
     const comparisonChart = screen.getByTestId("week-comparison-chart");
