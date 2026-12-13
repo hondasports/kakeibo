@@ -129,8 +129,8 @@ test.describe("ナビゲーション（Issue #49）", () => {
     page,
   }) => {
     const viewport = { width: 320, height: 844 };
-    await gotoAuthenticated(page);
     await page.setViewportSize(viewport);
+    await gotoAuthenticated(page);
 
     const bottomNav = page.getByRole("navigation", { name: "ボトムナビゲーション" });
     for (const label of ["ホーム", "入力", "履歴", "使い方", "設定"]) {
