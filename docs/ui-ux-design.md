@@ -267,8 +267,10 @@ SP と PC の境界は「9. レスポンシブ方針」に従う（900px 未満�
 | `form` | `input-workbench-form` | 手入力フォーム |
 | `queue-registered` | `input-workbench-queue-registered` | 登録済み一覧 |
 
-- **SP（899px 以下）:** 1 カラム。上表の順（ヘッダー → アクティブ → フォーム → 登録済み）
-- **PC（900px 以上）:** 2 カラム。左にフォーム、右にキュー 3 ブロック（ヘッダー → アクティブ → 登録済み）
+支出タブでは、`.input-workbench` を inline-size containment を持つ `.input-workbench-container` で包み、viewport ではなくコンテナ幅で列数を決める。サイドバー開閉で変わる実際のコンテンツ幅に合わせるためである。
+
+- **SP（899px 以下）、または PC でコンテナ幅が 824px 未満:** 1 カラム。上表の順（ヘッダー → アクティブ → フォーム → 登録済み）
+- **PC（900px 以上）でコンテナ幅が 824px 以上:** 2 カラム。左にフォーム、右にキュー 3 ブロック（ヘッダー → アクティブ → 登録済み）
 - `display: contents` や flex `order` による並べ替えは使わない（`grid-template-areas` で配置）
 - 登録済みが0件のときは `queue-registered` 行を `grid-template-areas` から外し、空の枠・余白を残さない
 - 収入タブ（`input-workbench--income`）はフォーム単体の 1 カラムを維持する
@@ -474,7 +476,7 @@ MUIをUIコンポーネントの主軸にする。Tailwind CSSはMUIの代替で
 
 ## 9. レスポンシブ方針
 
-スマートフォンとPCの境界は、アプリ全体で **900px** とする。900px 未満がスマートフォン、900px 以上がPCで、MUI の `md` と同じ値である。CSSではPC側を `@media (min-width: 900px)`、スマートフォン側をその補集合の `@media not all and (min-width: 900px)` で書く（`max-width: 899px` だとブラウザのズームによる899pxと900pxの間の小数幅で、シェルと一覧の切替がずれるため）。アプリシェル（下部ナビ・サイドナビ）と各画面の一覧・サマリーの縦積みは、この境界で同時に切り替える。MUI側は `breakpoints.up("md")` とその否定で判定し、`breakpoints.down("md")` は使わない（`max-width: 899.95px` 相当で、899.95〜900pxの間だけシェルとずれるため）。`src/App.css` の `@media` は、この境界と、小型スマホ向けの調整（390px・320px）、PCの列調整（1199px）だけを使う。
+スマートフォンとPCの境界は、アプリ全体で **900px** とする。900px 未満がスマートフォン、900px 以上がPCで、MUI の `md` と同じ値である。CSSではPC側を `@media (min-width: 900px)`、スマートフォン側をその補集合の `@media not all and (min-width: 900px)` で書く（`max-width: 899px` だとブラウザのズームによる899pxと900pxの間の小数幅で、シェルと一覧の切替がずれるため）。アプリシェル（下部ナビ・サイドナビ）と各画面の一覧・サマリーの縦積みは、この境界で同時に切り替える。MUI側は `breakpoints.up("md")` とその否定で判定し、`breakpoints.down("md")` は使わない（`max-width: 899.95px` 相当で、899.95〜900pxの間だけシェルとずれるため）。`src/App.css` の `@media` は、この境界と、小型スマホ向けの調整（390px・320px）、PCの列調整（1199px）だけを使う。ただし入力ワークベンチの1カラム/2カラム判定は、viewportではなく「6.0 入力ワークベンチのレイアウト契約」のコンテナ幅で行う。
 
 ### 9.1 PC
 
