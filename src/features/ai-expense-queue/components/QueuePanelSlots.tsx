@@ -102,7 +102,7 @@ export function QueuePanelActive({ className }: { className?: string }) {
 export function QueuePanelRegistered({ className }: { className?: string }) {
   const queue = useAiExpenseQueuePanelContext();
 
-  if (queue.items.length === 0) {
+  if (queue.groupedItems.registered.length === 0) {
     return null;
   }
 
