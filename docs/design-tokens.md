@@ -2,7 +2,7 @@
 
 Suzumemo では、`小さな支出と日々のメモを軽く残す` というブランド方向と、
 `思いついた時に、軽く・サクッと支出や収入を記録できる静かなメモ帳` という
-UI/UX コンセプトを両立するため、色・余白・角丸・タイポグラフィを
+UI/UX コンセプトを両立するため、色・余白・角丸・タイポグラフィ・動きを
 `src/designTokens.ts` に集約する。
 
 ## 方針
@@ -66,14 +66,32 @@ UI/UX コンセプトを両立するため、色・余白・角丸・タイポ�
 
 ### タイポグラフィ
 
+書体は `typography.fontFamily` の先頭の Zen Kaku Gothic New。`src/main.tsx` で `@fontsource/zen-kaku-gothic-new` の 400・500・700 を読み込み、アプリと同じオリジンから配信する（本番CSPの `style-src 'self'` のため、Google Fonts のCSSは読み込まない）。読み込み前や対象外の文字は、OSの角ゴシック（ヒラギノ角ゴ・游ゴシック等）で表示する。
+
 | トークン | 値 | 用途 |
 | --- | --- | --- |
+| `typography.fontFamily` | `"Zen Kaku Gothic New", ...` | 全体の書体（MUI theme と `--font-family-sans`） |
 | `typography.h4` | `1.75rem / 700` | ページ見出し |
 | `typography.h5` | `1.25rem / 700` | パネル見出し |
 | `typography.h6` | `1rem / 700` | セクション見出し |
 | `typography.body1` | `1rem / 400` | 本文 |
 | `typography.body2` | `0.875rem / 400` | 補助文 |
 | `typography.caption` | `0.75rem / 500` | 小ラベル |
+
+### 動き
+
+| トークン | 値 | CSS 変数 | 用途 |
+| --- | --- | --- | --- |
+| `motion.duration.short` | `150`（ms） | `--motion-duration-short` | 押下・ホバー・小さな表示の切り替え |
+| `motion.duration.medium` | `300`（ms） | `--motion-duration-medium` | ページ遷移、面の出入り |
+| `motion.duration.long` | `500`（ms） | `--motion-duration-long` | 数値の変化（`AnimatedCounter`） |
+| `motion.easing.standard` | `[0.25, 0.1, 0.25, 1]` | `--motion-easing-standard` | 標準の加減速 |
+| `motion.spring.press` | `stiffness 400 / damping 17` | なし | ボタン押下の反応（`AnimatedButton`） |
+
+- 動きは状態の変化（保存・追加・切り替え）を伝える用途に使い、飾りのためだけに動かさない
+- `prefers-reduced-motion` を尊重する。アプリ全体は `MotionConfig reducedMotion="user"`（`src/main.tsx`）で framer-motion の動きを抑え、数値の変化は即時に切り替える
+- `duration` はミリ秒で持つ。framer-motion の秒指定へは 1000 で割って渡す
+- MUI 部品の既定の動き（`theme.transitions`）は変更していない
 
 ## 実装ルール
 
