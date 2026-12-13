@@ -1,5 +1,14 @@
 import { useEffect, useId, useState } from "react";
-import { Alert, Button, Divider, Stack, Typography, useMediaQuery, useTheme } from "@mui/material";
+import {
+  Alert,
+  Button,
+  Collapse,
+  Divider,
+  Stack,
+  Typography,
+  useMediaQuery,
+  useTheme,
+} from "@mui/material";
 import DeleteIcon from "@mui/icons-material/Delete";
 import type { QueueContentProps } from "./queueContentTypes";
 import { getQueueContentSummary } from "../../utils/queueContent";
@@ -30,12 +39,16 @@ export function QueueActiveContent({
   onToggleReadySelection,
 }: QueueContentProps) {
   const theme = useTheme();
-  const isPc = useMediaQuery(theme.breakpoints.up("md"));
-  const [reviewListOpen, setReviewListOpen] = useState(false);
-  const reviewListId = useId();
-  const reviewItemCount = groupedItems.needs_review.length;
-  const reviewListCollapsible = !isPc && reviewItemCount > 0;
-  const reviewListCollapsed = reviewListCollapsible && !reviewListOpen;
+  const isPc = useMediaQuery(theme.breakpoints.up("md"), { noSsr: true });
+  const [queueDetailsOpen, setQueueDetailsOpen] = useState(false);
+  const queueDetailsId = useId();
+  const activeItemCount =
+    groupedItems.processing.length +
+    groupedItems.ready.length +
+    groupedItems.needs_review.length +
+    groupedItems.failed.length;
+  const queueDetailsCollapsible = !isPc && activeItemCount > 0;
+  const queueDetailsCollapsed = queueDetailsCollapsible && !queueDetailsOpen;
   const { firstReviewItem, prioritizedReviewItems } = getQueueContentSummary({
     groupedItems,
     readyItems,
@@ -43,10 +56,10 @@ export function QueueActiveContent({
   });
 
   useEffect(() => {
-    if (reviewItemCount === 0) {
-      setReviewListOpen(false);
+    if (activeItemCount === 0) {
+      setQueueDetailsOpen(false);
     }
-  }, [reviewItemCount]);
+  }, [activeItemCount]);
 
   return (
     <Stack className="queue-content queue-content-active" spacing={2}>
@@ -80,63 +93,65 @@ export function QueueActiveContent({
       <QueueStatusHeader
         firstReviewItem={firstReviewItem}
         groupedItems={groupedItems}
-        reviewListCollapsed={reviewListCollapsed}
-        reviewListCollapsible={reviewListCollapsible}
-        reviewListId={reviewListId}
+        queueDetailsCollapsed={queueDetailsCollapsed}
+        queueDetailsCollapsible={queueDetailsCollapsible}
+        queueDetailsId={queueDetailsId}
         onOpenReview={onOpenReview}
-        onToggleReviewList={() => setReviewListOpen((open) => !open)}
+        onToggleQueueDetails={() => setQueueDetailsOpen((open) => !open)}
       />
 
-      {clearableCount > 0 && (
-        <Button
-          color="error"
-          disabled={deletingIds.length > 0}
-          onClick={() => void onClearOpenQueue()}
-          startIcon={<DeleteIcon />}
-          type="button"
-          variant="outlined"
-          sx={{ alignSelf: { xs: "stretch", md: "flex-start" } }}
-        >
-          未登録の画像をクリア（{clearableCount}件）
-        </Button>
-      )}
+      <Collapse id={queueDetailsId} in={!queueDetailsCollapsed}>
+        <Stack spacing={2}>
+          {clearableCount > 0 && (
+            <Button
+              color="error"
+              disabled={deletingIds.length > 0}
+              onClick={() => void onClearOpenQueue()}
+              startIcon={<DeleteIcon />}
+              type="button"
+              variant="outlined"
+              sx={{ alignSelf: { xs: "stretch", md: "flex-start" } }}
+            >
+              未登録の画像をクリア（{clearableCount}件）
+            </Button>
+          )}
 
-      <QueueReadyRegisterPanel
-        batchSummary={undefined}
-        readyItems={unbatchedReadyItems}
-        selectedReadyIds={selectedReadyIds}
-        registeringIds={registeringIds}
-        onRegisterReady={onRegisterReady}
-      />
-      {sessionBatchSummaries.map((batchSummary) => (
-        <QueueReadyRegisterPanel
-          batchSummary={batchSummary}
-          key={batchSummary.batchId}
-          readyItems={batchSummary.readyItems}
-          selectedReadyIds={selectedReadyIds}
-          registeringIds={registeringIds}
-          onRegisterReady={onRegisterReady}
-        />
-      ))}
+          <QueueReadyRegisterPanel
+            batchSummary={undefined}
+            readyItems={unbatchedReadyItems}
+            selectedReadyIds={selectedReadyIds}
+            registeringIds={registeringIds}
+            onRegisterReady={onRegisterReady}
+          />
+          {sessionBatchSummaries.map((batchSummary) => (
+            <QueueReadyRegisterPanel
+              batchSummary={batchSummary}
+              key={batchSummary.batchId}
+              readyItems={batchSummary.readyItems}
+              selectedReadyIds={selectedReadyIds}
+              registeringIds={registeringIds}
+              onRegisterReady={onRegisterReady}
+            />
+          ))}
 
-      <Divider />
+          <Divider />
 
-      <QueueActiveSections
-        deletingIds={deletingIds}
-        groupedItems={groupedItems}
-        onDeleteQueueItem={onDeleteQueueItem}
-        onOpenReview={onOpenReview}
-        onRegisterReady={onRegisterReady}
-        onRetry={onRetry}
-        onReanalyze={onReanalyze}
-        retryingItemId={retryingItemId}
-        onToggleReadySelection={onToggleReadySelection}
-        prioritizedReviewItems={prioritizedReviewItems}
-        registeringIds={registeringIds}
-        reviewListCollapsed={reviewListCollapsed}
-        reviewListId={reviewListId}
-        selectedReadyIds={selectedReadyIds}
-      />
+          <QueueActiveSections
+            deletingIds={deletingIds}
+            groupedItems={groupedItems}
+            onDeleteQueueItem={onDeleteQueueItem}
+            onOpenReview={onOpenReview}
+            onRegisterReady={onRegisterReady}
+            onRetry={onRetry}
+            onReanalyze={onReanalyze}
+            retryingItemId={retryingItemId}
+            onToggleReadySelection={onToggleReadySelection}
+            prioritizedReviewItems={prioritizedReviewItems}
+            registeringIds={registeringIds}
+            selectedReadyIds={selectedReadyIds}
+          />
+        </Stack>
+      </Collapse>
     </Stack>
   );
 }

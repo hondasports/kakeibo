@@ -12,23 +12,31 @@ type QueueStatusHeaderProps = {
     registered: AiExpenseQueueItem[];
   };
   firstReviewItem?: AiExpenseQueueItem;
-  reviewListCollapsed?: boolean;
-  reviewListCollapsible?: boolean;
-  reviewListId?: string;
+  queueDetailsCollapsed?: boolean;
+  queueDetailsCollapsible?: boolean;
+  queueDetailsId?: string;
   onOpenReview: (itemId: string) => void;
-  onToggleReviewList?: () => void;
+  onToggleQueueDetails?: () => void;
 };
 
 export function QueueStatusHeader({
   groupedItems,
   firstReviewItem,
-  reviewListCollapsed = false,
-  reviewListCollapsible = false,
-  reviewListId,
+  queueDetailsCollapsed = false,
+  queueDetailsCollapsible = false,
+  queueDetailsId,
   onOpenReview,
-  onToggleReviewList,
+  onToggleQueueDetails,
 }: QueueStatusHeaderProps) {
   const reviewCount = groupedItems.needs_review.length;
+  const activeItemCount =
+    groupedItems.processing.length +
+    groupedItems.ready.length +
+    groupedItems.needs_review.length +
+    groupedItems.failed.length;
+  const queueDetailsLabel =
+    reviewCount > 0 ? `確認する（${reviewCount}件）` : `下書きを見る（${activeItemCount}件）`;
+  const showCollapseToggle = queueDetailsCollapsible && activeItemCount > 0;
   return (
     <Stack direction={{ xs: "column", md: "row" }} spacing={1} sx={{ alignItems: "stretch" }}>
       <Stack
@@ -56,36 +64,34 @@ export function QueueStatusHeader({
             />
           ))}
       </Stack>
-      {firstReviewItem && (
+      {showCollapseToggle && (
         <Button
-          aria-controls={reviewListCollapsible ? reviewListId : undefined}
-          aria-expanded={reviewListCollapsible ? !reviewListCollapsed : undefined}
-          aria-label={
-            reviewListCollapsible && !reviewListCollapsed
-              ? "確認待ちを閉じる"
-              : `確認する（${reviewCount}件）`
-          }
-          endIcon={reviewListCollapsible ? <ExpandMoreIcon /> : undefined}
-          onClick={() => {
-            if (reviewListCollapsible) {
-              onToggleReviewList?.();
-              return;
-            }
-            onOpenReview(firstReviewItem.id);
-          }}
+          aria-controls={queueDetailsId}
+          aria-expanded={!queueDetailsCollapsed}
+          aria-label={queueDetailsLabel}
+          endIcon={<ExpandMoreIcon />}
+          onClick={() => onToggleQueueDetails?.()}
           type="button"
           variant="outlined"
           sx={{
             alignSelf: { xs: "stretch", md: "flex-start" },
-            ...(reviewListCollapsible &&
-              !reviewListCollapsed && {
-                "& .MuiButton-endIcon": { transform: "rotate(180deg)" },
-              }),
+            ...(!queueDetailsCollapsed && {
+              "& .MuiButton-endIcon": { transform: "rotate(180deg)" },
+            }),
           }}
         >
-          {reviewListCollapsible && !reviewListCollapsed
-            ? "確認待ちを閉じる"
-            : `確認する（${reviewCount}件）`}
+          {queueDetailsLabel}
+        </Button>
+      )}
+      {!queueDetailsCollapsible && firstReviewItem && (
+        <Button
+          aria-label={`確認する（${reviewCount}件）`}
+          onClick={() => onOpenReview(firstReviewItem.id)}
+          type="button"
+          variant="outlined"
+          sx={{ alignSelf: { xs: "stretch", md: "flex-start" } }}
+        >
+          確認する（{reviewCount}件）
         </Button>
       )}
     </Stack>

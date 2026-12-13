@@ -1,4 +1,3 @@
-import { Collapse } from "@mui/material";
 import type { AiExpenseQueueItem } from "../../../../types/aiExpenseQueue";
 import { QueueSection } from "./QueueSection";
 
@@ -20,8 +19,6 @@ type QueueActiveSectionsProps = {
   onRetry: (draftId: string) => Promise<void>;
   onReanalyze: (draftId: string) => Promise<void>;
   retryingItemId: string | null;
-  reviewListCollapsed?: boolean;
-  reviewListId?: string;
   onToggleReadySelection: (itemId: string, checked: boolean) => void;
 };
 
@@ -37,8 +34,6 @@ export function QueueActiveSections({
   onRetry,
   onReanalyze,
   retryingItemId,
-  reviewListCollapsed = false,
-  reviewListId,
   onToggleReadySelection,
 }: QueueActiveSectionsProps) {
   return (
@@ -67,22 +62,20 @@ export function QueueActiveSections({
         deletingIds={deletingIds}
         registeringIds={registeringIds}
       />
-      <Collapse id={reviewListId} in={!reviewListCollapsed}>
-        <QueueSection
-          sectionKey="needs_review"
-          items={prioritizedReviewItems}
-          selectedReadyIds={selectedReadyIds}
-          onOpenReview={onOpenReview}
-          onRegisterItem={(itemId) => void onRegisterReady([itemId])}
-          onDelete={(item) => void onDeleteQueueItem(item)}
-          onReanalyze={onReanalyze}
-          onReturnToManualInput={(item) => void onDeleteQueueItem(item)}
-          onToggleReadySelection={onToggleReadySelection}
-          deletingIds={deletingIds}
-          registeringIds={registeringIds}
-          retryingItemId={retryingItemId}
-        />
-      </Collapse>
+      <QueueSection
+        sectionKey="needs_review"
+        items={prioritizedReviewItems}
+        selectedReadyIds={selectedReadyIds}
+        onOpenReview={onOpenReview}
+        onRegisterItem={(itemId) => void onRegisterReady([itemId])}
+        onDelete={(item) => void onDeleteQueueItem(item)}
+        onReanalyze={onReanalyze}
+        onReturnToManualInput={(item) => void onDeleteQueueItem(item)}
+        onToggleReadySelection={onToggleReadySelection}
+        deletingIds={deletingIds}
+        registeringIds={registeringIds}
+        retryingItemId={retryingItemId}
+      />
       <QueueSection
         sectionKey="failed"
         items={groupedItems.failed}

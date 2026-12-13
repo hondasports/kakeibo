@@ -32,6 +32,21 @@ const secondReviewItem = {
   title: "ドラッグストア",
 };
 
+const processingActiveItem = {
+  ...queueItems[0],
+  id: "job-processing",
+  fileName: "processing-receipt.png",
+  status: "analyzing" as const,
+};
+
+const mixedActiveItems = [
+  processingActiveItem,
+  queueItems[0],
+  queueItems[1],
+  secondReviewItem,
+  queueItems[2],
+];
+
 function ActiveSlotWithAdditionalReviewItem() {
   const [items, setItems] = useState([queueItems[1]]);
   return (
@@ -71,21 +86,31 @@ describe("QueuePanelActive の確認待ち折りたたみ", () => {
     vi.unstubAllGlobals();
   });
 
-  it("SPでは確認待ちカード一覧を初期状態で折りたたみ、件数と開閉ボタンを表示する", () => {
-    renderActiveSlot([queueItems[1], secondReviewItem]);
+  it("SPでは件数と開閉ボタン以外のキュー操作部を初期状態で折りたたむ", () => {
+    renderActiveSlot(mixedActiveItems);
 
     const toggle = screen.getByRole("button", { name: "確認する（2件）" });
+    expect(screen.getByText("読み取り中 1件")).toBeInTheDocument();
     expect(screen.getByText("確認待ち 2件")).toBeInTheDocument();
+    expect(screen.getByText("登録できます 1件")).toBeInTheDocument();
+    expect(screen.getByText("読み取り失敗 1件")).toBeInTheDocument();
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     const controlsId = toggle.getAttribute("aria-controls");
     expect(controlsId).toBeTruthy();
     expect(document.getElementById(controlsId!)).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "読み取り中" })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "確認待ち" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "登録できます" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "読み取り失敗" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "未登録の画像をクリア（5件）" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /まとめて登録/ })).not.toBeInTheDocument();
   });
 
-  it("SPでは開閉ボタンをキーボードで操作でき、開閉状態をaria-expandedで伝える", async () => {
+  it("SPでは開閉ボタンをキーボードで操作でき、名前を変えずにaria-expandedで状態を伝える", async () => {
     const user = userEvent.setup();
-    renderActiveSlot([queueItems[1], secondReviewItem]);
+    renderActiveSlot(mixedActiveItems);
 
     const toggle = screen.getByRole("button", { name: "確認する（2件）" });
     toggle.focus();
@@ -93,14 +118,42 @@ describe("QueuePanelActive の確認待ち折りたたみ", () => {
 
     await user.keyboard("{Enter}");
     expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "確認する（2件）" })).toBe(toggle);
     const reviewRegion = await screen.findByRole("region", { name: "確認待ち" });
     expect(within(reviewRegion).getByText("review-payment.png")).toBeVisible();
+    expect(screen.getByRole("region", { name: "読み取り中" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "登録できます" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "読み取り失敗" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "未登録の画像をクリア（5件）" })).toBeVisible();
 
     await user.keyboard("{Enter}");
     expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: "確認する（2件）" })).toBe(toggle);
     await waitFor(() => {
+      expect(screen.queryByRole("region", { name: "読み取り中" })).not.toBeInTheDocument();
       expect(screen.queryByRole("region", { name: "確認待ち" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "登録できます" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "読み取り失敗" })).not.toBeInTheDocument();
     });
+  });
+
+  it("SPでは確認待ちが0件でも登録できますや読み取り失敗だけなら下書きを見るボタンで開閉できる", async () => {
+    const user = userEvent.setup();
+    renderActiveSlot([processingActiveItem, queueItems[0], queueItems[2]]);
+
+    const toggle = screen.getByRole("button", { name: "下書きを見る（3件）" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("region", { name: "読み取り中" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "登録できます" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "読み取り失敗" })).not.toBeInTheDocument();
+
+    await user.click(toggle);
+
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "下書きを見る（3件）" })).toBe(toggle);
+    expect(screen.getByRole("region", { name: "読み取り中" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "登録できます" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "読み取り失敗" })).toBeVisible();
   });
 
   it("折りたたみ中に確認待ちが増えると件数表示を更新する", async () => {
@@ -121,13 +174,16 @@ describe("QueuePanelActive の確認待ち折りたたみ", () => {
     expect(screen.getByText("確認待ち 2件")).toBeInTheDocument();
   });
 
-  it("PCでは確認待ちカード一覧を折りたたまない", () => {
+  it("PCではキュー操作部を折りたたまない", () => {
     stubViewportWidth(DEFAULT_TEST_VIEWPORT_WIDTH);
-    renderActiveSlot([queueItems[1], secondReviewItem]);
+    renderActiveSlot(mixedActiveItems);
 
     const confirmButton = screen.getByRole("button", { name: "確認する（2件）" });
     expect(confirmButton).not.toHaveAttribute("aria-expanded");
     expect(confirmButton).not.toHaveAttribute("aria-controls");
+    expect(screen.getByRole("region", { name: "読み取り中" })).toBeVisible();
     expect(screen.getByRole("region", { name: "確認待ち" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "登録できます" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "読み取り失敗" })).toBeVisible();
   });
 });
