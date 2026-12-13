@@ -42,8 +42,9 @@ export const createExpenseEntries = mutation({
       }),
     ),
   },
+  returns: v.array(v.id("expenseEntries")),
   handler: async (ctx, args) => {
-    await createExpenseEntriesHandler(ctx, args);
+    return await createExpenseEntriesHandler(ctx, args);
   },
 });
 

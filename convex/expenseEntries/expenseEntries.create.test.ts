@@ -81,6 +81,19 @@ describe("createExpenseEntriesHandler", () => {
     );
   });
 
+  it("作成した支出entryのIDを返す", async () => {
+    const ctx = createMutationCtx(createIdentity(), {
+      getDocById: { "cat-food": activeFoodCategory },
+    });
+
+    const result = await createExpenseEntriesHandler(ctx, {
+      date: "2026-06-07",
+      items: [{ categoryId: catFoodId, amountYen: 2000, title: "スーパー北浜" }],
+    });
+
+    expect(result).toEqual(["new-entry-id"]);
+  });
+
   it("項目が100件まで作成でき、101件以上は拒否する", async () => {
     const ctx = createMutationCtx(createIdentity(), {
       getDocById: {
@@ -357,10 +370,14 @@ describe("registered expense entry mutations", () => {
     const expenseCtx = createMutationCtx(createIdentity(), {
       getDocById: { "cat-food": activeFoodCategory },
     });
-    await invokeRegisteredMutation(createExpenseEntries, expenseCtx, {
-      date: "2026-06-07",
-      items: [{ categoryId: catFoodId, amountYen: 1000, title: "食料品" }],
-    });
+    const createdExpenseEntryIds = await invokeRegisteredMutation(
+      createExpenseEntries,
+      expenseCtx,
+      {
+        date: "2026-06-07",
+        items: [{ categoryId: catFoodId, amountYen: 1000, title: "食料品" }],
+      },
+    );
 
     const updateCtx = createMutationCtx(createIdentity(), {
       getDocById: { "entry-001": baseExpenseEntry },
@@ -376,6 +393,7 @@ describe("registered expense entry mutations", () => {
     await invokeRegisteredMutation(deleteExpenseEntry, deleteCtx, { expenseEntryId: entryId });
 
     expect(incomeCtx.db.insert).toHaveBeenCalled();
+    expect(createdExpenseEntryIds).toEqual(["new-entry-id"]);
     expect(expenseCtx.db.insert).toHaveBeenCalled();
     expect(updateCtx.db.patch).toHaveBeenCalled();
     expect(deleteCtx.db.delete).toHaveBeenCalledWith("entry-001");

@@ -125,6 +125,42 @@ test.describe("支出項目保存フロー（Issue #13 / #181 受け入れ確認
 });
 
 // ---------------------------------------------------------------------------
+// 保存直後の取り消し（Issue #1730）
+// ---------------------------------------------------------------------------
+
+test.describe("[Issue #1730] 保存直後の取り消し", () => {
+  test.beforeEach(async ({ page }) => {
+    await gotoAuthenticated(page, "/weeks/current/input");
+    await cleanupTestReceipts({ page });
+    await cleanupE2eExpenseEntries({ page });
+    await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
+  });
+
+  test.afterEach(async ({ page }) => {
+    await cleanupE2eExpenseEntries({ page });
+    await cleanupTestReceipts({ page });
+  });
+
+  test("@smoke [Issue #1730] 保存して元に戻すと今週の進捗が保存前に戻る", async ({ page }) => {
+    const progressPanel = page
+      .locator(".paper-panel")
+      .filter({ has: page.getByRole("heading", { name: "今週の進捗" }) });
+    await expect(progressPanel).toContainText("0件・合計 0円", { timeout: 15_000 });
+
+    const shopName = `E2E取消_${Date.now()}`;
+    await saveExpense(page, shopName, "1280");
+
+    const alert = page.getByRole("alert").filter({ hasText: `${shopName} 1,280円を保存しました` });
+    await expect(alert).toBeVisible();
+    await expect(progressPanel).toContainText("1件・合計 1,280円", { timeout: 15_000 });
+
+    await alert.getByRole("button", { name: "元に戻す" }).click();
+
+    await expect(progressPanel).toContainText("0件・合計 0円", { timeout: 15_000 });
+  });
+});
+
+// ---------------------------------------------------------------------------
 // カテゴリ管理（Issue #17）
 // ---------------------------------------------------------------------------
 
@@ -246,7 +282,7 @@ test.describe("[Issue #14] 保存後のリアルタイム更新確認（P0 / 完
 
     await saveExpense(page, shopName, "1234");
     await expect(
-      page.getByRole("alert").filter({ hasText: "支出項目を保存しました" }),
+      page.getByRole("alert").filter({ hasText: `${shopName} 1,234円を保存しました` }),
     ).toBeVisible();
 
     await page.getByRole("link", { name: "履歴" }).click();

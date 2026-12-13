@@ -1,12 +1,17 @@
 import { beforeEach, vi } from "vitest";
 import type { Id } from "../../../../convex/_generated/dataModel";
 
-const { createExpenseEntriesMock, createIncomeEntryMock, aiExpenseDraftsByStatusQueryMock } =
-  vi.hoisted(() => ({
-    createExpenseEntriesMock: vi.fn(),
-    createIncomeEntryMock: vi.fn(),
-    aiExpenseDraftsByStatusQueryMock: vi.fn(),
-  }));
+const {
+  createExpenseEntriesMock,
+  createIncomeEntryMock,
+  deleteExpenseEntryMock,
+  aiExpenseDraftsByStatusQueryMock,
+} = vi.hoisted(() => ({
+  createExpenseEntriesMock: vi.fn(),
+  createIncomeEntryMock: vi.fn(),
+  deleteExpenseEntryMock: vi.fn(),
+  aiExpenseDraftsByStatusQueryMock: vi.fn(),
+}));
 
 vi.mock("../../../../convex/_generated/api", () => ({
   api: {
@@ -14,6 +19,7 @@ vi.mock("../../../../convex/_generated/api", () => ({
       mutations: {
         createExpenseEntries: "expenseEntries.mutations.createExpenseEntries",
         createIncomeEntry: "expenseEntries.mutations.createIncomeEntry",
+        deleteExpenseEntry: "expenseEntries.mutations.deleteExpenseEntry",
       },
     },
     aiExpenseDrafts: {
@@ -68,6 +74,9 @@ vi.mock("convex/react", () => ({
     }
     if (functionRef === "expenseEntries.mutations.createIncomeEntry") {
       return createIncomeEntryMock;
+    }
+    if (functionRef === "expenseEntries.mutations.deleteExpenseEntry") {
+      return deleteExpenseEntryMock;
     }
     if (functionRef === "aiExpenseDrafts.mutations.deleteDraft") {
       return vi.fn().mockResolvedValue({ deleted: true });
@@ -132,11 +141,20 @@ export const categories = [
 
 beforeEach(() => {
   createExpenseEntriesMock.mockReset();
-  createExpenseEntriesMock.mockResolvedValue(undefined);
+  createExpenseEntriesMock.mockImplementation(async (args: { items: unknown[] }) =>
+    args.items.map((_, index) => `entry-created-${index + 1}`),
+  );
   createIncomeEntryMock.mockReset();
   createIncomeEntryMock.mockResolvedValue(undefined);
+  deleteExpenseEntryMock.mockReset();
+  deleteExpenseEntryMock.mockResolvedValue(null);
   aiExpenseDraftsByStatusQueryMock.mockReset();
   aiExpenseDraftsByStatusQueryMock.mockReturnValue([]);
 });
 
-export { aiExpenseDraftsByStatusQueryMock, createExpenseEntriesMock, createIncomeEntryMock };
+export {
+  aiExpenseDraftsByStatusQueryMock,
+  createExpenseEntriesMock,
+  createIncomeEntryMock,
+  deleteExpenseEntryMock,
+};
