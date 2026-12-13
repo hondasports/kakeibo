@@ -1,5 +1,6 @@
 import type { Ref } from "react";
-import { Alert, Button, Snackbar, Stack } from "@mui/material";
+import CloseIcon from "@mui/icons-material/Close";
+import { Alert, Button, IconButton, Snackbar, Stack } from "@mui/material";
 import { ConfirmDifferenceDialog } from "./ConfirmDifferenceDialog";
 import { EntryFavoritesDialog } from "./EntryFavoritesDialog";
 import { ExitMultiModeDialog } from "./ExitMultiModeDialog";
@@ -216,20 +217,30 @@ export function ExpenseEntrySuccessSnackbar({ props }: { props: ExpenseEntryWork
     >
       <Alert
         action={
-          undo ? (
-            <Button
+          <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+            {undo && (
+              <Button
+                color="inherit"
+                disabled={undo.status !== "idle"}
+                onClick={() => void props.handleUndoSavedExpense()}
+                size="small"
+                sx={{ minHeight: 44 }}
+                type="button"
+              >
+                元に戻す
+              </Button>
+            )}
+            <IconButton
+              aria-label="閉じる"
               color="inherit"
-              disabled={undo.status !== "idle"}
-              onClick={() => void props.handleUndoSavedExpense()}
+              onClick={props.handleSnackbarClose}
               size="small"
-              sx={{ minHeight: 44 }}
-              type="button"
+              sx={{ minHeight: 44, minWidth: 44 }}
             >
-              元に戻す
-            </Button>
-          ) : undefined
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </Stack>
         }
-        onClose={props.handleSnackbarClose}
         severity={props.snackbar.severity}
         sx={{ overflowWrap: "anywhere", width: "100%" }}
         variant="filled"

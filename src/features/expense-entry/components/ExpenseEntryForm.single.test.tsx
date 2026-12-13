@@ -333,6 +333,89 @@ describe("ExpenseEntryForm（single）", () => {
       expect(screen.getByRole("button", { name: "元に戻す" })).toBeInTheDocument();
     });
 
+    it("成功通知の表示中に入力欄をクリックしても「元に戻す」が残る", async () => {
+      vi.useFakeTimers();
+      stubReducedMotion();
+      createExpenseEntriesMock.mockResolvedValueOnce(["entry-created-1"]);
+      renderSingleExpenseEntryForm();
+
+      submitSingleExpenseEntry("スーパー北浜", "2000");
+      await flushSingleExpenseEntrySave();
+      expect(screen.getByText("スーパー北浜 2,000円を保存しました")).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      fireEvent.click(screen.getByLabelText("合計金額"));
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+
+      expect(screen.getByText("スーパー北浜 2,000円を保存しました")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "元に戻す" })).toBeEnabled();
+    });
+
+    it("成功通知は閉じるボタンで閉じる", async () => {
+      vi.useFakeTimers();
+      stubReducedMotion();
+      createExpenseEntriesMock.mockResolvedValueOnce(["entry-created-1"]);
+      renderSingleExpenseEntryForm();
+
+      submitSingleExpenseEntry("スーパー北浜", "2000");
+      await flushSingleExpenseEntrySave();
+      const alert = screen.getByRole("alert");
+      fireEvent.click(within(alert).getByRole("button", { name: "閉じる" }));
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+
+      expect(screen.queryByText("スーパー北浜 2,000円を保存しました")).not.toBeInTheDocument();
+    });
+
+    it("成功通知はEscapeキーで閉じる", async () => {
+      vi.useFakeTimers();
+      stubReducedMotion();
+      createExpenseEntriesMock.mockResolvedValueOnce(["entry-created-1"]);
+      renderSingleExpenseEntryForm();
+
+      submitSingleExpenseEntry("スーパー北浜", "2000");
+      await flushSingleExpenseEntrySave();
+      expect(screen.getByText("スーパー北浜 2,000円を保存しました")).toBeInTheDocument();
+
+      fireEvent.keyDown(screen.getByLabelText("店舗名 / 支払先"), { key: "Escape" });
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+
+      expect(screen.queryByText("スーパー北浜 2,000円を保存しました")).not.toBeInTheDocument();
+    });
+
+    it("取り消し失敗時の通知は閉じるボタンで閉じる", async () => {
+      vi.useFakeTimers();
+      stubReducedMotion();
+      createExpenseEntriesMock.mockResolvedValueOnce(["entry-created-1"]);
+      deleteExpenseEntryMock.mockRejectedValueOnce(new Error("delete failed"));
+      renderSingleExpenseEntryForm();
+
+      submitSingleExpenseEntry("スーパー北浜", "2000");
+      await flushSingleExpenseEntrySave();
+      fireEvent.click(screen.getByRole("button", { name: "元に戻す" }));
+      await flushSingleExpenseEntrySave();
+      expect(
+        screen.getByText("保存の取り消しに失敗しました。支出は残っています。"),
+      ).toBeInTheDocument();
+
+      const alert = screen.getByRole("alert");
+      fireEvent.click(within(alert).getByRole("button", { name: "閉じる" }));
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+
+      expect(
+        screen.queryByText("保存の取り消しに失敗しました。支出は残っています。"),
+      ).not.toBeInTheDocument();
+    });
+
     it("連続保存で2件目の通知は1件目の終了時刻を過ぎても「元に戻す」を押せる", async () => {
       vi.useFakeTimers();
       stubReducedMotion();
