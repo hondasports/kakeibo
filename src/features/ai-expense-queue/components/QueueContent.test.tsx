@@ -1,10 +1,19 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_TEST_VIEWPORT_WIDTH, stubViewportWidth } from "../../../test/viewport";
 import { QueueActiveContent, QueueRegisteredContent } from "./QueueContent";
 import type { QueueContentProps } from "./QueueContent";
 import type { AiExpenseQueueItem } from "../../../types/aiExpenseQueue";
 import type { AiExpenseQueueBatchSummary } from "../types/types";
+
+beforeEach(() => {
+  stubViewportWidth(DEFAULT_TEST_VIEWPORT_WIDTH);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const registeredItem: AiExpenseQueueItem = {
   id: "draft-registered-long-name",

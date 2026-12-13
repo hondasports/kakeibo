@@ -6,7 +6,7 @@ import {
   cleanupTestReceipts,
 } from "./helpers/cleanup";
 import { seedTaxReviewDraftByUser } from "./helpers/seed";
-import { expandDetailsIfClosed } from "./helpers/receiptQueue";
+import { expandDetailsIfClosed, expandReviewListIfCollapsed } from "./helpers/receiptQueue";
 
 async function confirmProducts(page: Page, dialog: Locator) {
   for (let index = 1; index <= 5; index++) {
@@ -190,6 +190,7 @@ for (const saveBeforeRate of [false, true]) {
       await seedTaxReviewDraftByUser(await getCurrentClerkTokenIdentifier(page));
       await page.reload();
       const queue = page.locator(".input-workbench--expense");
+      await expandReviewListIfCollapsed(queue);
       const queued = queue.locator(".ai-expense-queue-item").filter({ hasText: "E2E税レビュー店" });
       await queued.getByRole("button", { name: "確認する", exact: true }).click();
       const dialog = page.getByRole("dialog", { name: "下書き確認" });

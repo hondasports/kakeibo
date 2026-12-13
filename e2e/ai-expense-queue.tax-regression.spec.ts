@@ -2,12 +2,17 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { getCurrentClerkTokenIdentifier, gotoAuthenticated } from "./helpers/auth";
 import { cleanupAiExpenseQueue } from "./helpers/cleanup";
 import { seedMixedTaxReviewDraftByUser, seedTaxReviewDraftByUser } from "./helpers/seed";
-import { expandDetailsIfClosed, waitForReceiptInputQueue } from "./helpers/receiptQueue";
+import {
+  expandDetailsIfClosed,
+  expandReviewListIfCollapsed,
+  waitForReceiptInputQueue,
+} from "./helpers/receiptQueue";
 
 const INPUT_PATH = "/weeks/current/input";
 
 async function openFirstReviewDialog(page: Page) {
   const queue = await waitForReceiptInputQueue(page);
+  await expandReviewListIfCollapsed(queue);
   const reviewButton = queue
     .getByRole("region", { name: "確認待ち" })
     .getByRole("button", { name: "確認する", exact: true })

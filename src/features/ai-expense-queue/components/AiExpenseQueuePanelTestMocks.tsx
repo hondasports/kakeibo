@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, vi } from "vitest";
+import { DEFAULT_TEST_VIEWPORT_WIDTH, stubViewportWidth } from "../../../test/viewport";
 const {
   registerReadyDraftsAsExpenseEntriesMock,
   updateForReviewMock,
@@ -105,9 +106,11 @@ vi.mock("convex/react", () => ({
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 beforeEach(() => {
+  stubViewportWidth(DEFAULT_TEST_VIEWPORT_WIDTH);
   vi.mocked(globalThis.createImageBitmap).mockResolvedValue({
     width: 100,
     height: 100,
