@@ -119,6 +119,10 @@ describe("DashboardPage", () => {
       "href",
       expect.stringMatching(/^\/months\/\d{4}-\d{2}$/),
     );
+    expect(screen.getAllByRole("link", { name: /^今月の月次サマリーを見る/ })).toHaveLength(1);
+    expect(
+      screen.queryByRole("link", { name: "今月の月次サマリーを見る" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "今年の年次サマリーを見る ›" })).toHaveAttribute(
       "href",
       expect.stringMatching(/^\/years\/\d{4}$/),
@@ -157,6 +161,11 @@ describe("DashboardPage", () => {
     const categoryHeading = screen.getByRole("heading", { name: "支出カテゴリ" });
     const comparisonChart = screen.getByTestId("week-comparison-chart");
     expect(inputPanel).not.toBeNull();
+    const summaryPanel = document.querySelector(".dashboard-summary-panel");
+    expect(summaryPanel).not.toBeNull();
+    expect(summaryPanel!.textContent).toContain("入力済み");
+    expect(summaryPanel!.textContent).toContain("1件");
+    expect(inputPanel!.textContent).not.toContain("件入力済み");
     expect(
       inputPanel!.compareDocumentPosition(categoryHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();

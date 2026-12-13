@@ -63,6 +63,9 @@ describe("DashboardInputPanel", () => {
     expect(screen.getAllByRole("link", { name: "支出・収入を入力する" })).toHaveLength(1);
     expect(screen.queryByRole("link", { name: "入力を再開" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "新しく入力する" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByText((_, element) => element?.getAttribute("data-value") === "12 件入力済み"),
+    ).not.toBeInTheDocument();
   });
 
   it("完了済みの場合は今週のサマリーを見るを表示する", () => {

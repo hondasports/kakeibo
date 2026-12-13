@@ -36,22 +36,14 @@ function deriveDashboardInputState({
 }
 
 /** 入力件数または読み込みplaceholderを表示する。 */
-function DashboardInputCount({
-  compact,
-  count,
-  isLoading,
-}: {
-  compact: boolean;
-  count: number;
-  isLoading: boolean;
-}) {
+function DashboardInputCount({ count, isLoading }: { count: number; isLoading: boolean }) {
   return (
     <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
       <TaskAltIcon color="success" sx={{ fontSize: 28 }} />
       {isLoading ? (
-        <Skeleton height={compact ? 32 : 40} variant="text" width={compact ? 140 : 160} />
+        <Skeleton height={40} variant="text" width={160} />
       ) : (
-        <Typography sx={{ fontWeight: 700 }} variant={compact ? "h5" : "h4"}>
+        <Typography sx={{ fontWeight: 700 }} variant="h4">
           <AnimatedCounter value={count} suffix=" 件入力済み" />
         </Typography>
       )}
@@ -59,7 +51,7 @@ function DashboardInputCount({
   );
 }
 
-/** compact幅での入力状況と主操作を表示する。 */
+/** compact幅での主操作を表示する。 */
 function CompactDashboardInputPanel({ state }: { state: DashboardInputState }) {
   return (
     <Paper
@@ -68,7 +60,6 @@ function CompactDashboardInputPanel({ state }: { state: DashboardInputState }) {
     >
       <Box sx={{ p: 2.5 }}>
         <Stack spacing={2} sx={{ alignItems: "center" }}>
-          <DashboardInputCount compact count={state.count} isLoading={state.isLoading} />
           {state.isLoading ? (
             <Skeleton height={44} sx={{ borderRadius: 1 }} variant="rectangular" width="100%" />
           ) : (
@@ -116,7 +107,7 @@ function DesktopDashboardInputPanel({ state }: { state: DashboardInputState }) {
           <Typography component="h2" variant="h6">
             今週の入力
           </Typography>
-          <DashboardInputCount compact={false} count={state.count} isLoading={state.isLoading} />
+          <DashboardInputCount count={state.count} isLoading={state.isLoading} />
           <Stack spacing={1.5}>
             <DesktopDashboardInputActions state={state} />
           </Stack>

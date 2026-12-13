@@ -22,7 +22,9 @@ test.describe("ダッシュボード", () => {
     await resetTestWeekSession(getCurrentWeekStartDate(), { page });
   });
 
-  test("@smoke [Issue #1731] 未完了週の入力導線はPC・SP幅で1つだけ", async ({ page }) => {
+  test("@smoke [Issue #1731/#1739] 未完了週の入力導線とサマリー導線は幅ごとに重複しない", async ({
+    page,
+  }) => {
     await saveExpense(page, "ダッシュボード導線確認", "1200");
 
     for (const viewport of [
@@ -44,6 +46,27 @@ test.describe("ダッシュボード", () => {
       await expect(
         inputPanel.getByText("これまでの記録を残したまま、今週にさらに記録を追加します"),
       ).toHaveCount(0);
+
+      if (viewport.width >= 900) {
+        await expect(page.getByRole("link", { name: /^今月の月次サマリーを見る/ })).toHaveCount(1);
+        await expect(page.getByRole("link", { name: /^今月の月次サマリーを見る$/ })).toHaveCount(0);
+        await expect(page.getByRole("link", { name: /^今月の月次サマリーを見る ›$/ })).toHaveCount(
+          1,
+        );
+      } else {
+        const summaryPanel = page.locator(".dashboard-summary-panel");
+        await expect(summaryPanel.getByText("入力済み")).toBeVisible();
+        await expect(summaryPanel.locator('[data-value="1件"]')).toHaveCount(1);
+        await expect(inputPanel.locator('[data-value$="件入力済み"]')).toHaveCount(0);
+      }
+
+      await expect(page.getByRole("link", { name: /^今週のサマリーを見る/ }).first()).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: /^今月の月次サマリーを見る/ }).first(),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: /^今年の年次サマリーを見る/ }).first(),
+      ).toBeVisible();
     }
   });
 });
