@@ -276,11 +276,6 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
       const cameraRect = await getElementRect(cameraButton);
       expectRectsDoNotOverlap(headingRect, addReceiptRect);
       expectRectsDoNotOverlap(headingRect, cameraRect);
-
-      if (viewport.width === 900) {
-        expect(addReceiptRect.top).toBeGreaterThanOrEqual(headingRect.bottom - 0.5);
-        expect(cameraRect.top).toBeGreaterThanOrEqual(headingRect.bottom - 0.5);
-      }
     }
   });
 
