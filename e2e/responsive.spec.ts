@@ -26,6 +26,26 @@ async function waitForStableBounds(...locators: Locator[]) {
     .toBe(true);
 }
 
+type ElementRect = {
+  bottom: number;
+  left: number;
+  right: number;
+  top: number;
+};
+
+async function getElementRect(locator: Locator): Promise<ElementRect> {
+  return locator.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return { bottom: rect.bottom, left: rect.left, right: rect.right, top: rect.top };
+  });
+}
+
+function expectRectsDoNotOverlap(first: ElementRect, second: ElementRect) {
+  const overlapX = Math.min(first.right, second.right) - Math.max(first.left, second.left);
+  const overlapY = Math.min(first.bottom, second.bottom) - Math.max(first.top, second.top);
+  expect(overlapX > 0.5 && overlapY > 0.5).toBe(false);
+}
+
 /**
  * レスポンシブ表示 E2E テスト（Issue #20「MVPレスポンシブ確認」の受け入れ確認）
  * レシート・カテゴリを作成しないため cleanup は持たない。
@@ -139,5 +159,56 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
     );
     expect(addReceiptY).toBeLessThan(shopNameY);
     expect(shopNameY).toBeLessThan(registeredY);
+  });
+
+  test("@smoke シナリオR-4d: PC・SP幅でレシート入力見出しが1行でボタンと重ならない", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await gotoAuthenticated(page, "/__e2e__/input-workbench");
+
+    const heading = page.getByRole("heading", { name: "レシート入力" });
+    const queueSection = page.locator("section.ai-expense-queue");
+    const addReceiptButton = queueSection.getByRole("button", { name: "画像を読み取る" }).first();
+    const cameraButton = queueSection.getByRole("button", { name: "カメラで撮影" });
+
+    for (const viewport of [
+      { width: 1280, height: 900 },
+      { width: 900, height: 900 },
+      { width: 390, height: 844 },
+      { width: 320, height: 844 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await expect(heading).toBeVisible();
+      await expect(addReceiptButton).toBeVisible();
+      await expect(cameraButton).toBeVisible();
+      await waitForStableBounds(heading, addReceiptButton, cameraButton);
+
+      await expectNoHorizontalOverflow(page);
+      await expectLocatorInsideViewport(addReceiptButton);
+      await expectLocatorInsideViewport(cameraButton);
+
+      const headingMetrics = await heading.evaluate((element) => {
+        const style = window.getComputedStyle(element);
+        return {
+          height: element.getBoundingClientRect().height,
+          lineHeight: Number.parseFloat(style.lineHeight),
+          whiteSpace: style.whiteSpace,
+        };
+      });
+      expect(headingMetrics.whiteSpace).toBe("nowrap");
+      expect(headingMetrics.height).toBeLessThan(headingMetrics.lineHeight * 1.5);
+
+      const headingRect = await getElementRect(heading);
+      const addReceiptRect = await getElementRect(addReceiptButton);
+      const cameraRect = await getElementRect(cameraButton);
+      expectRectsDoNotOverlap(headingRect, addReceiptRect);
+      expectRectsDoNotOverlap(headingRect, cameraRect);
+
+      if (viewport.width === 900) {
+        expect(addReceiptRect.top).toBeGreaterThanOrEqual(headingRect.bottom - 0.5);
+        expect(cameraRect.top).toBeGreaterThanOrEqual(headingRect.bottom - 0.5);
+      }
+    }
   });
 });
