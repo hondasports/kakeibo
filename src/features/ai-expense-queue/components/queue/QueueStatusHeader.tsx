@@ -2,6 +2,7 @@ import { Button, Chip, Stack } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import type { AiExpenseQueueItem } from "../../../../types/aiExpenseQueue";
 import { queueSectionLabels } from "../../../receipt-review/components/labels";
+import { getActiveQueueItemCount } from "../../utils/queueContent";
 
 type QueueStatusHeaderProps = {
   groupedItems: {
@@ -29,11 +30,7 @@ export function QueueStatusHeader({
   onToggleQueueDetails,
 }: QueueStatusHeaderProps) {
   const reviewCount = groupedItems.needs_review.length;
-  const activeItemCount =
-    groupedItems.processing.length +
-    groupedItems.ready.length +
-    groupedItems.needs_review.length +
-    groupedItems.failed.length;
+  const activeItemCount = getActiveQueueItemCount(groupedItems);
   const queueDetailsLabel =
     reviewCount > 0 ? `確認する（${reviewCount}件）` : `下書きを見る（${activeItemCount}件）`;
   const showCollapseToggle = queueDetailsCollapsible && activeItemCount > 0;

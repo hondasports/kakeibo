@@ -13,6 +13,7 @@ function queueContentProps(queue: ReturnType<typeof useAiExpenseQueuePanelContex
     clearableCount: queue.clearableItems.length,
     deletingIds: queue.deletingIds,
     groupedItems: queue.groupedItems,
+    queueDetailsOpen: queue.queueDetailsOpen,
     itemCount: queue.items.length,
     readyItems: queue.readyItems,
     registeringIds: queue.registeringIds,
@@ -29,6 +30,7 @@ function queueContentProps(queue: ReturnType<typeof useAiExpenseQueuePanelContex
     sessionBatchSummaries: queue.sessionBatchSummaries,
     unbatchedReadyItems: queue.unbatchedReadyItems,
     onToggleReadySelection: queue.handleToggleReadySelection,
+    onToggleQueueDetails: queue.handleToggleQueueDetails,
   };
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useId } from "react";
 import {
   Alert,
   Button,
@@ -11,7 +11,7 @@ import {
 } from "@mui/material";
 import DeleteIcon from "@mui/icons-material/Delete";
 import type { QueueContentProps } from "./queueContentTypes";
-import { getQueueContentSummary } from "../../utils/queueContent";
+import { getActiveQueueItemCount, getQueueContentSummary } from "../../utils/queueContent";
 import { QueueStatusHeader } from "./QueueStatusHeader";
 import { QueueReadyRegisterPanel } from "./QueueReadyRegisterPanel";
 import { QueueActiveSections } from "./QueueActiveSections";
@@ -22,6 +22,7 @@ export function QueueActiveContent({
   clearableCount,
   deletingIds,
   groupedItems,
+  queueDetailsOpen,
   readyItems,
   sessionBatchSummaries,
   unbatchedReadyItems,
@@ -37,16 +38,12 @@ export function QueueActiveContent({
   onReanalyze = noopAsync,
   retryingItemId = null,
   onToggleReadySelection,
+  onToggleQueueDetails,
 }: QueueContentProps) {
   const theme = useTheme();
   const isPc = useMediaQuery(theme.breakpoints.up("md"), { noSsr: true });
-  const [queueDetailsOpen, setQueueDetailsOpen] = useState(false);
   const queueDetailsId = useId();
-  const activeItemCount =
-    groupedItems.processing.length +
-    groupedItems.ready.length +
-    groupedItems.needs_review.length +
-    groupedItems.failed.length;
+  const activeItemCount = getActiveQueueItemCount(groupedItems);
   const queueDetailsCollapsible = !isPc && activeItemCount > 0;
   const queueDetailsCollapsed = queueDetailsCollapsible && !queueDetailsOpen;
   const { firstReviewItem, prioritizedReviewItems } = getQueueContentSummary({
@@ -54,12 +51,6 @@ export function QueueActiveContent({
     readyItems,
     selectedReadyIds,
   });
-
-  useEffect(() => {
-    if (activeItemCount === 0) {
-      setQueueDetailsOpen(false);
-    }
-  }, [activeItemCount]);
 
   return (
     <Stack className="queue-content queue-content-active" spacing={2}>
@@ -97,7 +88,7 @@ export function QueueActiveContent({
         queueDetailsCollapsible={queueDetailsCollapsible}
         queueDetailsId={queueDetailsId}
         onOpenReview={onOpenReview}
-        onToggleQueueDetails={() => setQueueDetailsOpen((open) => !open)}
+        onToggleQueueDetails={onToggleQueueDetails}
       />
 
       <Collapse id={queueDetailsId} in={!queueDetailsCollapsed}>
