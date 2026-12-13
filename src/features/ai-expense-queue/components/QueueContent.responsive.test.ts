@@ -27,7 +27,7 @@ describe("ai-expense-queue responsive styles", () => {
     );
   });
 
-  it("狭いコンテナでは1カラム grid-template-areas でヘッダー→アクティブ→フォーム→登録済みの順に並べる", () => {
+  it("SPとfallbackの1カラムではヘッダー→アクティブ→フォーム→登録済みの順に並べる", () => {
     expect(css).toMatch(/\.input-workbench\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/);
     expect(css).toMatch(
       /\.input-workbench\s*\{[^}]*grid-template-areas:\s*[^;]*"queue-header"[^;]*"queue-active"[^;]*"form"[^;]*"queue-registered"/,
@@ -40,9 +40,15 @@ describe("ai-expense-queue responsive styles", () => {
     );
   });
 
+  it("PCで狭いコンテナの1カラムではフォームを先頭に配置する", () => {
+    expect(css).toMatch(
+      /@media \(min-width: 900px\)\s*\{\s*\.input-workbench--expense\s*\{[^}]*grid-template-areas:\s*[^;]*"form"[^;]*"queue-header"[^;]*"queue-active"[^;]*"queue-registered"/,
+    );
+  });
+
   it("824px以上のコンテナでは2カラム grid-template-areas でフォームとキュー3ブロックを配置する", () => {
     expect(css).toMatch(
-      /@media \(min-width: 900px\)\s*\{\s*@container input-workbench \(min-width: 824px\)/,
+      /@media \(min-width: 900px\)\s*\{\s*\.input-workbench--expense[\s\S]*@container input-workbench \(min-width: 824px\)/,
     );
     expect(css).toMatch(
       /@container input-workbench \(min-width: 824px\)\s*\{\s*\.input-workbench--expense\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) minmax\(340px, 1fr\)/,

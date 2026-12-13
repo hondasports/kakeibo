@@ -551,6 +551,14 @@
 }
 
 @media (min-width: 900px) {
+  .input-workbench--expense {
+    grid-template-areas:
+      "form"
+      "queue-header"
+      "queue-active"
+      "queue-registered";
+  }
+
   @container input-workbench (min-width: 824px) {
     .input-workbench--expense {
       grid-template-columns: minmax(0, 1fr) minmax(340px, 1fr);
