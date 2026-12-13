@@ -23,6 +23,7 @@ function MonthNavigationButton({
   label,
   minWidth,
   onClick,
+  showLabelOnXs = false,
   startIcon,
 }: {
   ariaLabel: string;
@@ -31,6 +32,7 @@ function MonthNavigationButton({
   label: string;
   minWidth: { xs: number; sm: number };
   onClick: () => void;
+  showLabelOnXs?: boolean;
   startIcon?: React.ReactNode;
 }) {
   return (
@@ -43,7 +45,10 @@ function MonthNavigationButton({
       sx={{ minWidth, px: { xs: 1, sm: 2 } }}
       variant="outlined"
     >
-      <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
+      <Box
+        component="span"
+        sx={{ display: showLabelOnXs ? "inline" : { xs: "none", sm: "inline" } }}
+      >
         {label}
       </Box>
     </Button>
@@ -161,6 +166,7 @@ export function MonthNavigator({
         label="今月"
         minWidth={{ xs: 44, sm: 80 }}
         onClick={onCurrentMonth}
+        showLabelOnXs
       />
 
       <MonthNavigationButton

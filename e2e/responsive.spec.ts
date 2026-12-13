@@ -305,6 +305,45 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
       }
     }
   });
+
+  test("@smoke シナリオR-5: 320px・390pxで月次・年次ナビの今月・今年が分かり横にはみ出さない", async ({
+    page,
+  }) => {
+    await gotoAuthenticated(page);
+    await page.clock.setFixedTime(new Date("2026-08-12T03:00:00.000Z"));
+
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+
+      await page.goto("/months/2026-07");
+      await expect(page.getByRole("heading", { name: "月次サマリー", level: 1 })).toBeVisible({
+        timeout: 15_000,
+      });
+      const monthNavigator = page.locator(".month-navigator");
+      const currentMonthButton = page.getByRole("button", { name: "今月へ" });
+      await expect(monthNavigator).toBeVisible();
+      await expect(currentMonthButton).toBeEnabled();
+      await expect(currentMonthButton.getByText("今月", { exact: true })).toBeVisible();
+      await waitForStableBounds(monthNavigator);
+      await expectNoContentOverflow(monthNavigator);
+      await expectLocatorInsideViewport(monthNavigator);
+      await expectLocatorLeftInsideViewport(monthNavigator);
+
+      await page.goto("/years/2025");
+      await expect(page.getByRole("heading", { name: "年次サマリー", level: 1 })).toBeVisible({
+        timeout: 15_000,
+      });
+      const yearNavigator = page.locator(".year-navigator");
+      const currentYearButton = page.getByRole("button", { name: "今年へ" });
+      await expect(yearNavigator).toBeVisible();
+      await expect(currentYearButton).toBeEnabled();
+      await expect(currentYearButton.getByText("今年", { exact: true })).toBeVisible();
+      await waitForStableBounds(yearNavigator);
+      await expectNoContentOverflow(yearNavigator);
+      await expectLocatorInsideViewport(yearNavigator);
+      await expectLocatorLeftInsideViewport(yearNavigator);
+    }
+  });
 });
 
 test.describe("設定カテゴリのSPレイアウト（Issue #1735）", () => {

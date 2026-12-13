@@ -1,6 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { firstNonEmptyEmotionRuleBody } from "../../../test/cssText";
 import { renderWithDatePickers } from "../../../test/render";
 import { YearNavigator } from "./YearNavigator";
 
@@ -39,6 +40,23 @@ describe("YearNavigator", () => {
       screen.getByRole("button", { name: "表示する年を選ぶ（現在: 2025年）" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /日付を選択/ })).not.toBeInTheDocument();
+  });
+
+  it("SPでも今年ボタンの文言を表示し、前年・次年はアイコンだけにする", () => {
+    renderWithDatePickers(
+      <YearNavigator
+        currentYear="2026"
+        onCurrentYear={vi.fn()}
+        onNextYear={vi.fn()}
+        onPreviousYear={vi.fn()}
+        onYearChange={vi.fn()}
+        year="2025"
+      />,
+    );
+
+    expect(firstNonEmptyEmotionRuleBody(screen.getByText("今年"))).toMatch(/display\s*:\s*inline/);
+    expect(firstNonEmptyEmotionRuleBody(screen.getByText("前年"))).toMatch(/display\s*:\s*none/);
+    expect(firstNonEmptyEmotionRuleBody(screen.getByText("次年"))).toMatch(/display\s*:\s*none/);
   });
 
   it("今年表示では次年と今年ボタンを無効化する", () => {
