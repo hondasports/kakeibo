@@ -5,7 +5,7 @@ import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { jaJP } from "@mui/x-date-pickers/locales";
 import "dayjs/locale/ja";
-import { firstNonEmptyEmotionRuleBody } from "../../../test/cssText";
+import { collectEmotionDeclarations } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { MonthNavigator } from "./MonthNavigator";
 
@@ -98,9 +98,12 @@ describe("MonthNavigator", () => {
       </LocalizationProvider>,
     );
 
-    expect(firstNonEmptyEmotionRuleBody(screen.getByText("今月"))).toMatch(/display\s*:\s*inline/);
-    expect(firstNonEmptyEmotionRuleBody(screen.getByText("前月"))).toMatch(/display\s*:\s*none/);
-    expect(firstNonEmptyEmotionRuleBody(screen.getByText("次月"))).toMatch(/display\s*:\s*none/);
+    expect(collectEmotionDeclarations(screen.getByText("今月"))).toMatch(/display\s*:\s*inline/);
+    expect(collectEmotionDeclarations(screen.getByText("今月"))).toMatch(
+      /white-space\s*:\s*nowrap/,
+    );
+    expect(collectEmotionDeclarations(screen.getByText("前月"))).toMatch(/display\s*:\s*none/);
+    expect(collectEmotionDeclarations(screen.getByText("次月"))).toMatch(/display\s*:\s*none/);
   });
 
   it("年選択途中では遷移せず、月選択時に年月を返す", async () => {

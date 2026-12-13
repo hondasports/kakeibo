@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { firstNonEmptyEmotionRuleBody } from "../../../test/cssText";
+import { collectEmotionDeclarations } from "../../../test/cssText";
 import { renderWithDatePickers } from "../../../test/render";
 import { YearNavigator } from "./YearNavigator";
 
@@ -54,9 +54,12 @@ describe("YearNavigator", () => {
       />,
     );
 
-    expect(firstNonEmptyEmotionRuleBody(screen.getByText("今年"))).toMatch(/display\s*:\s*inline/);
-    expect(firstNonEmptyEmotionRuleBody(screen.getByText("前年"))).toMatch(/display\s*:\s*none/);
-    expect(firstNonEmptyEmotionRuleBody(screen.getByText("次年"))).toMatch(/display\s*:\s*none/);
+    expect(collectEmotionDeclarations(screen.getByText("今年"))).toMatch(/display\s*:\s*inline/);
+    expect(collectEmotionDeclarations(screen.getByText("今年"))).toMatch(
+      /white-space\s*:\s*nowrap/,
+    );
+    expect(collectEmotionDeclarations(screen.getByText("前年"))).toMatch(/display\s*:\s*none/);
+    expect(collectEmotionDeclarations(screen.getByText("次年"))).toMatch(/display\s*:\s*none/);
   });
 
   it("今年表示では次年と今年ボタンを無効化する", () => {
