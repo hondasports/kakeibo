@@ -81,19 +81,20 @@ async function processImageFiles({
     fileDataUrls = await Promise.all(files.map(resizeImageFileToDataUrl));
   } catch (err) {
     setUploadError(getImageFileErrorMessage(err));
-    return;
+    return false;
   }
 
   const result = await createBatch({ fileNames: files.map((f) => f.name) });
   if (!result) {
     setUploadError("画像の追加に失敗しました。もう一度お試しください。");
-    return;
+    return false;
   }
 
   setSessionBatches((current) => addCreatedBatchToSession(current, result, files));
   setPendingImageDataUrls((current) => addPendingImageDataUrls(current, result, fileDataUrls));
   setAutoReviewJobId(result.jobs.length === 1 ? result.jobs[0]._id : null);
   startImageAnalysisJobs(analyzeImageJob, result, fileDataUrls);
+  return true;
 }
 
 /** 選択された画像ファイルを同意状態に応じて処理する。 */
@@ -209,6 +210,7 @@ export function useImageUpload() {
   const [consentStatus, setConsentStatus] = useState<"idle" | "saving">("idle");
   const [uploadError, setUploadError] = useState("");
   const [autoReviewJobId, setAutoReviewJobId] = useState<string | null>(null);
+  const [imageUploadVersion, setImageUploadVersion] = useState(0);
 
   const createBatch = useMutation(api.receiptAnalysisJobs.mutations.createBatch);
   const analyzeImageJob = useAction(api.receiptAnalysisJobs.actions.analyzeImageJob);
@@ -218,7 +220,7 @@ export function useImageUpload() {
   const receiptImageConsent = useQuery(api.users.queries.getReceiptImageConsent);
 
   const processFiles = async (files: File[]) => {
-    await processImageFiles({
+    const uploaded = await processImageFiles({
       files,
       createBatch,
       analyzeImageJob,
@@ -227,6 +229,9 @@ export function useImageUpload() {
       setAutoReviewJobId,
       setUploadError,
     });
+    if (uploaded) {
+      setImageUploadVersion((current) => current + 1);
+    }
   };
 
   const handleFilesSelected = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -266,6 +271,7 @@ export function useImageUpload() {
     consentDialogOpen: pendingConsentFiles !== null,
     consentStatus,
     inputRef,
+    imageUploadVersion,
     pendingImageDataUrls,
     sessionBatches,
     autoReviewJobId,

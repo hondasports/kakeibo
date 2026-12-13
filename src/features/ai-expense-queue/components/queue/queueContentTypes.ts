@@ -6,6 +6,7 @@ export type QueueContentProps = {
   clearableCount: number;
   deletingIds: string[];
   groupedItems: ReturnType<typeof useAiExpenseQueuePanel>["groupedItems"];
+  queueDetailsOpen: boolean;
   itemCount: number;
   readyItems: AiExpenseQueueItem[];
   sessionBatchSummaries: AiExpenseQueueBatchSummary[];
@@ -22,6 +23,7 @@ export type QueueContentProps = {
   onReanalyze?: (draftId: string) => Promise<void>;
   retryingItemId?: string | null;
   onToggleReadySelection: (itemId: string, checked: boolean) => void;
+  onToggleQueueDetails: () => void;
 };
 
 export type QueueRegisteredContentProps = Pick<

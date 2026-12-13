@@ -46,6 +46,7 @@ function renderQueueContent(
     clearableCount: 0,
     deletingIds: [] as string[],
     groupedItems,
+    queueDetailsOpen: false,
     itemCount: items.length,
     readyItems: groupedItems.ready,
     sessionBatchSummaries: [],
@@ -60,6 +61,7 @@ function renderQueueContent(
     onRegisterReady: vi.fn(async () => {}),
     onRetry: vi.fn(async () => {}),
     onToggleReadySelection: vi.fn(),
+    onToggleQueueDetails: vi.fn(),
     ...activeOverrides,
   };
   return render(
@@ -340,6 +342,7 @@ describe("QueueContent の一覧制御", () => {
         failed: [],
         registered: [],
       },
+      queueDetailsOpen: false,
       itemCount: 1,
       readyItems: [readyItem],
       sessionBatchSummaries: [],
@@ -354,6 +357,7 @@ describe("QueueContent の一覧制御", () => {
       onRegisterReady: vi.fn(async () => {}),
       onRetry: vi.fn(async () => {}),
       onToggleReadySelection: vi.fn(),
+      onToggleQueueDetails: vi.fn(),
     };
 
     render(<QueueActiveContent {...props} />);
@@ -413,6 +417,7 @@ describe("まとめて登録ボタンの無効理由", () => {
       clearableCount: 0,
       deletingIds: [],
       groupedItems,
+      queueDetailsOpen: false,
       itemCount: 1,
       readyItems: [readyItem],
       sessionBatchSummaries: [],
@@ -427,6 +432,7 @@ describe("まとめて登録ボタンの無効理由", () => {
       onRegisterReady: vi.fn(async () => {}),
       onRetry: vi.fn(async () => {}),
       onToggleReadySelection: vi.fn(),
+      onToggleQueueDetails: vi.fn(),
       ...overrides,
     };
   }
@@ -551,6 +557,7 @@ describe("登録エラーの再試行", () => {
         clearableCount={0}
         deletingIds={[]}
         groupedItems={groupedItems}
+        queueDetailsOpen={false}
         itemCount={1}
         readyItems={[readyItem]}
         sessionBatchSummaries={[]}
@@ -565,6 +572,7 @@ describe("登録エラーの再試行", () => {
         onRegisterReady={onRegisterReady}
         onRetry={vi.fn(async () => {})}
         onToggleReadySelection={vi.fn()}
+        onToggleQueueDetails={vi.fn()}
       />,
     );
 
@@ -593,6 +601,7 @@ describe("登録エラーの再試行", () => {
         clearableCount={0}
         deletingIds={[]}
         groupedItems={groupedItems}
+        queueDetailsOpen={false}
         itemCount={1}
         readyItems={[readyItem]}
         sessionBatchSummaries={[]}
@@ -607,6 +616,7 @@ describe("登録エラーの再試行", () => {
         onRegisterReady={vi.fn(async () => {})}
         onRetry={vi.fn(async () => {})}
         onToggleReadySelection={vi.fn()}
+        onToggleQueueDetails={vi.fn()}
       />,
     );
 
@@ -632,6 +642,7 @@ describe("登録エラーの再試行", () => {
         clearableCount={0}
         deletingIds={[]}
         groupedItems={groupedItems}
+        queueDetailsOpen={false}
         itemCount={1}
         readyItems={[readyItem]}
         sessionBatchSummaries={[]}
@@ -646,6 +657,7 @@ describe("登録エラーの再試行", () => {
         onRegisterReady={vi.fn(async () => {})}
         onRetry={vi.fn(async () => {})}
         onToggleReadySelection={vi.fn()}
+        onToggleQueueDetails={vi.fn()}
       />,
     );
 
