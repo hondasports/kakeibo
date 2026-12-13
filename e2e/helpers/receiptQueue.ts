@@ -19,7 +19,7 @@ export async function waitForReceiptInputQueue(page: Page) {
   return queue;
 }
 
-/** SPで折りたたまれている確認待ち一覧を開く。PCでは aria-expanded が無いので何もしない */
+/** SPで折りたたまれているキュー操作部を開いて確認待ち一覧を表示する。PCでは aria-expanded が無いので何もしない */
 export async function expandReviewListIfCollapsed(queue: Locator) {
   const toggle = queue.getByRole("button", { name: /^確認する（\d+件）$/ }).first();
   await expect(toggle).toBeVisible({ timeout: 20_000 });
