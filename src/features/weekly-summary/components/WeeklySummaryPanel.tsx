@@ -5,6 +5,7 @@ import { IncomeListCard } from "../../summary-shared/components/IncomeListCard";
 import { SummaryMetricsPanel } from "./SummaryMetricsPanel";
 import { WeeklyCategoryBreakdown } from "./WeeklyCategoryBreakdown";
 import type { WeeklySummaryPanelProps } from "../types/types";
+import { calcWeeklySummaryPrevWeekDiff } from "../utils/prevWeekComparison";
 import {
   incomeItemToReceiptItem,
   type IncomeItem,
@@ -49,9 +50,11 @@ export function WeeklySummaryPanel({
 }: WeeklySummaryPanelProps) {
   const trendStatus = fourWeeksStatus ?? (weeklyExpenseTrend === undefined ? "pending" : "success");
   const targetWeek = weeklyExpenseTrend?.items.at(-1);
-  const previousDiff =
-    targetWeek?.previousDiff ??
-    (prevWeekTotalAmountYen === null ? null : totalAmountYen - prevWeekTotalAmountYen);
+  const fallbackPreviousDiff = calcWeeklySummaryPrevWeekDiff(
+    totalAmountYen,
+    prevWeekTotalAmountYen,
+  );
+  const previousDiff = targetWeek ? targetWeek.previousDiff : fallbackPreviousDiff;
 
   return (
     <Stack spacing={2.5}>

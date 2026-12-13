@@ -1,5 +1,6 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { designTokens } from "../../../designTokens";
 import { renderWithProviders } from "../../../test/render";
 import { SummaryMetricsPanel } from "./SummaryMetricsPanel";
 
@@ -24,6 +25,34 @@ describe("SummaryMetricsPanel", () => {
     expect(screen.getByText("直前2週平均との増減率")).toBeInTheDocument();
   });
 
+  it("前週差が増加したときは警告色で表示する", () => {
+    renderWithProviders(
+      <SummaryMetricsPanel
+        totalAmountYen={5_000}
+        totalIncomeYen={0}
+        previousDiff={1_000}
+        averageRate={null}
+      />,
+    );
+
+    const value = within(screen.getByLabelText("前週差")).getByText("+1,000円");
+    expect(value).toHaveStyle({ color: designTokens.color.error.main });
+  });
+
+  it("前週差が減少したときは成功色で表示する", () => {
+    renderWithProviders(
+      <SummaryMetricsPanel
+        totalAmountYen={5_000}
+        totalIncomeYen={0}
+        previousDiff={-1_000}
+        averageRate={null}
+      />,
+    );
+
+    const value = within(screen.getByLabelText("前週差")).getByText("−1,000円");
+    expect(value).toHaveStyle({ color: designTokens.color.success.main });
+  });
+
   it("比較できない指標は比較データなしと表示する", () => {
     renderWithProviders(
       <SummaryMetricsPanel
@@ -35,6 +64,8 @@ describe("SummaryMetricsPanel", () => {
     );
 
     expect(screen.getAllByText("比較データなし")).toHaveLength(2);
+    const previousDiffValue = within(screen.getByLabelText("前週差")).getByText("比較データなし");
+    expect(previousDiffValue).toHaveStyle({ color: designTokens.color.text.primary });
   });
 
   it("読込中は指標の代わりにSkeletonを表示する", () => {

@@ -1,5 +1,6 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { designTokens } from "../../../designTokens";
 import { renderWithProviders } from "../../../test/render";
 import { WeeklySummaryPanel } from "./WeeklySummaryPanel";
 import { buildWeeklyExpenseChartData } from "../utils/weeklyExpenseChartData";
@@ -23,13 +24,64 @@ describe("WeeklySummaryPanel", () => {
     // Then: 空状態が表示され、予算情報は表示されない
     expect(screen.getByLabelText("合計支出")).toHaveTextContent("0円");
     expect(screen.getByLabelText("合計収入")).toHaveTextContent("0円");
+    expect(screen.getByLabelText("前週差")).toHaveTextContent("比較データなし");
     expect(screen.queryByText("未設定")).not.toBeInTheDocument();
     expect(screen.queryByText("予算")).not.toBeInTheDocument();
     expect(screen.getAllByText("まだ支出がありません")).toHaveLength(2);
     expect(screen.getByText("まだ収入がありません")).toBeInTheDocument();
   });
 
-  it("複数レシートの合計、カテゴリ別、前週比、支出一覧を表示する", async () => {
+  it("週別推移の前週が0円なら前週差を比較データなしで表示する", () => {
+    const weeklyExpenseTrend = buildWeeklyExpenseChartData({
+      currentWeekStartDate: "2026-06-15",
+      targetWeekStartDate: "2026-06-15",
+      weeks: [
+        { weekStartDate: "2026-05-25", totalAmountYen: 8_000, byCategory: [] },
+        { weekStartDate: "2026-06-01", totalAmountYen: 4_000, byCategory: [] },
+        { weekStartDate: "2026-06-08", totalAmountYen: 0, byCategory: [] },
+        { weekStartDate: "2026-06-15", totalAmountYen: 5_000, byCategory: [] },
+      ],
+    });
+
+    renderWithProviders(
+      <WeeklySummaryPanel
+        count={1}
+        totalAmountYen={5000}
+        byCategory={[]}
+        prevWeekTotalAmountYen={null}
+        receipts={[]}
+        weekStartDate="2026-06-15"
+        weeklyExpenseTrend={weeklyExpenseTrend}
+      />,
+    );
+
+    const previousDiffMetric = screen.getByLabelText("前週差");
+    expect(previousDiffMetric).toHaveTextContent("比較データなし");
+    expect(previousDiffMetric).not.toHaveTextContent("+5,000円");
+    expect(within(previousDiffMetric).getByText("比較データなし")).toHaveStyle({
+      color: designTokens.color.text.primary,
+    });
+  });
+
+  it("週別推移がなく前週合計が0円でも前週差を比較データなしで表示する", () => {
+    renderWithProviders(
+      <WeeklySummaryPanel
+        count={1}
+        totalAmountYen={5000}
+        byCategory={[]}
+        prevWeekTotalAmountYen={0}
+        receipts={[]}
+        weekStartDate="2026-06-15"
+        weeklyExpenseTrend={null}
+      />,
+    );
+
+    const previousDiffMetric = screen.getByLabelText("前週差");
+    expect(previousDiffMetric).toHaveTextContent("比較データなし");
+    expect(previousDiffMetric).not.toHaveTextContent("+5,000円");
+  });
+
+  it("複数レシートの合計、カテゴリ別、前週差、支出一覧を表示する", async () => {
     // Given: カテゴリ別に集計済みのレシートがある
     renderWithProviders(
       <WeeklySummaryPanel
