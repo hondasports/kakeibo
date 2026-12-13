@@ -202,11 +202,14 @@ function useExpenseSubmitState() {
   });
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [pendingDifference, setPendingDifference] = useState(0);
+  const [saveCount, setSaveCount] = useState(0);
   return {
     apiError,
     pendingDifference,
+    saveCount,
     setApiError,
     setPendingDifference,
+    setSaveCount,
     setShowConfirmDialog,
     setSnackbar,
     setStatus,
@@ -236,6 +239,7 @@ function useExpenseEntrySave({
   createExpenseEntries,
   input,
   setApiError,
+  setSaveCount,
   setSnackbar,
   setStatus,
 }: {
@@ -244,6 +248,7 @@ function useExpenseEntrySave({
   ) => Promise<unknown>;
   input: ExpenseSaveInput;
   setApiError: (error: string) => void;
+  setSaveCount: React.Dispatch<React.SetStateAction<number>>;
   setSnackbar: React.Dispatch<React.SetStateAction<{ open: boolean; message: string }>>;
   setStatus: (status: "idle" | "submitting" | "success" | "error") => void;
 }) {
@@ -280,6 +285,7 @@ function useExpenseEntrySave({
       input.resetAfterSave();
       setStatus("idle");
       setSnackbar({ open: true, message: "支出項目を保存しました" });
+      setSaveCount((prev) => prev + 1);
     } catch (err) {
       setStatus("error");
       setApiError(
@@ -386,6 +392,7 @@ export function useExpenseEntrySubmit({
       sourceAmountNum,
     },
     setApiError: state.setApiError,
+    setSaveCount: state.setSaveCount,
     setSnackbar: state.setSnackbar,
     setStatus: state.setStatus,
   });
@@ -404,6 +411,7 @@ export function useExpenseEntrySubmit({
 
   return {
     status: state.status,
+    saveCount: state.saveCount,
     apiError: state.apiError,
     snackbar: state.snackbar,
     showConfirmDialog: state.showConfirmDialog,

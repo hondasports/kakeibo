@@ -50,6 +50,7 @@ export function useExpenseEntryForm({
     memoError: mode.memoError,
     difference: mode.difference,
     status: submit.status,
+    saveCount: submit.saveCount,
     apiError: submit.apiError,
     snackbar: submit.snackbar,
     showConfirmDialog: submit.showConfirmDialog,

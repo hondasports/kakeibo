@@ -267,5 +267,106 @@ describe("ExpenseEntryForm（single）", () => {
       expect(createExpenseEntriesMock).not.toHaveBeenCalled();
       expect(screen.getByLabelText("店舗名 / 支払先")).toHaveValue("スーパー北浜");
     });
+
+    it("初期表示では「店舗名 / 支払先」に自動フォーカスしない", () => {
+      renderWithProviders(
+        <ExpenseEntryForm
+          weekStartDate="2026-06-02"
+          weekEndDate="2026-06-08"
+          categories={categories}
+        />,
+      );
+
+      expect(screen.getByLabelText("店舗名 / 支払先")).not.toHaveFocus();
+    });
+
+    it("合計金額でEnterを押して保存に成功すると、「店舗名 / 支払先」にフォーカスが戻る", async () => {
+      const user = userEvent.setup();
+      renderWithProviders(
+        <ExpenseEntryForm
+          weekStartDate="2026-06-02"
+          weekEndDate="2026-06-08"
+          categories={categories}
+        />,
+      );
+
+      const shopNameInput = screen.getByLabelText("店舗名 / 支払先");
+      const amountInput = screen.getByLabelText("合計金額");
+      await user.type(shopNameInput, "スーパー北浜");
+      await user.type(amountInput, "2000{Enter}");
+
+      await waitFor(() => {
+        expect(shopNameInput).toHaveValue("");
+        expect(shopNameInput).toHaveFocus();
+      });
+    });
+
+    it("「保存して次へ」をクリックして保存に成功すると、「店舗名 / 支払先」にフォーカスが戻る", async () => {
+      const user = userEvent.setup();
+      renderWithProviders(
+        <ExpenseEntryForm
+          weekStartDate="2026-06-02"
+          weekEndDate="2026-06-08"
+          categories={categories}
+        />,
+      );
+
+      const shopNameInput = screen.getByLabelText("店舗名 / 支払先");
+      await user.type(shopNameInput, "スーパー北浜");
+      await user.type(screen.getByLabelText("合計金額"), "2000");
+      await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+
+      await waitFor(() => {
+        expect(shopNameInput).toHaveValue("");
+        expect(shopNameInput).toHaveFocus();
+      });
+    });
+
+    it("保存失敗時は「店舗名 / 支払先」へフォーカスを移さない", async () => {
+      createExpenseEntriesMock.mockRejectedValueOnce(new Error("保存に失敗しました"));
+      const user = userEvent.setup();
+      renderWithProviders(
+        <ExpenseEntryForm
+          weekStartDate="2026-06-02"
+          weekEndDate="2026-06-08"
+          categories={categories}
+        />,
+      );
+
+      const shopNameInput = screen.getByLabelText("店舗名 / 支払先");
+      const amountInput = screen.getByLabelText("合計金額");
+      await user.type(shopNameInput, "スーパー北浜");
+      await user.type(amountInput, "2000{Enter}");
+
+      await waitFor(() => {
+        expect(screen.getByText("保存に失敗しました")).toBeInTheDocument();
+      });
+      expect(shopNameInput).toHaveValue("スーパー北浜");
+      expect(shopNameInput).not.toHaveFocus();
+    });
+
+    it("保存後に収入タブへ切り替えて支出タブへ戻したとき、「店舗名 / 支払先」へ自動フォーカスしない", async () => {
+      const user = userEvent.setup();
+      renderWithProviders(
+        <ExpenseEntryForm
+          weekStartDate="2026-06-02"
+          weekEndDate="2026-06-08"
+          categories={categories}
+        />,
+      );
+
+      await user.type(screen.getByLabelText("店舗名 / 支払先"), "スーパー北浜");
+      await user.type(screen.getByLabelText("合計金額"), "2000");
+      await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+
+      await waitFor(() => {
+        expect(screen.getByLabelText("店舗名 / 支払先")).toHaveFocus();
+      });
+
+      await user.click(screen.getByRole("tab", { name: "収入" }));
+      await user.click(screen.getByRole("tab", { name: "支出" }));
+
+      expect(screen.getByLabelText("店舗名 / 支払先")).not.toHaveFocus();
+    });
   });
 });

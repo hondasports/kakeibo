@@ -99,6 +99,28 @@ test.describe("支出項目保存フロー（Issue #13 / #181 受け入れ確認
     });
     expect(await receiptList.count()).toBeGreaterThanOrEqual(2);
   });
+
+  test("@smoke 保存後にフォーカスが「店舗名 / 支払先」へ戻る", async ({ page }) => {
+    const shopNameInput = page.getByLabel("店舗名 / 支払先");
+    const amountInput = page.getByLabel("合計金額");
+
+    // 初期表示では自動フォーカスしない
+    await expect(shopNameInput).not.toBeFocused();
+
+    // 合計金額で Enter を押して保存 → 「店舗名 / 支払先」にフォーカスが戻る
+    await shopNameInput.fill("E2Eフォーカス確認Enter");
+    await amountInput.fill("500");
+    await amountInput.press("Enter");
+    await expect(shopNameInput).toHaveValue("", { timeout: 10_000 });
+    await expect(shopNameInput).toBeFocused();
+
+    // 「保存して次へ」をクリックして保存 → 「店舗名 / 支払先」にフォーカスが戻る
+    await shopNameInput.fill("E2Eフォーカス確認Click");
+    await amountInput.fill("600");
+    await page.getByRole("button", { name: "保存して次へ" }).click();
+    await expect(shopNameInput).toHaveValue("", { timeout: 10_000 });
+    await expect(shopNameInput).toBeFocused();
+  });
 });
 
 // ---------------------------------------------------------------------------
