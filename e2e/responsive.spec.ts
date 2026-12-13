@@ -387,6 +387,70 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
       await expectLocatorLeftInsideViewport(yearNavigator);
     }
   });
+
+  test("@smoke シナリオR-6: 900px・1024px・1280px・SPで入力フォームが潰れず狭いPCではフォームが先", async ({
+    page,
+  }) => {
+    await gotoAuthenticated(page, "/weeks/current/input");
+
+    for (const viewport of [
+      { width: 900, height: 900 },
+      { width: 1024, height: 900 },
+      { width: 1280, height: 900 },
+      { width: 390, height: 844 },
+      { width: 320, height: 844 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await expect(page.getByRole("tab", { name: "支出" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+
+      if (viewport.width >= 900) {
+        const openSidebarButton = page.getByRole("button", { name: "サイドバーを開く" });
+        if (await openSidebarButton.isVisible()) {
+          await openSidebarButton.click();
+        }
+        await expect(page.getByRole("button", { name: "サイドバーを閉じる" })).toBeVisible();
+      }
+
+      const dayOptions = page.getByRole("listbox", { name: "週内の日付候補" }).getByRole("option");
+      await expect(dayOptions.first()).toBeVisible();
+      await expect(dayOptions).toHaveCount(7);
+      for (let index = 0; index < 7; index += 1) {
+        await expectNoContentOverflow(dayOptions.nth(index));
+      }
+
+      const categoryOptions = page
+        .getByRole("listbox", { name: "カテゴリ候補" })
+        .getByRole("option");
+      await expect(categoryOptions.first()).toBeVisible();
+      const categoryCount = await categoryOptions.count();
+      expect(categoryCount).toBeGreaterThan(0);
+      for (let index = 0; index < categoryCount; index += 1) {
+        await expectNoContentOverflow(categoryOptions.nth(index));
+      }
+
+      await expectNoContentOverflow(page.getByRole("button", { name: "お気に入りから入力" }));
+      await expectNoContentOverflow(page.getByRole("button", { name: "お気に入りに保存" }));
+
+      if (viewport.width === 900 || viewport.width === 1024) {
+        const queueSection = page.locator("section.ai-expense-queue");
+        const shopNameInput = page.getByLabel("店舗名 / 支払先");
+        await expect(queueSection).toBeVisible();
+        await expect(shopNameInput).toBeVisible();
+        await waitForStableBounds(queueSection, shopNameInput);
+
+        const queueY = await queueSection.evaluate((element) => element.getBoundingClientRect().y);
+        const shopNameY = await shopNameInput.evaluate(
+          (element) => element.getBoundingClientRect().y,
+        );
+        expect(shopNameY).toBeLessThan(queueY);
+      }
+
+      await expectNoHorizontalOverflow(page);
+    }
+  });
 });
 
 test.describe("設定カテゴリのSPレイアウト（Issue #1735）", () => {
