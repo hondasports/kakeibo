@@ -31,6 +31,27 @@ export function findEmotionClassName(
     .find((name) => new RegExp(`\\.${name}\\s*\\{[^}]*${declarationPattern}`).test(css));
 }
 
+export function firstNonEmptyEmotionRuleBody(element: Element): string | undefined {
+  const className = Array.from(element.classList).find((name) => name.startsWith("css-"));
+  if (!className) return undefined;
+
+  const css = collectDocumentCssText();
+  let searchStart = 0;
+  while (searchStart < css.length) {
+    const ruleStart = css.indexOf(`.${className}`, searchStart);
+    if (ruleStart < 0) return undefined;
+
+    const bodyStart = css.indexOf("{", ruleStart);
+    const bodyEnd = css.indexOf("}", bodyStart);
+    if (bodyStart < 0 || bodyEnd < 0) return undefined;
+
+    const body = css.slice(bodyStart + 1, bodyEnd);
+    if (body.trim()) return body;
+    searchStart = bodyEnd + 1;
+  }
+  return undefined;
+}
+
 /**
  * `@media (min-width:<minWidth>)` の中で `.className` に `declarations`
  * （正規表現の一部）がある規則にマッチする正規表現を返す。

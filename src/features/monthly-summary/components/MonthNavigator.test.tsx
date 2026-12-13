@@ -5,6 +5,7 @@ import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { jaJP } from "@mui/x-date-pickers/locales";
 import "dayjs/locale/ja";
+import { firstNonEmptyEmotionRuleBody } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { MonthNavigator } from "./MonthNavigator";
 
@@ -77,6 +78,29 @@ describe("MonthNavigator", () => {
 
     await user.click(screen.getByRole("button", { name: "表示する月を選ぶ（現在: 2026年8月）" }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("SPでも今月ボタンの文言を表示し、前月・次月はアイコンだけにする", () => {
+    renderWithProviders(
+      <LocalizationProvider
+        adapterLocale="ja"
+        dateAdapter={AdapterDayjs}
+        localeText={jaJP.components.MuiLocalizationProvider.defaultProps.localeText}
+      >
+        <MonthNavigator
+          currentMonth="2026-08"
+          month="2026-07"
+          onCurrentMonth={vi.fn()}
+          onMonthChange={vi.fn()}
+          onNextMonth={vi.fn()}
+          onPreviousMonth={vi.fn()}
+        />
+      </LocalizationProvider>,
+    );
+
+    expect(firstNonEmptyEmotionRuleBody(screen.getByText("今月"))).toMatch(/display\s*:\s*inline/);
+    expect(firstNonEmptyEmotionRuleBody(screen.getByText("前月"))).toMatch(/display\s*:\s*none/);
+    expect(firstNonEmptyEmotionRuleBody(screen.getByText("次月"))).toMatch(/display\s*:\s*none/);
   });
 
   it("年選択途中では遷移せず、月選択時に年月を返す", async () => {

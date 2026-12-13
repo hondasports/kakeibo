@@ -93,7 +93,7 @@ export function YearNavigator({
         sx={{ minWidth: { xs: 44, sm: 80 }, px: { xs: 1, sm: 2 } }}
         variant="outlined"
       >
-        <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
+        <Box component="span" sx={{ display: "inline" }}>
           今年
         </Box>
       </Button>
