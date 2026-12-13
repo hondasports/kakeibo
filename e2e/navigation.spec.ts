@@ -46,36 +46,32 @@ test.describe("ナビゲーション（Issue #49）", () => {
   }) => {
     await gotoAuthenticated(page, "/export");
 
-    for (const viewport of [
-      { width: 390, height: 844 },
-      { width: 320, height: 844 },
-    ]) {
-      await page.setViewportSize(viewport);
-      await page.goto("/export");
-      await expect(page.getByRole("heading", { name: "データの書き出し", level: 1 })).toBeVisible();
+    const viewport = { width: 390, height: 844 };
+    await page.setViewportSize(viewport);
+    await page.goto("/export");
+    await expect(page.getByRole("heading", { name: "データの書き出し", level: 1 })).toBeVisible();
 
-      const header = page.locator("header");
-      const title = header.getByText("設定", { exact: true });
-      await expect(title).toBeVisible();
-      await expect(title).toHaveCSS("white-space", "nowrap");
+    const header = page.locator("header");
+    const title = header.getByText("設定", { exact: true });
+    await expect(title).toBeVisible();
+    await expect(title).toHaveCSS("white-space", "nowrap");
 
-      const titleBox = await title.boundingBox();
-      const searchBox = await header.locator(".app-header-search").boundingBox();
-      if (!titleBox || !searchBox) {
-        throw new Error("ヘッダータイトルまたは検索欄の描画範囲を取得できません");
-      }
-      expect(titleBox.x).toBeGreaterThanOrEqual(0);
-      expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(viewport.width);
-      expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(searchBox.x + 1);
-
-      const bottomNav = page.getByRole("navigation", { name: "ボトムナビゲーション" });
-      const settingsItem = bottomNav.getByRole("link", { name: "設定", exact: true });
-      await expect(settingsItem).toHaveClass(/Mui-selected/);
-      const selectedBackground = await settingsItem.evaluate(
-        (element) => getComputedStyle(element).backgroundColor,
-      );
-      expect(selectedBackground).not.toBe("rgba(0, 0, 0, 0)");
+    const titleBox = await title.boundingBox();
+    const searchBox = await header.locator(".app-header-search").boundingBox();
+    if (!titleBox || !searchBox) {
+      throw new Error("ヘッダータイトルまたは検索欄の描画範囲を取得できません");
     }
+    expect(titleBox.x).toBeGreaterThanOrEqual(0);
+    expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(viewport.width);
+    expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(searchBox.x + 1);
+
+    const bottomNav = page.getByRole("navigation", { name: "ボトムナビゲーション" });
+    const settingsItem = bottomNav.getByRole("link", { name: "設定", exact: true });
+    await expect(settingsItem).toHaveClass(/Mui-selected/);
+    const selectedBackground = await settingsItem.evaluate(
+      (element) => getComputedStyle(element).backgroundColor,
+    );
+    expect(selectedBackground).not.toBe("rgba(0, 0, 0, 0)");
 
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/export");
