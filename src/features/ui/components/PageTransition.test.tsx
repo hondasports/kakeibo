@@ -1,8 +1,17 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import useMediaQuery from "@mui/material/useMediaQuery";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PageTransition } from "./PageTransition";
 
+vi.mock("@mui/material/useMediaQuery", () => ({ default: vi.fn() }));
+
+const useMediaQueryMock = vi.mocked(useMediaQuery);
+
 describe("PageTransition", () => {
+  beforeEach(() => {
+    useMediaQueryMock.mockReturnValue(false);
+  });
+
   it("子要素をレンダリングすること", () => {
     render(
       <PageTransition>
@@ -33,5 +42,26 @@ describe("PageTransition", () => {
 
     const container = screen.getByLabelText("ページコンテンツ");
     expect(container).toHaveClass("custom-class");
+  });
+
+  it("PCからSPへ切り替わってもスライドのx位置が残らない", async () => {
+    useMediaQueryMock.mockReturnValue(false);
+    const { rerender } = render(
+      <PageTransition>
+        <div>コンテンツ</div>
+      </PageTransition>,
+    );
+
+    useMediaQueryMock.mockReturnValue(true);
+    rerender(
+      <PageTransition>
+        <div>コンテンツ</div>
+      </PageTransition>,
+    );
+
+    await waitFor(() => {
+      const transform = screen.getByLabelText("ページコンテンツ").style.transform;
+      expect(transform).not.toMatch(/translateX\(-/);
+    });
   });
 });
