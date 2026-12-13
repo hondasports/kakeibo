@@ -199,6 +199,7 @@ export function ExpenseEntrySuccessSnackbar({ props }: { props: ExpenseEntryWork
   const keepOpen = props.snackbar.severity === "error" || undo?.status === "pending";
   return (
     <Snackbar
+      key={props.saveCount}
       anchorOrigin={{ vertical: "top", horizontal: "center" }}
       autoHideDuration={keepOpen ? null : 6000}
       onClose={props.handleSnackbarClose}
