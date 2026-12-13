@@ -4,8 +4,7 @@ function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-export const DEFAULT_CATEGORY_OPTION_COUNT = DEFAULT_CATEGORIES.length;
-
-export const DEFAULT_CATEGORY_OPTION_NAME_PATTERN = new RegExp(
-  `^(?:${DEFAULT_CATEGORIES.map((category) => escapeRegExp(category.name)).join("|")})(?: 選択中)?$`,
-);
+export const DEFAULT_CATEGORY_OPTIONS = DEFAULT_CATEGORIES.map((category) => ({
+  name: category.name,
+  namePattern: new RegExp(`^${escapeRegExp(category.name)}(?: 選択中)?$`),
+}));

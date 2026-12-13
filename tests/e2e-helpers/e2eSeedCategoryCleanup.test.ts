@@ -5,13 +5,8 @@ import { describe, expect, it } from "vitest";
 const E2E_DIR = join(process.cwd(), "e2e");
 const DRAFT_SEED_CALL = /\bseed[A-Za-z0-9]*Draft[A-Za-z0-9]*ByUser\s*\(/;
 const CATEGORY_CLEANUP_CALL = /cleanupTestCategories(?:ByUser)?\s*\(/;
-const AFTER_EACH_CATEGORY_CLEANUP = new RegExp(
-  String.raw`test\.afterEach\(\s*async\s*\([^)]*\)\s*=>\s*\{[\s\S]{0,600}?` +
-    CATEGORY_CLEANUP_CALL.source,
-);
-const FINALLY_CATEGORY_CLEANUP = new RegExp(
-  String.raw`finally\s*\{[\s\S]{0,600}?` + CATEGORY_CLEANUP_CALL.source,
-);
+const AFTER_EACH_START = /\btest\.afterEach\s*\(\s*async\b\s*/g;
+const FINALLY_START = /\bfinally\s*\{/g;
 
 const EXPECTED_DRAFT_SEED_SPEC_FILES = [
   "ai-expense-queue.basis-regression.spec.ts",
@@ -61,11 +56,147 @@ function extractDescribeScope(source: string, describeTitle: string) {
   return source.slice(start, next === -1 ? undefined : next);
 }
 
+function skipWhitespace(source: string, startIndex: number) {
+  let index = startIndex;
+  while (index < source.length && /\s/.test(source[index])) {
+    index += 1;
+  }
+  return index;
+}
+
+function findBalancedEnd(source: string, openIndex: number, open: string, close: string) {
+  let depth = 0;
+  for (let index = openIndex; index < source.length; index += 1) {
+    if (source[index] === open) {
+      depth += 1;
+    } else if (source[index] === close) {
+      depth -= 1;
+      if (depth === 0) {
+        return index;
+      }
+    }
+  }
+  return -1;
+}
+
+function extractBraceBody(source: string, openBraceIndex: number) {
+  const closeBraceIndex = findBalancedEnd(source, openBraceIndex, "{", "}");
+  if (closeBraceIndex < 0) {
+    return null;
+  }
+  return source.slice(openBraceIndex + 1, closeBraceIndex);
+}
+
+function readArrowParameterListEnd(source: string, startIndex: number) {
+  const index = skipWhitespace(source, startIndex);
+  if (source[index] === "(") {
+    const closeIndex = findBalancedEnd(source, index, "(", ")");
+    return closeIndex < 0 ? -1 : closeIndex + 1;
+  }
+  const identifier = /^[A-Za-z_$][A-Za-z0-9_$]*/.exec(source.slice(index));
+  return identifier ? index + identifier[0].length : -1;
+}
+
+function extractAfterEachCallbackBodies(source: string) {
+  const bodies: string[] = [];
+  for (const match of source.matchAll(AFTER_EACH_START)) {
+    if (match.index === undefined) {
+      continue;
+    }
+    const parameterListEnd = readArrowParameterListEnd(source, match.index + match[0].length);
+    if (parameterListEnd < 0) {
+      continue;
+    }
+    const arrowIndex = skipWhitespace(source, parameterListEnd);
+    if (!source.startsWith("=>", arrowIndex)) {
+      continue;
+    }
+    const bodyStart = skipWhitespace(source, arrowIndex + 2);
+    if (source[bodyStart] !== "{") {
+      continue;
+    }
+    const body = extractBraceBody(source, bodyStart);
+    if (body !== null) {
+      bodies.push(body);
+    }
+  }
+  return bodies;
+}
+
+function extractFinallyBodies(source: string) {
+  const bodies: string[] = [];
+  for (const match of source.matchAll(FINALLY_START)) {
+    if (match.index === undefined) {
+      continue;
+    }
+    const openBraceIndex = match.index + match[0].length - 1;
+    const body = extractBraceBody(source, openBraceIndex);
+    if (body !== null) {
+      bodies.push(body);
+    }
+  }
+  return bodies;
+}
+
 function hasCategoryPostCleanup(source: string) {
-  return AFTER_EACH_CATEGORY_CLEANUP.test(source) || FINALLY_CATEGORY_CLEANUP.test(source);
+  return [...extractAfterEachCallbackBodies(source), ...extractFinallyBodies(source)].some((body) =>
+    CATEGORY_CLEANUP_CALL.test(body),
+  );
 }
 
 describe("e2eSeedDraft 由来カテゴリの後始末", () => {
+  it("finallyブロックの外にあるcleanupは後始末とみなさない", () => {
+    const source = `
+      async function example() {
+        try {
+          await seedTaxReviewDraftByUser(userId);
+        } finally {
+        }
+        await cleanupTestCategories();
+      }
+    `;
+
+    expect(hasCategoryPostCleanup(source)).toBe(false);
+  });
+
+  it("afterEachコールバックの外にあるcleanupは後始末とみなさない", () => {
+    const source = `
+      test.afterEach(async () => {
+      });
+      await cleanupTestCategories();
+    `;
+
+    expect(hasCategoryPostCleanup(source)).toBe(false);
+  });
+
+  it("finally本体にnested blockがあっても本体内のcleanupを検出する", () => {
+    const source = `
+      try {
+        await seedTaxReviewDraftByUser(userId);
+      } finally {
+        await cleanupAiExpenseQueue();
+        if (shouldCleanup) {
+          await cleanupTestCategories();
+        }
+      }
+    `;
+
+    expect(hasCategoryPostCleanup(source)).toBe(true);
+  });
+
+  it("afterEach本体にnested blockがあっても本体内のcleanupを検出する", () => {
+    const source = `
+      test.afterEach(async ({ page }) => {
+        await cleanupAiExpenseQueue();
+        if (shouldCleanup) {
+          await cleanupTestCategories();
+        }
+      });
+    `;
+
+    expect(hasCategoryPostCleanup(source)).toBe(true);
+  });
+
   it("下書きseedを直接使うspecの列挙が漏れていない", () => {
     const actual = readdirSync(E2E_DIR)
       .filter((file) => file.endsWith(".spec.ts"))
