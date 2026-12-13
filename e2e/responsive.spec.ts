@@ -1,8 +1,10 @@
 import { test, expect, type Locator } from "@playwright/test";
 import { gotoAuthenticated } from "./helpers/auth";
+import { cleanupTestCategories } from "./helpers/cleanup";
 import {
   expectLocatorInsideViewport,
   expectLocatorLeftInsideViewport,
+  expectNoContentOverflow,
   expectNoHorizontalOverflow,
 } from "./helpers/viewport";
 
@@ -44,6 +46,61 @@ function expectRectsDoNotOverlap(first: ElementRect, second: ElementRect) {
   const overlapX = Math.min(first.right, second.right) - Math.max(first.left, second.left);
   const overlapY = Math.min(first.bottom, second.bottom) - Math.max(first.top, second.top);
   expect(overlapX > 0.5 && overlapY > 0.5).toBe(false);
+}
+
+type RectLike = {
+  height: number;
+  top: number;
+};
+
+function visualRowIndexes(rects: RectLike[]) {
+  const groups: { center: number; indexes: number[] }[] = [];
+  rects.forEach((rect, index) => {
+    const center = rect.top + rect.height / 2;
+    const group = groups.find((candidate) => Math.abs(candidate.center - center) <= 8);
+    if (group) {
+      group.indexes.push(index);
+      group.center = (group.center * (group.indexes.length - 1) + center) / group.indexes.length;
+      return;
+    }
+    groups.push({ center, indexes: [index] });
+  });
+  return groups.sort((a, b) => a.center - b.center).map((group) => group.indexes);
+}
+
+async function expectCategorySummaryInTwoRows(row: Locator) {
+  const summary = row.locator(".category-settings-summary");
+  await expect(summary).toBeVisible();
+
+  await expect
+    .poll(async () => {
+      const rects = await summary.evaluate((element) =>
+        Array.from(element.children).map((child) => {
+          const rect = child.getBoundingClientRect();
+          return { height: rect.height, top: rect.top };
+        }),
+      );
+      return visualRowIndexes(rects);
+    })
+    .toEqual([
+      [0, 1],
+      [2, 3],
+    ]);
+}
+
+async function expectCategoryTouchTargets(row: Locator, categoryName: string) {
+  for (const name of [
+    `${categoryName}を上に移動`,
+    `${categoryName}を下に移動`,
+    `${categoryName}を編集`,
+  ]) {
+    const button = row.getByRole("button", { name });
+    await expect(button).toBeVisible();
+    const box = await button.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+  }
 }
 
 /**
@@ -210,5 +267,48 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
         expect(cameraRect.top).toBeGreaterThanOrEqual(headingRect.bottom - 0.5);
       }
     }
+  });
+});
+
+test.describe("設定カテゴリのSPレイアウト（Issue #1735）", () => {
+  test.afterEach(async ({ page }) => {
+    await cleanupTestCategories({ page });
+  });
+
+  test("@smoke 390pxでカテゴリ1件を2行に収め、320pxで長い名前を折り返しPC表示を保つ", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await gotoAuthenticated(page, "/settings");
+    await expect(page.getByRole("heading", { name: "カテゴリ", level: 2 })).toBeVisible();
+
+    const foodRow = page.getByRole("listitem", { name: "カテゴリ 食費" });
+    await expect(foodRow).toBeVisible();
+    await expectCategorySummaryInTwoRows(foodRow);
+    await expectCategoryTouchTargets(foodRow, "食費");
+    await expectNoHorizontalOverflow(page);
+
+    const longName = "E2Eカテゴリ-ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef";
+    await page.getByRole("button", { name: "カテゴリを追加" }).click();
+    await page.getByRole("textbox", { name: "新しいカテゴリ名" }).fill(longName);
+    await page.getByRole("button", { name: "追加する" }).click();
+    const longRow = page.getByRole("listitem", { name: `カテゴリ ${longName}` });
+    await expect(longRow).toBeVisible();
+
+    await page.setViewportSize({ width: 320, height: 844 });
+    await expectNoHorizontalOverflow(page);
+    await expectCategorySummaryInTwoRows(longRow);
+    await expectCategoryTouchTargets(longRow, longName);
+
+    const longNameText = longRow.getByText(longName, { exact: true });
+    const longNameBox = await longNameText.boundingBox();
+    expect(longNameBox).not.toBeNull();
+    expect(longNameBox?.height).toBeGreaterThan(30);
+    await expectNoContentOverflow(longRow.locator(".category-settings-summary"));
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expectNoHorizontalOverflow(page);
+    await expect(foodRow).toBeVisible();
+    await expect(foodRow.getByRole("button", { name: "食費を編集" })).toBeVisible();
   });
 });
