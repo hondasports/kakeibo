@@ -219,6 +219,7 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
 
     const reviewRegion = page.getByRole("region", { name: "確認待ち" });
     const shopNameInput = page.getByLabel("店舗名 / 支払先");
+    const workbench = page.locator(".input-workbench--expense");
     const registeredBlock = page.locator(".input-workbench-queue-registered");
     const registeredRegion = page.getByRole("region", { name: "登録済み" });
 
@@ -233,6 +234,18 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
       await expect(registeredBlock).toHaveCount(0);
       await expect(registeredRegion).toHaveCount(0);
       await expectNoHorizontalOverflow(page);
+
+      if (viewport.width < 900) {
+        const bottomDelta = await workbench.evaluate((workbenchElement) => {
+          const formElement = workbenchElement.querySelector(".input-workbench-form");
+          if (!formElement) return Number.POSITIVE_INFINITY;
+          return Math.abs(
+            workbenchElement.getBoundingClientRect().bottom -
+              formElement.getBoundingClientRect().bottom,
+          );
+        });
+        expect(bottomDelta).toBeLessThanOrEqual(2);
+      }
     }
   });
 });
