@@ -273,7 +273,7 @@ SP と PC の境界は「9. レスポンシブ方針」に従う（900px 未満�
 - **PC（900px 以上）でコンテナ幅が 824px 未満:** 1 カラム。手入力を優先し、フォーム → ヘッダー → アクティブ → 登録済みの順
 - **PC（900px 以上）でコンテナ幅が 824px 以上:** 2 カラム。左にフォーム、右にキュー 3 ブロック（ヘッダー → アクティブ → 登録済み）
 - `display: contents` や flex `order` による並べ替えは使わない（`grid-template-areas` で配置）
-- 登録済みが0件のときは `queue-registered` 行を `grid-template-areas` から外し、空の枠・余白を残さない
+- 登録済みが0件のときは、SP・狭いPC・2カラムのいずれでも `queue-registered` 行を `grid-template-areas` から外し、空の枠・余白を残さない
 - 収入タブ（`input-workbench--income`）はフォーム単体の 1 カラムを維持する
 
 入力順は以下を基本にする。

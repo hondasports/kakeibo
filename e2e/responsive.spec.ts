@@ -293,24 +293,37 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
     for (const viewport of [
       { width: 320, height: 844 },
       { width: 390, height: 844 },
+      { width: 900, height: 900 },
+      { width: 1024, height: 900 },
       { width: 1280, height: 900 },
     ]) {
       await page.setViewportSize(viewport);
+
+      if (viewport.width >= 900) {
+        const openSidebarButton = page.getByRole("button", { name: "サイドバーを開く" });
+        if (await openSidebarButton.isVisible()) {
+          await openSidebarButton.click();
+        }
+        await expect(page.getByRole("button", { name: "サイドバーを閉じる" })).toBeVisible();
+      }
+
       await expect(reviewRegion).toBeVisible();
       await expect(shopNameInput).toBeVisible();
       await expect(registeredBlock).toHaveCount(0);
       await expect(registeredRegion).toHaveCount(0);
       await expectNoHorizontalOverflow(page);
 
-      if (viewport.width < 900) {
-        const bottomDelta = await workbench.evaluate((workbenchElement) => {
-          const formElement = workbenchElement.querySelector(".input-workbench-form");
-          if (!formElement) return Number.POSITIVE_INFINITY;
+      if (viewport.width < 900 || viewport.width === 900 || viewport.width === 1024) {
+        const lastBlockSelector =
+          viewport.width < 900 ? ".input-workbench-form" : ".input-workbench-queue-active";
+        const bottomDelta = await workbench.evaluate((workbenchElement, selector) => {
+          const lastBlockElement = workbenchElement.querySelector(selector);
+          if (!lastBlockElement) return Number.POSITIVE_INFINITY;
           return Math.abs(
             workbenchElement.getBoundingClientRect().bottom -
-              formElement.getBoundingClientRect().bottom,
+              lastBlockElement.getBoundingClientRect().bottom,
           );
-        });
+        }, lastBlockSelector);
         expect(bottomDelta).toBeLessThanOrEqual(2);
       }
     }
