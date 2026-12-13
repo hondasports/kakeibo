@@ -1,10 +1,7 @@
 import { test, expect, type Locator } from "@playwright/test";
 import { gotoAuthenticated } from "./helpers/auth";
 import { cleanupTestCategories } from "./helpers/cleanup";
-import {
-  DEFAULT_CATEGORY_OPTION_COUNT,
-  DEFAULT_CATEGORY_OPTION_NAME_PATTERN,
-} from "./helpers/categoryOptions";
+import { DEFAULT_CATEGORY_OPTIONS } from "./helpers/categoryOptions";
 import {
   expectLocatorInsideViewport,
   expectLocatorLeftInsideViewport,
@@ -426,13 +423,12 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
         await expectNoContentOverflow(dayOptions.nth(index));
       }
 
-      const categoryOptions = page
-        .getByRole("listbox", { name: "カテゴリ候補" })
-        .getByRole("option", { name: DEFAULT_CATEGORY_OPTION_NAME_PATTERN });
-      await expect(categoryOptions.first()).toBeVisible();
-      await expect(categoryOptions).toHaveCount(DEFAULT_CATEGORY_OPTION_COUNT);
-      for (let index = 0; index < DEFAULT_CATEGORY_OPTION_COUNT; index += 1) {
-        await expectNoContentOverflow(categoryOptions.nth(index));
+      const categoryList = page.getByRole("listbox", { name: "カテゴリ候補" });
+      for (const category of DEFAULT_CATEGORY_OPTIONS) {
+        const categoryOption = categoryList.getByRole("option", { name: category.namePattern });
+        await expect(categoryOption).toHaveCount(1);
+        await expect(categoryOption).toBeVisible();
+        await expectNoContentOverflow(categoryOption);
       }
 
       await expectNoContentOverflow(page.getByRole("button", { name: "お気に入りから入力" }));
