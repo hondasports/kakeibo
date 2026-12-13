@@ -546,8 +546,9 @@
 
 .input-workbench--expense:not(:has(.input-workbench-queue-registered)) {
   grid-template-areas:
-    "form queue-header"
-    "form queue-active";
+    "queue-header"
+    "queue-active"
+    "form";
 }
 
 @media (min-width: 900px) {
@@ -559,6 +560,13 @@
       "queue-registered";
   }
 
+  .input-workbench--expense:not(:has(.input-workbench-queue-registered)) {
+    grid-template-areas:
+      "form"
+      "queue-header"
+      "queue-active";
+  }
+
   @container input-workbench (min-width: 824px) {
     .input-workbench--expense {
       grid-template-columns: minmax(0, 1fr) minmax(340px, 1fr);
@@ -566,6 +574,12 @@
         "form queue-header"
         "form queue-active"
         "form queue-registered";
+    }
+
+    .input-workbench--expense:not(:has(.input-workbench-queue-registered)) {
+      grid-template-areas:
+        "form queue-header"
+        "form queue-active";
     }
 
     .input-workbench--expense .input-workbench-queue-header.ai-expense-queue {
