@@ -46,24 +46,26 @@ export function ExpenseEntryWorkbench(props: ExpenseEntryWorkbenchProps) {
 
   return (
     <AiExpenseQueuePanelProvider categories={props.categories}>
-      <Box className="input-workbench input-workbench--expense">
-        <QueuePanelHeader
-          className="input-workbench-queue-header ai-expense-queue"
-          component="section"
-        />
-        <QueuePanelActive className="input-workbench-queue-active input-workbench-queue-block" />
-
-        <form className="input-workbench-form" noValidate onSubmit={props.handleSubmit}>
-          <ExpenseEntryInputFields
-            favorites={favorites}
-            props={props}
-            shopNameInputRef={shopNameInputRef}
-            sourceAmountNum={sourceAmountNum}
+      <Box className="input-workbench-container">
+        <Box className="input-workbench input-workbench--expense">
+          <QueuePanelHeader
+            className="input-workbench-queue-header ai-expense-queue"
+            component="section"
           />
-        </form>
+          <QueuePanelActive className="input-workbench-queue-active input-workbench-queue-block" />
 
-        <QueuePanelRegistered className="input-workbench-queue-registered input-workbench-queue-block" />
-        <QueuePanelDialogs categories={props.categories} />
+          <form className="input-workbench-form" noValidate onSubmit={props.handleSubmit}>
+            <ExpenseEntryInputFields
+              favorites={favorites}
+              props={props}
+              shopNameInputRef={shopNameInputRef}
+              sourceAmountNum={sourceAmountNum}
+            />
+          </form>
+
+          <QueuePanelRegistered className="input-workbench-queue-registered input-workbench-queue-block" />
+          <QueuePanelDialogs categories={props.categories} />
+        </Box>
       </Box>
 
       <ExpenseEntryWorkbenchDialogs favorites={favorites} props={props} />

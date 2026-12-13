@@ -33,6 +33,20 @@ describe("ExpenseEntryForm（single）", () => {
       expect(screen.getByRole("option", { name: /食費/ })).toHaveAttribute("aria-selected", "true");
     });
 
+    it("支出ワークベンチをcontainer queryの幅コンテナで包む", () => {
+      renderWithProviders(
+        <ExpenseEntryForm
+          weekStartDate="2026-06-02"
+          weekEndDate="2026-06-08"
+          categories={categories}
+        />,
+      );
+
+      expect(
+        document.querySelector(".input-workbench-container > .input-workbench--expense"),
+      ).not.toBeNull();
+    });
+
     it("表示週に今日が含まれるとき、日付の初期選択は今日になる", () => {
       // JST 2026-06-04（木）。週は 6/2〜6/8
       vi.useFakeTimers();

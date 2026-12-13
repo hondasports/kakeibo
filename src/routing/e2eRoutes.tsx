@@ -81,28 +81,30 @@ function E2eInputWorkbenchPage() {
         categories={devAiExpenseQueueCategories}
         initialItems={initialItems}
       >
-        <Box className="input-workbench input-workbench--expense">
-          <QueuePanelHeader
-            className="input-workbench-queue-header ai-expense-queue"
-            component="section"
-          />
-          <QueuePanelActive className="input-workbench-queue-active input-workbench-queue-block" />
-          <form
-            className="input-workbench-form"
-            noValidate
-            onSubmit={(event) => {
-              event.preventDefault();
-            }}
-          >
-            <Stack spacing={2} sx={{ maxWidth: "100%", minWidth: 0 }}>
-              <TextField autoComplete="off" label="店舗名 / 支払先" name="shopName" />
-              <Button type="submit" variant="contained">
-                保存して次へ
-              </Button>
-            </Stack>
-          </form>
-          <QueuePanelRegistered className="input-workbench-queue-registered input-workbench-queue-block" />
-          <QueuePanelDialogs categories={devAiExpenseQueueCategories} />
+        <Box className="input-workbench-container">
+          <Box className="input-workbench input-workbench--expense">
+            <QueuePanelHeader
+              className="input-workbench-queue-header ai-expense-queue"
+              component="section"
+            />
+            <QueuePanelActive className="input-workbench-queue-active input-workbench-queue-block" />
+            <form
+              className="input-workbench-form"
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+              }}
+            >
+              <Stack spacing={2} sx={{ maxWidth: "100%", minWidth: 0 }}>
+                <TextField autoComplete="off" label="店舗名 / 支払先" name="shopName" />
+                <Button type="submit" variant="contained">
+                  保存して次へ
+                </Button>
+              </Stack>
+            </form>
+            <QueuePanelRegistered className="input-workbench-queue-registered input-workbench-queue-block" />
+            <QueuePanelDialogs categories={devAiExpenseQueueCategories} />
+          </Box>
         </Box>
       </AiExpenseQueuePanelProvider>
     </Box>

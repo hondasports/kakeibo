@@ -27,12 +27,11 @@ describe("ai-expense-queue responsive styles", () => {
     );
   });
 
-  it("PCでは2カラム grid-template-areas でフォームとキュー3ブロックを配置する", () => {
+  it("狭いコンテナでは1カラム grid-template-areas でヘッダー→アクティブ→フォーム→登録済みの順に並べる", () => {
+    expect(css).toMatch(/\.input-workbench\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/);
     expect(css).toMatch(
-      /\.input-workbench\s*\{[^}]*grid-template-areas:\s*[^;]*"form queue-header"/,
+      /\.input-workbench\s*\{[^}]*grid-template-areas:\s*[^;]*"queue-header"[^;]*"queue-active"[^;]*"form"[^;]*"queue-registered"/,
     );
-    expect(css).toMatch(/grid-template-areas:[^;]*"form queue-active"/);
-    expect(css).toMatch(/grid-template-areas:[^;]*"form queue-registered"/);
     expect(css).toMatch(/\.input-workbench-form\s*\{[^}]*grid-area:\s*form/);
     expect(css).toMatch(/\.input-workbench-queue-header\s*\{[^}]*grid-area:\s*queue-header/);
     expect(css).toMatch(/\.input-workbench-queue-active\s*\{[^}]*grid-area:\s*queue-active/);
@@ -41,9 +40,15 @@ describe("ai-expense-queue responsive styles", () => {
     );
   });
 
-  it("SPでは1カラム grid-template-areas でヘッダー→アクティブ→フォーム→登録済みの順に並べる", () => {
+  it("824px以上のコンテナでは2カラム grid-template-areas でフォームとキュー3ブロックを配置する", () => {
     expect(css).toMatch(
-      /@media not all and \(min-width: 900px\)[\s\S]*grid-template-areas:\s*[^;]*"queue-header"[^;]*"queue-active"[^;]*"form"[^;]*"queue-registered"/,
+      /@media \(min-width: 900px\)\s*\{\s*@container input-workbench \(min-width: 824px\)/,
+    );
+    expect(css).toMatch(
+      /@container input-workbench \(min-width: 824px\)\s*\{\s*\.input-workbench--expense\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) minmax\(340px, 1fr\)/,
+    );
+    expect(css).toMatch(
+      /@container input-workbench \(min-width: 824px\)\s*\{\s*\.input-workbench--expense\s*\{[^}]*grid-template-areas:\s*[^;]*"form queue-header"[^;]*"form queue-active"[^;]*"form queue-registered"/,
     );
   });
 
@@ -57,5 +62,10 @@ describe("ai-expense-queue responsive styles", () => {
     expect(css).toMatch(
       /@media not all and \(min-width: 900px\)[\s\S]*\.input-workbench--expense:not\(:has\(\.input-workbench-queue-registered\)\)\s*\{\s*grid-template-areas:\s*"queue-header"\s*"queue-active"\s*"form";/,
     );
+  });
+
+  it("入力ワークベンチのコンテナがinline-size containmentを持つ", () => {
+    expect(css).toMatch(/\.input-workbench-container\s*\{[^}]*container-type:\s*inline-size/);
+    expect(css).toMatch(/\.input-workbench-container\s*\{[^}]*container-name:\s*input-workbench/);
   });
 });
