@@ -77,6 +77,54 @@ test.describe("ナビゲーション（Issue #49）", () => {
     expect(selectedBackground).not.toBe("rgba(0, 0, 0, 0)");
   });
 
+  test("@smoke @navigation [Issue #1738] /exportではSPヘッダーとナビ、PCドロワーが設定配下になる", async ({
+    page,
+  }) => {
+    await gotoAuthenticated(page, "/export");
+
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 320, height: 844 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto("/export");
+      await expect(page.getByRole("heading", { name: "データの書き出し", level: 1 })).toBeVisible();
+
+      const header = page.locator("header");
+      const title = header.getByText("設定", { exact: true });
+      await expect(title).toBeVisible();
+      await expect(title).toHaveCSS("white-space", "nowrap");
+
+      const titleBox = await title.boundingBox();
+      const searchBox = await header.locator(".app-header-search").boundingBox();
+      if (!titleBox || !searchBox) {
+        throw new Error("ヘッダータイトルまたは検索欄の描画範囲を取得できません");
+      }
+      expect(titleBox.x).toBeGreaterThanOrEqual(0);
+      expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(viewport.width);
+      expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(searchBox.x + 1);
+
+      const bottomNav = page.getByRole("navigation", { name: "ボトムナビゲーション" });
+      const settingsItem = bottomNav.getByRole("link", { name: "設定", exact: true });
+      await expect(settingsItem).toHaveClass(/Mui-selected/);
+      const selectedBackground = await settingsItem.evaluate(
+        (element) => getComputedStyle(element).backgroundColor,
+      );
+      expect(selectedBackground).not.toBe("rgba(0, 0, 0, 0)");
+    }
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/export");
+    const drawerSettingsItem = page
+      .getByLabel("サイドメニュー")
+      .getByRole("link", { name: "設定", exact: true });
+    await expect(drawerSettingsItem).toHaveClass(/Mui-selected/);
+    const drawerSelectedBackground = await drawerSettingsItem.evaluate(
+      (element) => getComputedStyle(element).backgroundColor,
+    );
+    expect(drawerSelectedBackground).not.toBe("rgba(0, 0, 0, 0)");
+  });
+
   test("@smoke @navigation シナリオN-1: SP幅でBottomNavigation 5タブが表示され、タップで各画面に遷移できる", async ({
     page,
   }) => {

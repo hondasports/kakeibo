@@ -44,7 +44,10 @@ export function isNavItemSelected(pathname: string, path: string) {
   }
   if (path === "/settings") {
     return (
-      pathname === "/settings" || pathname.startsWith("/settings/") || pathname === "/categories"
+      pathname === "/settings" ||
+      pathname.startsWith("/settings/") ||
+      pathname === "/categories" ||
+      pathname === "/export"
     );
   }
   return pathname === path;
