@@ -219,10 +219,9 @@ test.describe("[Issue #1730] 保存直後の取り消し", () => {
     ]) {
       await page.setViewportSize(viewport);
       await expect(alert).toBeVisible({ timeout: 1_000 });
-      await expectCenterNotCoveredBySnackbar(
-        page.getByRole("button", { name: "保存して次へ" }),
-        `保存して次へ（${viewport.width}px）`,
-      );
+      const saveButton = page.getByRole("button", { name: "保存して次へ" });
+      await saveButton.scrollIntoViewIfNeeded();
+      await expectCenterNotCoveredBySnackbar(saveButton, `保存して次へ（${viewport.width}px）`);
       if (viewport.width === 900) {
         await expect(page.getByRole("button", { name: "サイドバーを閉じる" })).toBeVisible();
       }
