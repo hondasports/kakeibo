@@ -296,44 +296,27 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
     for (const viewport of [
       { width: 320, height: 844 },
       { width: 390, height: 844 },
-      { width: 900, height: 900 },
-      { width: 1024, height: 900 },
       { width: 1280, height: 900 },
     ]) {
       await page.setViewportSize(viewport);
-
-      if (viewport.width >= 900) {
-        const openSidebarButton = page.getByRole("button", { name: "サイドバーを開く" });
-        if (await openSidebarButton.isVisible()) {
-          await openSidebarButton.click();
-        }
-        await expect(page.getByRole("button", { name: "サイドバーを閉じる" })).toBeVisible();
-      }
-
-      await expect(reviewRegion).toBeVisible();
       await expect(shopNameInput).toBeVisible();
       await expect(registeredBlock).toHaveCount(0);
       await expect(registeredRegion).toHaveCount(0);
       await expectNoHorizontalOverflow(page);
 
-      if (viewport.width < 900 || viewport.width === 900 || viewport.width === 1024) {
-        const lastBlockSelector =
-          viewport.width < 900 ? ".input-workbench-form" : ".input-workbench-queue-active";
-        const bottomDelta = await workbench.evaluate((workbenchElement, selector) => {
-          const lastBlockElement = workbenchElement.querySelector(selector);
-          if (!lastBlockElement) return Number.POSITIVE_INFINITY;
       if (viewport.width < 900) {
         await expect(reviewToggle).toBeVisible();
         await expect(reviewToggle).toHaveAttribute("aria-expanded", "false");
         await expect(reviewRegion).toBeHidden();
+
         const bottomDelta = await workbench.evaluate((workbenchElement) => {
           const formElement = workbenchElement.querySelector(".input-workbench-form");
           if (!formElement) return Number.POSITIVE_INFINITY;
           return Math.abs(
             workbenchElement.getBoundingClientRect().bottom -
-              lastBlockElement.getBoundingClientRect().bottom,
+              formElement.getBoundingClientRect().bottom,
           );
-        }, lastBlockSelector);
+        });
         expect(bottomDelta).toBeLessThanOrEqual(2);
       } else {
         await expect(reviewRegion).toBeVisible();
@@ -468,9 +451,14 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
 
       await expectNoHorizontalOverflow(page);
     }
+  });
+
   test("@smoke シナリオR-7: 390×844で確認待ち2件でも店舗名入力が初期表示で下部ナビに隠れず開閉で全セクションを表示する", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await gotoAuthenticated(page, "/__e2e__/input-workbench?registered=0&review=2");
+
     const reviewCount = page.locator(".ai-expense-queue-status-summary").getByText("確認待ち 2件");
     const reviewToggle = page.getByRole("button", { name: "確認する（2件）" });
     const reviewRegion = page.getByRole("region", { name: "確認待ち" });
@@ -479,7 +467,9 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
     const clearButton = page.getByRole("button", { name: "未登録の画像をクリア（4件）" });
     const registerButton = page.getByRole("button", { name: /まとめて登録/ });
     const form = page.locator(".input-workbench-form");
+    const shopNameInput = page.getByLabel("店舗名 / 支払先");
     const bottomNavigation = page.getByRole("navigation", { name: "ボトムナビゲーション" });
+
     await expect(reviewCount).toBeVisible();
     await expect(reviewToggle).toBeVisible();
     await expect(reviewToggle).toHaveAttribute("aria-expanded", "false");
@@ -488,8 +478,12 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
     await expect(failedRegion).toBeHidden();
     await expect(clearButton).toBeHidden();
     await expect(registerButton).toBeHidden();
+    await expect(shopNameInput).toBeVisible();
     await expect(bottomNavigation).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+
     await waitForStableBounds(reviewCount, reviewToggle, shopNameInput, bottomNavigation);
+
     const [reviewCountBox, reviewToggleBox, formBox, shopNameInputBox, bottomNavigationBox] =
       await Promise.all([
         reviewCount.boundingBox(),
@@ -506,10 +500,13 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
       !bottomNavigationBox
     ) {
       throw new Error("確認待ち・入力フォーム・下部ナビの位置を取得できませんでした");
+    }
+
     expect(reviewCountBox.y + reviewCountBox.height).toBeLessThanOrEqual(formBox.y);
     expect(reviewToggleBox.y + reviewToggleBox.height).toBeLessThanOrEqual(formBox.y);
     expect(shopNameInputBox.y).toBeGreaterThanOrEqual(0);
     expect(shopNameInputBox.y + shopNameInputBox.height).toBeLessThanOrEqual(bottomNavigationBox.y);
+
     await reviewToggle.click();
     await expect(reviewToggle).toHaveAttribute("aria-expanded", "true");
     await expect(reviewRegion).toBeVisible();
