@@ -2,6 +2,7 @@ import { motion, type Transition, type Variants } from "framer-motion";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import type { ReactNode } from "react";
+import { designTokens } from "../../../designTokens";
 
 /**
  * PageTransition コンポーネントのプロパティ
@@ -16,8 +17,8 @@ interface PageTransitionProps {
 /** ページ遷移時のトランジション設定 */
 const pageTransition: Transition = {
   type: "tween",
-  ease: [0.25, 0.1, 0.25, 1.0],
-  duration: 0.3,
+  ease: [...designTokens.motion.easing.standard],
+  duration: designTokens.motion.duration.medium / 1000,
 };
 
 function getPageVariants(reduceMotion: boolean): Variants {
