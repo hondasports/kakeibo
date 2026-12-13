@@ -183,5 +183,20 @@ describe("AppLayout サイドバー開閉", () => {
         "Mui-selected",
       );
     });
+
+    it("狭いSPでは画面名側を縮めず、検索欄側が縮むflex契約にする", () => {
+      const { container } = renderWithProviders(<AppLayout />);
+      const header = container.querySelector("header");
+      const title = within(header as HTMLElement).getByText("ホーム");
+      const titleArea = title.parentElement;
+      const searchForm = container.querySelector(".app-header-search");
+      const actionArea = searchForm?.parentElement;
+      const userMenuButton = screen.getByRole("button", { name: "ユーザーメニューを開く" });
+
+      expect(title).toHaveStyle("flex-shrink: 0");
+      expect(titleArea).toHaveStyle("flex-shrink: 0");
+      expect(actionArea).toHaveStyle("min-width: 0");
+      expect(userMenuButton).toHaveStyle("flex-shrink: 0");
+    });
   });
 });
