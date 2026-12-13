@@ -6,6 +6,7 @@ import { RouterProvider } from "react-router-dom";
 import { useConvexAuth } from "convex/react";
 import { getClerkErrorMessage, useInitializeUser, useSignOutState } from "./features/auth";
 import { SiteCreditsFooter } from "./features/app-shell";
+import { FirstRunSteps } from "./features/first-run";
 import { SuzumemoLoadingLogo, SuzumemoLoadingState } from "./features/ui";
 import { router } from "./router";
 import {
@@ -235,7 +236,14 @@ function SignedOutScreen() {
         <Stack spacing={3} sx={{ alignItems: "center", textAlign: "center" }}>
           <AuthBrand />
 
-          <Typography color="text.secondary">小さな支出と日々のメモを、軽く残せます。</Typography>
+          <Typography sx={{ fontWeight: 700 }}>小さな支出と日々のメモを、軽く残せます。</Typography>
+
+          <Box>
+            <Typography color="text.secondary" component="p" sx={{ mb: 0.5 }} variant="caption">
+              はじめての方は、次の3つで記録を始められます
+            </Typography>
+            <FirstRunSteps current={1} />
+          </Box>
 
           <Box>
             <Typography color="text.secondary" variant="body2">

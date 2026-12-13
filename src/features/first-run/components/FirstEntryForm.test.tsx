@@ -1,0 +1,191 @@
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Id } from "../../../../convex/_generated/dataModel";
+import { renderWithProviders } from "../../../test/render";
+import { FirstEntryForm } from "./FirstEntryForm";
+
+const { createExpenseEntriesMock } = vi.hoisted(() => ({
+  createExpenseEntriesMock: vi.fn(),
+}));
+
+vi.mock("../../../../convex/_generated/api", () => ({
+  api: {
+    expenseEntries: {
+      mutations: { createExpenseEntries: "expenseEntries.mutations.createExpenseEntries" },
+    },
+  },
+}));
+
+vi.mock("convex/react", () => ({
+  useMutation: (ref: string) =>
+    ref === "expenseEntries.mutations.createExpenseEntries" ? createExpenseEntriesMock : vi.fn(),
+}));
+
+const categories = [
+  { _id: "cat-food" as Id<"categories">, name: "食費", color: "#8B5E3C" },
+  { _id: "cat-daily" as Id<"categories">, name: "日用品", color: "#A6B28B" },
+];
+
+const dateOptions = [
+  { isoDate: "2026-12-07", label: "12/7（月）" },
+  { isoDate: "2026-12-08", label: "12/8（火）今日" },
+];
+
+function renderForm(overrides: Partial<Parameters<typeof FirstEntryForm>[0]> = {}) {
+  const onSaved = vi.fn();
+  const onEditStart = vi.fn();
+  renderWithProviders(
+    <MemoryRouter>
+      <FirstEntryForm
+        categories={categories}
+        dateOptions={dateOptions}
+        defaultDate="2026-12-08"
+        onEditStart={onEditStart}
+        onSaved={onSaved}
+        {...overrides}
+      />
+    </MemoryRouter>,
+  );
+  return { onSaved, onEditStart };
+}
+
+describe("FirstEntryForm", () => {
+  beforeEach(() => {
+    createExpenseEntriesMock.mockReset();
+    createExpenseEntriesMock.mockResolvedValue(["entry-1"]);
+  });
+
+  it("金額と種類だけで保存でき、項目名は種類の名前、日付は今日になる", async () => {
+    const user = userEvent.setup();
+    const { onSaved } = renderForm();
+
+    await user.type(screen.getByRole("textbox", { name: "金額" }), "1280");
+    await user.click(screen.getByRole("button", { name: "保存する" }));
+
+    expect(createExpenseEntriesMock).toHaveBeenCalledTimes(1);
+    expect(createExpenseEntriesMock).toHaveBeenCalledWith({
+      date: "2026-12-08",
+      shopName: undefined,
+      items: [{ categoryId: "cat-food", amountYen: 1280, title: "食費" }],
+    });
+    expect(onSaved).toHaveBeenCalledWith({ date: "2026-12-08", amountYen: 1280 });
+  });
+
+  it("種類は先頭のカテゴリを選んだ状態で始まり、押したカテゴリに切り替わる", async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    expect(screen.getByRole("button", { name: "食費", pressed: true })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "日用品" }));
+    expect(screen.getByRole("button", { name: "日用品", pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "食費", pressed: false })).toBeInTheDocument();
+
+    await user.type(screen.getByRole("textbox", { name: "金額" }), "500");
+    await user.click(screen.getByRole("button", { name: "保存する" }));
+
+    expect(createExpenseEntriesMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        items: [{ categoryId: "cat-daily", amountYen: 500, title: "日用品" }],
+      }),
+    );
+  });
+
+  it("お店と日付を入れると、お店を項目名と店舗名にし、選んだ日付で保存する", async () => {
+    const user = userEvent.setup();
+    const { onSaved } = renderForm();
+
+    await user.type(screen.getByRole("textbox", { name: "金額" }), "420");
+    await user.type(screen.getByRole("textbox", { name: "お店（任意）" }), " まいばすけっと ");
+    await user.selectOptions(screen.getByRole("combobox", { name: "日付" }), "12/7（月）");
+    await user.click(screen.getByRole("button", { name: "保存する" }));
+
+    expect(createExpenseEntriesMock).toHaveBeenCalledWith({
+      date: "2026-12-07",
+      shopName: "まいばすけっと",
+      items: [{ categoryId: "cat-food", amountYen: 420, title: "まいばすけっと" }],
+    });
+    expect(onSaved).toHaveBeenCalledWith({ date: "2026-12-07", amountYen: 420 });
+  });
+
+  it.each([
+    ["", "金額は必須です"],
+    ["0", "金額は 1 円以上です"],
+    ["12.5", "金額は数字のみで入力してください"],
+  ])("金額が「%s」なら保存せず、金額欄にエラーを出す", async (amount, message) => {
+    const user = userEvent.setup();
+    const { onSaved } = renderForm();
+
+    if (amount) await user.type(screen.getByRole("textbox", { name: "金額" }), amount);
+    await user.click(screen.getByRole("button", { name: "保存する" }));
+
+    expect(createExpenseEntriesMock).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox", { name: "金額" })).toHaveAccessibleDescription(message);
+  });
+
+  it("保存に失敗したら入力内容を残したままエラーを出し、もう一度保存できる", async () => {
+    const user = userEvent.setup();
+    createExpenseEntriesMock.mockRejectedValueOnce(new Error("network"));
+    const { onSaved } = renderForm();
+
+    await user.type(screen.getByRole("textbox", { name: "金額" }), "1280");
+    await user.click(screen.getByRole("button", { name: "日用品" }));
+    await user.type(screen.getByRole("textbox", { name: "お店（任意）" }), "薬局");
+    await user.click(screen.getByRole("button", { name: "保存する" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("保存できませんでした");
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox", { name: "金額" })).toHaveValue("1280");
+    expect(screen.getByRole("button", { name: "日用品", pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "お店（任意）" })).toHaveValue("薬局");
+
+    await user.click(screen.getByRole("button", { name: "保存する" }));
+    expect(createExpenseEntriesMock).toHaveBeenCalledTimes(2);
+    expect(onSaved).toHaveBeenCalledWith({ date: "2026-12-08", amountYen: 1280 });
+  });
+
+  it("保存に成功したら金額とお店を空に戻し、種類と日付は残す", async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.type(screen.getByRole("textbox", { name: "金額" }), "1280");
+    await user.click(screen.getByRole("button", { name: "日用品" }));
+    await user.type(screen.getByRole("textbox", { name: "お店（任意）" }), "薬局");
+    await user.click(screen.getByRole("button", { name: "保存する" }));
+
+    expect(
+      await screen.findByText("12/8（火）今日 に 1,280円 を記録しました。"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "金額" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "お店（任意）" })).toHaveValue("");
+    expect(screen.getByRole("button", { name: "日用品", pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "日付" })).toHaveDisplayValue("12/8（火）今日");
+  });
+
+  it("金額を入力し始めたら onEditStart を呼び、保存完了の案内を消す", async () => {
+    const user = userEvent.setup();
+    const { onEditStart } = renderForm();
+
+    await user.type(screen.getByRole("textbox", { name: "金額" }), "1280");
+    await user.click(screen.getByRole("button", { name: "保存する" }));
+    expect(await screen.findByText(/を記録しました。/)).toBeInTheDocument();
+    onEditStart.mockClear();
+
+    await user.type(screen.getByRole("textbox", { name: "金額" }), "3");
+
+    expect(onEditStart).toHaveBeenCalled();
+    expect(screen.queryByText(/を記録しました。/)).not.toBeInTheDocument();
+  });
+
+  it("カテゴリが無いときは保存できず、カテゴリ設定への案内を出す", () => {
+    renderForm({ categories: [] });
+
+    expect(screen.getByRole("button", { name: "保存する" })).toBeDisabled();
+    expect(screen.getByRole("link", { name: "カテゴリを設定する" })).toHaveAttribute(
+      "href",
+      "/settings",
+    );
+  });
+});

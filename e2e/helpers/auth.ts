@@ -101,5 +101,10 @@ async function ensureE2eGroup(page: Page) {
 
   await page.getByRole("textbox", { name: "グループ名" }).fill("E2E家計グループ");
   await page.getByRole("button", { name: "グループを作成" }).click();
+  // グループ作成後は最初の1件の画面へ進む。呼び出し側はダッシュボードを前提にするため戻す
+  await page
+    .getByRole("heading", { level: 1, name: "今日の1件" })
+    .waitFor({ state: "visible", timeout: 15_000 });
+  await page.goto("/");
   await dashboardHeading.waitFor({ state: "visible", timeout: 15_000 });
 }

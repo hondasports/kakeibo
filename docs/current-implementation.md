@@ -60,6 +60,7 @@
 | パス | 画面・用途 | 備考 |
 | --- | --- | --- |
 | `/` | ダッシュボード | グループ認可配下 |
+| `/welcome` | 最初の1件（初回体験の最後。グループ作成後に開く） | グループ認可配下 |
 | `/weeks/current/input` | 支出・収入入力 | グループ認可配下 |
 | `/weeks/:weekStartDate` | 週次サマリー | lazy load |
 | `/months/:month` | 月次サマリー | lazy load |
@@ -76,7 +77,7 @@
 | `/terms` | 利用規約 | 公開 |
 | `/maintenance` | メンテナンス | 公開 |
 | `/updates` | 更新履歴 | 公開 |
-| `/group/setup` | グループ作成 | グループ未所属ユーザー向け |
+| `/group/setup` | グループ作成 | グループ未所属ユーザー向け。作成後は `/welcome` へ進む |
 | `/group/select` | グループ選択 | 複数所属ユーザー向け |
 | `/group/invitations/accept` | グループ招待受諾 | Clerk invitation連携 |
 | `/invitations/accept` | システム招待受諾 | システム管理者からの招待の受け入れ。`GroupRouteGuard` の外 |
