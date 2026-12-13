@@ -21,21 +21,29 @@ export function QueueHeader({
       className="queue-header"
       direction={{ xs: "column", md: "row" }}
       spacing={1.5}
+      useFlexGap
       sx={{
         justifyContent: "space-between",
         alignItems: { xs: "stretch", md: "flex-start" },
+        flexWrap: "wrap",
         minWidth: 0,
       }}
     >
-      <Box sx={{ minWidth: 0 }}>
-        <Typography component="h2" id="ai-expense-queue-heading" variant="h5">
+      <Box sx={{ flexShrink: 0, minWidth: 0 }}>
+        <Typography
+          component="h2"
+          id="ai-expense-queue-heading"
+          sx={{ whiteSpace: "nowrap" }}
+          variant="h5"
+        >
           レシート入力
         </Typography>
       </Box>
       <Stack
         direction={{ xs: "column", md: "row" }}
         spacing={1}
-        sx={{ maxWidth: "100%", minWidth: 0, width: "100%" }}
+        useFlexGap
+        sx={{ flexWrap: "wrap", maxWidth: "100%", minWidth: 0, width: { xs: "100%", md: "auto" } }}
       >
         <ImageInputButton
           buttonLabel="画像を読み取る"
