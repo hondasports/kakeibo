@@ -166,6 +166,11 @@ test.describe("下書き確認の税状態保存", () => {
     await cleanupAiExpenseQueue();
   });
 
+  test.afterEach(async () => {
+    await cleanupAiExpenseQueue();
+    await cleanupTestCategories();
+  });
+
   test("@smoke 明細ごとの税修正を保存すると再オープン後も維持される", async ({ page }) => {
     await gotoAuthenticated(page, INPUT_PATH);
     const userId = await getCurrentClerkTokenIdentifier(page);
@@ -224,6 +229,12 @@ test.describe("下書き確認の税状態保存", () => {
 
 test.describe("Issue #179 AI下書きからexpenseEntriesへ登録", () => {
   test.beforeEach(async () => {
+    await cleanupE2eExpenseEntries();
+    await cleanupAiExpenseQueue();
+    await cleanupTestCategories();
+  });
+
+  test.afterEach(async () => {
     await cleanupE2eExpenseEntries();
     await cleanupAiExpenseQueue();
     await cleanupTestCategories();
@@ -372,6 +383,11 @@ test.describe("Issue #670 混在レシートの商品単位修正", () => {
     await cleanupAiExpenseQueue();
   });
 
+  test.afterEach(async () => {
+    await cleanupAiExpenseQueue();
+    await cleanupTestCategories();
+  });
+
   test("@smoke SPでレシート参照を開き、未解決のまま下書きを保存できる", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await gotoAuthenticated(page, INPUT_PATH);
@@ -403,6 +419,11 @@ test.describe("Issue #670 混在レシートの商品単位修正", () => {
 test.describe("Issue #435 税率別集計の conflict 修正", () => {
   test.beforeEach(async () => {
     await cleanupAiExpenseQueue();
+  });
+
+  test.afterEach(async () => {
+    await cleanupAiExpenseQueue();
+    await cleanupTestCategories();
   });
 
   test("@smoke 旧税内訳の矛盾は商品の税設定を確認して保存・再表示できる", async ({ page }) => {

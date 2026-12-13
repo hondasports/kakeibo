@@ -2,6 +2,10 @@ import { test, expect, type Locator } from "@playwright/test";
 import { gotoAuthenticated } from "./helpers/auth";
 import { cleanupTestCategories } from "./helpers/cleanup";
 import {
+  DEFAULT_CATEGORY_OPTION_COUNT,
+  DEFAULT_CATEGORY_OPTION_NAME_PATTERN,
+} from "./helpers/categoryOptions";
+import {
   expectLocatorInsideViewport,
   expectLocatorLeftInsideViewport,
   expectNoContentOverflow,
@@ -424,11 +428,10 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
 
       const categoryOptions = page
         .getByRole("listbox", { name: "カテゴリ候補" })
-        .getByRole("option");
+        .getByRole("option", { name: DEFAULT_CATEGORY_OPTION_NAME_PATTERN });
       await expect(categoryOptions.first()).toBeVisible();
-      const categoryCount = await categoryOptions.count();
-      expect(categoryCount).toBeGreaterThan(0);
-      for (let index = 0; index < categoryCount; index += 1) {
+      await expect(categoryOptions).toHaveCount(DEFAULT_CATEGORY_OPTION_COUNT);
+      for (let index = 0; index < DEFAULT_CATEGORY_OPTION_COUNT; index += 1) {
         await expectNoContentOverflow(categoryOptions.nth(index));
       }
 

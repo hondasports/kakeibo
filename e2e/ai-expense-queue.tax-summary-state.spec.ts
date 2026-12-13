@@ -1,6 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { getCurrentClerkTokenIdentifier, gotoAuthenticated } from "./helpers/auth";
-import { cleanupAiExpenseQueue, cleanupTestReceipts } from "./helpers/cleanup";
+import {
+  cleanupAiExpenseQueue,
+  cleanupE2eExpenseEntries,
+  cleanupTestCategories,
+  cleanupTestReceipts,
+} from "./helpers/cleanup";
 import { seedTaxReviewDraftByUser } from "./helpers/seed";
 import { expandReviewListIfCollapsed } from "./helpers/receiptQueue";
 
@@ -29,7 +34,9 @@ async function seedLegacySummaryDraft(page: Page) {
 test.describe("Issue #1015 旧形式の税内訳", () => {
   test.afterEach(async () => {
     await cleanupTestReceipts();
+    await cleanupE2eExpenseEntries();
     await cleanupAiExpenseQueue();
+    await cleanupTestCategories();
   });
 
   test("@smoke summary892 確認済み商品から保存・再表示・登録で1782円を維持する", async ({
