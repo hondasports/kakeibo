@@ -199,10 +199,17 @@ export function ExpenseEntrySuccessSnackbar({ props }: { props: ExpenseEntryWork
   const keepOpen = props.snackbar.severity === "error" || undo?.status === "pending";
   return (
     <Snackbar
-      anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+      anchorOrigin={{ vertical: "top", horizontal: "center" }}
       autoHideDuration={keepOpen ? null : 6000}
       onClose={props.handleSnackbarClose}
       open={props.snackbar.open}
+      sx={{
+        left: "50%",
+        right: "auto",
+        top: "calc(8px + env(safe-area-inset-top))",
+        transform: "translateX(-50%)",
+        width: { xs: "calc(100% - 24px)", sm: "min(560px, calc(100% - 48px))" },
+      }}
     >
       <Alert
         action={
@@ -221,7 +228,7 @@ export function ExpenseEntrySuccessSnackbar({ props }: { props: ExpenseEntryWork
         }
         onClose={props.handleSnackbarClose}
         severity={props.snackbar.severity}
-        sx={{ width: "100%" }}
+        sx={{ overflowWrap: "anywhere", width: "100%" }}
         variant="filled"
       >
         {props.snackbar.message}

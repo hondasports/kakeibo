@@ -36,6 +36,51 @@ async function expectChartLabelsWithinBounds(graph: Locator) {
     .toEqual([]);
 }
 
+/** Snackbarの表示アニメーションが収まるまで、Web Animationsの状態をweb-firstに待つ。 */
+async function expectSnackbarAnimationSettled(alert: Locator) {
+  await expect(alert).toBeVisible();
+  await expect
+    .poll(
+      async () =>
+        await alert.evaluate((target) => {
+          const animationTargets = [target, ...target.querySelectorAll("*")];
+          return animationTargets
+            .flatMap((element) => element.getAnimations())
+            .filter(
+              (animation) => animation.playState === "pending" || animation.playState === "running",
+            ).length;
+        }),
+      { timeout: 2_000 },
+    )
+    .toBe(0);
+}
+
+/** 要素中心の最前面がSnackbarでないことをelementFromPointで確かめる。 */
+async function expectCenterNotCoveredBySnackbar(locator: Locator, label: string) {
+  const probe = await locator.evaluate((target) => {
+    const rect = target.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const foreground = document.elementFromPoint(x, y);
+    const className = foreground?.getAttribute("class")?.trim().split(/\s+/).slice(0, 3).join(".");
+    const text = foreground?.textContent?.trim().replace(/\s+/g, " ").slice(0, 80);
+    return {
+      x,
+      y,
+      inViewport: x >= 0 && x < window.innerWidth && y >= 0 && y < window.innerHeight,
+      coveredBySnackbar: foreground?.closest(".MuiSnackbar-root") !== null,
+      foreground: foreground
+        ? `${foreground.tagName.toLowerCase()}${className ? `.${className}` : ""} ${text ?? ""}`
+        : "none",
+    };
+  });
+
+  expect(
+    probe,
+    `${label}の中心がviewport内にあり、最前面がSnackbarでないこと。foreground=${probe.foreground}`,
+  ).toEqual(expect.objectContaining({ coveredBySnackbar: false, inViewport: true }));
+}
+
 // ---------------------------------------------------------------------------
 // ダッシュボード・認証確認
 // ---------------------------------------------------------------------------
@@ -157,6 +202,47 @@ test.describe("[Issue #1730] 保存直後の取り消し", () => {
     await alert.getByRole("button", { name: "元に戻す" }).click();
 
     await expect(progressPanel).toContainText("0件・合計 0円", { timeout: 15_000 });
+  });
+
+  test("@smoke [Issue #1730] 成功Snackbarは保存ボタンと下部ナビを覆わない", async ({ page }) => {
+    const shopName = `E2E通知位置_${Date.now()}`;
+    await saveExpense(page, shopName, "1280");
+
+    const alert = page.getByRole("alert").filter({ hasText: `${shopName} 1,280円を保存しました` });
+    await expectSnackbarAnimationSettled(alert);
+
+    for (const viewport of [
+      { width: 1280, height: 900 },
+      { width: 900, height: 900 },
+      { width: 390, height: 844 },
+      { width: 320, height: 844 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await expect(alert).toBeVisible({ timeout: 1_000 });
+      await expectCenterNotCoveredBySnackbar(
+        page.getByRole("button", { name: "保存して次へ" }),
+        `保存して次へ（${viewport.width}px）`,
+      );
+      if (viewport.width === 900) {
+        await expect(page.getByRole("button", { name: "サイドバーを閉じる" })).toBeVisible();
+      }
+
+      const bottomNavigation = page.getByRole("navigation", { name: "ボトムナビゲーション" });
+      if (viewport.width < 900) {
+        await expect(bottomNavigation).toBeVisible();
+        const navItems = bottomNavigation.getByRole("link");
+        const navItemList = await navItems.all();
+        expect(navItemList.length, "下部ナビ項目が存在すること").toBeGreaterThan(0);
+        for (const [index, item] of navItemList.entries()) {
+          await expectCenterNotCoveredBySnackbar(
+            item,
+            `下部ナビ${index + 1}件目（${viewport.width}px）`,
+          );
+        }
+      } else {
+        await expect(bottomNavigation).toBeHidden();
+      }
+    }
   });
 });
 
