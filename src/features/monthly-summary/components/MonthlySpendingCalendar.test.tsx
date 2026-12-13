@@ -3,8 +3,22 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { designTokens } from "../../../designTokens";
 import { formatYenCompact } from "../../../../lib/domain/common/currency";
+import {
+  collectDocumentCssText,
+  findEmotionClassName,
+  mediaMinWidthRule,
+} from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { MonthlySpendingCalendar } from "./MonthlySpendingCalendar";
+
+function expectCalendarAmountTextHiddenOnXs(element: Element) {
+  const className = findEmotionClassName(element, "display\\s*:");
+  expect(className).toBeTruthy();
+
+  const css = collectDocumentCssText();
+  expect(css).toMatch(mediaMinWidthRule(className!, "0px", "display:\\s*none"));
+  expect(css).toMatch(mediaMinWidthRule(className!, "600px", "display:\\s*block"));
+}
 
 describe("MonthlySpendingCalendar", () => {
   it("支出額の濃淡と収入の区別を月間カレンダーへ表示する", () => {
@@ -36,6 +50,26 @@ describe("MonthlySpendingCalendar", () => {
       "data-has-income",
       "true",
     );
+  });
+
+  it("SPではセル内の金額テキストを隠し、sm以上では表示する", () => {
+    renderWithProviders(
+      <MonthlySpendingCalendar
+        expenses={[{ amountYen: 5000, date: "2026-07-15" }]}
+        incomes={[{ amountYen: 250000, date: "2026-07-15" }]}
+        month="2026-07"
+        onDateSelect={vi.fn()}
+      />,
+    );
+
+    const amountDay = screen.getByRole("button", { name: /2026年7月15日/ });
+    expectCalendarAmountTextHiddenOnXs(within(amountDay).getByText(formatYenCompact(5000)));
+    expectCalendarAmountTextHiddenOnXs(within(amountDay).getByText(formatYenCompact(250000)));
+
+    const noExpenseDay = screen.getByRole("button", {
+      name: "2026年7月1日、支出なし、収入なし",
+    });
+    expectCalendarAmountTextHiddenOnXs(within(noExpenseDay).getByText("支出なし"));
   });
 
   it("日付を押すと選択コールバックへISO日付を渡す", async () => {
