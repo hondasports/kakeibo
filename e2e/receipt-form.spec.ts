@@ -136,6 +136,7 @@ test.describe("[Issue #17] カテゴリ管理の反映確認（P1 / regression�
 
   test.afterEach(async () => {
     await cleanupTestReceipts();
+    await cleanupE2eExpenseEntries();
     await cleanupTestCategories();
   });
 
@@ -297,6 +298,7 @@ test.describe("[Issue #14] 保存後のリアルタイム更新確認（P0 / 完
 test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", () => {
   test.afterEach(async () => {
     await cleanupTestReceipts();
+    await cleanupE2eExpenseEntries();
   });
 
   test("@smoke [Issue #371] 週次サマリーがPC表形式とSP縦積み表示に切り替わる", async ({ page }) => {
