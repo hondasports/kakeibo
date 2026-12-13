@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { gotoAuthenticated, getCurrentClerkTokenIdentifier } from "./helpers/auth";
 import { seedUnallocatedTaxDraftByUser } from "./helpers/seed";
-import { cleanupAiExpenseQueueByUser } from "./helpers/cleanup";
+import { cleanupAiExpenseQueueByUser, cleanupTestCategoriesByUser } from "./helpers/cleanup";
 import { expandDetailsIfClosed } from "./helpers/receiptQueue";
 
 test.use({ actionTimeout: 15000 });
@@ -71,5 +71,6 @@ test("@smoke #748 未配分の13明細を確認して税込合計・税額を保
     await expect(dialog.getByRole("region", { name: "確認結果" })).toHaveCount(0);
   } finally {
     await cleanupAiExpenseQueueByUser(userId);
+    await cleanupTestCategoriesByUser(userId);
   }
 });

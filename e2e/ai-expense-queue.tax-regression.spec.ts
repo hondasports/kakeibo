@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { getCurrentClerkTokenIdentifier, gotoAuthenticated } from "./helpers/auth";
-import { cleanupAiExpenseQueue } from "./helpers/cleanup";
+import { cleanupAiExpenseQueue, cleanupTestCategories } from "./helpers/cleanup";
 import { seedMixedTaxReviewDraftByUser, seedTaxReviewDraftByUser } from "./helpers/seed";
 import { expandDetailsIfClosed, waitForReceiptInputQueue } from "./helpers/receiptQueue";
 
@@ -30,6 +30,11 @@ async function expectItemTaxRate(dialog: Locator, itemName: string, taxRate: str
 test.describe("Issue #672 税判定回帰の代表E2E", () => {
   test.beforeEach(async () => {
     await cleanupAiExpenseQueue();
+  });
+
+  test.afterEach(async () => {
+    await cleanupAiExpenseQueue();
+    await cleanupTestCategories();
   });
 
   test("@smoke R001 ユーザー確認した支払総額を再編集後も保持する", async ({ page }) => {

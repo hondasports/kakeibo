@@ -3,6 +3,7 @@ import { getCurrentClerkTokenIdentifier, gotoAuthenticated } from "./helpers/aut
 import {
   cleanupAiExpenseQueue,
   cleanupE2eExpenseEntries,
+  cleanupTestCategories,
   cleanupTestReceipts,
 } from "./helpers/cleanup";
 import { seedTaxReviewDraftByUser } from "./helpers/seed";
@@ -74,7 +75,9 @@ test(`@smoke Issue #1015 1280px 商品確認→自動計算→即時保存→再
     await expect(queue.getByRole("region", { name: "登録済み" })).toContainText("4,810円");
   } finally {
     await cleanupTestReceipts();
+    await cleanupE2eExpenseEntries();
     await cleanupAiExpenseQueue();
+    await cleanupTestCategories();
   }
 });
 
@@ -109,6 +112,7 @@ test("@smoke Issue #1548 印字税内訳に矛盾があっても、支払額と�
   } finally {
     await cleanupE2eExpenseEntries();
     await cleanupAiExpenseQueue();
+    await cleanupTestCategories();
   }
 });
 
@@ -175,7 +179,9 @@ test("@smoke Issue #1015 片軸確認を保存してから残りを確認でき�
     await expect(queue.getByRole("region", { name: "登録済み" })).toContainText("108円");
   } finally {
     await cleanupTestReceipts();
+    await cleanupE2eExpenseEntries();
     await cleanupAiExpenseQueue();
+    await cleanupTestCategories();
   }
 });
 
@@ -263,7 +269,9 @@ for (const saveBeforeRate of [false, true]) {
       await expect(queue.getByRole("region", { name: "登録済み" })).toContainText("108円");
     } finally {
       await cleanupTestReceipts();
+      await cleanupE2eExpenseEntries();
       await cleanupAiExpenseQueue();
+      await cleanupTestCategories();
     }
   });
 }
