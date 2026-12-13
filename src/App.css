@@ -536,6 +536,12 @@
   background: var(--color-surface-panel);
 }
 
+.input-workbench--expense:not(:has(.input-workbench-queue-registered)) {
+  grid-template-areas:
+    "form queue-header"
+    "form queue-active";
+}
+
 @media (min-width: 900px) {
   .input-workbench--expense .input-workbench-queue-header.ai-expense-queue {
     border-radius: var(--radius-md) var(--radius-md) 0 0;
@@ -563,6 +569,13 @@
       "queue-active"
       "form"
       "queue-registered";
+  }
+
+  .input-workbench--expense:not(:has(.input-workbench-queue-registered)) {
+    grid-template-areas:
+      "queue-header"
+      "queue-active"
+      "form";
   }
 
   .input-workbench--income {

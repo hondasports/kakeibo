@@ -46,4 +46,16 @@ describe("ai-expense-queue responsive styles", () => {
       /@media not all and \(min-width: 900px\)[\s\S]*grid-template-areas:\s*[^;]*"queue-header"[^;]*"queue-active"[^;]*"form"[^;]*"queue-registered"/,
     );
   });
+
+  it("登録済みブロックがないときはPCのgrid-template-areasから登録済み行を外す", () => {
+    expect(css).toMatch(
+      /\.input-workbench--expense:not\(:has\(\.input-workbench-queue-registered\)\)\s*\{\s*grid-template-areas:\s*"form queue-header"\s*"form queue-active";/,
+    );
+  });
+
+  it("登録済みブロックがないときはSPのgrid-template-areasから登録済み行を外す", () => {
+    expect(css).toMatch(
+      /@media not all and \(min-width: 900px\)[\s\S]*\.input-workbench--expense:not\(:has\(\.input-workbench-queue-registered\)\)\s*\{\s*grid-template-areas:\s*"queue-header"\s*"queue-active"\s*"form";/,
+    );
+  });
 });
