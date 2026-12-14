@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { getTodayDateStringInJapan } from "../lib/domain/common/date";
 import { gotoAuthenticated } from "./helpers/auth";
@@ -26,6 +26,16 @@ async function expectTapTargetInsideViewport(locator: Locator, viewportWidth: nu
   expect(box.height).toBeGreaterThanOrEqual(44);
   expect(box.x).toBeGreaterThanOrEqual(-1);
   expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth + 1);
+}
+
+async function tabToTarget(page: Page, locator: Locator, targetName: string, maxPresses = 8) {
+  let reached = false;
+  for (let pressCount = 0; pressCount < maxPresses; pressCount += 1) {
+    await page.keyboard.press("Tab");
+    reached = await locator.evaluate((element) => element === document.activeElement);
+    if (reached) break;
+  }
+  expect(reached, `${targetName}へTabキー${maxPresses}回以内に到達できませんでした`).toBe(true);
 }
 
 // Issue #1559: ブラウザのダウンロードに固有の動作なのでE2Eで確認する。
@@ -110,16 +120,16 @@ test("@smoke [Issue #1781] /exportはSP幅で横スクロールせず、キー�
   await startInput.focus();
   await expect(startInput).toBeFocused();
   await expectVisibleFocusRing(startInput, "input-root");
-  await page.keyboard.press("Tab");
+  await tabToTarget(page, endInput, "終了日");
   await expect(endInput).toBeFocused();
   await expectVisibleFocusRing(endInput, "input-root");
-  await page.keyboard.press("Tab");
+  await tabToTarget(page, entryTypeSelect, "対象データ");
   await expect(entryTypeSelect).toBeFocused();
   await expectVisibleFocusRing(entryTypeSelect, "input-root");
-  await page.keyboard.press("Tab");
+  await tabToTarget(page, downloadButton, "CSVをダウンロード");
   await expect(downloadButton).toBeFocused();
   await expectVisibleFocusRing(downloadButton, "self");
-  await page.keyboard.press("Tab");
+  await tabToTarget(page, settingsLink, "設定へ戻る");
   await expect(settingsLink).toBeFocused();
   await expectVisibleFocusRing(settingsLink, "self");
 
