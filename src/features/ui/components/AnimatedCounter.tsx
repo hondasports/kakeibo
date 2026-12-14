@@ -1,6 +1,5 @@
 import { motion, useReducedMotion, useSpring, useTransform } from "framer-motion";
 import { useEffect } from "react";
-import { designTokens } from "../../../designTokens";
 
 /**
  * AnimatedCounter コンポーネントのプロパティ
@@ -28,7 +27,7 @@ export function AnimatedCounter({
   value,
   prefix = "",
   suffix = "",
-  duration = designTokens.motion.duration.long / 1000,
+  duration = 0.5,
 }: AnimatedCounterProps) {
   const spring = useSpring(0, {
     duration,
