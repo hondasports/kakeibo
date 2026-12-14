@@ -34,16 +34,16 @@ test(`@smoke #890 税抜補正・再保存・自動登録で税込${receipt.paid
     await row.getByRole("button", { name: "確認する", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "下書き確認" });
     // Issue #1766: 完全に解決した状態で保存すると自動登録され再オープンできない。
-    // 永続化の検証が必要なため、商品3を未確認のまま一度保存して確認待ちに留める。
+    // 永続化の検証が必要なため、商品3の補正を残して一度保存し、確認待ちに留める。
     for (const name of ["商品1", "商品2"]) {
       const detail = dialog.locator("details").filter({ hasText: name }).first();
       await expandDetailsIfClosed(detail);
       await detail.getByRole("combobox", { name: name + "の表示価格", exact: true }).click();
       await page.getByRole("option", { name: "税抜", exact: true }).click();
     }
-    // 商品3の確認が残っているため、この時点では確認待ちのはず。
+    // 商品3だけ税込のままなので、この時点では税込・税抜の不一致 1件が出る。
     await expect(dialog.getByRole("region", { name: "確認件数" })).toContainText(
-      "税の確認待ち 1件",
+      "税込・税抜の不一致 1件",
     );
     await dialog.getByRole("button", { name: "下書きを保存", exact: true }).click();
     await expect(dialog).toBeHidden();
