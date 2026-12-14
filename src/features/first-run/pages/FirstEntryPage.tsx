@@ -20,6 +20,7 @@ import {
   buildWeekBandDays,
   isTodayOutsideWeek,
   useJapanToday,
+  useRefreshWeekSessionOnDayChange,
   WEEK_SESSION_LOAD_ERROR_MESSAGE,
   WeekWeatherBand,
   type WeekBandDay,
@@ -163,24 +164,19 @@ function FirstEntryContent({
  * グループ作成の直後に開く。
  */
 export function FirstEntryPage() {
-  const { weekSession, sessionError, retrySession } = useWeekSession();
+  const {
+    weekSession,
+    sessionError,
+    retrySession,
+    isLoading: isWeekSessionLoading,
+  } = useWeekSession();
   const myGroup = useQuery(api.groups.queries.getMyGroup);
   const [todaySyncKey, setTodaySyncKey] = useState(0);
   const today = useJapanToday(todaySyncKey);
-  const lastRefreshedTodayRef = useRef<string | null>(null);
   const previousGroupIdRef = useRef<string | null | undefined>(undefined);
   const activeGroupId = myGroup?._id ?? null;
 
-  useEffect(() => {
-    if (!weekSession) return;
-    if (!isTodayOutsideWeek(today, weekSession)) {
-      lastRefreshedTodayRef.current = null;
-      return;
-    }
-    if (lastRefreshedTodayRef.current === today) return;
-    lastRefreshedTodayRef.current = today;
-    retrySession();
-  }, [today, weekSession, retrySession]);
+  useRefreshWeekSessionOnDayChange(today, weekSession, retrySession, isWeekSessionLoading);
 
   useEffect(() => {
     if (myGroup === undefined) return;

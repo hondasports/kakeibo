@@ -1,12 +1,11 @@
 import { api } from "../../../../convex/_generated/api";
-import { useEffect, useRef } from "react";
 import { useQuery } from "convex/react";
 import { Alert, Box, Button, Skeleton, Stack, Typography, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import {
   buildWeekBandDays,
-  isTodayOutsideWeek,
   useJapanToday,
+  useRefreshWeekSessionOnDayChange,
   WEEK_SESSION_LOAD_ERROR_MESSAGE,
   WeekWeatherBand,
 } from "../../week";
@@ -116,24 +115,19 @@ function DashboardSummarySection({
 }
 
 export function DashboardPage() {
-  const { weekSession, sessionError, retrySession } = useWeekSession();
+  const {
+    weekSession,
+    sessionError,
+    retrySession,
+    isLoading: isWeekSessionLoading,
+  } = useWeekSession();
   const today = useJapanToday();
-  const lastRefreshedTodayRef = useRef<string | null>(null);
   const theme = useTheme();
   const isCompact = !useMediaQuery(theme.breakpoints.up("md"));
   const currentMonth = getCurrentMonth();
   const currentYear = getCurrentYear();
 
-  useEffect(() => {
-    if (!weekSession) return;
-    if (!isTodayOutsideWeek(today, weekSession)) {
-      lastRefreshedTodayRef.current = null;
-      return;
-    }
-    if (lastRefreshedTodayRef.current === today) return;
-    lastRefreshedTodayRef.current = today;
-    retrySession();
-  }, [today, weekSession, retrySession]);
+  useRefreshWeekSessionOnDayChange(today, weekSession, retrySession, isWeekSessionLoading);
 
   if (!weekSession && !sessionError) {
     return (

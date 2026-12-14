@@ -79,6 +79,7 @@ describe("FirstEntryPage", () => {
     useWeekSessionMock.mockReturnValue({
       weekSession: { weekStartDate: "2026-12-07", weekEndDate: "2026-12-13", status: "draft" },
       sessionError: "",
+      isLoading: false,
       retrySession: vi.fn(),
     });
     useQueryMock.mockImplementation((ref: string) => {
@@ -178,6 +179,7 @@ describe("FirstEntryPage", () => {
     useWeekSessionMock.mockReturnValue({
       weekSession: null,
       sessionError: "今週のデータを読み込めませんでした。",
+      isLoading: false,
       retrySession,
     });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
@@ -243,6 +245,7 @@ describe("FirstEntryPage", () => {
     useWeekSessionMock.mockReturnValue({
       weekSession: { weekStartDate: "2026-12-07", weekEndDate: "2026-12-13", status: "draft" },
       sessionError: "",
+      isLoading: false,
       retrySession,
     });
     renderPage();
@@ -271,6 +274,7 @@ describe("FirstEntryPage", () => {
     useWeekSessionMock.mockImplementation(() => ({
       weekSession: currentWeekSession,
       sessionError: "",
+      isLoading: false,
       retrySession,
     }));
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
@@ -333,6 +337,7 @@ describe("FirstEntryPage", () => {
     useWeekSessionMock.mockImplementation(() => ({
       weekSession: currentWeekSession,
       sessionError: "",
+      isLoading: false,
       retrySession,
     }));
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });

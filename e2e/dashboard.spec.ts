@@ -26,6 +26,12 @@ test.describe("ダッシュボード", () => {
   test("@smoke [Issue #1768] 週間天気の帯を主役にし、幅ごとに導線と表示を分ける", async ({
     page,
   }) => {
+    const weekDayOptions = page.getByRole("listbox", { name: "週内の日付候補" });
+    const savedDateOption = weekDayOptions.getByRole("option").first();
+    await savedDateOption.click();
+    const savedDateLabel = (await savedDateOption.locator("small").textContent())?.trim();
+    if (!savedDateLabel) throw new Error("保存する日付のラベルを取得できませんでした");
+
     await saveExpense(page, "ダッシュボード導線確認", "1200");
 
     for (const viewport of [
@@ -40,16 +46,19 @@ test.describe("ダッシュボード", () => {
       const band = page.getByRole("list", { name: "今週の記録" });
       await expect(band).toBeVisible();
       await expect(band.locator("li")).toHaveCount(7);
+      const savedDateCell = band.locator("li").filter({ hasText: savedDateLabel });
+      await expect(savedDateCell).toHaveCount(1);
+      await expect(savedDateCell).toContainText("1件");
+      if (viewport.width >= 900) {
+        await expect(savedDateCell).toContainText("1,200円");
+      } else {
+        await expect(savedDateCell).not.toContainText("1,200円");
+        await expectNoHorizontalOverflow(page);
+      }
+
       const todayCell = band.locator('li[aria-current="date"]');
       await expect(todayCell).toHaveCount(1);
       await expect(todayCell).toContainText("今日");
-      await expect(todayCell).toContainText("1件");
-      if (viewport.width >= 900) {
-        await expect(todayCell).toContainText("1,200円");
-      } else {
-        await expect(todayCell).not.toContainText("1,200円");
-        await expectNoHorizontalOverflow(page);
-      }
 
       const inputPanel = page.locator(".dashboard-input-panel");
       await expect(inputPanel).toBeVisible();

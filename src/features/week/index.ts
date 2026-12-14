@@ -15,4 +15,5 @@ export {
   normalizeWeekStartDate,
 } from "./lib/weekNavigation";
 export { useJapanToday } from "./hooks/useJapanToday";
+export { useRefreshWeekSessionOnDayChange } from "./hooks/useRefreshWeekSessionOnDayChange";
 export { isTodayOutsideWeek, WEEK_SESSION_LOAD_ERROR_MESSAGE } from "./lib/weekSession";
