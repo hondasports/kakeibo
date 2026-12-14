@@ -2,7 +2,7 @@ import { api } from "../../../../convex/_generated/api";
 import { useEffect, useRef } from "react";
 import { useAction } from "convex/react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Box, CircularProgress, Typography } from "@mui/material";
+import { SuzumemoLoadingState } from "../../ui";
 export function LineLinkCallbackPage() {
   const [searchParams] = useSearchParams();
   const complete = useAction(api.lineLink.actions.complete);
@@ -24,9 +24,10 @@ export function LineLinkCallbackPage() {
   }, [complete, navigate, searchParams]);
 
   return (
-    <Box aria-live="polite" className="app-main" role="status" sx={{ textAlign: "center", py: 8 }}>
-      <CircularProgress aria-label="LINE連携を確認中" />
-      <Typography sx={{ mt: 2 }}>LINE連携を確認しています…</Typography>
-    </Box>
+    <SuzumemoLoadingState
+      label="LINE連携を確認中"
+      message="LINE連携を確認しています"
+      variant="page"
+    />
   );
 }
