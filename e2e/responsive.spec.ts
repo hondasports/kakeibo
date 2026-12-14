@@ -152,10 +152,8 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
     await gotoAuthenticated(page);
     await page.setViewportSize(MOBILE_VIEWPORT);
 
-    await page
-      .getByRole("navigation", { name: "ボトムナビゲーション" })
-      .getByRole("link", { name: "入力" })
-      .click();
+    const bottomNavigation = page.getByRole("navigation", { name: "ボトムナビゲーション" });
+    await bottomNavigation.getByRole("link", { name: "入力" }).click();
     await expect(page).toHaveURL("/weeks/current/input");
 
     await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
@@ -177,7 +175,7 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
     await expect(categoryList).toBeVisible();
     await expect(saveButton).toBeVisible();
 
-    await waitForStableBounds(queueSection, shopNameInput, saveButton);
+    await waitForStableBounds(queueSection, shopNameInput, saveButton, bottomNavigation);
 
     await expectNoHorizontalOverflow(page);
     await expectLocatorInsideViewport(queueSection);
@@ -188,6 +186,10 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
     await expectLocatorInsideViewport(categoryList);
     await expectLocatorInsideViewport(saveButton);
     await expectLocatorLeftInsideViewport(saveButton);
+    expectRectsDoNotOverlap(
+      await getElementRect(saveButton),
+      await getElementRect(bottomNavigation),
+    );
 
     await page.getByRole("tab", { name: "収入" }).click();
     await expect(page.getByLabel("金額")).toBeVisible();

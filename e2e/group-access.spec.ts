@@ -146,14 +146,25 @@ test.describe("グループアクセス", () => {
     await expect(page.getByRole("button", { name: "その他" })).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole("textbox", { name: "お店（任意）" })).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole("combobox", { name: "日付" })).toBeInViewport({ ratio: 1 });
-    await expect(page.getByRole("button", { name: "保存する" })).toBeInViewport({ ratio: 1 });
+    const saveButton = page.getByRole("button", { name: "保存する" });
+    await expect(saveButton).toBeInViewport({ ratio: 1 });
 
     // 縦が短く入力欄が収まらない画面でも、保存ボタンは画面下に固定されて最初から押せる
     await page.setViewportSize({ width: 390, height: 600 });
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight))
       .toBe(true);
-    await expect(page.getByRole("button", { name: "保存する" })).toBeInViewport({ ratio: 1 });
+    await expect(saveButton).toBeInViewport({ ratio: 1 });
+    const bottomNavigation = page.getByRole("navigation", { name: "ボトムナビゲーション" });
+    await expect(bottomNavigation).toBeVisible();
+    const [saveButtonBox, bottomNavigationBox] = await Promise.all([
+      saveButton.boundingBox(),
+      bottomNavigation.boundingBox(),
+    ]);
+    if (!saveButtonBox || !bottomNavigationBox) {
+      throw new Error("保存ボタンまたは下部ナビの描画範囲を取得できませんでした");
+    }
+    expect(saveButtonBox.y + saveButtonBox.height).toBeLessThanOrEqual(bottomNavigationBox.y);
     if (desktopViewport) await page.setViewportSize(desktopViewport);
 
     await page.goto("/settings");
