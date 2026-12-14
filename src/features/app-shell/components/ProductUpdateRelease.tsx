@@ -1,5 +1,6 @@
 import { Box, Stack, Typography } from "@mui/material";
 import type { ProductUpdate } from "../../../../lib/domain/productUpdates";
+import { designTokens } from "../../../designTokens";
 import { formatJapaneseDate } from "../../../utils/date";
 import { ProductUpdateItem } from "./ProductUpdateItem";
 
@@ -11,23 +12,36 @@ type ProductUpdateReleaseProps = {
 
 export function ProductUpdateRelease({ version, publishedAt, updates }: ProductUpdateReleaseProps) {
   return (
-    <Stack component="article" spacing={2}>
-      <Stack spacing={0.5}>
+    <Stack component="article" direction={{ xs: "column", md: "row" }} spacing={{ xs: 1.5, md: 3 }}>
+      <Box sx={{ flex: { md: "0 0 168px" }, minWidth: 0 }}>
         <Typography component="h2" variant="h5">
-          {formatJapaneseDate(publishedAt)}
+          <Box component="span" sx={{ display: "block" }}>
+            {formatJapaneseDate(publishedAt)}
+          </Box>
+          <Typography
+            component="span"
+            sx={{
+              color: designTokens.color.text.secondary,
+              display: "block",
+              fontWeight: 700,
+              mt: 0.25,
+            }}
+            variant="caption"
+          >
+            Version {version}
+          </Typography>
         </Typography>
-        <Typography color="text.secondary" variant="caption">
-          Version {version}
-        </Typography>
-      </Stack>
+      </Box>
       <Box
         component="ul"
+        role="list"
         sx={{
-          listStyleType: "disc",
+          flex: 1,
+          listStyle: "none",
           m: 0,
-          pl: 2.5,
-          "& > li + li": { mt: 2 },
-          "& > li::marker": { color: "primary.main" },
+          minWidth: 0,
+          p: 0,
+          "& > li + li": { mt: 2.5 },
         }}
       >
         {updates.map((update) => (

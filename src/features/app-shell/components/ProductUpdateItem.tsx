@@ -1,5 +1,6 @@
 import { Box, Typography } from "@mui/material";
 import type { ProductUpdate } from "../../../../lib/domain/productUpdates";
+import { designTokens } from "../../../designTokens";
 
 type ProductUpdateItemProps = {
   update: ProductUpdate;
@@ -11,13 +12,20 @@ export function ProductUpdateItem({ update }: ProductUpdateItemProps) {
       <Typography component="h3" variant="h6">
         {update.title}
       </Typography>
-      <Typography color="text.secondary" sx={{ mt: 0.5 }} variant="body2">
+      <Typography sx={{ color: designTokens.color.text.secondary, mt: 0.75 }} variant="body2">
         {update.summary}
       </Typography>
       {update.items && update.items.length > 0 ? (
         <Box
           component="ul"
-          sx={{ color: "text.secondary", listStyleType: "circle", m: 0, mt: 0.5, pl: 2.5 }}
+          sx={{
+            color: designTokens.color.text.secondary,
+            listStyleType: "circle",
+            m: 0,
+            mt: 0.75,
+            pl: 2.25,
+            "& > li + li": { mt: 0.25 },
+          }}
         >
           {update.items.map((item, index) => (
             <Typography component="li" key={index} variant="body2">
