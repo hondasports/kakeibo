@@ -1,8 +1,15 @@
 import { api } from "../../../../convex/_generated/api";
+import { useEffect, useRef } from "react";
 import { useQuery } from "convex/react";
 import { Alert, Box, Button, Skeleton, Stack, Typography, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
-import { buildWeekBandDays, WEEK_SESSION_LOAD_ERROR_MESSAGE, WeekWeatherBand } from "../../week";
+import {
+  buildWeekBandDays,
+  isTodayOutsideWeek,
+  useJapanToday,
+  WEEK_SESSION_LOAD_ERROR_MESSAGE,
+  WeekWeatherBand,
+} from "../../week";
 import { CategoryBreakdownCard } from "../../summary-shared/components/CategoryBreakdownCard";
 import { SummarySectionErrorBoundary } from "../../summary-shared/components/SummarySectionErrorBoundary";
 import { SuzumemoLoadingState } from "../../ui";
@@ -14,7 +21,6 @@ import { DashboardSummaryLink } from "../components/DashboardSummaryLink";
 import { DashboardSummaryRow } from "../components/DashboardSummaryRow";
 import { WeekComparisonChart } from "../components/WeekComparisonChart";
 import { useWeekSession, type WeekSession } from "../hooks/useWeekSession";
-import { getTodayDateStringInJapan } from "../../../../lib/domain/common/date";
 import { getCurrentMonth } from "../../../../lib/domain/common/month";
 import { getCurrentYear } from "../../../../lib/domain/common/year";
 
@@ -22,11 +28,13 @@ function DashboardSummarySection({
   currentMonth,
   currentYear,
   isCompact,
+  today,
   weekSession,
 }: {
   currentMonth: string;
   currentYear: string;
   isCompact: boolean;
+  today: string;
   weekSession: WeekSession;
 }) {
   const summary = useQuery(api.receipts.summaries.getWeekSummaryWithCategories, {
@@ -40,7 +48,6 @@ function DashboardSummarySection({
   const totalIncomeYen = summary?.totalIncomeYen ?? 0;
   const prevWeekTotalAmountYen = summary?.prevWeekTotalAmountYen ?? null;
   const byCategory = summary?.byCategory ?? [];
-  const today = getTodayDateStringInJapan();
   const bandDays = summary
     ? buildWeekBandDays({
         weekStartDate,
@@ -110,10 +117,23 @@ function DashboardSummarySection({
 
 export function DashboardPage() {
   const { weekSession, sessionError, retrySession } = useWeekSession();
+  const today = useJapanToday();
+  const lastRefreshedTodayRef = useRef<string | null>(null);
   const theme = useTheme();
   const isCompact = !useMediaQuery(theme.breakpoints.up("md"));
   const currentMonth = getCurrentMonth();
   const currentYear = getCurrentYear();
+
+  useEffect(() => {
+    if (!weekSession) return;
+    if (!isTodayOutsideWeek(today, weekSession)) {
+      lastRefreshedTodayRef.current = null;
+      return;
+    }
+    if (lastRefreshedTodayRef.current === today) return;
+    lastRefreshedTodayRef.current = today;
+    retrySession();
+  }, [today, weekSession, retrySession]);
 
   if (!weekSession && !sessionError) {
     return (
@@ -179,6 +199,7 @@ export function DashboardPage() {
             currentMonth={currentMonth}
             currentYear={currentYear}
             isCompact={isCompact}
+            today={today}
             weekSession={weekSession}
           />
         </SummarySectionErrorBoundary>

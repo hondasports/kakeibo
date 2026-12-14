@@ -18,6 +18,8 @@ import { formatYen } from "../../../../lib/domain/common/currency";
 import { useWeekSession, type WeekSession } from "../../dashboard";
 import {
   buildWeekBandDays,
+  isTodayOutsideWeek,
+  useJapanToday,
   WEEK_SESSION_LOAD_ERROR_MESSAGE,
   WeekWeatherBand,
   type WeekBandDay,
@@ -25,7 +27,6 @@ import {
 import { SuzumemoLoadingState } from "../../ui";
 import { FirstEntryForm, type FirstEntryDateOption } from "../components/FirstEntryForm";
 import { FirstRunSteps } from "../components/FirstRunSteps";
-import { useJapanToday } from "../hooks/useJapanToday";
 
 /** 今週の開始日〜今日を、日付の選択肢にする。未来の日は選べない。 */
 function buildDateOptions(weekSession: WeekSession, today: string): FirstEntryDateOption[] {
@@ -40,10 +41,6 @@ function buildDateOptions(weekSession: WeekSession, today: string): FirstEntryDa
       isoDate: day.isoDate,
       label: `${day.dateLabel}（${day.weekdayLabel}）${day.isToday ? "今日" : ""}`,
     }));
-}
-
-function isTodayOutsideWeek(today: string, weekSession: WeekSession): boolean {
-  return today < weekSession.weekStartDate || today > weekSession.weekEndDate;
 }
 
 /** 帯の下の1行。スマホではマスに合計を出さないため、今日の合計はここで示す。 */

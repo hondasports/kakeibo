@@ -1,12 +1,15 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_TEST_VIEWPORT_WIDTH, stubViewportWidth } from "../../../test/viewport";
 import { DashboardPage } from "./DashboardPage";
 
-const useQueryMock = vi.fn();
-const retrySessionMock = vi.fn();
+const { retrySessionMock, todayInJapanState, useQueryMock } = vi.hoisted(() => ({
+  retrySessionMock: vi.fn(),
+  todayInJapanState: { value: "2026-06-17" },
+  useQueryMock: vi.fn(),
+}));
 
 vi.mock("convex/react", () => ({
   useQuery: (...args: unknown[]) => useQueryMock(...args),
@@ -20,7 +23,7 @@ vi.mock("../../../../lib/domain/common/date", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../../lib/domain/common/date")>();
   return {
     ...actual,
-    getTodayDateStringInJapan: () => "2026-06-17",
+    getTodayDateStringInJapan: () => todayInJapanState.value,
   };
 });
 
@@ -81,6 +84,8 @@ function getDayCell(dateLabel: string) {
 describe("DashboardPage", () => {
   beforeEach(() => {
     stubViewportWidth(DEFAULT_TEST_VIEWPORT_WIDTH);
+    todayInJapanState.value = "2026-06-17";
+    retrySessionMock.mockReset();
     useQueryMock.mockReset();
     useWeekSessionMock.mockReturnValue({
       isLoading: false,
@@ -168,6 +173,47 @@ describe("DashboardPage", () => {
     const inputLink = screen.getByRole("link", { name: "支出・収入を入力する" });
     expect(heading.compareDocumentPosition(band) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(band.compareDocumentPosition(inputLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("画面を開いたままJSTの日付が変わると、今日のマスが新しい日付へ移る", async () => {
+    mockWeekSummary();
+
+    render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>,
+    );
+
+    expect(getDayCell("6/17")).toHaveAttribute("aria-current", "date");
+
+    todayInJapanState.value = "2026-06-18";
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+
+    expect(getDayCell("6/18")).toHaveAttribute("aria-current", "date");
+    expect(getDayCell("6/18")).toHaveTextContent("今日");
+    expect(getDayCell("6/17")).not.toHaveAttribute("aria-current");
+    expect(getDayCell("6/17")).not.toHaveTextContent("今日");
+  });
+
+  it("JSTで週をまたぐと週セッションを取り直す", async () => {
+    mockWeekSummary();
+
+    render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>,
+    );
+
+    expect(retrySessionMock).not.toHaveBeenCalled();
+
+    todayInJapanState.value = "2026-06-22";
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+
+    expect(retrySessionMock).toHaveBeenCalledTimes(1);
   });
 
   it("週の開始曜日に合わせて帯を組み、日ごとの件数と合計に収入を含めない", () => {
