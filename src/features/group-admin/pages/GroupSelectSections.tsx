@@ -1,5 +1,4 @@
-import { Alert, Box, Button, CircularProgress, Paper, Stack, Typography } from "@mui/material";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import { Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
 import { formatGroupRoleLabel, type GroupRole } from "../../../../lib/domain/groups/role";
 import { formatDateTimeForDisplay } from "../../../utils/date";
 
@@ -11,27 +10,33 @@ export type SelectableGroup = {
   isActive: boolean;
 };
 
-/** 現在利用中のグループであることを示す。 */
-function ActiveGroupBadge() {
+/** フォーカス表示は主色の輪郭線で示す（刷新画面共通の表現）。 */
+const focusVisibleSx = {
+  "&:focus-visible": {
+    outline: "2px solid",
+    outlineColor: "primary.main",
+    outlineOffset: "2px",
+  },
+} as const;
+
+/** 現在利用中のグループであることを文字で示す。 */
+function ActiveGroupLabel() {
   return (
-    <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
-      <CheckCircleIcon color="primary" fontSize="small" />
-      <Typography color="primary.main" variant="body2">
-        現在のグループ
-      </Typography>
-    </Stack>
+    <Typography component="span" sx={{ color: "primary.main", fontWeight: 700 }} variant="body2">
+      利用中
+    </Typography>
   );
 }
 
 /** グループ名・role・作成日時を表示する。 */
 function SelectableGroupSummary({ group }: { group: SelectableGroup }) {
   return (
-    <Box>
-      <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+    <Box sx={{ minWidth: 0 }}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: "baseline", flexWrap: "wrap" }}>
         <Typography sx={{ fontWeight: 700 }} variant="h6">
           {group.name}
         </Typography>
-        {group.isActive ? <ActiveGroupBadge /> : null}
+        {group.isActive ? <ActiveGroupLabel /> : null}
       </Stack>
       <Typography color="text.secondary" variant="body2">
         {formatGroupRoleLabel(group.role)}・作成 {formatDateTimeForDisplay(group.createdAt)}
@@ -40,14 +45,8 @@ function SelectableGroupSummary({ group }: { group: SelectableGroup }) {
   );
 }
 
-/** グループ切替ボタンの表示状態を返す。 */
-function groupSelectionButtonLabel(group: SelectableGroup, selectingGroupId: string | null) {
-  if (group.isActive) return "選択中";
-  return selectingGroupId === group._id ? "切り替え中..." : "このグループを使う";
-}
-
-/** 1件の所属グループと切替操作を表示する。 */
-function SelectableGroupCard({
+/** 1件の所属グループと切替操作を表示する。利用中のグループには操作を出さない。 */
+function SelectableGroupRow({
   group,
   selectingGroupId,
   onSelect,
@@ -56,30 +55,31 @@ function SelectableGroupCard({
   selectingGroupId: string | null;
   onSelect: (groupId: string) => void;
 }) {
+  const isSelecting = selectingGroupId === group._id;
   return (
-    <Paper className="paper-panel" elevation={0}>
-      <Box sx={{ p: 2 }}>
-        <Stack
-          direction={{ xs: "column", sm: "row" }}
-          spacing={2}
-          sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}
+    <Stack
+      direction={{ xs: "column", sm: "row" }}
+      spacing={{ xs: 1.5, sm: 2 }}
+      sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}
+    >
+      <SelectableGroupSummary group={group} />
+      {group.isActive ? null : (
+        <Button
+          disableRipple
+          disabled={selectingGroupId !== null}
+          onClick={() => onSelect(group._id)}
+          startIcon={isSelecting ? <CircularProgress size={16} /> : undefined}
+          sx={{ flexShrink: 0, ...focusVisibleSx }}
+          variant="outlined"
         >
-          <SelectableGroupSummary group={group} />
-          <Button
-            disabled={group.isActive || selectingGroupId !== null}
-            onClick={() => onSelect(group._id)}
-            startIcon={selectingGroupId === group._id ? <CircularProgress size={16} /> : undefined}
-            variant={group.isActive ? "outlined" : "contained"}
-          >
-            {groupSelectionButtonLabel(group, selectingGroupId)}
-          </Button>
-        </Stack>
-      </Box>
-    </Paper>
+          {isSelecting ? "切り替え中..." : "このグループを使う"}
+        </Button>
+      )}
+    </Stack>
   );
 }
 
-/** 所属グループ一覧を表示する。 */
+/** 所属グループ一覧を罫線で区切ったリストで表示する。 */
 export function SelectableGroupList({
   groups,
   selectingGroupId,
@@ -90,16 +90,28 @@ export function SelectableGroupList({
   onSelect: (groupId: string) => void;
 }) {
   return (
-    <Stack spacing={1.5}>
+    <Box
+      component="ul"
+      sx={{
+        listStyle: "none",
+        m: 0,
+        p: 0,
+        "& > li + li": {
+          borderTop: "1px solid",
+          borderColor: "divider",
+        },
+      }}
+    >
       {groups.map((group) => (
-        <SelectableGroupCard
-          key={group._id}
-          group={group}
-          selectingGroupId={selectingGroupId}
-          onSelect={onSelect}
-        />
+        <Box component="li" key={group._id} sx={{ py: 2 }}>
+          <SelectableGroupRow
+            group={group}
+            selectingGroupId={selectingGroupId}
+            onSelect={onSelect}
+          />
+        </Box>
       ))}
-    </Stack>
+    </Box>
   );
 }
 
@@ -107,11 +119,11 @@ export function SelectableGroupList({
 export function GroupSelectDescription() {
   return (
     <Box>
-      <Typography component="h1" variant="h4">
+      <Typography component="h1" sx={{ fontWeight: 700 }} variant="h4">
         グループを選択
       </Typography>
       <Typography color="text.secondary">
-        複数のグループに所属しています。使いたいグループを選んでください。
+        家計データはグループ単位で共有されます。一緒に記録する場所を選んでください。
       </Typography>
     </Box>
   );
@@ -120,13 +132,13 @@ export function GroupSelectDescription() {
 /** 新規グループ作成の補足と導線を表示する。 */
 export function GroupCreateSection({ onCreate }: { onCreate: () => void }) {
   return (
-    <>
-      <Alert severity="info" variant="outlined">
-        新しいグループを作る場合は、いったん作成後にそのグループがアクティブになります。
-      </Alert>
-      <Button onClick={onCreate} variant="text">
+    <Box>
+      <Typography color="text.secondary" variant="body2">
+        新しいグループを作成すると、そのグループが利用中になります。
+      </Typography>
+      <Button disableRipple onClick={onCreate} sx={focusVisibleSx} variant="text">
         新しいグループを作成
       </Button>
-    </>
+    </Box>
   );
 }
