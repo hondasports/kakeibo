@@ -47,7 +47,7 @@ export function ExpenseFormActions({
         disabled={isSaveUnavailable || isOverExceeded}
         loading={isSaveUnavailable}
       >
-        保存して次へ
+        保存する
       </AnimatedButton>
       {isUndoInProgress && (
         <Typography

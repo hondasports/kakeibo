@@ -94,7 +94,7 @@ export function IncomeEntryForm({
               type="submit"
               variant="contained"
             >
-              {incomeSubmitting ? "保存中…" : "保存して次へ"}
+              {incomeSubmitting ? "保存中…" : "保存する"}
             </Button>
           </Box>
         </Stack>

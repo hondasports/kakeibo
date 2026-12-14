@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { Box } from "@mui/material";
 import {
@@ -24,17 +23,7 @@ export type ExpenseEntryWorkbenchProps = {
 
 /** 支出入力ワークベンチ全体を組み立てる。 */
 export function ExpenseEntryWorkbench(props: ExpenseEntryWorkbenchProps) {
-  const shopNameInputRef = useRef<HTMLInputElement>(null);
-  const handledSaveCountRef = useRef(props.saveCount);
   const sourceAmountNum = parseInt(props.sourceAmount || "0", 10) || 0;
-
-  useEffect(() => {
-    if (props.saveCount === handledSaveCountRef.current || props.isMultiMode) {
-      return;
-    }
-    handledSaveCountRef.current = props.saveCount;
-    shopNameInputRef.current?.focus();
-  }, [props.saveCount, props.isMultiMode]);
   const favorites = useExpenseEntryFavorites({
     applyEntryPrefill: props.applyEntryPrefill,
     currentCategoryId: props.items[0]?.categoryId ?? "",
@@ -58,7 +47,6 @@ export function ExpenseEntryWorkbench(props: ExpenseEntryWorkbenchProps) {
             <ExpenseEntryInputFields
               favorites={favorites}
               props={props}
-              shopNameInputRef={shopNameInputRef}
               sourceAmountNum={sourceAmountNum}
             />
           </form>

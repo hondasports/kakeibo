@@ -34,7 +34,7 @@ test.describe("月次サマリー（Issue #87）", () => {
     await page.getByRole("tab", { name: "収入" }).click();
     await page.getByLabel("金額").fill("77777");
     await page.getByLabel("収入の内容・メモ").fill(incomeTitle);
-    await page.getByRole("button", { name: "保存して次へ" }).click();
+    await page.getByRole("button", { name: "保存する" }).click();
     await expect(page.getByLabel("金額")).toHaveValue("", { timeout: 10_000 });
 
     await page.goto(`/months/${currentMonth}`);

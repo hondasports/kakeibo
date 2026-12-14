@@ -11,7 +11,7 @@ type SaveExpenseOptions = {
 /**
  * 手入力フォームで支出を1件保存する。
  * 店舗名・合計金額（・任意でメモ）を入力し、指定カテゴリ（省略時は先頭）を選んで
- * 「保存して次へ」を押し、店舗名がクリアされる（=保存完了）まで待つ。
+ * 「保存する」を押し、店舗名がクリアされる（=保存完了）まで待つ。
  */
 export async function saveExpense(
   page: Page,
@@ -29,7 +29,7 @@ export async function saveExpense(
     ? categories.getByText(options.categoryName, { exact: true })
     : categories.getByRole("option").first();
   await category.click();
-  await page.getByRole("button", { name: "保存して次へ" }).click();
+  await page.getByRole("button", { name: "保存する" }).click();
   await expect(page.getByLabel("店舗名 / 支払先")).toHaveValue("", {
     timeout: options.clearTimeout ?? 10_000,
   });
