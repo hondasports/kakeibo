@@ -107,6 +107,7 @@ describe("GroupSelectPage", () => {
     renderPage();
 
     const list = screen.getByRole("list");
+    expect(list).toHaveAttribute("role", "list");
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
     expect(within(list).getByText("佐藤家")).toBeInTheDocument();
     expect(within(list).getByText("鈴木家")).toBeInTheDocument();

@@ -92,6 +92,7 @@ export function SelectableGroupList({
   return (
     <Box
       component="ul"
+      role="list"
       sx={{
         listStyle: "none",
         m: 0,
