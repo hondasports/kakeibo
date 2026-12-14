@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ThemeProvider } from "@mui/material";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -258,5 +258,129 @@ describe("FirstEntryPage", () => {
     });
 
     expect(retrySession).toHaveBeenCalledTimes(1);
+  });
+
+  it("週をまたいだ直後に週セッションの更新待ちの間は、入力を残したまま保存できず表示外の日付で支出を作らない", async () => {
+    vi.setSystemTime(new Date("2026-12-13T14:55:00Z")); // 2026-12-13 23:55 JST
+    const retrySession = vi.fn();
+    let currentWeekSession = {
+      weekStartDate: "2026-12-07",
+      weekEndDate: "2026-12-13",
+      status: "draft" as const,
+    };
+    useWeekSessionMock.mockImplementation(() => ({
+      weekSession: currentWeekSession,
+      sessionError: "",
+      retrySession,
+    }));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <ThemeProvider theme={theme}>
+        <MemoryRouter>{children}</MemoryRouter>
+      </ThemeProvider>
+    );
+    const { rerender } = render(<FirstEntryPage />, { wrapper });
+
+    await user.type(screen.getByRole("textbox", { name: "金額" }), "1280");
+    await user.type(screen.getByRole("textbox", { name: "お店（任意）" }), "スーパー");
+
+    // 2026-12-14 00:05 JST（翌週の月曜）。retrySession が呼ばれても weekSession はまだ古いまま
+    vi.setSystemTime(new Date("2026-12-13T15:05:00Z"));
+    await act(async () => {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        value: "visible",
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+
+    expect(retrySession).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("textbox", { name: "金額" })).toHaveValue("1280");
+    expect(screen.getByRole("textbox", { name: "お店（任意）" })).toHaveValue("スーパー");
+    expect(screen.getByRole("combobox", { name: "日付" })).not.toHaveDisplayValue("12/7（月）");
+    expect(screen.getByText(/今週の日付を更新しています/)).toBeInTheDocument();
+    const submitButton = screen.getByRole("button", { name: "保存する" });
+    expect(submitButton).toBeDisabled();
+    fireEvent.submit(submitButton.closest("form")!);
+    expect(createExpenseEntriesMock).not.toHaveBeenCalled();
+
+    // 新しい週セッションが届くと今日の日付が表示され、入力済みの内容で保存できる
+    currentWeekSession = {
+      weekStartDate: "2026-12-14",
+      weekEndDate: "2026-12-20",
+      status: "draft",
+    };
+    rerender(<FirstEntryPage />);
+
+    expect(screen.getByRole("combobox", { name: "日付" })).toHaveDisplayValue("12/14（月）今日");
+    expect(submitButton).toBeEnabled();
+    await user.click(submitButton);
+    expect(createExpenseEntriesMock).toHaveBeenCalledWith({
+      date: "2026-12-14",
+      shopName: "スーパー",
+      items: [{ categoryId: "cat-food", amountYen: 1280, title: "スーパー" }],
+    });
+  });
+
+  it("日付を選んだまま新しい週へ切り替わっても、前週の日付が今日に置き換わって保存されない", async () => {
+    vi.setSystemTime(new Date("2026-12-13T03:00:00Z")); // 2026-12-13 12:00 JST
+    const retrySession = vi.fn();
+    let currentWeekSession = {
+      weekStartDate: "2026-12-07",
+      weekEndDate: "2026-12-13",
+      status: "draft" as const,
+    };
+    useWeekSessionMock.mockImplementation(() => ({
+      weekSession: currentWeekSession,
+      sessionError: "",
+      retrySession,
+    }));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <ThemeProvider theme={theme}>
+        <MemoryRouter>{children}</MemoryRouter>
+      </ThemeProvider>
+    );
+    const { rerender } = render(<FirstEntryPage />, { wrapper });
+
+    await user.type(screen.getByRole("textbox", { name: "金額" }), "1280");
+    await user.type(screen.getByRole("textbox", { name: "お店（任意）" }), "スーパー");
+    await user.selectOptions(screen.getByRole("combobox", { name: "日付" }), "12/12（土）");
+
+    // 2026-12-14 09:00 JST になり、週セッションも新しい週へ切り替わる
+    vi.setSystemTime(new Date("2026-12-14T00:00:00Z"));
+    currentWeekSession = {
+      weekStartDate: "2026-12-14",
+      weekEndDate: "2026-12-20",
+      status: "draft",
+    };
+    await act(async () => {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        value: "visible",
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    rerender(<FirstEntryPage />);
+
+    expect(screen.getByRole("textbox", { name: "金額" })).toHaveValue("1280");
+    expect(screen.getByRole("textbox", { name: "お店（任意）" })).toHaveValue("スーパー");
+    const dateSelect = screen.getByRole("combobox", { name: "日付" });
+    expect(dateSelect).not.toHaveDisplayValue("12/14（月）今日");
+    expect(dateSelect).toHaveAccessibleDescription(/日付を選び直してください/);
+    const submitButton = screen.getByRole("button", { name: "保存する" });
+    expect(submitButton).toBeDisabled();
+    fireEvent.submit(submitButton.closest("form")!);
+    expect(createExpenseEntriesMock).not.toHaveBeenCalled();
+
+    // 利用者が新しい日付を選び直すと保存できる
+    await user.selectOptions(dateSelect, "12/14（月）今日");
+    expect(submitButton).toBeEnabled();
+    await user.click(submitButton);
+    expect(createExpenseEntriesMock).toHaveBeenCalledWith({
+      date: "2026-12-14",
+      shopName: "スーパー",
+      items: [{ categoryId: "cat-food", amountYen: 1280, title: "スーパー" }],
+    });
   });
 });

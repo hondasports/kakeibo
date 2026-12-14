@@ -42,6 +42,10 @@ function buildDateOptions(weekSession: WeekSession, today: string): FirstEntryDa
     }));
 }
 
+function isTodayOutsideWeek(today: string, weekSession: WeekSession): boolean {
+  return today < weekSession.weekStartDate || today > weekSession.weekEndDate;
+}
+
 /** 帯の下の1行。スマホではマスに合計を出さないため、今日の合計はここで示す。 */
 function BandCaption({ days }: { days: readonly WeekBandDay[] }) {
   const weekCount = days.reduce((sum, day) => sum + day.expenseCount, 0);
@@ -65,7 +69,15 @@ function BandCaption({ days }: { days: readonly WeekBandDay[] }) {
   );
 }
 
-function FirstEntryContent({ today, weekSession }: { today: string; weekSession: WeekSession }) {
+function FirstEntryContent({
+  onDateSyncNeeded,
+  today,
+  weekSession,
+}: {
+  onDateSyncNeeded: () => void;
+  today: string;
+  weekSession: WeekSession;
+}) {
   const theme = useTheme();
   const isDesktop = useMediaQuery(theme.breakpoints.up("md"));
   const categories = useQuery(api.categories.queries.listActive);
@@ -73,6 +85,7 @@ function FirstEntryContent({ today, weekSession }: { today: string; weekSession:
     weekStartDate: weekSession.weekStartDate,
   });
   const [markedDate, setMarkedDate] = useState<string | null>(null);
+  const isWeekUpdating = isTodayOutsideWeek(today, weekSession);
   const days = summary
     ? buildWeekBandDays({
         weekStartDate: weekSession.weekStartDate,
@@ -123,7 +136,9 @@ function FirstEntryContent({ today, weekSession }: { today: string; weekSession:
             categories={categories}
             dateOptions={buildDateOptions(weekSession, today)}
             defaultDate={today}
+            isWeekUpdating={isWeekUpdating}
             resolveDefaultDate={getTodayDateStringInJapan}
+            onDateSyncNeeded={onDateSyncNeeded}
             onEditStart={() => setMarkedDate(null)}
             onSaved={(saved) => setMarkedDate(saved.date)}
           />
@@ -153,15 +168,15 @@ function FirstEntryContent({ today, weekSession }: { today: string; weekSession:
 export function FirstEntryPage() {
   const { weekSession, sessionError, retrySession } = useWeekSession();
   const myGroup = useQuery(api.groups.queries.getMyGroup);
-  const today = useJapanToday();
+  const [todaySyncKey, setTodaySyncKey] = useState(0);
+  const today = useJapanToday(todaySyncKey);
   const lastRefreshedTodayRef = useRef<string | null>(null);
   const previousGroupIdRef = useRef<string | null | undefined>(undefined);
   const activeGroupId = myGroup?._id ?? null;
 
   useEffect(() => {
     if (!weekSession) return;
-    const isOutsideWeek = today < weekSession.weekStartDate || today > weekSession.weekEndDate;
-    if (!isOutsideWeek) {
+    if (!isTodayOutsideWeek(today, weekSession)) {
       lastRefreshedTodayRef.current = null;
       return;
     }
@@ -210,6 +225,7 @@ export function FirstEntryPage() {
     <Box className="app-main">
       <FirstEntryContent
         key={activeGroupId ?? "no-group"}
+        onDateSyncNeeded={() => setTodaySyncKey((key) => key + 1)}
         today={today}
         weekSession={weekSession}
       />
