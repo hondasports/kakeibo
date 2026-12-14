@@ -1,5 +1,4 @@
-import { Box, Paper, Skeleton, Stack, Typography, useMediaQuery } from "@mui/material";
-import { useTheme } from "@mui/material/styles";
+import { Box, Skeleton, Stack, Typography } from "@mui/material";
 import {
   calcPrevWeekDiff,
   calcPrevWeekRate,
@@ -50,109 +49,66 @@ function barSizePercent(amount: number, maxAmount: number): number {
 function ComparisonBars({
   ariaLabel,
   bars,
-  isCompact,
   maxAmount,
 }: {
   ariaLabel: string;
   bars: ComparisonBar[];
-  isCompact: boolean;
   maxAmount: number;
 }) {
-  if (isCompact) {
-    return (
-      <Box
-        aria-label={ariaLabel}
-        className="dashboard-comparison-bars dashboard-comparison-sp-grid"
-        role="img"
-      >
-        {bars.map((bar) => {
-          const widthPercent = barSizePercent(bar.amount, maxAmount);
-          const barWidth = widthPercent > 0 ? `max(${widthPercent}%, 3px)` : "0";
-          return (
-            <Box key={bar.label} className="dashboard-comparison-sp-grid-item">
-              <Typography className="dashboard-comparison-bar-label" variant="body2">
-                {bar.label}
-              </Typography>
-              <Box className="dashboard-comparison-bar-track-horizontal">
-                <Box
-                  className={`dashboard-comparison-bar dashboard-comparison-bar--horizontal dashboard-comparison-bar--${bar.tone}`}
-                  sx={{ width: barWidth }}
-                />
-              </Box>
-              <Typography className="dashboard-comparison-bar-amount" variant="body2">
-                {formatYen(bar.amount)}
-              </Typography>
-            </Box>
-          );
-        })}
-      </Box>
-    );
-  }
-
   return (
-    <Box aria-label={ariaLabel} className="dashboard-comparison-plot" role="img">
-      <Box className="dashboard-comparison-plot-amounts">
-        {bars.map((bar) => (
-          <Typography
-            key={`${bar.label}-amount`}
-            className="dashboard-comparison-bar-amount"
-            variant="body2"
-          >
-            {formatYen(bar.amount)}
-          </Typography>
-        ))}
-      </Box>
-      <Box className="dashboard-comparison-plot-bars">
-        {bars.map((bar) => {
-          const heightPercent = barSizePercent(bar.amount, maxAmount);
-          return (
-            <Box
-              key={`${bar.label}-bar`}
-              className={`dashboard-comparison-bar dashboard-comparison-bar--vertical dashboard-comparison-bar--${bar.tone}`}
-              sx={{
-                height: heightPercent > 0 ? `max(${heightPercent}%, 4px)` : 0,
-              }}
-            />
-          );
-        })}
-      </Box>
-      <Box className="dashboard-comparison-plot-labels">
-        {bars.map((bar) => (
-          <Typography
-            key={`${bar.label}-label`}
-            className="dashboard-comparison-bar-label"
-            color="text.secondary"
-            variant="body2"
-          >
-            {bar.label}
-          </Typography>
-        ))}
-      </Box>
+    <Box aria-label={ariaLabel} className="dashboard-comparison-grid" role="img">
+      {bars.map((bar) => {
+        const widthPercent = barSizePercent(bar.amount, maxAmount);
+        const barWidth = widthPercent > 0 ? `max(${widthPercent}%, 3px)` : "0";
+        return (
+          <Box key={bar.label} className="dashboard-comparison-grid-item">
+            <Typography
+              className="dashboard-comparison-bar-label"
+              color="text.secondary"
+              variant="body2"
+            >
+              {bar.label}
+            </Typography>
+            <Box className="dashboard-comparison-bar-track-horizontal">
+              <Box
+                className={`dashboard-comparison-bar dashboard-comparison-bar--horizontal dashboard-comparison-bar--${bar.tone}`}
+                sx={{ width: barWidth }}
+              />
+            </Box>
+            <Typography className="dashboard-comparison-bar-amount" variant="body2">
+              {formatYen(bar.amount)}
+            </Typography>
+          </Box>
+        );
+      })}
     </Box>
   );
 }
 
+function ComparisonHeading() {
+  return (
+    <Typography color="text.secondary" component="h2" sx={{ fontWeight: 700 }} variant="body2">
+      前週との比較
+    </Typography>
+  );
+}
+
+/** 前週比の補助表示。週間天気の帯を主役にするため、細い横棒と1行の差分に縮める。 */
 export function WeekComparisonChart({
   currentTotalAmountYen,
   prevWeekTotalAmountYen,
   isLoading = false,
 }: WeekComparisonChartProps) {
-  const theme = useTheme();
-  const isCompact = !useMediaQuery(theme.breakpoints.up("md"));
   const diff = calcPrevWeekDiff(currentTotalAmountYen, prevWeekTotalAmountYen);
   const rate = calcPrevWeekRate(currentTotalAmountYen, prevWeekTotalAmountYen);
   const diffSummary = formatDiffSummary(diff, rate);
 
   if (isLoading) {
     return (
-      <Paper className="paper-panel" data-testid="week-comparison-loading" elevation={0}>
-        <Box sx={{ p: 2.5 }}>
-          <Typography component="h2" sx={{ mb: 1.5 }} variant="h6">
-            前週との比較
-          </Typography>
-          <Skeleton height={180} variant="rectangular" />
-        </Box>
-      </Paper>
+      <Box data-testid="week-comparison-loading">
+        <ComparisonHeading />
+        <Skeleton height={48} variant="text" />
+      </Box>
     );
   }
 
@@ -165,16 +121,12 @@ export function WeekComparisonChart({
         ? "前週との比較データがあると表示されます"
         : "今週・前週とも支出はまだありません";
     return (
-      <Paper className="paper-panel" data-testid="week-comparison-empty" elevation={0}>
-        <Box sx={{ p: 2.5 }}>
-          <Typography component="h2" sx={{ mb: 1.5 }} variant="h6">
-            前週との比較
-          </Typography>
-          <Typography color="text.secondary" variant="body2">
-            {emptyMessage}
-          </Typography>
-        </Box>
-      </Paper>
+      <Box data-testid="week-comparison-empty">
+        <ComparisonHeading />
+        <Typography color="text.secondary" variant="caption">
+          {emptyMessage}
+        </Typography>
+      </Box>
     );
   }
 
@@ -189,44 +141,20 @@ export function WeekComparisonChart({
   )}、今週 ${formatYen(currentTotalAmountYen)}、${diffSummary}`;
 
   return (
-    <Paper className="paper-panel" data-testid="week-comparison-chart" elevation={0}>
-      <Box sx={{ p: { xs: 2, sm: 2.5 } }}>
-        {!isCompact ? (
-          <Stack
-            direction="row"
-            spacing={1}
-            sx={{ alignItems: "baseline", flexWrap: "wrap", mb: 2 }}
-          >
-            <Typography component="h2" variant="h6">
-              前週との比較
-            </Typography>
-            <Typography color="text.secondary" variant="body2">
-              {diffSummary}
-            </Typography>
-          </Stack>
-        ) : (
-          <Typography component="h2" sx={{ mb: 1.5 }} variant="h6">
-            前週との比較
-          </Typography>
-        )}
-
-        <ComparisonBars
-          ariaLabel={comparisonAriaLabel}
-          bars={bars}
-          isCompact={isCompact}
-          maxAmount={maxAmount}
-        />
-
-        {isCompact && (
-          <Typography
-            color="text.secondary"
-            sx={{ fontWeight: 700, mt: 1.5, textAlign: "center" }}
-            variant="body2"
-          >
+    <Box data-testid="week-comparison-chart" sx={{ minWidth: 0 }}>
+      <Stack spacing={1}>
+        <Stack
+          direction="row"
+          spacing={1.5}
+          sx={{ alignItems: "baseline", flexWrap: "wrap", justifyContent: "space-between" }}
+        >
+          <ComparisonHeading />
+          <Typography sx={{ fontVariantNumeric: "tabular-nums", fontWeight: 700 }} variant="body2">
             {diffSummary}
           </Typography>
-        )}
-      </Box>
-    </Paper>
+        </Stack>
+        <ComparisonBars ariaLabel={comparisonAriaLabel} bars={bars} maxAmount={maxAmount} />
+      </Stack>
+    </Box>
   );
 }

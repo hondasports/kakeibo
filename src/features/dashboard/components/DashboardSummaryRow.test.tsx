@@ -24,15 +24,13 @@ afterEach(() => {
 });
 
 describe("DashboardSummaryRow", () => {
-  it("今週の支出・入力済み・前週比を表示する", () => {
+  it("今週の支出・収入・入力済み・前週比を表示する", () => {
     renderSummaryRow({
       count: 12,
       currentTotalAmountYen: 38420,
       totalIncomeYen: 300000,
       isLoading: false,
       prevWeekTotalAmountYen: 41760,
-      weekEndDate: "2026-06-21",
-      weekStartDate: "2026-06-15",
     });
 
     expect(screen.getByText("今週の支出")).toBeInTheDocument();
@@ -44,7 +42,7 @@ describe("DashboardSummaryRow", () => {
       screen.getByText((_, element) => element?.getAttribute("data-value") === "300,000円"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText((_, element) => element?.getAttribute("data-value") === "12 件"),
+      screen.getByText((_, element) => element?.getAttribute("data-value") === "12件"),
     ).toBeInTheDocument();
     expect(screen.getByText("前週比")).toBeInTheDocument();
     expect(screen.getByText("92% ↓")).toBeInTheDocument();
@@ -57,8 +55,6 @@ describe("DashboardSummaryRow", () => {
       totalIncomeYen: 0,
       isLoading: false,
       prevWeekTotalAmountYen: null,
-      weekEndDate: "2026-06-21",
-      weekStartDate: "2026-06-15",
     });
 
     expect(screen.getByText("前週データなし")).toBeInTheDocument();
@@ -71,8 +67,6 @@ describe("DashboardSummaryRow", () => {
       totalIncomeYen: 0,
       isLoading: false,
       prevWeekTotalAmountYen: 4000,
-      weekEndDate: "2026-06-21",
-      weekStartDate: "2026-06-15",
     });
 
     expect(screen.getByText("125% ↑")).toBeInTheDocument();
@@ -85,14 +79,12 @@ describe("DashboardSummaryRow", () => {
       totalIncomeYen: 0,
       isLoading: false,
       prevWeekTotalAmountYen: 4000,
-      weekEndDate: "2026-06-21",
-      weekStartDate: "2026-06-15",
     });
 
     expect(screen.getByText("100%")).toBeInTheDocument();
   });
 
-  it("コンパクト表示では明細数と前週比を下段に表示する", () => {
+  it("コンパクト表示でも同じ指標を表示する", () => {
     stubViewportWidth(390);
 
     renderSummaryRow({
@@ -101,48 +93,12 @@ describe("DashboardSummaryRow", () => {
       totalIncomeYen: 8000,
       isLoading: false,
       prevWeekTotalAmountYen: 1000,
-      weekEndDate: "2026-06-21",
-      weekStartDate: "2026-06-15",
     });
 
+    expect(screen.getByText("今週の支出")).toBeInTheDocument();
+    expect(screen.getByText("今週の収入")).toBeInTheDocument();
     expect(screen.getByText("入力済み")).toBeInTheDocument();
     expect(screen.getByText("120% ↑")).toBeInTheDocument();
-    expect(screen.queryByText("今週のサマリーを見る ›")).not.toBeInTheDocument();
-  });
-
-  it("完了済みの週はフッターの週次サマリーリンクを表示しない", () => {
-    renderSummaryRow({
-      count: 3,
-      currentTotalAmountYen: 1200,
-      totalIncomeYen: 8000,
-      isLoading: false,
-      prevWeekTotalAmountYen: 1000,
-      status: "completed",
-      weekEndDate: "2026-06-21",
-      weekStartDate: "2026-06-15",
-    });
-
-    expect(screen.queryByRole("link", { name: "今週のサマリーを見る ›" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "今月の月次サマリーを見る ›" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "今年の年次サマリーを見る ›" })).toBeInTheDocument();
-  });
-
-  it("未完了の週はフッターの週次サマリーリンクを表示する", () => {
-    renderSummaryRow({
-      count: 3,
-      currentTotalAmountYen: 1200,
-      totalIncomeYen: 8000,
-      isLoading: false,
-      prevWeekTotalAmountYen: 1000,
-      status: "draft",
-      weekEndDate: "2026-06-21",
-      weekStartDate: "2026-06-15",
-    });
-
-    expect(screen.getByRole("link", { name: "今週のサマリーを見る ›" })).toHaveAttribute(
-      "href",
-      "/weeks/2026-06-15",
-    );
   });
 
   it("ローディング中は金額・件数・前週比をスケルトンで表示する", () => {
@@ -152,8 +108,6 @@ describe("DashboardSummaryRow", () => {
       totalIncomeYen: 0,
       isLoading: true,
       prevWeekTotalAmountYen: null,
-      weekEndDate: "2026-06-21",
-      weekStartDate: "2026-06-15",
     });
 
     expect(screen.getAllByText("今週の支出")).toHaveLength(1);
