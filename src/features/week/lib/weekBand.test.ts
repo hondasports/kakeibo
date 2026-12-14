@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildWeekBandDays } from "./weekBand";
 
 describe("buildWeekBandDays", () => {
@@ -118,29 +118,42 @@ describe("buildWeekBandDays", () => {
   });
 
   it("夏時間の切り替え週（America/Santiago 2026-09-06〜2026-09-12）でも7日間と最終日の支出を欠落させない", () => {
-    const days = buildWeekBandDays({
-      weekStartDate: "2026-09-06",
-      weekEndDate: "2026-09-12",
-      today: "2026-09-12",
-      expenses: [{ date: "2026-09-12", amountYen: 1500 }],
-    });
+    vi.stubEnv("TZ", "America/Santiago");
+    try {
+      const days = buildWeekBandDays({
+        weekStartDate: "2026-09-06",
+        weekEndDate: "2026-09-12",
+        today: "2026-09-12",
+        expenses: [{ date: "2026-09-12", amountYen: 1500 }],
+      });
 
-    expect(days.map((day) => day.isoDate)).toEqual([
-      "2026-09-06",
-      "2026-09-07",
-      "2026-09-08",
-      "2026-09-09",
-      "2026-09-10",
-      "2026-09-11",
-      "2026-09-12",
-    ]);
-    expect(days.map((day) => day.weekdayLabel)).toEqual(["日", "月", "火", "水", "木", "金", "土"]);
-    expect(days[6]).toMatchObject({
-      isoDate: "2026-09-12",
-      dateLabel: "9/12",
-      isToday: true,
-      expenseCount: 1,
-      expenseTotalYen: 1500,
-    });
+      expect(days.map((day) => day.isoDate)).toEqual([
+        "2026-09-06",
+        "2026-09-07",
+        "2026-09-08",
+        "2026-09-09",
+        "2026-09-10",
+        "2026-09-11",
+        "2026-09-12",
+      ]);
+      expect(days.map((day) => day.weekdayLabel)).toEqual([
+        "日",
+        "月",
+        "火",
+        "水",
+        "木",
+        "金",
+        "土",
+      ]);
+      expect(days[6]).toMatchObject({
+        isoDate: "2026-09-12",
+        dateLabel: "9/12",
+        isToday: true,
+        expenseCount: 1,
+        expenseTotalYen: 1500,
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
