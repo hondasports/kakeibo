@@ -1,9 +1,32 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { getTodayDateStringInJapan } from "../lib/domain/common/date";
 import { gotoAuthenticated } from "./helpers/auth";
 import { cleanupE2eExpenseEntries } from "./helpers/cleanup";
 import { saveExpense } from "./helpers/expenseEntry";
+import { expectNoHorizontalOverflow } from "./helpers/viewport";
+
+async function expectVisibleFocusRing(locator: Locator, target: "input-root" | "self") {
+  const outline = await locator.evaluate((element, measureTarget) => {
+    const focusTarget =
+      measureTarget === "input-root" ? element.closest(".MuiInputBase-root") : element;
+    if (!focusTarget) return { style: "none", width: 0 };
+    const style = getComputedStyle(focusTarget);
+    return { style: style.outlineStyle, width: Number.parseFloat(style.outlineWidth) };
+  }, target);
+  expect(outline.width).toBeGreaterThan(0);
+  expect(outline.style).not.toBe("none");
+}
+
+async function expectTapTargetInsideViewport(locator: Locator, viewportWidth: number) {
+  const box = await locator.boundingBox();
+  if (!box) {
+    throw new Error("タップ対象の描画範囲を取得できません");
+  }
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.x).toBeGreaterThanOrEqual(-1);
+  expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth + 1);
+}
 
 // Issue #1559: ブラウザのダウンロードに固有の動作なのでE2Eで確認する。
 // 明細の登録と後始末は既存helper（auth・expenseEntry・cleanup）の経路だけを使う。
@@ -67,5 +90,47 @@ test("@smoke 登録した明細が /export からCSVとしてダウンロード�
     expect(columns[5]).toBe("");
   } finally {
     await cleanupE2eExpenseEntries({ page });
+  }
+});
+
+// Issue #1781: 表示幅とフォーカス表示は実ブラウザでないと確かめられない。
+test("@smoke [Issue #1781] /exportはSP幅で横スクロールせず、キーボード操作と44pxのタップ領域を保つ", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoAuthenticated(page, "/export");
+  await expect(page.getByRole("heading", { name: "データの書き出し", level: 1 })).toBeVisible();
+
+  const startInput = page.getByLabel("開始日");
+  const endInput = page.getByLabel("終了日");
+  const entryTypeSelect = page.getByRole("combobox", { name: "対象データ" });
+  const downloadButton = page.getByRole("button", { name: "CSVをダウンロード" });
+  const settingsLink = page.getByRole("link", { name: "設定へ戻る" });
+
+  await startInput.focus();
+  await expect(startInput).toBeFocused();
+  await expectVisibleFocusRing(startInput, "input-root");
+  await page.keyboard.press("Tab");
+  await expect(endInput).toBeFocused();
+  await expectVisibleFocusRing(endInput, "input-root");
+  await page.keyboard.press("Tab");
+  await expect(entryTypeSelect).toBeFocused();
+  await expectVisibleFocusRing(entryTypeSelect, "input-root");
+  await page.keyboard.press("Tab");
+  await expect(downloadButton).toBeFocused();
+  await expectVisibleFocusRing(downloadButton, "self");
+  await page.keyboard.press("Tab");
+  await expect(settingsLink).toBeFocused();
+  await expectVisibleFocusRing(settingsLink, "self");
+
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 320, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expectNoHorizontalOverflow(page);
+    for (const target of [startInput, endInput, entryTypeSelect, downloadButton, settingsLink]) {
+      await expectTapTargetInsideViewport(target, viewport.width);
+    }
   }
 });
