@@ -24,6 +24,29 @@ describe("designTokens", () => {
   });
 });
 
+describe("typography tokens", () => {
+  it("uses Zen Kaku Gothic New as the primary face for both MUI and CSS", () => {
+    expect(designTokens.typography.fontFamily.startsWith('"Zen Kaku Gothic New"')).toBe(true);
+    expect(rootCssVariables["--font-family-sans"]).toBe(designTokens.typography.fontFamily);
+    expect(theme.typography.fontFamily).toBe(designTokens.typography.fontFamily);
+  });
+});
+
+describe("motion tokens", () => {
+  it("keeps the durations and easing the existing animations already use", () => {
+    expect(designTokens.motion.duration).toEqual({ short: 150, medium: 300, long: 500 });
+    expect(designTokens.motion.easing.standard).toEqual([0.25, 0.1, 0.25, 1]);
+    expect(designTokens.motion.spring.press).toEqual({ stiffness: 400, damping: 17 });
+  });
+
+  it("exposes durations and easing as CSS variables in CSS units", () => {
+    expect(rootCssVariables["--motion-duration-short"]).toBe("150ms");
+    expect(rootCssVariables["--motion-duration-medium"]).toBe("300ms");
+    expect(rootCssVariables["--motion-duration-long"]).toBe("500ms");
+    expect(rootCssVariables["--motion-easing-standard"]).toBe("cubic-bezier(0.25, 0.1, 0.25, 1)");
+  });
+});
+
 describe("theme", () => {
   it("derives its base palette and shape from design tokens", () => {
     expect(theme.palette.primary.main).toBe(designTokens.color.primary.main);

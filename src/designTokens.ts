@@ -93,9 +93,23 @@ export const designTokens = {
     shellInsetXs: "12px",
     workbenchSidebarMinWidth: "320px",
   },
+  motion: {
+    /** ミリ秒。framer-motion の秒指定へは 1000 で割って渡す */
+    duration: {
+      short: 150,
+      medium: 300,
+      long: 500,
+    },
+    easing: {
+      standard: [0.25, 0.1, 0.25, 1] as const,
+    },
+    spring: {
+      press: { stiffness: 400, damping: 17 },
+    },
+  },
   typography: {
     fontFamily:
-      '"M PLUS Rounded 1c", "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Yu Gothic UI", "Yu Gothic", Meiryo, "Arial Rounded MT Bold", ui-rounded, system-ui, sans-serif',
+      '"Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", Meiryo, system-ui, sans-serif',
     h4: {
       fontSize: "1.75rem",
       fontWeight: 700,
@@ -188,4 +202,8 @@ export const rootCssVariables: Record<CssVariableName, string> = {
   "--layout-shell-inset-sm": designTokens.layout.shellInsetSm,
   "--layout-shell-inset-xs": designTokens.layout.shellInsetXs,
   "--layout-workbench-sidebar-min-width": designTokens.layout.workbenchSidebarMinWidth,
+  "--motion-duration-short": `${designTokens.motion.duration.short}ms`,
+  "--motion-duration-medium": `${designTokens.motion.duration.medium}ms`,
+  "--motion-duration-long": `${designTokens.motion.duration.long}ms`,
+  "--motion-easing-standard": `cubic-bezier(${designTokens.motion.easing.standard.join(", ")})`,
 };
