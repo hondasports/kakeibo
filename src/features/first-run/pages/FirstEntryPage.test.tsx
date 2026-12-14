@@ -1,8 +1,11 @@
-import { screen, within } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { ThemeProvider } from "@mui/material";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../test/render";
+import { theme } from "../../../theme";
 import { FirstEntryPage } from "./FirstEntryPage";
 
 const { createExpenseEntriesMock, useQueryMock, useWeekSessionMock } = vi.hoisted(() => ({
@@ -13,6 +16,7 @@ const { createExpenseEntriesMock, useQueryMock, useWeekSessionMock } = vi.hoiste
 
 vi.mock("../../../../convex/_generated/api", () => ({
   api: {
+    groups: { queries: { getMyGroup: "groups.queries.getMyGroup" } },
     categories: { queries: { listActive: "categories.queries.listActive" } },
     receipts: {
       summaries: {
@@ -78,6 +82,7 @@ describe("FirstEntryPage", () => {
       retrySession: vi.fn(),
     });
     useQueryMock.mockImplementation((ref: string) => {
+      if (ref === "groups.queries.getMyGroup") return { _id: "group-a", name: "家族用" };
       if (ref === "categories.queries.listActive") return categories;
       if (ref === "receipts.summaries.getWeekSummaryWithCategories") return { receipts };
       return undefined;
@@ -157,9 +162,11 @@ describe("FirstEntryPage", () => {
   });
 
   it("週の集計を読み込み中は帯の代わりに読み込み中を示す", () => {
-    useQueryMock.mockImplementation((ref: string) =>
-      ref === "categories.queries.listActive" ? categories : undefined,
-    );
+    useQueryMock.mockImplementation((ref: string) => {
+      if (ref === "groups.queries.getMyGroup") return { _id: "group-a", name: "家族用" };
+      if (ref === "categories.queries.listActive") return categories;
+      return undefined;
+    });
     renderPage();
 
     expect(screen.queryByRole("list", { name: "今週の記録" })).not.toBeInTheDocument();
@@ -178,5 +185,78 @@ describe("FirstEntryPage", () => {
 
     await user.click(screen.getByRole("button", { name: "再試行" }));
     expect(retrySession).toHaveBeenCalled();
+  });
+
+  it("利用グループが切り替わると、入力中の金額・お店が初期状態に戻る", async () => {
+    let activeGroup = { _id: "group-a", name: "家族用" };
+    let activeCategories = categories;
+    useQueryMock.mockImplementation((ref: string) => {
+      if (ref === "groups.queries.getMyGroup") return activeGroup;
+      if (ref === "categories.queries.listActive") return activeCategories;
+      if (ref === "receipts.summaries.getWeekSummaryWithCategories") return { receipts };
+      return undefined;
+    });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    // 同じ Provider のまま描き直し、グループ切り替えだけでフォームが初期化されることを確かめる
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <ThemeProvider theme={theme}>
+        <MemoryRouter>{children}</MemoryRouter>
+      </ThemeProvider>
+    );
+    const { rerender } = render(<FirstEntryPage />, { wrapper });
+
+    await user.type(screen.getByRole("textbox", { name: "金額" }), "1280");
+    await user.type(screen.getByRole("textbox", { name: "お店（任意）" }), "薬局");
+
+    activeGroup = { _id: "group-b", name: "個人用" };
+    activeCategories = [{ _id: "cat-personal", name: "交際費", color: "#4A6B8A" }];
+    rerender(<FirstEntryPage />);
+
+    expect(screen.getByRole("textbox", { name: "金額" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "お店（任意）" })).toHaveValue("");
+  });
+
+  it("画面を開いたままJSTの日付が変わると、帯・日付候補・保存日付が新しい今日に更新される", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderPage();
+
+    expect(getDayCell("12/9")).toHaveAttribute("aria-current", "date");
+    expect(screen.getByRole("combobox", { name: "日付" })).toHaveDisplayValue("12/9（水）今日");
+
+    // 2026-12-09 12:00 JST -> 2026-12-10 00:00 JST（12時間後）
+    await act(async () => {
+      vi.advanceTimersByTime(12 * 60 * 60 * 1000);
+    });
+
+    expect(getDayCell("12/10")).toHaveAttribute("aria-current", "date");
+    expect(screen.getByRole("combobox", { name: "日付" })).toHaveDisplayValue("12/10（木）今日");
+
+    await user.type(screen.getByRole("textbox", { name: "金額" }), "900");
+    await user.click(screen.getByRole("button", { name: "保存する" }));
+    expect(createExpenseEntriesMock).toHaveBeenCalledWith(
+      expect.objectContaining({ date: "2026-12-10" }),
+    );
+  });
+
+  it("JSTで週をまたぐと週セッションを取り直す", async () => {
+    const retrySession = vi.fn();
+    useWeekSessionMock.mockReturnValue({
+      weekSession: { weekStartDate: "2026-12-07", weekEndDate: "2026-12-13", status: "draft" },
+      sessionError: "",
+      retrySession,
+    });
+    renderPage();
+
+    // 2026-12-09 12:00 JST -> 2026-12-14 00:05 JST（翌週の月曜）
+    vi.setSystemTime(new Date("2026-12-13T15:05:00Z"));
+    await act(async () => {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        value: "visible",
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+
+    expect(retrySession).toHaveBeenCalledTimes(1);
   });
 });

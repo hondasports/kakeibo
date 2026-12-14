@@ -29,6 +29,8 @@ type FirstEntryFormProps = {
   categories: readonly FirstEntryCategory[];
   dateOptions: readonly FirstEntryDateOption[];
   defaultDate: string;
+  /** 日付未選択のまま保存するときに、保存時点のデフォルト日付を取得する。未指定なら defaultDate を使う */
+  resolveDefaultDate?: () => string;
   /** 次の入力（金額の入力開始）を伝える。帯の「保存」の目印を外すのに使う */
   onEditStart: () => void;
   onSaved: (saved: FirstEntrySaved) => void;
@@ -37,10 +39,12 @@ type FirstEntryFormProps = {
 /** 種類（支出カテゴリ）の選択。1つは必ず選ばれている。 */
 function CategoryChoice({
   categories,
+  disabled,
   onChange,
   value,
 }: {
   categories: readonly FirstEntryCategory[];
+  disabled?: boolean;
   onChange: (categoryId: string) => void;
   value: string;
 }) {
@@ -56,6 +60,7 @@ function CategoryChoice({
       </Typography>
       <ToggleButtonGroup
         aria-labelledby="first-entry-category-label"
+        disabled={disabled}
         exclusive
         onChange={(_event, next: string | null) => {
           if (next) onChange(next);
@@ -119,25 +124,34 @@ export function FirstEntryForm({
   categories,
   dateOptions,
   defaultDate,
+  resolveDefaultDate,
   onEditStart,
   onSaved,
 }: FirstEntryFormProps) {
   const [amount, setAmount] = useState("");
   const [categoryId, setCategoryId] = useState<string>(categories[0]?._id ?? "");
   const [shopName, setShopName] = useState("");
-  const [date, setDate] = useState(defaultDate);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [savedMessage, setSavedMessage] = useState("");
-  const { amountError, clearAmountError, hasSubmitError, isSubmitting, submit } =
+  const { amountError, clearAmountError, clearSubmitError, hasSubmitError, isSubmitting, submit } =
     useFirstEntrySubmit({ onSaved });
 
   const selectedCategory =
     categories.find((category) => category._id === categoryId) ?? categories[0];
   const isUnavailable = categories.length === 0;
+  const hasValidSelectedDate =
+    selectedDate !== null && dateOptions.some((option) => option.isoDate === selectedDate);
+  const date = hasValidSelectedDate ? selectedDate : defaultDate;
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (!selectedCategory || isSubmitting) return;
-    const saved = await submit({ amount, category: selectedCategory, date, shopName });
+    const submitDate = hasValidSelectedDate
+      ? selectedDate
+      : resolveDefaultDate
+        ? resolveDefaultDate()
+        : defaultDate;
+    const saved = await submit({ amount, category: selectedCategory, date: submitDate, shopName });
     if (!saved) return;
     const dateLabel =
       dateOptions.find((option) => option.isoDate === saved.date)?.label ?? saved.date;
@@ -151,6 +165,7 @@ export function FirstEntryForm({
       <Stack spacing={2.5}>
         <TextField
           autoComplete="off"
+          disabled={isSubmitting}
           error={amountError !== ""}
           fullWidth
           helperText={amountError || undefined}
@@ -159,6 +174,7 @@ export function FirstEntryForm({
           onChange={(event) => {
             setAmount(event.target.value);
             clearAmountError();
+            clearSubmitError();
             setSavedMessage("");
             onEditStart();
           }}
@@ -181,7 +197,11 @@ export function FirstEntryForm({
         ) : (
           <CategoryChoice
             categories={categories}
-            onChange={setCategoryId}
+            disabled={isSubmitting}
+            onChange={(nextCategoryId) => {
+              setCategoryId(nextCategoryId);
+              clearSubmitError();
+            }}
             value={selectedCategory?._id ?? ""}
           />
         )}
@@ -189,19 +209,27 @@ export function FirstEntryForm({
         <Stack direction="row" spacing={1.5}>
           <TextField
             autoComplete="off"
+            disabled={isSubmitting}
             fullWidth
             label="お店（任意）"
             name="shopName"
-            onChange={(event) => setShopName(event.target.value)}
+            onChange={(event) => {
+              setShopName(event.target.value);
+              clearSubmitError();
+            }}
             size="small"
             slotProps={{ htmlInput: { maxLength: EXPENSE_ENTRY_TITLE_MAX_LENGTH } }}
             value={shopName}
           />
           <TextField
+            disabled={isSubmitting}
             fullWidth
             label="日付"
             name="date"
-            onChange={(event) => setDate(event.target.value)}
+            onChange={(event) => {
+              setSelectedDate(event.target.value);
+              clearSubmitError();
+            }}
             select
             size="small"
             slotProps={{ select: { native: true } }}

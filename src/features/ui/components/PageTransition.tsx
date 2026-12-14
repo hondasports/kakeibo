@@ -71,7 +71,7 @@ export function PageTransition({ children, className }: PageTransitionProps) {
       variants={pageVariants}
       transition={pageTransition}
       className={className}
-      style={{ maxWidth: "100%", minWidth: 0, overflowX: "hidden" }}
+      style={{ maxWidth: "100%", minWidth: 0, overflowX: "clip" }}
     >
       {children}
     </motion.div>
