@@ -177,6 +177,7 @@ export function WeekWeatherBand({ days, markedDate = null, showTotals }: WeekWea
     <Box
       aria-label="今週の記録"
       component="ol"
+      role="list"
       sx={{
         bgcolor: "background.paper",
         border: "1px solid",

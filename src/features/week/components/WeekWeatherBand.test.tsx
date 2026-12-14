@@ -46,6 +46,12 @@ describe("WeekWeatherBand", () => {
     expect(items[6]).toHaveTextContent("日");
   });
 
+  it("マーカーを消してもリストの意味が残るよう、ol に role=list を付ける", () => {
+    renderWithProviders(<WeekWeatherBand days={days} showTotals />);
+
+    expect(screen.getByRole("list", { name: "今週の記録" })).toHaveAttribute("role", "list");
+  });
+
   it("今日のマスを色だけでなく「今日」の文字でも示す", () => {
     renderWithProviders(<WeekWeatherBand days={days} showTotals />);
 
