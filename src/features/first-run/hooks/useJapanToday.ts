@@ -12,8 +12,13 @@ function msUntilNextJapanMidnight(nowMs: number): number {
  * JST の今日（YYYY-MM-DD）を返し、日付が変わったら自動で更新する。
  * 午前0時のタイマーに加え、タブ復帰・フォーカス復帰時にも再評価する。
  */
-export function useJapanToday(): string {
+export function useJapanToday(syncKey = 0): string {
   const [today, setToday] = useState(() => getTodayDateStringInJapan());
+
+  useEffect(() => {
+    const nextToday = getTodayDateStringInJapan();
+    setToday((current) => (current === nextToday ? current : nextToday));
+  }, [syncKey]);
 
   useEffect(() => {
     let timerId: number | undefined;
