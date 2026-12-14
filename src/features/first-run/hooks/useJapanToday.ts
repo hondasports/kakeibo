@@ -5,7 +5,7 @@ import { addDays, getTodayDateStringInJapan } from "../../../../lib/domain/commo
 function msUntilNextJapanMidnight(nowMs: number): number {
   const today = getTodayDateStringInJapan(nowMs);
   const nextMidnightMs = Date.parse(`${addDays(today, 1)}T00:00:00+09:00`);
-  return Math.max(nextMidnightMs - nowMs, 0);
+  return Math.max(nextMidnightMs - nowMs, 1);
 }
 
 /**
@@ -17,45 +17,50 @@ export function useJapanToday(): string {
 
   useEffect(() => {
     let timerId: number | undefined;
-
-    const scheduleNext = () => {
-      const delay = msUntilNextJapanMidnight(Date.now());
-      timerId = window.setTimeout(() => {
-        const nextToday = getTodayDateStringInJapan();
-        if (nextToday !== today) {
-          setToday(nextToday);
-          return;
-        }
-        // タイマーがわずかに早く発火した場合は1秒後に再確認する
-        timerId = window.setTimeout(() => {
-          setToday(getTodayDateStringInJapan());
-        }, 1000);
-      }, delay);
-    };
+    let disposed = false;
 
     const syncToday = () => {
       const nextToday = getTodayDateStringInJapan();
       setToday((current) => (current === nextToday ? current : nextToday));
     };
 
+    const scheduleNext = () => {
+      if (disposed) return;
+      if (timerId !== undefined) {
+        window.clearTimeout(timerId);
+      }
+      const delay = msUntilNextJapanMidnight(Date.now());
+      timerId = window.setTimeout(() => {
+        timerId = undefined;
+        syncToday();
+        scheduleNext();
+      }, delay);
+    };
+
+    const syncAndReschedule = () => {
+      syncToday();
+      scheduleNext();
+    };
+
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
-        syncToday();
+        syncAndReschedule();
       }
     };
 
     scheduleNext();
     document.addEventListener("visibilitychange", handleVisibilityChange);
-    window.addEventListener("focus", syncToday);
+    window.addEventListener("focus", syncAndReschedule);
 
     return () => {
+      disposed = true;
       if (timerId !== undefined) {
         window.clearTimeout(timerId);
       }
       document.removeEventListener("visibilitychange", handleVisibilityChange);
-      window.removeEventListener("focus", syncToday);
+      window.removeEventListener("focus", syncAndReschedule);
     };
-  }, [today]);
+  }, []);
 
   return today;
 }
