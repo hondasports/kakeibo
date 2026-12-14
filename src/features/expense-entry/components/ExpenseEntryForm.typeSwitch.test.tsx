@@ -1,5 +1,5 @@
 import "./ExpenseEntryFormTestMocks";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { renderWithProviders } from "../../../test/render";
@@ -29,7 +29,7 @@ describe("ExpenseEntryForm（typeSwitch）", () => {
 
       await user.type(screen.getByLabelText("金額"), "320000");
       await user.type(screen.getByLabelText("収入の内容・メモ"), "給与");
-      await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+      await user.click(screen.getByRole("button", { name: "保存する" }));
 
       await waitFor(() =>
         expect(createIncomeEntryMock).toHaveBeenCalledWith({
@@ -51,20 +51,27 @@ describe("ExpenseEntryForm（typeSwitch）", () => {
       );
 
       await user.click(screen.getByRole("tab", { name: "収入" }));
+      const dayOptions = within(screen.getByRole("listbox", { name: "週内の日付候補" }));
+      await user.click(dayOptions.getByRole("option", { name: /6\/4/ }));
       await user.type(screen.getByLabelText("金額"), "320,000");
       await user.type(screen.getByLabelText("収入の内容・メモ"), "給与");
-      await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+      await user.click(screen.getByRole("button", { name: "保存する" }));
 
       await waitFor(() =>
         expect(createIncomeEntryMock).toHaveBeenCalledWith({
-          date: "2026-06-02",
+          date: "2026-06-04",
           amountYen: 320000,
           title: "給与",
         }),
       );
       expect(await screen.findByText("収入を保存しました")).toBeInTheDocument();
+      expect(screen.getByLabelText("金額")).toHaveValue("");
+      expect(screen.getByLabelText("収入の内容・メモ")).toHaveValue("");
       expect(screen.getByRole("tab", { name: "収入" })).toHaveAttribute("aria-selected", "true");
-      expect(screen.getByRole("option", { selected: true })).toHaveTextContent("6/2");
+      expect(dayOptions.getByRole("option", { name: /6\/4/ })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
     });
 
     it("種別を往復してもそれぞれの未保存入力を保持する", async () => {
@@ -99,7 +106,7 @@ describe("ExpenseEntryForm（typeSwitch）", () => {
       await user.click(screen.getByRole("tab", { name: "収入" }));
       await user.type(screen.getByLabelText("金額"), "50000");
       await user.type(screen.getByLabelText("収入の内容・メモ"), "立替精算");
-      await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+      await user.click(screen.getByRole("button", { name: "保存する" }));
 
       expect(await screen.findByText("保存に失敗しました")).toBeInTheDocument();
       expect(screen.getByLabelText("金額")).toHaveValue("50,000");

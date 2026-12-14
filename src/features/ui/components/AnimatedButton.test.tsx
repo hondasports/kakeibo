@@ -53,12 +53,12 @@ describe("AnimatedButton", () => {
     render(
       <>
         <button type="button">前のボタン</button>
-        <AnimatedButton onClick={handleClick}>保存して次へ</AnimatedButton>
+        <AnimatedButton onClick={handleClick}>保存する</AnimatedButton>
       </>,
     );
 
     const prevButton = screen.getByRole("button", { name: "前のボタン" });
-    const saveButton = screen.getByRole("button", { name: "保存して次へ" });
+    const saveButton = screen.getByRole("button", { name: "保存する" });
     const wrapper = saveButton.parentElement;
 
     expect(wrapper).not.toBeNull();

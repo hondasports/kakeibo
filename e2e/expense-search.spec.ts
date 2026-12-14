@@ -52,7 +52,7 @@ test.describe("履歴検索（Issue #537 / #637〜#643）", () => {
     await page.getByRole("tab", { name: "収入" }).click();
     await page.getByLabel("金額").fill("50000");
     await page.getByLabel("収入の内容・メモ").fill("検索用給与");
-    await page.getByRole("button", { name: "保存して次へ" }).click();
+    await page.getByRole("button", { name: "保存する" }).click();
     await expect(page.getByText("収入を保存しました")).toBeVisible({ timeout: 15_000 });
 
     await page.getByLabel("履歴を検索").fill("検索用給与");

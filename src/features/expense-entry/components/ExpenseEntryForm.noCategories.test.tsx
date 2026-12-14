@@ -28,7 +28,7 @@ describe("ExpenseEntryForm（カテゴリ0件）", () => {
 
     await user.type(screen.getByLabelText("金額"), "50000");
     await user.type(screen.getByLabelText("収入の内容・メモ"), "給与");
-    await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+    await user.click(screen.getByRole("button", { name: "保存する" }));
 
     await waitFor(() =>
       expect(createIncomeEntryMock).toHaveBeenCalledWith({

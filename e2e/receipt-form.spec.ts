@@ -144,26 +144,30 @@ test.describe("支出項目保存フロー（Issue #13 / #181 受け入れ確認
     expect(await receiptList.count()).toBeGreaterThanOrEqual(2);
   });
 
-  test("@smoke 保存後にフォーカスが「店舗名 / 支払先」へ戻る", async ({ page }) => {
+  test("@smoke 保存後も入力画面に留まりフォーカスを「店舗名 / 支払先」へ移さない", async ({
+    page,
+  }) => {
     const shopNameInput = page.getByLabel("店舗名 / 支払先");
     const amountInput = page.getByLabel("合計金額");
 
     // 初期表示では自動フォーカスしない
     await expect(shopNameInput).not.toBeFocused();
 
-    // 合計金額で Enter を押して保存 → 「店舗名 / 支払先」にフォーカスが戻る
+    // 合計金額で Enter を押して保存しても、「店舗名 / 支払先」へフォーカスを移さない
     await shopNameInput.fill("E2Eフォーカス確認Enter");
     await amountInput.fill("500");
     await amountInput.press("Enter");
     await expect(shopNameInput).toHaveValue("", { timeout: 10_000 });
-    await expect(shopNameInput).toBeFocused();
+    await expect(page).toHaveURL("/weeks/current/input");
+    await expect(shopNameInput).not.toBeFocused();
 
-    // 「保存して次へ」をクリックして保存 → 「店舗名 / 支払先」にフォーカスが戻る
+    // 「保存する」をクリックして保存しても、「店舗名 / 支払先」へフォーカスを移さない
     await shopNameInput.fill("E2Eフォーカス確認Click");
     await amountInput.fill("600");
-    await page.getByRole("button", { name: "保存して次へ" }).click();
+    await page.getByRole("button", { name: "保存する" }).click();
     await expect(shopNameInput).toHaveValue("", { timeout: 10_000 });
-    await expect(shopNameInput).toBeFocused();
+    await expect(page).toHaveURL("/weeks/current/input");
+    await expect(shopNameInput).not.toBeFocused();
   });
 });
 
@@ -224,9 +228,9 @@ test.describe("[Issue #1730] 保存直後の取り消し", () => {
     ]) {
       await page.setViewportSize(viewport);
       await expect(alert).toBeVisible({ timeout: 1_000 });
-      const saveButton = page.getByRole("button", { name: "保存して次へ" });
+      const saveButton = page.getByRole("button", { name: "保存する" });
       await saveButton.scrollIntoViewIfNeeded();
-      await expectCenterNotCoveredBySnackbar(saveButton, `保存して次へ（${viewport.width}px）`);
+      await expectCenterNotCoveredBySnackbar(saveButton, `保存する（${viewport.width}px）`);
       if (viewport.width === 900) {
         await expect(page.getByRole("button", { name: "サイドバーを閉じる" })).toBeVisible();
       }
@@ -315,7 +319,7 @@ test.describe("[Issue #17] カテゴリ管理の反映確認（P1 / regression�
     await updatedCategoryOption.click();
     await page.getByLabel("店舗名 / 支払先").fill(shopName);
     await page.getByLabel("合計金額").fill("1000");
-    await page.getByRole("button", { name: "保存して次へ" }).click();
+    await page.getByRole("button", { name: "保存する" }).click();
     await expect(page.getByLabel("店舗名 / 支払先")).toHaveValue("", { timeout: 10_000 });
 
     // 無効化（設定画面に戻る）
@@ -617,7 +621,7 @@ test.describe("入力画面リニューアル（Issue #77 受け入れ確認）"
     await page.getByRole("tab", { name: "収入" }).click();
     const amount = page.getByLabel("金額", { exact: true });
     const title = page.getByLabel("収入の内容・メモ");
-    const saveButton = page.getByRole("button", { name: "保存して次へ" });
+    const saveButton = page.getByRole("button", { name: "保存する" });
     const incomeTitle = `給与_${Date.now()}`.padEnd(100, "給");
     await amount.fill("-320,000");
     await expect(amount).toHaveValue("320,000");
@@ -675,7 +679,7 @@ test.describe("入力画面リニューアル（Issue #77 受け入れ確認）"
     await page.getByRole("tab", { name: "収入" }).click();
     await page.getByLabel("金額").fill(String(incomeAmount));
     await page.getByLabel("収入の内容・メモ").fill(incomeTitle);
-    await page.getByRole("button", { name: "保存して次へ" }).click();
+    await page.getByRole("button", { name: "保存する" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "収入を保存しました" })).toBeVisible();
 
     await page.goto("/");
@@ -758,7 +762,7 @@ test.describe("複数カテゴリ別支出項目入力フロー（Issue #102 受
     await item1.getByLabel("金額").fill("2000");
     await item1.getByRole("option", { name: "日用品" }).click();
 
-    await page.getByRole("button", { name: "保存して次へ" }).click();
+    await page.getByRole("button", { name: "保存する" }).click();
 
     // 保存完了（フォームリセット）を待機
     await expect(page.getByLabel("店舗名 / 支払先")).toHaveValue("", { timeout: 15_000 });

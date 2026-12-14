@@ -41,7 +41,7 @@ describe("IncomeEntryForm", () => {
     fireEvent.change(screen.getByLabelText("収入の内容・メモ"), {
       target: { value: `  ${"給".repeat(100)}  ` },
     });
-    fireEvent.click(screen.getByRole("button", { name: "保存して次へ" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存する" }));
     await waitFor(() =>
       expect(createIncomeEntry).toHaveBeenCalledWith({
         date: "2026-06-02",
@@ -63,15 +63,15 @@ describe("IncomeEntryForm", () => {
     render(<Form />);
     fireEvent.change(screen.getByLabelText("金額"), { target: { value: amount } });
     fireEvent.change(screen.getByLabelText("収入の内容・メモ"), { target: { value: title } });
-    fireEvent.click(screen.getByRole("button", { name: "保存して次へ" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存する" }));
     expect(screen.getByLabelText(field)).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByText(message)).toBeInTheDocument();
     expect(createIncomeEntry).not.toHaveBeenCalled();
   });
 
-  it("「保存して次へ」は900px未満で画面下部に固定し、900px以上では固定しない", () => {
+  it("「保存する」は900px未満で画面下部に固定し、900px以上では固定しない", () => {
     render(<Form />);
-    const button = screen.getByRole("button", { name: "保存して次へ" });
+    const button = screen.getByRole("button", { name: "保存する" });
     const bar = button.parentElement;
     expect(bar).not.toBeNull();
 

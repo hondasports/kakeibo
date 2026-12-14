@@ -171,7 +171,7 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
     const shopNameInput = page.getByLabel("店舗名 / 支払先");
     const amountInput = page.getByLabel("合計金額");
     const categoryList = page.getByRole("listbox", { name: "カテゴリ候補" });
-    const saveButton = page.getByRole("button", { name: "保存して次へ" });
+    const saveButton = page.getByRole("button", { name: "保存する" });
     await expect(shopNameInput).toBeVisible();
     await expect(amountInput).toBeVisible();
     await expect(categoryList).toBeVisible();

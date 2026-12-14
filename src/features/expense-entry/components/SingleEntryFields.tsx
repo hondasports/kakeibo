@@ -1,4 +1,3 @@
-import type { Ref } from "react";
 import { Stack, TextField, Typography } from "@mui/material";
 import { currencyFormatter } from "../../../../lib/domain/common/currency";
 import { extractAmountDigits } from "../../../utils/currency";
@@ -13,7 +12,6 @@ interface SingleEntryFieldsProps {
   memoError: string;
   shopName: string;
   shopNameError: string;
-  shopNameInputRef?: Ref<HTMLInputElement>;
   sourceAmount: string;
   sourceAmountError: string;
   categoryError?: string;
@@ -30,7 +28,6 @@ export function SingleEntryFields({
   memoError,
   shopName,
   shopNameError,
-  shopNameInputRef,
   sourceAmount,
   sourceAmountError,
   categoryError,
@@ -46,7 +43,6 @@ export function SingleEntryFields({
         fullWidth
         helperText={shopNameError}
         id="expense-shop-name"
-        inputRef={shopNameInputRef}
         label="店舗名 / 支払先"
         slotProps={{ htmlInput: { "aria-label": "店舗名 / 支払先" } }}
         onChange={(event) => onShopNameChange(event.target.value)}
