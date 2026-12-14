@@ -48,14 +48,76 @@ test.describe("公開・異常系ページ", () => {
     await expect(page.getByRole("heading", { name: "利用規約", level: 1 })).toBeVisible();
   });
 
-  test("@public @smoke 未ログインで /updates を表示できる (#285)", async ({ page }) => {
+  test("@public @smoke 未ログインで /updates を表示できる (#285/#1791)", async ({ page }) => {
     await page.goto("/updates");
 
     await expect(page.getByRole("heading", { name: "Suzumemoの更新履歴", level: 1 })).toBeVisible();
-    await expect(page.getByRole("link", { name: "プライバシー" })).toHaveAttribute(
+    const footer = page.locator("footer");
+    await expect(footer.getByRole("link", { name: "プライバシーポリシー" })).toHaveAttribute(
       "href",
       "/privacy",
     );
+    await expect(footer.getByRole("link", { name: "利用規約" })).toHaveAttribute("href", "/terms");
+    await expect(footer.getByRole("link", { name: "更新履歴" })).toHaveAttribute(
+      "href",
+      "/updates",
+    );
+    await expect(page.locator("main .MuiPaper-root")).toHaveCount(0);
+  });
+
+  // フッターリンクのタップ領域・:focus-visible・reduced motion時のtransitionは jsdom では確かめられないためブラウザで確認する（#1791）。
+  test("@public 更新履歴のフッターリンクはSPで44px以上でキーボードフォーカスとreduced motionに対応する (#1791)", async ({
+    page,
+  }) => {
+    await page.goto("/updates");
+    const footer = page.locator("footer");
+    const footerLinks = [
+      footer.getByRole("link", { name: "プライバシーポリシー" }),
+      footer.getByRole("link", { name: "利用規約" }),
+      footer.getByRole("link", { name: "更新履歴" }),
+      footer.getByRole("link", { name: "GitHub" }),
+    ];
+
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const link of footerLinks) {
+        await expect(link).toBeVisible();
+        const box = await link.boundingBox();
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+      }
+      await expectNoHorizontalOverflow(page);
+    }
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expectNoHorizontalOverflow(page);
+
+    const privacyLink = footerLinks[0];
+    for (let index = 0; index < 20; index += 1) {
+      if (
+        await privacyLink.evaluate((element) => element.ownerDocument.activeElement === element)
+      ) {
+        break;
+      }
+      await page.keyboard.press("Tab");
+    }
+    await expect(privacyLink).toBeFocused();
+    const focusOutline = await privacyLink.evaluate((element) => {
+      const style = window.getComputedStyle(element);
+      return { style: style.outlineStyle, width: style.outlineWidth };
+    });
+    expect(focusOutline.style).not.toBe("none");
+    expect(focusOutline.width).not.toBe("0px");
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const transitionDurations = await privacyLink.evaluate((element) =>
+      window
+        .getComputedStyle(element)
+        .transitionDuration.split(",")
+        .map((value) => value.trim()),
+    );
+    expect(transitionDurations.every((duration) => duration === "0s")).toBe(true);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
   });
 
   test("@public 未ログインで存在しないURLに404を表示し、主ボタンを1つに絞る (#253/#266/#1792)", async ({

@@ -1,5 +1,6 @@
-import { Box, Divider, Stack, Typography } from "@mui/material";
+import { Divider, Stack, Typography } from "@mui/material";
 import type { ProductUpdate } from "../../../../lib/domain/productUpdates";
+import { designTokens } from "../../../designTokens";
 import { ProductUpdateRelease } from "./ProductUpdateRelease";
 
 type ProductUpdateListProps = {
@@ -32,12 +33,14 @@ function groupByVersion(productUpdates: ProductUpdate[]): Release[] {
 export function ProductUpdateList({ productUpdates }: ProductUpdateListProps) {
   if (productUpdates.length === 0) {
     return (
-      <Box>
-        <Typography variant="body1">まだ公開された更新履歴はありません。</Typography>
-        <Typography color="text.secondary" variant="body2">
+      <Stack spacing={0.75}>
+        <Typography sx={{ fontWeight: 700 }} variant="body1">
+          まだ公開された更新履歴はありません。
+        </Typography>
+        <Typography sx={{ color: designTokens.color.text.secondary }} variant="body2">
           今後の新機能や改善内容はこちらでお知らせします。
         </Typography>
-      </Box>
+      </Stack>
     );
   }
 
@@ -47,7 +50,7 @@ export function ProductUpdateList({ productUpdates }: ProductUpdateListProps) {
   );
 
   return (
-    <Stack divider={<Divider />} spacing={3}>
+    <Stack divider={<Divider />} spacing={{ xs: 3, md: 4 }}>
       {sortedReleases.map((release) => (
         <ProductUpdateRelease
           key={release.version}
