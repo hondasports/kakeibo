@@ -331,7 +331,7 @@ export function GroupSettingsSuccessSnackbar({
       onClose={onClose}
       open={snackbar !== ""}
     >
-      <Alert onClose={onClose} severity="success" variant="filled">
+      <Alert onClose={onClose} severity="success" variant="outlined">
         {snackbar}
       </Alert>
     </Snackbar>

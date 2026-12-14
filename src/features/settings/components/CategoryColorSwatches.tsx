@@ -52,7 +52,12 @@ export function CategoryColorSwatches({ value, onChange, disabled = false }: Pro
                     justifyContent: "center",
                   }}
                 >
-                  {selected ? <CheckIcon fontSize="small" htmlColor="#FFFFFF" /> : null}
+                  {selected ? (
+                    <CheckIcon
+                      fontSize="small"
+                      htmlColor={designTokens.color.primary.contrastText}
+                    />
+                  ) : null}
                 </Box>
               </IconButton>
             </span>

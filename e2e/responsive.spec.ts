@@ -104,6 +104,28 @@ async function expectCategoryTouchTargets(row: Locator, categoryName: string) {
   }
 }
 
+async function expectLedgerActionHeights(ledger: Locator, minimumHeight: number) {
+  const tooSmall = await ledger.locator(".MuiButton-root, .MuiIconButton-root").evaluateAll(
+    (elements, minimum) =>
+      elements
+        .filter((element) => {
+          const style = window.getComputedStyle(element);
+          return element.getClientRects().length > 0 && style.visibility !== "hidden";
+        })
+        .map((element) => {
+          const rect = element.getBoundingClientRect();
+          return {
+            height: rect.height,
+            label:
+              element.getAttribute("aria-label") ?? element.textContent?.trim() ?? "(labelなし)",
+          };
+        })
+        .filter(({ height }) => height + 0.5 < minimum),
+    minimumHeight,
+  );
+  expect(tooSmall).toEqual([]);
+}
+
 async function expectSameHeight(locator: Locator, reference: Locator) {
   await expect
     .poll(
@@ -141,8 +163,20 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
       await expect(page.getByRole("heading", { name: "グループ", level: 2 })).toBeVisible();
       await expect(page.getByRole("heading", { name: "カテゴリ", level: 2 })).toBeVisible();
       await expect(page.getByRole("heading", { name: "週の設定", level: 2 })).toBeVisible();
+      const ledger = page.getByTestId("settings-ledger");
+      const weekdayPreview = page.getByTestId("weekday-order-preview");
+      await expect(weekdayPreview).toBeVisible();
+      await expect(weekdayPreview.getByRole("listitem")).toHaveCount(7);
+
+      await ledger.getByRole("button", { name: "管理する" }).click();
+      await expect(page.getByTestId("group-info-section")).toBeVisible();
+      await ledger.getByRole("button", { name: "カテゴリを追加", exact: true }).click();
+      await expect(page.getByRole("textbox", { name: "新しいカテゴリ名" })).toBeVisible();
+
       await expectNoHorizontalOverflow(page);
-      await expectLocatorInsideViewport(page.getByTestId("settings-ledger"));
+      await expectNoContentOverflow(weekdayPreview);
+      await expectLocatorInsideViewport(ledger);
+      await expectLedgerActionHeights(ledger, viewport.width < 900 ? 44 : 40);
     }
   });
 

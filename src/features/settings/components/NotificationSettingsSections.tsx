@@ -196,7 +196,7 @@ export function NotificationSavedSnackbar({
       onClose={onClose}
       open={message !== ""}
     >
-      <Alert aria-live="polite" onClose={onClose} severity="success" variant="filled">
+      <Alert aria-live="polite" onClose={onClose} severity="success" variant="outlined">
         {message}
       </Alert>
     </Snackbar>

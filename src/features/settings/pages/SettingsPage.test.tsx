@@ -1,5 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../test/render";
 import { MemoryRouter } from "react-router-dom";
 import { SettingsPage } from "./SettingsPage";
@@ -46,6 +47,19 @@ describe("SettingsPage", () => {
     );
 
     expect(screen.getByRole("heading", { name: "設定", level: 1 })).toBeInTheDocument();
+  });
+
+  it("台帳内ボタンは操作しても波紋を表示しない", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>,
+    );
+
+    const exportLink = screen.getByRole("link", { name: "書き出し画面へ" });
+    await user.click(exportLink);
+    expect(exportLink.querySelector(".MuiTouchRipple-root")).toBeNull();
   });
 
   it("単一の設定台帳に説明と11セクションを順番どおり表示する", () => {

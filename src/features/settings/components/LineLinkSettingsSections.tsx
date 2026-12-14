@@ -6,7 +6,6 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  Stack,
   Typography,
 } from "@mui/material";
 
@@ -27,44 +26,33 @@ export function LineLinkStatusRow({
   onOpenUnlink: () => void;
 }) {
   return (
-    <Box className="settings-row">
-      <Stack
-        direction={{ xs: "column", md: "row" }}
-        spacing={1.5}
-        sx={{ alignItems: { md: "center" }, justifyContent: "space-between" }}
-      >
-        <Box>
-          <Typography sx={{ fontWeight: 700 }} variant="body2">
-            {multiple
-              ? "LINE連携を確認してください"
-              : linked
-                ? "LINEアカウントは連携されています"
-                : "LINEアカウントは連携されていません"}
-          </Typography>
-          <Typography color="text.secondary" variant="body2">
-            {multiple
-              ? "LINE通知を受け取れません。一度連携を解除してから、もう一度連携してください。"
-              : linked
-                ? "解除すると、LINEからこの家計簿を参照できなくなります。"
-                : "連携時にLINE Loginの認証画面へ移動します。"}
-          </Typography>
-        </Box>
+    <Box className="settings-row line-link-settings-row">
+      <Typography sx={{ fontWeight: 700 }} variant="body2">
+        連携状態
+      </Typography>
+      <Box sx={{ minWidth: 0 }}>
+        <Typography sx={{ fontWeight: 700 }} variant="body2">
+          {multiple
+            ? "LINE連携を確認してください"
+            : linked
+              ? "LINEアカウントは連携されています"
+              : "LINEアカウントは連携されていません"}
+        </Typography>
+        <Typography color="text.secondary" variant="body2">
+          {multiple
+            ? "LINE通知を受け取れません。一度連携を解除してから、もう一度連携してください。"
+            : linked
+              ? "解除すると、LINEからこの家計簿を参照できなくなります。"
+              : "連携時にLINE Loginの認証画面へ移動します。"}
+        </Typography>
+      </Box>
+      <Box className="line-link-settings-action">
         {linked || multiple ? (
-          <Button
-            disabled={unlinking}
-            onClick={onOpenUnlink}
-            sx={{ minHeight: 44 }}
-            variant="outlined"
-          >
+          <Button disabled={unlinking} onClick={onOpenUnlink} variant="outlined">
             {unlinking ? "解除中…" : "連携を解除する"}
           </Button>
         ) : (
-          <Button
-            disabled={starting}
-            onClick={onBeginLink}
-            sx={{ minHeight: 44 }}
-            variant="contained"
-          >
+          <Button disabled={starting} onClick={onBeginLink} variant="contained">
             {starting ? (
               <>
                 <CircularProgress aria-hidden="true" color="inherit" size={20} />
@@ -75,7 +63,7 @@ export function LineLinkStatusRow({
             )}
           </Button>
         )}
-      </Stack>
+      </Box>
     </Box>
   );
 }
@@ -101,16 +89,10 @@ export function LineLinkUnlinkDialog({
         </Typography>
       </DialogContent>
       <DialogActions>
-        <Button disabled={unlinking} onClick={onClose} sx={{ minHeight: 44 }}>
+        <Button disabled={unlinking} onClick={onClose}>
           キャンセル
         </Button>
-        <Button
-          color="error"
-          disabled={unlinking}
-          onClick={onConfirm}
-          sx={{ minHeight: 44 }}
-          variant="contained"
-        >
+        <Button color="error" disabled={unlinking} onClick={onConfirm} variant="contained">
           {unlinking ? "解除中…" : "解除する"}
         </Button>
       </DialogActions>

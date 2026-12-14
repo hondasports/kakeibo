@@ -82,9 +82,12 @@ describe("CategorySettingsRowSummary responsive styles", () => {
     expect(gridTemplateTracks(topLevelSummaryRule?.declarations ?? "")).not.toHaveLength(2);
   });
 
-  it("PCの3列構成は維持する", () => {
+  it("PCでは名前・状態・並び替え・編集の4列構成にする", () => {
+    const tracks = gridTemplateTracks(topLevelSummaryRule?.declarations ?? "");
+
+    expect(tracks).toHaveLength(4);
     expect(topLevelSummaryRule?.declarations).toContain(
-      "grid-template-columns: minmax(0, 1fr) auto auto",
+      "grid-template-columns: minmax(0, 1fr) auto auto auto",
     );
   });
 });
