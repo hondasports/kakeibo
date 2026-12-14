@@ -12,6 +12,7 @@ const {
   signUpUpdateMock,
   useAuthMock,
   useClerkMock,
+  useReducedMotionMock,
   useSearchParamsMock,
   useSignInMock,
   useSignUpMock,
@@ -23,6 +24,7 @@ const {
   signUpUpdateMock: vi.fn(),
   useAuthMock: vi.fn(),
   useClerkMock: vi.fn(),
+  useReducedMotionMock: vi.fn(),
   useSearchParamsMock: vi.fn(),
   useSignInMock: vi.fn(),
   useSignUpMock: vi.fn(),
@@ -40,6 +42,11 @@ vi.mock("react-router-dom", async (importOriginal) => ({
   useSearchParams: useSearchParamsMock,
 }));
 
+vi.mock("framer-motion", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("framer-motion")>();
+  return { ...actual, useReducedMotion: () => useReducedMotionMock() };
+});
+
 function renderPage() {
   return renderWithProviders(
     <MemoryRouter initialEntries={["/invitations/accept"]}>
@@ -48,6 +55,17 @@ function renderPage() {
       </Routes>
     </MemoryRouter>,
   );
+}
+
+function expectInvitationShell() {
+  expect(screen.getByRole("img", { name: "Suzumemo スズメモ" })).toHaveAttribute(
+    "src",
+    "/suzumemo-logo-lockup.svg",
+  );
+  expect(screen.getByRole("list", { name: "はじめての流れ" })).toHaveTextContent(
+    "1. サインイン2. グループを作る3. 最初の1件",
+  );
+  expect(screen.getByText("1. サインイン")).toHaveAttribute("aria-current", "step");
 }
 
 describe("ServiceInvitationAcceptPage", () => {
@@ -66,6 +84,8 @@ describe("ServiceInvitationAcceptPage", () => {
     signUpSsoMock.mockResolvedValue({ error: null });
     signUpTicketMock.mockResolvedValue({ error: null });
     signUpUpdateMock.mockResolvedValue({ error: null });
+    useReducedMotionMock.mockReset();
+    useReducedMotionMock.mockReturnValue(false);
     useAuthMock.mockReturnValue({ isLoaded: true, isSignedIn: false });
     useClerkMock.mockReturnValue({ signOut: vi.fn().mockResolvedValue(undefined) });
     useSearchParamsMock.mockImplementation(() => [
@@ -88,12 +108,39 @@ describe("ServiceInvitationAcceptPage", () => {
     useSearchParamsMock.mockImplementation(() => [new URLSearchParams("")]);
     renderPage();
 
+    expectInvitationShell();
     expect(screen.getByText(/招待リンクが見つかりませんでした/)).toBeInTheDocument();
     expect(signUpTicketMock).not.toHaveBeenCalled();
     expect(signUpFinalizeMock).not.toHaveBeenCalled();
   });
 
-  it("未ログインでticketがあれば招待を消費し、登録後は /group/setup へ進む（受入条件14）", async () => {
+  it("ticket処理中は進捗を示し、ロゴと初回の流れを表示する", async () => {
+    signUpTicketMock.mockImplementation(() => new Promise(() => {}));
+    renderPage();
+
+    expect(
+      await screen.findByText("招待を処理しています。しばらくお待ちください。"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "招待を処理しています。しばらくお待ちください。",
+    );
+    expect(screen.getByRole("progressbar", { name: "招待を処理中" })).toBeInTheDocument();
+    expectInvitationShell();
+  });
+
+  it("prefers-reduced-motionではticket処理中の進捗バーを出さず静的な文言にする", async () => {
+    useReducedMotionMock.mockReturnValue(true);
+    signUpTicketMock.mockImplementation(() => new Promise(() => {}));
+    renderPage();
+
+    expect(
+      await screen.findByText("招待を処理しています。しばらくお待ちください。"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expectInvitationShell();
+  });
+
+  it("未ログインでticketがあれば招待を消費し、登録後は /group/setup へ進む", async () => {
     const locationSpy = vi.spyOn(window, "location", "get").mockReturnValue({
       ...window.location,
       href: "",
@@ -150,6 +197,7 @@ describe("ServiceInvitationAcceptPage", () => {
     renderPage();
 
     await screen.findByRole("heading", { name: "招待を完了する" });
+    expectInvitationShell();
     fireEvent.change(screen.getByRole("textbox", { name: /名/ }), { target: { value: "Taro" } });
     fireEvent.change(screen.getByRole("textbox", { name: /姓/ }), { target: { value: "Yamada" } });
     fireEvent.click(screen.getByRole("button", { name: "招待を完了する" }));
@@ -168,12 +216,15 @@ describe("ServiceInvitationAcceptPage", () => {
     renderPage();
 
     expect(screen.getByRole("heading", { name: "招待先のアカウントで続ける" })).toBeInTheDocument();
+    expectInvitationShell();
     expect(signOutMock).not.toHaveBeenCalled();
     expect(signUpTicketMock).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "アカウントを切り替える" }));
+    const switchButton = screen.getByRole("button", { name: "アカウントを切り替える" });
+    fireEvent.click(switchButton);
     await waitFor(() => expect(signOutMock).toHaveBeenCalledTimes(1));
     expect(signUpTicketMock).not.toHaveBeenCalled();
+    expect(document.querySelector(".MuiTouchRipple-root")).toBeNull();
   });
 
   it("ticketの消費に失敗したら、リンクを開き直すよう案内する", async () => {
@@ -182,5 +233,6 @@ describe("ServiceInvitationAcceptPage", () => {
     renderPage();
 
     expect(await screen.findByText(/招待リンクの認証を完了できませんでした/)).toBeInTheDocument();
+    expectInvitationShell();
   });
 });

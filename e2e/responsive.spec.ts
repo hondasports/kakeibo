@@ -1,5 +1,5 @@
 import { test, expect, type Locator } from "@playwright/test";
-import { gotoAuthenticated } from "./helpers/auth";
+import { bypassClerkBotDetection, gotoAuthenticated } from "./helpers/auth";
 import { cleanupTestCategories } from "./helpers/cleanup";
 import { DEFAULT_CATEGORY_OPTIONS } from "./helpers/categoryOptions";
 import {
@@ -140,6 +140,30 @@ async function expectSameHeight(locator: Locator, reference: Locator) {
     )
     .toBeLessThanOrEqual(1);
 }
+
+test.describe("システム招待受け入れのSPレイアウト（Issue #1785）", () => {
+  test("@public @smoke 390px・320pxで横スクロールなくロゴと初回の流れを表示する", async ({
+    page,
+  }) => {
+    await bypassClerkBotDetection(page);
+
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/invitations/accept");
+
+      await expect(
+        page.getByRole("heading", { name: "Suzumemoへのご招待", level: 1 }),
+      ).toBeVisible();
+      await expect(page.getByRole("img", { name: "Suzumemo スズメモ" })).toBeVisible();
+      await expect(page.getByRole("list", { name: "はじめての流れ" })).toBeVisible();
+      await expect(page.getByText("1. サインイン")).toHaveAttribute("aria-current", "step");
+      await expect(page.getByText(/招待リンクが見つかりませんでした/)).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      await expectLocatorInsideViewport(page.locator(".auth-panel"));
+      await expectLocatorLeftInsideViewport(page.locator(".auth-panel"));
+    }
+  });
+});
 
 /**
  * レスポンシブ表示 E2E テスト（Issue #20「MVPレスポンシブ確認」の受け入れ確認）
