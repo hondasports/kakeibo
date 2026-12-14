@@ -1,13 +1,19 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../test/render";
 import { WeekDaySettingsPanel } from "./WeekDaySettingsPanel";
 
-const { useMutationMock, useQueryMock } = vi.hoisted(() => ({
+const { useMutationMock, useQueryMock, useReducedMotionMock } = vi.hoisted(() => ({
   useMutationMock: vi.fn(),
   useQueryMock: vi.fn(),
+  useReducedMotionMock: vi.fn(),
 }));
+
+vi.mock("framer-motion", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("framer-motion")>();
+  return { ...actual, useReducedMotion: () => useReducedMotionMock() };
+});
 
 vi.mock("../../../../convex/_generated/api", () => ({
   api: {
@@ -31,6 +37,8 @@ describe("WeekDaySettingsPanel", () => {
   beforeEach(() => {
     useQueryMock.mockReset();
     useMutationMock.mockReset();
+    useReducedMotionMock.mockReset();
+    useReducedMotionMock.mockReturnValue(false);
     useQueryMock.mockReturnValue(undefined);
     useMutationMock.mockReturnValue(vi.fn());
   });
@@ -55,6 +63,48 @@ describe("WeekDaySettingsPanel", () => {
     expect(screen.getByLabelText("週の始まり")).toHaveTextContent("月曜日");
     expect(screen.getByRole("status", { name: "週の終わり" })).toHaveTextContent("日曜日");
     expect(screen.getByText(/月曜日.*から.*日曜日.*まで/)).toBeInTheDocument();
+  });
+
+  it("開始曜日を変えると保存前に7日帯プレビューの並びが変わり、開始・終了・今日が文字で分かる", async () => {
+    useQueryMock.mockReturnValue({
+      monthlyIncome: null,
+      weeklyStartDay: 1,
+      weeklyEndDay: 0,
+    });
+
+    renderWithProviders(<WeekDaySettingsPanel />);
+
+    const preview = screen.getByTestId("weekday-order-preview");
+    const itemTexts = () =>
+      within(preview)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent ?? "");
+    expect(itemTexts().map((text) => text[0])).toEqual(["月", "火", "水", "木", "金", "土", "日"]);
+    expect(itemTexts().filter((text) => text.includes("開始"))).toHaveLength(1);
+    expect(itemTexts().filter((text) => text.includes("終了"))).toHaveLength(1);
+    expect(itemTexts().filter((text) => text.includes("今日"))).toHaveLength(1);
+
+    await userEvent.click(screen.getByLabelText("週の始まり"));
+    await userEvent.click(screen.getByRole("option", { name: "火曜日" }));
+
+    expect(itemTexts().map((text) => text[0])).toEqual(["火", "水", "木", "金", "土", "日", "月"]);
+    expect(itemTexts()[0]).toContain("開始");
+    expect(itemTexts()[6]).toContain("終了");
+  });
+
+  it("reduced motionでは帯プレビューを動きなしで描画する", () => {
+    useReducedMotionMock.mockReturnValue(true);
+    useQueryMock.mockReturnValue({
+      monthlyIncome: null,
+      weeklyStartDay: 1,
+      weeklyEndDay: 0,
+    });
+
+    renderWithProviders(<WeekDaySettingsPanel />);
+
+    expect(
+      screen.getByTestId("weekday-order-preview").querySelectorAll("[data-preview-motion='none']"),
+    ).toHaveLength(7);
   });
 
   it("値を変更して保存できる", async () => {

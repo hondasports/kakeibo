@@ -29,30 +29,25 @@ export function RecurringRuleList({
     );
   }
   return (
-    <List disablePadding>
+    <List className="recurring-rule-list" disablePadding>
       {rules.map((rule) => (
-        <ListItem
-          disableGutters
-          key={rule._id}
-          secondaryAction={
-            <Stack direction="row" spacing={1}>
-              <Button onClick={() => onEdit(rule)} size="small">
-                編集
-              </Button>
-              <Button
-                color={rule.active ? "warning" : "primary"}
-                onClick={() => onToggleActive(rule)}
-                size="small"
-              >
-                {rule.active ? "停止" : "再開"}
-              </Button>
-            </Stack>
-          }
-        >
+        <ListItem className="recurring-rule-item" disableGutters key={rule._id}>
           <ListItemText
             primary={`${ENTRY_KIND_LABELS[rule.kind]}・${rule.title}・${formatYen(rule.amountYen)}`}
             secondary={`${recurringRuleScheduleLabel(rule)}${rule.active ? "" : "（停止中）"}`}
           />
+          <Stack className="recurring-rule-actions" direction="row" spacing={1}>
+            <Button onClick={() => onEdit(rule)} size="small">
+              編集
+            </Button>
+            <Button
+              color={rule.active ? "warning" : "primary"}
+              onClick={() => onToggleActive(rule)}
+              size="small"
+            >
+              {rule.active ? "停止" : "再開"}
+            </Button>
+          </Stack>
         </ListItem>
       ))}
     </List>

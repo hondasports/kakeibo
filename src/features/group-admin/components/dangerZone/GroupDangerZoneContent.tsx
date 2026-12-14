@@ -51,7 +51,7 @@ function DangerZoneFeedbackSnackbar({
       onClose={onClose}
       open={open}
     >
-      <Alert onClose={onClose} severity="success" variant="filled">
+      <Alert onClose={onClose} severity="success" variant="outlined">
         {snackbar}
       </Alert>
     </Snackbar>

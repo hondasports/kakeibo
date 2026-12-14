@@ -124,7 +124,7 @@ export function CategorySettingsPanel() {
           aria-live="polite"
           onClose={() => settings.setSnackbar("")}
           severity="success"
-          variant="filled"
+          variant="outlined"
         >
           {settings.snackbar}
         </Alert>

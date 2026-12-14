@@ -185,11 +185,38 @@
   min-height: 40px;
 }
 
+.settings-ledger .MuiIconButton-root {
+  min-width: 40px;
+  min-height: 40px;
+}
+
+/* ButtonBase系のフォーカス輪は SettingsLedgerThemeProvider の theme.focusVisible に任せ、
+   portalされる確認dialogにも効くようにする。Selectはthemeの仕組みを使わないためCSSで示す */
+.settings-ledger .MuiSelect-select:focus-visible {
+  outline: 2px solid var(--color-primary-main);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-ledger *,
+  .settings-ledger *::before,
+  .settings-ledger *::after {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 .settings-row {
   display: grid;
-  grid-template-columns: minmax(120px, 0.45fr) minmax(180px, 0.8fr) minmax(360px, 1.5fr);
+  grid-template-columns: minmax(96px, 0.45fr) minmax(140px, 0.8fr) minmax(0, 1.5fr);
   gap: var(--space-md);
   align-items: center;
+  min-width: 0;
+}
+
+.line-link-settings-action {
+  justify-self: end;
   min-width: 0;
 }
 
@@ -199,6 +226,72 @@
 
 .settings-week-controls .MuiButton-root {
   min-width: max-content;
+}
+
+.weekday-order-preview-wrap {
+  min-width: 0;
+  margin-top: var(--space-md);
+}
+
+.weekday-order-preview {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: var(--space-2xs) 0 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-panel);
+  list-style: none;
+}
+
+.weekday-order-preview-item {
+  min-width: 0;
+  padding: var(--space-xs) var(--space-2xs);
+  border-right: 1px solid var(--color-border-subtle);
+  color: var(--color-text-primary);
+  text-align: center;
+}
+
+.weekday-order-preview-item:last-child {
+  border-right: 0;
+}
+
+.weekday-order-preview-item--start {
+  background: var(--color-surface-accent);
+}
+
+.weekday-order-preview-item--today {
+  background: var(--color-primary-main);
+  color: var(--color-surface-panel);
+}
+
+.weekday-order-preview-day {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.weekday-order-preview-marks {
+  display: flex;
+  flex-direction: column;
+  min-height: 2.4em;
+  margin-top: var(--space-2xs);
+  color: var(--color-text-secondary);
+  font-size: 0.68rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.weekday-order-preview-item--start .weekday-order-preview-marks,
+.weekday-order-preview-item--today .weekday-order-preview-marks {
+  color: inherit;
+  font-weight: 700;
+}
+
+.weekday-order-preview-item--end .weekday-order-preview-marks {
+  font-weight: 700;
 }
 
 .week-day-grid {
@@ -250,7 +343,7 @@
 
 .category-settings-summary {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
   gap: var(--space-md);
   align-items: center;
   min-width: 0;
@@ -309,6 +402,11 @@
 }
 
 @media (min-width: 900px) and (max-width: 1199px) {
+  .settings-row > .MuiStack-root {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
   .category-settings-editor-fields {
     grid-template-areas:
       "name color actions"
@@ -339,6 +437,33 @@
   border-top: 1px solid var(--color-border-subtle);
 }
 
+.recurring-rule-item {
+  display: flex;
+  gap: var(--space-md);
+  align-items: center;
+  min-width: 0;
+  padding: var(--space-sm) 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.recurring-rule-item:last-child {
+  border-bottom: 0;
+}
+
+.recurring-rule-item .MuiListItemText-root {
+  flex: 1;
+  min-width: 0;
+}
+
+.recurring-rule-item .MuiListItemText-primary,
+.recurring-rule-item .MuiListItemText-secondary {
+  overflow-wrap: anywhere;
+}
+
+.recurring-rule-actions {
+  flex-shrink: 0;
+}
+
 .settings-danger-zone {
   background: transparent;
 }
@@ -365,9 +490,10 @@
   padding: var(--space-xs) 0;
 }
 
-.group-member-list {
+.group-member-list,
+.group-pending-invitation-list {
   display: grid;
-  gap: calc(var(--space-xs) + 2px);
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -379,10 +505,12 @@
   align-items: center;
   justify-content: space-between;
   min-width: 0;
-  padding: var(--space-sm);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-panel);
+  padding: var(--space-sm) 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.group-member-row:last-child {
+  border-bottom: 0;
 }
 
 .primary-action {
@@ -993,6 +1121,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .line-link-settings-action {
+    justify-self: start;
+  }
+
   .category-settings-summary {
     grid-template-columns: minmax(0, 1fr) auto;
   }
@@ -1011,6 +1143,16 @@
   }
 
   .category-settings-editor-actions {
+    justify-content: flex-end;
+  }
+
+  .recurring-rule-item {
+    align-items: stretch;
+    flex-direction: column;
+    gap: var(--space-sm);
+  }
+
+  .recurring-rule-actions {
     justify-content: flex-end;
   }
 
@@ -1289,6 +1431,18 @@
     padding: var(--space-md);
   }
 
+  .weekday-order-preview-item {
+    padding: calc(var(--space-xs) - 2px) 2px;
+  }
+
+  .weekday-order-preview-day {
+    font-size: 0.82rem;
+  }
+
+  .weekday-order-preview-marks {
+    font-size: 0.62rem;
+  }
+
   .week-day-grid {
     gap: calc(var(--space-xs) - 2px);
   }
@@ -1325,6 +1479,18 @@
   .auth-panel {
     width: min(100%, 300px);
     padding: var(--space-sm);
+  }
+
+  .weekday-order-preview-item {
+    padding: var(--space-2xs) 1px;
+  }
+
+  .weekday-order-preview-day {
+    font-size: 0.78rem;
+  }
+
+  .weekday-order-preview-marks {
+    font-size: 0.58rem;
   }
 
   .week-day-grid {

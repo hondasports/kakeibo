@@ -105,7 +105,7 @@ export function MonthlyIncomeSettingsFeedbackSnackbar({
       <Alert
         onClose={() => settings.setFeedback(null)}
         severity={settings.feedback?.severity ?? "success"}
-        variant="filled"
+        variant="outlined"
       >
         {settings.feedback?.message}
       </Alert>
