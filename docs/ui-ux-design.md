@@ -350,6 +350,15 @@ SP での実際の表示順は §6.0 のレイアウト契約（実装正本）�
 - 失敗は `role="alert"` で原因と、入力内容が残ること・再試行方法を表示する
 - 書き出し仕様（BOM付きUTF-8、CRLF、列順、ファイル名、月分割、`expectedGroupId`）は `docs/current-implementation.md` 4.6節を正本とし、この画面変更で変えない
 
+### 5.10 LINE連携コールバック `/settings/line/callback`
+
+目的は、LINE Loginから戻った人に、連携確認が進行中であることを落ち着いて伝え、結果を設定画面で確認できるようにすることである。結果はこの画面に出さず、確認完了後は `/settings` へ自動で戻る。
+
+- 確認中は `SuzumemoLoadingState` の `page` を使い、「LINE連携を確認しています」を `role="status"` で示す。ロゴと `Suzumemo` の名前は既存SVGのままとする
+- 回転するスピナーは使わない。`prefers-reduced-motion: reduce` ではロゴアニメーションを止め、確認中の文言は残す
+- 確認が終わると `/settings` へ自動で戻し、成功・失敗・期限切れ・無効などは設定画面の `lineLinkFeedbackMessages` の文字とseverityで区別する。手動の次導線は置かず、次に進む先は `/settings` の1つに絞る
+- state・codeの受け渡しと `completeLineLinkHandler` の検証、`line=invalid`・`line=failed` の扱いは連携仕様どおりとし、この画面の見せ方で変えない
+
 ## 6. 支出入力フロー
 
 入力コンテンツの先頭で `支出 / 収入` を切り替える。初期値は支出とし、種別ごとの未保存値を
@@ -495,7 +504,7 @@ SP と PC の境界は「9. レスポンシブ方針」に従う（900px 未満�
 - 全画面アニメーションはSuzumemoのペーパーカラー1色を使った半透明オーバーレイとし、内側に別色の背景・枠・影を設けない
 - ロゴは既存のSVGだけを使い、左右の葉が芽吹いたあと、英字と日本語の文字が順に現れ、全体を短く保持してからまとめて消える3秒ループにする
 - アニメーション本体は `SuzumemoLoadingLogo`、配置と待機文言は `SuzumemoLoadingState` に分離し、`fullscreen` と `page` の表示方式を共通化する
-- 認証、グループ確認、Dashboard、入力、週次サマリーなど画面全体またはページ全体を待つ状態には `SuzumemoLoadingState` を使う
+- 認証、グループ確認、LINE連携コールバック、Dashboard、入力、週次サマリーなど画面全体またはページ全体を待つ状態には `SuzumemoLoadingState` を使う
 - ボタン内の保存・送信中表示には小さい `CircularProgress`、既存レイアウトを保持する読込状態には `Skeleton` を引き続き使う
 - 全画面アニメーションには待機内容の文言と `role="status"` を付け、`prefers-reduced-motion` では静止表示にする
 
