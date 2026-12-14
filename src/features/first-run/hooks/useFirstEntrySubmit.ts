@@ -45,6 +45,7 @@ export function useFirstEntrySubmit({ onSaved }: { onSaved: (saved: FirstEntrySa
   }): Promise<FirstEntrySaved | null> => {
     const parsed = parseExpenseAmountString(normalizeAmountInput(amount));
     if (!parsed.success) {
+      setStatus((current) => (current === "error" ? "idle" : current));
       setAmountError(getExpenseItemFieldErrorMessage("amountYen", parsed.error));
       return null;
     }
@@ -77,6 +78,7 @@ export function useFirstEntrySubmit({ onSaved }: { onSaved: (saved: FirstEntrySa
   return {
     amountError,
     clearAmountError: () => setAmountError(""),
+    clearSubmitError: () => setStatus((current) => (current === "error" ? "idle" : current)),
     isSubmitting: status === "submitting",
     hasSubmitError: status === "error",
     submit,

@@ -224,4 +224,140 @@ describe("FirstEntryForm", () => {
       "/settings",
     );
   });
+
+  it("日付を選んでいない状態で defaultDate が変わると、表示と保存日付が新しい今日に追従する", async () => {
+    const user = userEvent.setup();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <ThemeProvider theme={theme}>
+        <MemoryRouter>{children}</MemoryRouter>
+      </ThemeProvider>
+    );
+    const nextDateOptions = [
+      ...dateOptions.map((o) =>
+        o.isoDate === "2026-12-08" ? { isoDate: "2026-12-08", label: "12/8（火）" } : o,
+      ),
+      { isoDate: "2026-12-09", label: "12/9（水）今日" },
+    ];
+    const props = {
+      categories,
+      onEditStart: vi.fn(),
+      onSaved: vi.fn(),
+    };
+
+    const { rerender } = render(
+      <FirstEntryForm dateOptions={dateOptions} defaultDate="2026-12-08" {...props} />,
+      { wrapper },
+    );
+    expect(screen.getByRole("combobox", { name: "日付" })).toHaveDisplayValue("12/8（火）今日");
+
+    rerender(<FirstEntryForm dateOptions={nextDateOptions} defaultDate="2026-12-09" {...props} />);
+    expect(screen.getByRole("combobox", { name: "日付" })).toHaveDisplayValue("12/9（水）今日");
+
+    await user.type(screen.getByRole("textbox", { name: "金額" }), "600");
+    await user.click(screen.getByRole("button", { name: "保存する" }));
+
+    expect(createExpenseEntriesMock).toHaveBeenCalledWith(
+      expect.objectContaining({ date: "2026-12-09" }),
+    );
+  });
+
+  it("ユーザーが明示的に選んだ日付は defaultDate が変わっても保持され、未選択なら保存時点の今日を使う", async () => {
+    const user = userEvent.setup();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <ThemeProvider theme={theme}>
+        <MemoryRouter>{children}</MemoryRouter>
+      </ThemeProvider>
+    );
+    const nextDateOptions = [
+      ...dateOptions.map((o) =>
+        o.isoDate === "2026-12-08" ? { isoDate: "2026-12-08", label: "12/8（火）" } : o,
+      ),
+      { isoDate: "2026-12-09", label: "12/9（水）今日" },
+    ];
+    const props = {
+      categories,
+      onEditStart: vi.fn(),
+      onSaved: vi.fn(),
+    };
+
+    const { rerender, unmount } = render(
+      <FirstEntryForm dateOptions={dateOptions} defaultDate="2026-12-08" {...props} />,
+      { wrapper },
+    );
+    await user.selectOptions(screen.getByRole("combobox", { name: "日付" }), "12/7（月）");
+
+    rerender(<FirstEntryForm dateOptions={nextDateOptions} defaultDate="2026-12-09" {...props} />);
+    expect(screen.getByRole("combobox", { name: "日付" })).toHaveDisplayValue("12/7（月）");
+
+    await user.type(screen.getByRole("textbox", { name: "金額" }), "450");
+    await user.click(screen.getByRole("button", { name: "保存する" }));
+    expect(createExpenseEntriesMock).toHaveBeenCalledWith(
+      expect.objectContaining({ date: "2026-12-07" }),
+    );
+
+    unmount();
+    createExpenseEntriesMock.mockClear();
+
+    renderForm({ resolveDefaultDate: () => "2026-12-09" });
+    await user.type(screen.getByRole("textbox", { name: "金額" }), "700");
+    await user.click(screen.getByRole("button", { name: "保存する" }));
+    expect(createExpenseEntriesMock).toHaveBeenCalledWith(
+      expect.objectContaining({ date: "2026-12-09" }),
+    );
+  });
+
+  it("保存中は金額・種類・お店・日付の入力欄を無効にし、保存完了後にリセットする", async () => {
+    let resolveSave: ((value: string[]) => void) | undefined;
+    createExpenseEntriesMock.mockImplementationOnce(
+      () =>
+        new Promise<string[]>((resolve) => {
+          resolveSave = resolve;
+        }),
+    );
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.type(screen.getByRole("textbox", { name: "金額" }), "1280");
+    await user.type(screen.getByRole("textbox", { name: "お店（任意）" }), "店舗A");
+    await user.click(screen.getByRole("button", { name: "保存する" }));
+
+    expect(screen.getByRole("button", { name: "保存しています" })).toBeDisabled();
+    expect(screen.getByRole("textbox", { name: "金額" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "食費" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "日用品" })).toBeDisabled();
+    expect(screen.getByRole("textbox", { name: "お店（任意）" })).toBeDisabled();
+    expect(screen.getByRole("combobox", { name: "日付" })).toBeDisabled();
+
+    resolveSave?.(["entry-1"]);
+
+    expect(await screen.findByText(/を記録しました。/)).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "金額" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "お店（任意）" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "金額" })).toBeEnabled();
+  });
+
+  it("保存失敗後に入力欄を編集すると失敗表示が消え、再送時は保存中表示になる", async () => {
+    const user = userEvent.setup();
+    createExpenseEntriesMock.mockRejectedValueOnce(new Error("network"));
+    renderForm();
+
+    await user.type(screen.getByRole("textbox", { name: "金額" }), "1280");
+    await user.click(screen.getByRole("button", { name: "保存する" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("保存できませんでした");
+
+    await user.type(screen.getByRole("textbox", { name: "お店（任意）" }), "薬局");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    let resolveRetry: ((value: string[]) => void) | undefined;
+    createExpenseEntriesMock.mockImplementationOnce(
+      () =>
+        new Promise<string[]>((resolve) => {
+          resolveRetry = resolve;
+        }),
+    );
+    await user.click(screen.getByRole("button", { name: "保存する" }));
+    expect(screen.getByRole("button", { name: "保存しています" })).toBeDisabled();
+    resolveRetry?.(["entry-2"]);
+    expect(await screen.findByText(/を記録しました。/)).toBeInTheDocument();
+  });
 });

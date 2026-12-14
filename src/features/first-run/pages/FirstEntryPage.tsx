@@ -1,5 +1,5 @@
 import { api } from "../../../../convex/_generated/api";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { useQuery } from "convex/react";
 import {
@@ -18,7 +18,6 @@ import { formatYen } from "../../../../lib/domain/common/currency";
 import { useWeekSession, type WeekSession } from "../../dashboard";
 import {
   buildWeekBandDays,
-  generateWeekDays,
   WEEK_SESSION_LOAD_ERROR_MESSAGE,
   WeekWeatherBand,
   type WeekBandDay,
@@ -26,14 +25,20 @@ import {
 import { SuzumemoLoadingState } from "../../ui";
 import { FirstEntryForm, type FirstEntryDateOption } from "../components/FirstEntryForm";
 import { FirstRunSteps } from "../components/FirstRunSteps";
+import { useJapanToday } from "../hooks/useJapanToday";
 
 /** 今週の開始日〜今日を、日付の選択肢にする。未来の日は選べない。 */
 function buildDateOptions(weekSession: WeekSession, today: string): FirstEntryDateOption[] {
-  return generateWeekDays(weekSession.weekStartDate, weekSession.weekEndDate)
-    .filter((day) => day.isoDate <= today)
+  return buildWeekBandDays({
+    weekStartDate: weekSession.weekStartDate,
+    weekEndDate: weekSession.weekEndDate,
+    today,
+    expenses: [],
+  })
+    .filter((day) => !day.isFuture)
     .map((day) => ({
       isoDate: day.isoDate,
-      label: `${day.date}（${day.label}）${day.isoDate === today ? "今日" : ""}`,
+      label: `${day.dateLabel}（${day.weekdayLabel}）${day.isToday ? "今日" : ""}`,
     }));
 }
 
@@ -60,7 +65,7 @@ function BandCaption({ days }: { days: readonly WeekBandDay[] }) {
   );
 }
 
-function FirstEntryContent({ weekSession }: { weekSession: WeekSession }) {
+function FirstEntryContent({ today, weekSession }: { today: string; weekSession: WeekSession }) {
   const theme = useTheme();
   const isDesktop = useMediaQuery(theme.breakpoints.up("md"));
   const categories = useQuery(api.categories.queries.listActive);
@@ -68,7 +73,6 @@ function FirstEntryContent({ weekSession }: { weekSession: WeekSession }) {
     weekStartDate: weekSession.weekStartDate,
   });
   const [markedDate, setMarkedDate] = useState<string | null>(null);
-  const today = getTodayDateStringInJapan();
   const days = summary
     ? buildWeekBandDays({
         weekStartDate: weekSession.weekStartDate,
@@ -119,6 +123,7 @@ function FirstEntryContent({ weekSession }: { weekSession: WeekSession }) {
             categories={categories}
             dateOptions={buildDateOptions(weekSession, today)}
             defaultDate={today}
+            resolveDefaultDate={getTodayDateStringInJapan}
             onEditStart={() => setMarkedDate(null)}
             onSaved={(saved) => setMarkedDate(saved.date)}
           />
@@ -147,8 +152,33 @@ function FirstEntryContent({ weekSession }: { weekSession: WeekSession }) {
  */
 export function FirstEntryPage() {
   const { weekSession, sessionError, retrySession } = useWeekSession();
+  const myGroup = useQuery(api.groups.queries.getMyGroup);
+  const today = useJapanToday();
+  const lastRefreshedTodayRef = useRef<string | null>(null);
+  const previousGroupIdRef = useRef<string | null | undefined>(undefined);
+  const activeGroupId = myGroup?._id ?? null;
 
-  if (!weekSession && !sessionError) {
+  useEffect(() => {
+    if (!weekSession) return;
+    const isOutsideWeek = today < weekSession.weekStartDate || today > weekSession.weekEndDate;
+    if (!isOutsideWeek) {
+      lastRefreshedTodayRef.current = null;
+      return;
+    }
+    if (lastRefreshedTodayRef.current === today) return;
+    lastRefreshedTodayRef.current = today;
+    retrySession();
+  }, [today, weekSession, retrySession]);
+
+  useEffect(() => {
+    if (myGroup === undefined) return;
+    if (previousGroupIdRef.current !== undefined && previousGroupIdRef.current !== activeGroupId) {
+      retrySession();
+    }
+    previousGroupIdRef.current = activeGroupId;
+  }, [myGroup, activeGroupId, retrySession]);
+
+  if ((!weekSession || myGroup === undefined) && !sessionError) {
     return (
       <SuzumemoLoadingState
         label="データを読み込み中"
@@ -178,7 +208,11 @@ export function FirstEntryPage() {
 
   return (
     <Box className="app-main">
-      <FirstEntryContent weekSession={weekSession} />
+      <FirstEntryContent
+        key={activeGroupId ?? "no-group"}
+        today={today}
+        weekSession={weekSession}
+      />
     </Box>
   );
 }
