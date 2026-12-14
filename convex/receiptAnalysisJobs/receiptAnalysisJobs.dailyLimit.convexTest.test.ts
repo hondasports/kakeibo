@@ -467,7 +467,7 @@ describe("日次利用上限の結合確認（永続状態）", () => {
     });
   });
 
-  it("確認待ちの税情報付き下書きの再解析が上限で拒否されても警告は変わらず合計だけ保存で ready になる", async () => {
+  it("確認待ちの税情報付き下書きの再解析が上限で拒否されても警告は変わらず合計だけ保存で自動登録される", async () => {
     const t = convexTest(schema, convexTestModules);
     const groupId = await seedGroup(t, { usageCount: 100 });
     // 税情報を持つ確認待ちの既存下書き（警告なし）
@@ -530,7 +530,7 @@ describe("日次利用上限の結合確認（永続状態）", () => {
     expect(draft?.warnings).toEqual([]);
     expect(draft?.warnings ?? []).not.toContain(RECEIPT_ANALYSIS_DAILY_LIMIT_WARNING_TAG);
 
-    // 警告が変わらないので「レシート合計だけ保存」の既存フローで ready になる。
+    // 警告が変わらないので「レシート合計だけ保存」の既存フローで登録まで進む（#1766）。
     // タグが警告へ混入すると warnings.length > 0 で low_confidence が付き登録待ちへ進めない。
     await t.withIdentity(identity).mutation(api.aiExpenseDrafts.mutations.updateForReview, {
       draftId: reviewDraftId as Id<"aiExpenseDrafts">,
@@ -544,7 +544,7 @@ describe("日次利用上限の結合確認（永続状態）", () => {
       categoryId,
     });
     const saved = await t.run(async (ctx) => await ctx.db.get(reviewDraftId));
-    expect(saved?.status).toBe("ready");
+    expect(saved?.status).toBe("registered");
   });
 
   it("翌日に開始できた再解析が停止回復で終端しても古い上限警告は復活せずバッチは終端する", async () => {

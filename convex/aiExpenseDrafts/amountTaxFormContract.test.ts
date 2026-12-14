@@ -347,7 +347,8 @@ describe("金額・税の保存とフォーム契約", () => {
         expect(saved.reviewReasons).not.toContain("amount_mismatch");
         expect(saved.reviewReasons).not.toContain("user_confirmation_required");
       }
-      expect(saved.status).toBe(saved.reviewReasons.length ? "needs_review" : "ready");
+      // #1766: 確認理由が無ければ保存時に自動登録まで進む。登録に失敗した場合だけ ready に残る
+      expect(saved.status).toBe(saved.reviewReasons.length ? "needs_review" : "registered");
     },
   );
   it.each(["金額変更", "明細追加", "明細削除", "カテゴリ割当", "割引対象選択"])(
@@ -433,7 +434,8 @@ describe("金額・税の保存とフォーム契約", () => {
         items: submitted,
       });
       const after = await t.run(({ db }) => db.get(ids.draftId));
-      expect(after?.status).toBe("ready");
+      // #1766: 確認理由の無い保存はその場で自動登録される
+      expect(after?.status).toBe("registered");
       expect(after?.reviewReasons).not.toContain("amount_mismatch");
       expect(after?.reviewReasons).not.toContain("user_confirmation_required");
     },

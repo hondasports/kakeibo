@@ -161,10 +161,16 @@ it.each([false, true])(
   },
 );
 
-it("行種別だけの変更でも税率確認を外し、変更のない行は保持する", async () => {
+it("空白だけの名前変更では税率確認を保持する", async () => {
   const { getItems, save } = fixture(false);
   await save(" 日用品 ");
   expect(getItems()[0].taxConfirmedFields).toEqual(["amountBasis", "taxRatePercent"]);
+});
+
+it("行種別だけの変更でも税率確認を外し、変更のない行は保持する", async () => {
+  // #1766: 確認のそろった保存は自動登録され、登録済みを未確定な状態では保存できない。
+  // 確認済みの初期状態から行種別だけを変える保存で、確認が外れることを直接確かめる。
+  const { getItems, save } = fixture(false);
   await save("日用品", undefined, "unknown");
   expect(getItems()[0].taxConfirmedFields).toEqual(["amountBasis"]);
   expect(getItems()[0].taxAllocationStatus).toBe("unallocated");
@@ -192,7 +198,8 @@ it("旧引数の全体税率と食い違っても変更後の商品の税率を�
     ],
   });
   expect(getItems()[0]).toMatchObject({ itemName: "パン", taxRatePercent: 8 });
-  expect(getDraft().status).toBe("ready");
+  // #1766: 確認理由の無い保存はその場で自動登録される
+  expect(getDraft().status).toBe("registered");
 });
 
 it("保存済み全体税率があっても新しい商品の確認を保持する", async () => {

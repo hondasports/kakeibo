@@ -4,9 +4,10 @@ import type { Id } from "../../../../convex/_generated/dataModel";
 import { getDraftItemWindowErrorMessage } from "../utils/draftItemWindowError";
 import { getReviewSubmitErrorMessage } from "../../../../lib/domain/aiExpenseDrafts/reviewValidation";
 import { getAiExpenseQueueReviewErrorMessage } from "../../../../lib/domain/aiExpenseDrafts/userFacingErrors";
-import type {
-  ReviewFormValues,
-  ReviewItemValues,
+import {
+  isReviewableDraftStatus,
+  type ReviewFormValues,
+  type ReviewItemValues,
 } from "../../../../lib/domain/aiExpenseDrafts/reviewTypes";
 import type { AiExpenseQueuePanelProps } from "../../../types/aiExpenseQueue";
 import {
@@ -74,6 +75,7 @@ function resolveSubmittedReviewForm({
 /** 保存成功通知を組み立てて表示する。 */
 function notifyReviewSaveSuccess({
   amountYen,
+  autoRegistrationError,
   categoryName,
   reviewReasons,
   setReviewSaveFeedback,
@@ -81,19 +83,21 @@ function notifyReviewSaveSuccess({
   submittedForm,
 }: {
   amountYen: number;
+  autoRegistrationError?: string;
   categoryName?: string;
   reviewReasons: Parameters<typeof formatReviewSaveMessage>[0]["reviewReasons"];
   setReviewSaveFeedback: ReviewSubmitStateActions["setReviewSaveFeedback"];
-  status: string;
+  status: Parameters<typeof formatReviewSaveMessage>[0]["status"];
   submittedForm: ReviewFormValues;
 }) {
   setReviewSaveFeedback({
     message: formatReviewSaveMessage({
       amountYen,
+      autoRegistrationError,
       categoryName,
       reviewReasons,
       shopName: submittedForm.shopName,
-      status: status === "needs_review" ? "needs_review" : "ready",
+      status,
     }),
     severity: "success",
   });
@@ -148,6 +152,7 @@ function useCallbackReviewSubmit({
     );
     notifyReviewSaveSuccess({
       amountYen,
+      autoRegistrationError: updated.autoRegistrationError,
       categoryName,
       reviewReasons: updated.reviewReasons,
       setReviewSaveFeedback,
@@ -199,10 +204,13 @@ function useMutationReviewSubmit({
 
     notifyReviewSaveSuccess({
       amountYen,
+      autoRegistrationError: updated.autoRegistrationError,
       categoryName,
       reviewReasons: updated.reviewReasons ?? [],
       setReviewSaveFeedback,
-      status: updated.status,
+      // レビュー保存後の下書きは必ずレビュー可能な状態にあり、
+      // queued / analyzing にはならない。保険として reviewable でない値は確認待ちと同じ扱いにする。
+      status: isReviewableDraftStatus(updated.status) ? updated.status : "needs_review",
       submittedForm,
     });
     clearSelection();

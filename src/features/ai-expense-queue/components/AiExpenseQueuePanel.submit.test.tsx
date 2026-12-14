@@ -21,6 +21,8 @@ import {
 /**
  * /__e2e__/ai-expense-queue と同じく、保存結果をサーバー永続化ではなく
  * ブラウザ内の useState へ反映するハーネス。キューの再表示だけを検証する。
+ * Issue #1766: 内容が確定した下書きは保存と同時にサーバー側で自動登録されるため、
+ * 保存が解決した下書きは registered として扱う。
  */
 function LocalQueueHarness({
   items: initialQueueItems,
@@ -38,13 +40,13 @@ function LocalQueueHarness({
       initialItems={items}
       initialReviewDrafts={drafts}
       initialReviewDraftItems={draftItems}
-      onReviewSubmit={(draftId, values, registerAfterUpdate) => {
+      onReviewSubmit={(draftId, values) => {
         setItems((current) =>
           current.map((item) =>
             item.id === draftId
               ? {
                   ...item,
-                  status: registerAfterUpdate ? "registered" : "ready",
+                  status: "registered",
                   documentType: values.documentType,
                   title: values.shopName,
                   amountYen: values.amountYen,
@@ -55,7 +57,7 @@ function LocalQueueHarness({
           ),
         );
         return {
-          status: registerAfterUpdate ? "registered" : "ready",
+          status: "registered",
           reviewReasons: [],
         };
       }}
@@ -82,7 +84,7 @@ describe("AiExpenseQueuePanel（レビュー送信・一括登録）", () => {
     });
   });
 
-  it("確認が必要な下書きを編集して登録準備OKへ戻す", async () => {
+  it("確認が必要な下書きを編集して保存できる", async () => {
     const user = userEvent.setup();
     useQueryMock.mockImplementation((reference: string, args: { draftId?: string } | "skip") => {
       if (reference !== "aiExpenseDrafts.queries.getWithItems" || args === "skip") {
@@ -287,7 +289,7 @@ describe("AiExpenseQueuePanel（レビュー送信・一括登録）", () => {
     expect(updateForReviewMock).not.toHaveBeenCalled();
   });
 
-  it("確認が必要な下書きを登録準備OKへ戻す送信分岐を呼べる", async () => {
+  it("確認が必要な下書きを保存する送信分岐を呼べる", async () => {
     const user = userEvent.setup();
     const onReviewSubmit = vi.fn().mockResolvedValue({ status: "ready", reviewReasons: [] });
 
@@ -334,10 +336,11 @@ describe("AiExpenseQueuePanel（レビュー送信・一括登録）", () => {
     expect(registerReadyDraftsAsExpenseEntriesMock).not.toHaveBeenCalled();
   });
 
-  it("保存結果がreadyならダイアログを閉じて登録可能のSnackbarを表示する", async () => {
+  it("保存と同時に登録されたらダイアログを閉じて登録完了のSnackbarを表示する", async () => {
+    // Issue #1766: 内容が確定した下書きは保存と同時に自動登録される。
     const user = userEvent.setup();
     updateForReviewMock.mockResolvedValueOnce({
-      status: "ready",
+      status: "registered",
       reviewReasons: [],
     });
 
@@ -366,8 +369,47 @@ describe("AiExpenseQueuePanel（レビュー送信・一括登録）", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
-    expect(screen.getByText(/保存しました。登録できます。/)).toBeInTheDocument();
+    expect(screen.getByText(/保存しました。支出に登録しました。/)).toBeInTheDocument();
     expect(screen.getByText(/スーパー青葉・1,680円・食費/)).toBeInTheDocument();
+  });
+
+  it("保存時の自動登録に失敗したらダイアログを閉じて失敗のSnackbarを表示する", async () => {
+    // Issue #1766: 自動登録が失敗したら下書きは ready に残り、手動登録で再試行できる。
+    const user = userEvent.setup();
+    updateForReviewMock.mockResolvedValueOnce({
+      status: "ready",
+      reviewReasons: [],
+      autoRegistrationError:
+        "カテゴリが削除または無効になっているため、自動登録できませんでした。下書きを開いてカテゴリを選び直してください。",
+    });
+
+    renderWithProviders(
+      <AiExpenseQueuePanel
+        initialItems={[queueItems[1]]}
+        categories={categories}
+        initialReviewDrafts={{
+          "draft-review": {
+            _id: "draft-review",
+            status: "needs_review",
+            documentType: "receipt",
+            shopName: "スーパー青葉",
+            date: "2026-06-01",
+            amountYen: 1680,
+            categoryId: "cat-food",
+            reviewReasons: ["low_confidence"],
+          },
+        }}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "確認する" }));
+    await user.click(screen.getByRole("button", { name: "下書きを保存" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(screen.getByText(/保存しました。自動登録できませんでした。/)).toBeInTheDocument();
+    expect(screen.queryByText(/保存しました。登録できます。/)).not.toBeInTheDocument();
   });
 
   it("保存に失敗した場合はダイアログと入力値を保持する", async () => {
@@ -490,7 +532,8 @@ describe("AiExpenseQueuePanel（レビュー送信・一括登録）", () => {
     expect(screen.getByText(/確認ポイント：金額・税内訳の確認が必要/)).toBeInTheDocument();
   });
 
-  it("確認待ちの下書きを保存すると登録できますへ更新内容が並び、再編集も同じ導線でできる", async () => {
+  it("確認待ちの下書きを保存すると登録済みへ更新内容が並ぶ", async () => {
+    // Issue #1766: 内容が確定した下書きは保存と同時に自動登録され、登録済みに並ぶ。
     const user = userEvent.setup();
     renderWithProviders(
       <LocalQueueHarness
@@ -532,39 +575,17 @@ describe("AiExpenseQueuePanel（レビュー送信・一括登録）", () => {
       },
       { timeout: 15_000 },
     );
-    const readySection = screen.getByRole("region", { name: "登録できます" });
-    const readyItem = readySection
+    const registeredSection = screen.getByRole("region", { name: "登録済み" });
+    const registeredItem = registeredSection
       .querySelectorAll(".ai-expense-queue-item")
       .item(0) as HTMLElement;
-    expect(within(readyItem).getByText("大阪市水道局 水道料金")).toBeVisible();
-    expect(within(readyItem).getByText(/9,160円/)).toBeVisible();
+    expect(within(registeredItem).getByText("大阪市水道局 水道料金")).toBeVisible();
+    expect(within(registeredItem).getByText(/9,160円/)).toBeVisible();
     expect(screen.queryByRole("region", { name: "確認待ち" })).not.toBeInTheDocument();
-
-    await user.click(within(readyItem).getByRole("button", { name: "修正する" }));
-    const reopened = screen.getByRole("dialog", { name: "下書き確認" });
-    await user.clear(within(reopened).getByLabelText("店名・内容"));
-    await user.type(within(reopened).getByLabelText("店名・内容"), "大阪市水道局 6月分");
-    await user.clear(within(reopened).getByLabelText("合計金額"));
-    await user.type(within(reopened).getByLabelText("合計金額"), "9200");
-    await user.click(within(reopened).getByRole("button", { name: "下書きを保存" }));
-
-    await waitFor(
-      () => {
-        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      },
-      { timeout: 15_000 },
-    );
-    const reeditedItem = screen
-      .getByRole("region", { name: "登録できます" })
-      .querySelectorAll(".ai-expense-queue-item")
-      .item(0) as HTMLElement;
-    expect(within(reeditedItem).getByText("大阪市水道局 6月分")).toBeVisible();
-    expect(within(reeditedItem).getByText(/9,200円/)).toBeVisible();
-    expect(within(reeditedItem).getByRole("button", { name: "修正する" })).toBeVisible();
-    expect(within(reeditedItem).getByRole("button", { name: "登録する" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "登録できます" })).not.toBeInTheDocument();
   }, 20_000);
 
-  it("税率未確定の下書きは税設定の確認案内が出ていても保存でき、登録できますへ並ぶ", async () => {
+  it("税率未確定の下書きは税設定の確認案内が出ていても保存でき、登録済みへ並ぶ", async () => {
     const user = userEvent.setup();
     renderWithProviders(
       <LocalQueueHarness
@@ -641,13 +662,11 @@ describe("AiExpenseQueuePanel（レビュー送信・一括登録）", () => {
       { timeout: 15_000 },
     );
     expect(
-      within(screen.getByRole("region", { name: "登録できます" })).getByText(
-        "大阪市水道局 水道料金",
-      ),
+      within(screen.getByRole("region", { name: "登録済み" })).getByText("大阪市水道局 水道料金"),
     ).toBeVisible();
   }, 20_000);
 
-  it("合計だけ保存の下書きを保存・再編集すると、キューに合計だけで保存と表示される", async () => {
+  it("合計だけ保存の下書きを保存すると、登録済みに合計だけで保存と表示される", async () => {
     const user = userEvent.setup();
     const totalOnlyQueueItem: AiExpenseQueueItem = {
       id: "draft-totalonly",
@@ -723,31 +742,13 @@ describe("AiExpenseQueuePanel（レビュー送信・一括登録）", () => {
       },
       { timeout: 15_000 },
     );
-    const readySection = screen.getByRole("region", { name: "登録できます" });
-    const readyItem = readySection
+    // Issue #1766: 保存と同時に自動登録されるため、登録済みに並ぶ。
+    const registeredSection = screen.getByRole("region", { name: "登録済み" });
+    const registeredItem = registeredSection
       .querySelectorAll(".ai-expense-queue-item")
       .item(0) as HTMLElement;
-    expect(within(readyItem).getByText("E2E合計のみ店")).toBeVisible();
-    expect(within(readyItem).getByText(/5,000円/)).toBeVisible();
-    expect(within(readyItem).getByText("合計だけで保存")).toBeVisible();
-    expect(within(readyItem).getByRole("button", { name: "登録する" })).toBeEnabled();
-
-    await user.click(within(readyItem).getByRole("button", { name: "修正する" }));
-    const reopened = screen.getByRole("dialog", { name: "下書き確認" });
-    expect(within(reopened).getByText(/税を推測せず、レシート合計だけで保存します/)).toBeVisible();
-    await user.click(within(reopened).getByRole("button", { name: "レシート合計だけ保存" }));
-
-    await waitFor(
-      () => {
-        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      },
-      { timeout: 15_000 },
-    );
-    const reeditedItem = screen
-      .getByRole("region", { name: "登録できます" })
-      .querySelectorAll(".ai-expense-queue-item")
-      .item(0) as HTMLElement;
-    expect(within(reeditedItem).getByText("合計だけで保存")).toBeVisible();
-    expect(within(reeditedItem).getByRole("button", { name: "登録する" })).toBeEnabled();
+    expect(within(registeredItem).getByText("E2E合計のみ店")).toBeVisible();
+    expect(within(registeredItem).getByText(/5,000円/)).toBeVisible();
+    expect(within(registeredItem).getByText("合計だけで保存")).toBeVisible();
   }, 20_000);
 });

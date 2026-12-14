@@ -45,7 +45,7 @@ export function createLineImageJobRunner(ctx: ActionCtx): LineImageJobRunner {
       });
     },
     markImageJobDrafted: async (webhookEventId, draftId) => {
-      await ctx.runMutation(internal.lineWebhook.internal.markImageJobDrafted, {
+      return await ctx.runMutation(internal.lineWebhook.internal.markImageJobDrafted, {
         webhookEventId,
         draftId: draftId as Id<"aiExpenseDrafts">,
       });

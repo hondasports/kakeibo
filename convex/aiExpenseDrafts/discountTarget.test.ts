@@ -114,13 +114,14 @@ async function setup() {
   });
   const save = (
     items: NonNullable<FunctionArgs<typeof api.aiExpenseDrafts.mutations.updateForReview>["items"]>,
+    amountYen = 198,
   ) =>
     t.withIdentity(identity).mutation(api.aiExpenseDrafts.mutations.updateForReview, {
       draftId: ids.draftId,
       documentType: "receipt",
       shopName: "store",
       date: "2026-11-01",
-      amountYen: 198,
+      amountYen,
       categoryId: ids.categoryId,
       items,
     });
@@ -155,7 +156,8 @@ describe("割引対象の保存", () => {
     expect(saved.find((item) => item._id === ids.discountId)?.discountTargetItemId).toBe(
       target._id,
     );
-    await save([product, discount]);
+    // #1766: 最初の保存で自動登録済みなので、削除後も辻褄の合う金額で保存する
+    await save([product, discount], 90);
     expect((await t.run(({ db }) => db.get(ids.discountId)))?.discountTargetItemId).toBeUndefined();
   });
   it("別の下書きや割引行への参照と商品行からの参照を拒否する", async () => {
@@ -389,7 +391,8 @@ describe("割引対象の保存", () => {
     expect(isResolvedForTest({ ...draft, items: rows })).toBe(true);
     expect(draft.reviewReasons).not.toContain("amount_mismatch");
     expect(draft.reviewReasons).not.toContain("user_confirmation_required");
-    expect(draft.status).toBe("ready");
+    // #1766: 確認理由の無い保存はその場で自動登録される
+    expect(draft.status).toBe("registered");
     expect(draft.listSummary?.amountAndTaxResolved).toBe(true);
     expect(
       buildDraftRegistrationItems(draft, rows.map(draftItemDocToFields)).reduce(
@@ -502,7 +505,9 @@ describe("割引対象の保存", () => {
   });
   it("税率上書き後も割引対象を維持する", async () => {
     const { t, ids, save, product, discount, added } = await setup();
-    await save([product, { ...discount, discountTarget: { itemId: ids.productId } }, added]);
+    // #1766: 金額が一致する保存は自動登録され税率上書きを受け付けなくなるため、
+    // 実画面と同じく金額未確定（needs_review）の間に上書きする
+    await save([product, { ...discount, discountTarget: { itemId: ids.productId } }, added], 999);
     await t
       .withIdentity(identity)
       .mutation(api.aiExpenseDrafts.mutations.updateDraftItemTaxOverrides, {
@@ -516,7 +521,8 @@ describe("割引対象の保存", () => {
   });
   it("AI解釈へのリセットで対象とsnapshot専用位置を明細に残さない", async () => {
     const { t, ids, save, product, discount, added } = await setup();
-    await save([product, { ...discount, discountTarget: { itemId: ids.productId } }, added]);
+    // #1766: 登録済みはリセットできないため、金額未確定（needs_review）の状態でリセットする
+    await save([product, { ...discount, discountTarget: { itemId: ids.productId } }, added], 999);
     await t.run(async ({ db }) => {
       const draft = (await db.get(ids.draftId))!;
       const snapshot = draft.receiptUserOverride!.values;

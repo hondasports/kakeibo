@@ -320,7 +320,7 @@ describe("QueueContent の一覧制御", () => {
     expect(screen.getByText("確認対象 5")).toBeInTheDocument();
   });
 
-  it("登録準備OKの下書きから編集ダイアログを開ける", async () => {
+  it("登録できますの下書きから編集ダイアログを開ける", async () => {
     const user = userEvent.setup();
     const onOpenReview = vi.fn();
     const readyItem: AiExpenseQueueItem = {
@@ -400,7 +400,6 @@ describe("まとめて登録ボタンの無効理由", () => {
       failedCount: 0,
       registeredCount: 0,
       missingCount: 0,
-      isAllReady: true,
       ...overrides,
     };
   }
@@ -473,8 +472,36 @@ describe("まとめて登録ボタンの無効理由", () => {
   });
 
   it("解析待ちが残る追加分は解析終了まで登録できない旨を表示する", () => {
+    // Issue #1766: まとめて登録は自動登録に失敗した下書きへの再試行導線。
+    // 再試行対象（ready）があっても、解析中の画像が残る間は無効化する。
+    const batchSummary = buildBatchSummary([readyItem], {
+      processingCount: 1,
+      queuedCount: 1,
+      totalCount: 2,
+    });
+    renderActiveContent({
+      groupedItems: {
+        processing: [],
+        ready: [readyItem],
+        needs_review: [],
+        failed: [],
+        registered: [],
+      },
+      itemCount: 1,
+      readyItems: [readyItem],
+      selectedReadyIds: ["ready-draft"],
+      sessionBatchSummaries: [batchSummary],
+      unbatchedReadyItems: [],
+    });
+
+    const button = screen.getByRole("button", { name: "まとめて登録（1件）" });
+    expect(button).toBeDisabled();
+    expect(screen.getByText("解析が終わるまで登録できません")).toBeInTheDocument();
+  });
+
+  it("再試行対象のない追加分はまとめて登録ボタンを表示しない", () => {
+    // Issue #1766: 自動登録が主経路なので、ready の無い batch ではボタンごと出さない。
     const batchSummary = buildBatchSummary([], {
-      isAllReady: false,
       processingCount: 1,
       queuedCount: 1,
       totalCount: 1,
@@ -488,9 +515,7 @@ describe("まとめて登録ボタンの無効理由", () => {
       unbatchedReadyItems: [],
     });
 
-    const button = screen.getByRole("button", { name: "まとめて登録（0件）" });
-    expect(button).toBeDisabled();
-    expect(screen.getByText("解析が終わるまで登録できません")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /まとめて登録/ })).not.toBeInTheDocument();
   });
 
   it("全件登録可能な追加分は未選択・一部選択で選択を促す理由を表示する", () => {

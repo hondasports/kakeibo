@@ -371,7 +371,7 @@ describe("updateForReviewHandler tax reinterpretation (user overrides)", () => {
     expect(getItems()).toEqual(staleItems);
   });
 
-  it("外税一括適用後に印字金額を変えず保存すると ready になり得る", async () => {
+  it("外税一括適用後に印字金額を変えず保存すると自動登録され得る", async () => {
     const { ctx, getDraft, getItems } = createInMemoryMutationCtx({
       draft: {
         _id: DRAFT_ID,
@@ -428,7 +428,8 @@ describe("updateForReviewHandler tax reinterpretation (user overrides)", () => {
       ],
     });
 
-    expect(result.status).toBe("ready");
+    // #1766: 確認理由の無い保存はその場で自動登録される
+    expect(result.status).toBe("registered");
     expect(getItems()[0]?.printedAmountYen).toBe(100);
     expect(getDraft().reviewReasons).not.toContain("amount_mismatch");
   });

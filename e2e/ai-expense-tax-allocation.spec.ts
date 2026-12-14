@@ -46,6 +46,18 @@ test("@smoke #748 未配分の13明細を確認して税込合計・税額を保
       "割引の対象税率が対象商品（8%）と異なります",
     );
     await expect(dialog.getByRole("combobox", { name: "対象額種別", exact: true })).toHaveCount(0);
+    // Issue #1766: 完全に解決した状態で保存すると自動登録され再オープンできない。
+    // 永続化の検証が必要なため、割引対象税率は未解決のまま一度保存して確認待ちに留める。
+    await dialog.getByRole("button", { name: "下書きを保存", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await page.reload();
+    await row.getByRole("button", { name: "確認する" }).click();
+    // 再オープン後も割引対象の商品選択が維持されている
+    const discount4 = dialog.locator("details").filter({ hasText: "割引4" }).first();
+    await expandDetailsIfClosed(discount4);
+    await expect(
+      discount4.getByRole("combobox", { name: "割引対象の商品", exact: true }),
+    ).toHaveText("商品3");
     for (const name of ["割引8", "割引9"]) {
       const item = dialog.locator("details").filter({ hasText: name }).first();
       await expandDetailsIfClosed(item);
@@ -60,15 +72,14 @@ test("@smoke #748 未配分の13明細を確認して税込合計・税額を保
     await expect(
       dialog.getByRole("region", { name: "全体の確認状態" }).getByText("金額は一致しています"),
     ).toBeVisible();
+    // Issue #1766: 内容が確定した下書きは保存と同時にサーバー側で自動登録される。
     await dialog.getByRole("button", { name: "この内容で保存", exact: true }).click();
     await expect(dialog).toBeHidden();
-    await page.reload();
-    await row.getByRole("button", { name: "修正する" }).click();
-    // 再オープン後も一致が維持され、検算カードは出ず成功メッセージだけが残る
-    await expect(
-      dialog.getByRole("region", { name: "全体の確認状態" }).getByText("金額は一致しています"),
-    ).toBeVisible();
-    await expect(dialog.getByRole("region", { name: "確認結果" })).toHaveCount(0);
+    const registeredItem = page
+      .getByRole("region", { name: "登録済み" })
+      .locator(".ai-expense-queue-item")
+      .filter({ hasText: "E2E税配分確認店" });
+    await expect(registeredItem).toBeVisible({ timeout: 15_000 });
   } finally {
     await cleanupAiExpenseQueueByUser(userId);
     await cleanupTestCategoriesByUser(userId);

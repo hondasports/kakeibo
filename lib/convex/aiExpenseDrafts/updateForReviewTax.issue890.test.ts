@@ -134,7 +134,8 @@ describe("Issue #890: 補正・保存・再表示・登録境界", () => {
           env.getItems() as unknown as AiExpenseDraftWithItems["items"],
         );
 
-        expect(draft.status).toBe("ready");
+        // #1766: 確認理由の無い保存はその場で自動登録される
+        expect(draft.status).toBe("registered");
         expect(draft.taxSummaries).toHaveLength(1);
         expect(draft.receiptInterpretation?.values.taxSummaries).toMatchObject(printedSummaries);
         expect(items.map((item) => item.allocatedTaxYen)).toEqual([8, 11, 13]);
@@ -167,7 +168,8 @@ describe("Issue #890: 補正・保存・再表示・登録境界", () => {
       expect(form.taxRateComposition).toBeUndefined();
       await save(env, testCase, form);
       await save(env, testCase, reopen(env));
-      expect(env.getDraft().status).toBe("ready");
+      // #1766: 確認理由の無い保存はその場で自動登録される
+      expect(env.getDraft().status).toBe("registered");
       expect(env.getDraft().receiptInterpretation?.values.taxSummaries).toMatchObject(
         printedSummary!,
       );
@@ -229,7 +231,8 @@ describe("Issue #890: 補正・保存・再表示・登録境界", () => {
       expect(form.priceTaxTreatment).toBeUndefined();
       expect(form.taxRateComposition).toBeUndefined();
       await save(env, testCase, form);
-      expect(env.getDraft()).toMatchObject({ registrationMode: "detailed", status: "ready" });
+      // #1766: 確認理由の無い保存はその場で自動登録される
+      expect(env.getDraft()).toMatchObject({ registrationMode: "detailed", status: "registered" });
       expect(registrationItems(env).reduce((sum, item) => sum + item.amountYen, 0)).toBe(
         testCase.paidYen,
       );
@@ -285,7 +288,8 @@ describe("Issue #890: 補正・保存・再表示・登録境界", () => {
       await save(env, testCase, reopen(env));
       expect(env.getDraft()).toMatchObject({
         registrationMode: "totalOnly",
-        status: "ready",
+        // #1766: 確認理由の無い保存はその場で自動登録される
+        status: "registered",
       });
       // 内訳の計算結果は、明細から導出した値として保存される。
       expect(env.getDraft().taxSummaries).toEqual(
@@ -329,7 +333,8 @@ describe("Issue #890: 補正・保存・再表示・登録境界", () => {
       await save();
       const reopenedForm = mapDraftToReviewForm(getDraft() as unknown as AiExpenseDraft);
       await save(reopenedForm);
-      expect(getDraft().status).toBe("ready");
+      // #1766: 確認理由の無い保存はその場で自動登録される
+      expect(getDraft().status).toBe("registered");
       expect(getItems().map((item) => item.printedAmountYen)).toEqual(testCase.amounts);
       expect(getItems().map((item) => item.allocatedTaxYen)).toEqual(testCase.allocations);
       expect(

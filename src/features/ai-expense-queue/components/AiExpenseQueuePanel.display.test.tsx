@@ -171,6 +171,61 @@ describe("AiExpenseQueuePanel（表示）", () => {
     expect(screen.queryByText("撮影して、あとでまとめて確認できます。")).not.toBeInTheDocument();
   });
 
+  it("自動登録に失敗した ready 下書きは失敗理由を一覧カードに表示する", () => {
+    // Issue #1766: 自動登録が失敗した下書きは ready のまま残り、理由を一覧に出す。
+    const errorMessage =
+      "カテゴリが削除または無効になっているため、自動登録できませんでした。下書きを開いてカテゴリを選び直してください。";
+    useQueryMock.mockImplementation((reference: string, args: { status?: string }) => {
+      if (reference === "aiExpenseDrafts.queries.listByStatus") {
+        if (args.status === "ready") {
+          return [
+            {
+              _id: "draft-auto-register-failed",
+              status: "ready",
+              documentType: "receipt",
+              imageFileName: "auto-register-failed.png",
+              shopName: "店舗",
+              categoryId: "cat-food",
+              date: "2026-05-18",
+              amountYen: 1200,
+              reviewReasons: [],
+              autoRegistrationError: errorMessage,
+            },
+          ];
+        }
+        return [];
+      }
+      return [];
+    });
+
+    renderWithProviders(<AiExpenseQueuePanel />);
+
+    const readySection = screen.getByRole("region", { name: "登録できます" });
+    expect(within(readySection).getByText(errorMessage)).toBeVisible();
+    expect(within(readySection).getByRole("button", { name: "登録する" })).toBeEnabled();
+  });
+
+  it("自動登録に失敗していない ready 下書きは失敗理由を表示しない", () => {
+    renderWithProviders(
+      <AiExpenseQueuePanel
+        initialItems={[
+          {
+            id: "draft-plain-ready",
+            fileName: "plain-ready.png",
+            status: "ready",
+            documentType: "receipt",
+            amountYen: 1200,
+            date: "2026-05-18",
+          },
+        ]}
+      />,
+    );
+
+    const readySection = screen.getByRole("region", { name: "登録できます" });
+    expect(within(readySection).getByText("plain-ready.png")).toBeInTheDocument();
+    expect(within(readySection).queryByText(/自動登録できませんでした/)).not.toBeInTheDocument();
+  });
+
   it("確認理由は優先度順の1件目を表示し、残りは件数だけ出す", () => {
     renderWithProviders(
       <AiExpenseQueuePanel

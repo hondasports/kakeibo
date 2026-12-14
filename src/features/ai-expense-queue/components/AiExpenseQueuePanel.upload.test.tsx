@@ -55,7 +55,9 @@ describe("AiExpenseQueuePanel（アップロード）", () => {
     expect(screen.queryByRole("dialog", { name: "下書き確認" })).not.toBeInTheDocument();
   });
 
-  it("同一バッチの全画像がreadyになるまで一括登録を有効化しない", async () => {
+  it("バッチの解析が完了すると自動登録が進み、すべて登録されると要約が閉じる", async () => {
+    // Issue #1766: 解析が確定した下書きはサーバー側で自動登録される。
+    // バッチ要約は登録済み件数を示し、手動登録のボタンは自動登録に失敗した下書きがあるときだけ出る。
     const user = userEvent.setup();
     let jobs: Array<{
       _id: string;
@@ -122,15 +124,16 @@ describe("AiExpenseQueuePanel（アップロード）", () => {
       new File(["second"], "batch-second.png", { type: "image/png" }),
     ]);
 
-    expect(await screen.findByText("今回の追加 0/2件が登録できます")).toBeInTheDocument();
+    expect(await screen.findByText("今回の追加 0/2件を登録しました")).toBeInTheDocument();
     expect(screen.getByText("解析待ち 2件")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "まとめて登録（0件）" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /まとめて登録/ })).not.toBeInTheDocument();
 
+    // job-1 は解析完了と同時に自動登録され、job-2 は確認待ちに残る。
     jobs = [
-      { ...jobs[0], status: "ready", draftId: "draft-batch-1" },
+      { ...jobs[0], status: "registered", draftId: "draft-batch-1" },
       { ...jobs[1], status: "needs_review", draftId: "draft-batch-2" },
     ];
-    readyDrafts = [firstDraft];
+    registeredDrafts = [{ ...firstDraft, status: "registered" }];
     reviewDrafts = [{ ...secondDraft, status: "needs_review" }];
     rerender(
       <ThemeProvider theme={theme}>
@@ -140,35 +143,14 @@ describe("AiExpenseQueuePanel（アップロード）", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("今回の追加 1/2件が登録できます")).toBeInTheDocument();
-      expect(screen.getAllByText("確認待ち 1件")).toHaveLength(2);
+      expect(screen.getByText("今回の追加 1/2件を登録しました")).toBeInTheDocument();
+      expect(screen.getAllByText("確認待ち 1件").length).toBeGreaterThanOrEqual(1);
     });
-    expect(screen.getByRole("button", { name: "まとめて登録（1件）" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /まとめて登録/ })).not.toBeInTheDocument();
 
-    jobs = [{ ...jobs[0] }, { ...jobs[1], status: "ready", draftId: "draft-batch-2" }];
-    readyDrafts = [firstDraft, secondDraft];
-    reviewDrafts = [];
-    rerender(
-      <ThemeProvider theme={theme}>
-        <CssBaseline />
-        <AiExpenseQueuePanel />
-      </ThemeProvider>,
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText("今回の追加 2/2件が登録できます")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "まとめて登録（2件）" })).toBeEnabled();
-    });
-    await user.click(screen.getByRole("button", { name: "まとめて登録（2件）" }));
-    const confirmDialog = screen.getByRole("dialog");
-    await user.click(within(confirmDialog).getByRole("button", { name: "登録する" }));
-
-    expect(registerReadyDraftsAsExpenseEntriesMock).toHaveBeenCalledWith({
-      draftIds: ["draft-batch-1", "draft-batch-2"],
-    });
-
+    // job-2 も確認が解決して自動登録されると、全件登録済みになり要約は閉じる。
     jobs = jobs.map((job) => ({ ...job, status: "registered" }));
-    readyDrafts = [];
+    reviewDrafts = [];
     registeredDrafts = [
       { ...firstDraft, status: "registered" },
       { ...secondDraft, status: "registered" },
@@ -180,7 +162,119 @@ describe("AiExpenseQueuePanel（アップロード）", () => {
       </ThemeProvider>,
     );
     await waitFor(() => {
-      expect(screen.queryByText("今回の追加 2/2件が登録できます")).not.toBeInTheDocument();
+      expect(screen.queryByText(/今回の追加/)).not.toBeInTheDocument();
+    });
+  });
+
+  it("自動登録できなかった下書きは解析完了後にまとめて登録で再試行できる", async () => {
+    // Issue #1766: 自動登録に失敗した下書きは ready に残り、まとめて登録が再試行として使える。
+    // ただし解析中の画像が残る間は無効化する。
+    const user = userEvent.setup();
+    let jobs: Array<{
+      _id: string;
+      batchId: string;
+      fileName: string;
+      status: string;
+      draftId?: string;
+    }> = [
+      {
+        _id: "job-1",
+        batchId: "batch-1",
+        fileName: "batch-first.png",
+        status: "queued",
+      },
+      {
+        _id: "job-2",
+        batchId: "batch-1",
+        fileName: "batch-second.png",
+        status: "queued",
+      },
+    ];
+    let readyDrafts: unknown[] = [];
+    const autoRegistrationError =
+      "カテゴリが削除または無効になっているため、自動登録できませんでした。下書きを開いてカテゴリを選び直してください。";
+    const firstDraft = {
+      _id: "draft-batch-1",
+      status: "ready",
+      documentType: "receipt",
+      imageFileName: "batch-first.png",
+      shopName: "バッチ一店",
+      amountYen: 100,
+      date: "2026-06-01",
+      categoryId: "cat-food",
+      reviewReasons: [],
+      autoRegistrationError,
+    };
+    const secondDraft = {
+      ...firstDraft,
+      _id: "draft-batch-2",
+      imageFileName: "batch-second.png",
+      shopName: "バッチ二店",
+      amountYen: 200,
+    };
+
+    useQueryMock.mockImplementation((reference: string, args: { status?: string }) => {
+      if (reference === "receiptAnalysisJobs.queries.listActiveJobs") {
+        return jobs.filter((job) => job.status === "queued" || job.status === "running");
+      }
+      if (reference === "receiptAnalysisJobs.queries.listJobsByBatch") return jobs;
+      if (reference === "aiExpenseDrafts.queries.listByStatus") {
+        if (args.status === "ready") return readyDrafts;
+        return [];
+      }
+      if (reference === "users.queries.getReceiptImageConsent") {
+        return { hasAcceptedExternalApiConsent: true, acceptedAt: 1234567890 };
+      }
+      return [];
+    });
+
+    const { rerender } = renderWithProviders(<AiExpenseQueuePanel />);
+    await user.upload(screen.getByLabelText("読み取り用画像を追加"), [
+      new File(["first"], "batch-first.png", { type: "image/png" }),
+      new File(["second"], "batch-second.png", { type: "image/png" }),
+    ]);
+    expect(await screen.findByText("今回の追加 0/2件を登録しました")).toBeInTheDocument();
+
+    // job-1 は自動登録に失敗して ready に残り、job-2 はまだ解析中。
+    jobs = [
+      { ...jobs[0], status: "ready", draftId: "draft-batch-1" },
+      { ...jobs[1], status: "running" },
+    ];
+    readyDrafts = [firstDraft];
+    rerender(
+      <ThemeProvider theme={theme}>
+        <CssBaseline />
+        <AiExpenseQueuePanel />
+      </ThemeProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/登録できなかったもの 1件/)).toBeInTheDocument();
+      expect(screen.getByText(/解析中 1件/)).toBeInTheDocument();
+    });
+    expect(screen.getByRole("button", { name: "まとめて登録（1件）" })).toBeDisabled();
+    expect(screen.getByText("解析が終わるまで登録できません")).toBeInTheDocument();
+
+    // job-2 も自動登録に失敗すると、解析中が無くなるので再試行できる。
+    jobs = [{ ...jobs[0] }, { ...jobs[1], status: "ready", draftId: "draft-batch-2" }];
+    readyDrafts = [firstDraft, secondDraft];
+    rerender(
+      <ThemeProvider theme={theme}>
+        <CssBaseline />
+        <AiExpenseQueuePanel />
+      </ThemeProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("登録できなかったもの 2件")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "まとめて登録（2件）" })).toBeEnabled();
+    });
+    await user.click(screen.getByRole("button", { name: "まとめて登録（2件）" }));
+    const confirmDialog = screen.getByRole("dialog");
+    await user.click(within(confirmDialog).getByRole("button", { name: "登録する" }));
+
+    expect(registerReadyDraftsAsExpenseEntriesMock).toHaveBeenCalledWith({
+      draftIds: ["draft-batch-1", "draft-batch-2"],
     });
   });
 
@@ -236,7 +330,8 @@ describe("AiExpenseQueuePanel（アップロード）", () => {
         new File(["first"], "batch-first.png", { type: "image/png" }),
         new File(["second"], "batch-second.png", { type: "image/png" }),
       ]);
-      expect(await screen.findByText("今回の追加 0/2件が登録できます")).toBeInTheDocument();
+      // draft-batch-1 は登録済みの一覧に入っているため、追加直後から登録済みとして数えられる。
+      expect(await screen.findByText("今回の追加 1/2件を登録しました")).toBeInTheDocument();
 
       jobs = batchJobs;
       rerender(

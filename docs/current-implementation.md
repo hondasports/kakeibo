@@ -241,7 +241,7 @@
 - `receiptAnalysisImageJobs`
 - `receiptImageExtraction`
 
-AI解析結果は直接確定登録せず、下書き・明細・解析ジョブとして管理し、ユーザー確認後に `expenseEntries` へ登録する。
+AI解析結果は下書き・明細・解析ジョブとして管理し、内容に由来する確認理由がない下書きは `ready` としてサーバー側で `expenseEntries` へ自動登録する。確認が必要なものだけが確認待ちに残り、確認フォームで確定して保存した下書きも同時に自動登録される。自動登録に失敗した下書きは `ready` のまま残し、失敗理由を一覧に表示してまとめて登録で再試行できる（#1766）。
 
 画像本体は長期保存を前提とせず、同一ブラウザセッション内のプレビューを基本とする。OpenAIへの実送信は環境変数で制御し、通常のLocal / Preview / CIではmockを使う方針である。
 
@@ -304,7 +304,7 @@ LINEはClerk認証を置き換えるログイン方式ではなく、認証済�
 - 未連携ユーザーへの案内返信
 - 連携済みtextメッセージからの読み取り専用サマリー返信（今週の支出・収入・カテゴリ別・週別推移。未知テキストは使い方案内のみ。代表的な自然文はルールベースで既存intentへ正規化する）
 - サマリー返信と使い方へのクイックリプライ（既存テキストコマンドと `APP_BASE_URL` の `/weeks/current/input`。未連携案内には家計操作を付けない）
-- 連携済みimageメッセージの一時取得とAI支出下書き作成（Webと日次100回のグループ利用枠を共有し、上限到達時は `daily_limit` でスキップ。Web確認必須でLINE側での登録・編集・削除はしない）
+- 連携済みimageメッセージの一時取得とAI支出下書き作成（Webと日次100回のグループ利用枠を共有し、上限到達時は `daily_limit` でスキップ。Webと同じ分類・自動登録の経路を通り、LINE側での個別の登録・編集・削除操作はしない）
 - Messaging API channel 向け default Rich Menu のセル定義（`lib/domain/lineSummary/richMenu.ts`）、設置用画像、および mock-safe な apply client（`lib/convex/lineWebhook/lineRichMenuClient.ts`）。実行時の自動適用はしない。人間が `pnpm run line:rich-menu -- --apply` で非Production channelへ設置する。セルは読み取り専用サマリーの message action のみで、レシート送信と Web 起動はクイックリプライ側に置く
 
 関連テーブル:

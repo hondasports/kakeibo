@@ -99,10 +99,11 @@ function QueueReadyBatchStatusText({ batchSummary }: { batchSummary: AiExpenseQu
   return (
     <>
       <Typography variant="body2">
-        今回の追加 {batchSummary.readyCount}/{batchSummary.totalCount}件が登録できます
+        今回の追加 {batchSummary.registeredCount}/{batchSummary.totalCount}件を登録しました
       </Typography>
       <Typography color="text.secondary" variant="body2">
         {[
+          batchSummary.readyCount > 0 && `登録できなかったもの ${batchSummary.readyCount}件`,
           batchSummary.queuedCount > 0 && `解析待ち ${batchSummary.queuedCount}件`,
           batchSummary.analyzingCount > 0 && `解析中 ${batchSummary.analyzingCount}件`,
           batchSummary.needsReviewCount > 0 && `確認待ち ${batchSummary.needsReviewCount}件`,
@@ -110,7 +111,7 @@ function QueueReadyBatchStatusText({ batchSummary }: { batchSummary: AiExpenseQu
           batchSummary.missingCount > 0 && `読み取り結果待ち ${batchSummary.missingCount}件`,
         ]
           .filter(Boolean)
-          .join(" ・ ") || "すべて確認できます"}
+          .join(" ・ ") || "すべて登録しました"}
       </Typography>
     </>
   );
@@ -167,6 +168,10 @@ export function QueueReadyRegisterPanel({
     return null;
   }
 
+  // 自動登録が主経路なので、まとめて登録は自動登録に失敗した下書き（ready）への
+  // 再試行としてだけ出す。batch 内に再試行対象が無いときはボタンごと出さない。
+  const showRegisterButton = !batchSummary || readyItems.length > 0;
+
   return (
     <Stack spacing={1}>
       <QueueReadyRegisterDescription
@@ -175,19 +180,21 @@ export function QueueReadyRegisterPanel({
         selectedReadyIds={selectedReadyIds}
         selectedTotalAmountYen={selectedTotalAmountYen}
       />
-      <Button
-        aria-describedby={disabledReason ? disabledReasonId : undefined}
-        color="primary"
-        startIcon={<CheckCircleIcon />}
-        disabled={isRegisterDisabled}
-        onClick={() => setConfirmOpen(true)}
-        type="button"
-        variant="contained"
-        sx={{ alignSelf: { xs: "stretch", md: "flex-start" } }}
-      >
-        まとめて登録（{batchSummary ? readyItems.length : selectedReadyIds.length}件）
-      </Button>
-      {disabledReason && (
+      {showRegisterButton && (
+        <Button
+          aria-describedby={disabledReason ? disabledReasonId : undefined}
+          color="primary"
+          startIcon={<CheckCircleIcon />}
+          disabled={isRegisterDisabled}
+          onClick={() => setConfirmOpen(true)}
+          type="button"
+          variant="contained"
+          sx={{ alignSelf: { xs: "stretch", md: "flex-start" } }}
+        >
+          まとめて登録（{batchSummary ? readyItems.length : selectedReadyIds.length}件）
+        </Button>
+      )}
+      {showRegisterButton && disabledReason && (
         <Typography color="text.secondary" id={disabledReasonId} variant="body2">
           {disabledReason}
         </Typography>

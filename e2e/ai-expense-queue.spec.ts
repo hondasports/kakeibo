@@ -77,17 +77,18 @@ test.describe("Issue #144 読み取りUI", () => {
     await expect(processingSection).toBeVisible({ timeout: 15_000 });
     await expect(processingSection.getByText("2件")).toBeVisible();
 
-    // 解析直後の下書きは常に user_confirmation_required で確認待ちになるため、
-    // 2件とも「確認待ち」に並び登録できる下書きは0件のまま確定する
-    // 「確認待ち N件」は状態サマリーのチップとバッチ内訳の両方に出るため、
-    // キュー状態の確認対象である状態サマリー側に絞る
-    const statusSummary = queue.locator(".ai-expense-queue-status-summary");
-    await expect(statusSummary.getByText("確認待ち 2件")).toBeVisible({ timeout: 30_000 });
-    const reviewSection = queue.getByRole("region", { name: "確認待ち" });
-    await expect(reviewSection.getByText(`ai-queue-receipt-${stamp}.jpg`).first()).toBeVisible();
-    await expect(reviewSection.getByText(`ai-queue-payment-${stamp}.jpg`).first()).toBeVisible();
-    await expect(queue.getByText("今回の追加 0/2件が登録できます")).toBeVisible();
-    await expect(queue.getByRole("button", { name: "まとめて登録（0件）" })).toBeDisabled();
+    // Issue #1766: 解析が確定した下書きはサーバー側で自動登録され、
+    // 確認が必要なものだけが確認待ちに残る。合成レシートの判定は読み取り内容に依存するため、
+    // 2件とも「確認待ち」か「登録済み」のどちらかの終端状態に並ぶことを待つ。
+    const terminalSections = queue
+      .getByRole("region", { name: "確認待ち" })
+      .or(queue.getByRole("region", { name: "登録済み" }));
+    await expect(terminalSections.getByText(`ai-queue-receipt-${stamp}.jpg`).first()).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(terminalSections.getByText(`ai-queue-payment-${stamp}.jpg`).first()).toBeVisible({
+      timeout: 30_000,
+    });
 
     await expect(page.getByRole("region", { name: "画像から入力" })).toHaveCount(0);
     // Issue #181: ReceiptForm → ExpenseEntryForm に変更
@@ -309,8 +310,7 @@ test.describe("Issue #1123 AI下書き登録から週次サマリー", () => {
       await dialog.getByRole("button", { name: "この内容で保存", exact: true }).click();
       await expect(dialog).toBeHidden();
 
-      // キューの「登録する」で支出エントリへ登録する
-      await row.getByRole("button", { name: "登録する", exact: true }).click();
+      // Issue #1766: 保存と同時にサーバー側で自動登録され、支出エントリが作られる
       await expect(row).toContainText("登録済み", { timeout: 20_000 });
       await expect(row).toContainText("1,500円");
 
@@ -426,7 +426,9 @@ test.describe("Issue #435 税率別集計の conflict 修正", () => {
     await cleanupTestCategories();
   });
 
-  test("@smoke 旧税内訳の矛盾は商品の税設定を確認して保存・再表示できる", async ({ page }) => {
+  test("@smoke 旧税内訳の矛盾は商品の税設定を確認して保存すると自動登録される", async ({
+    page,
+  }) => {
     await gotoAuthenticated(page, "/");
     await seedTaxSummaryConflictDraftByUser(await getCurrentClerkTokenIdentifier(page));
     await page.goto(INPUT_PATH);
@@ -453,13 +455,11 @@ test.describe("Issue #435 税率別集計の conflict 修正", () => {
     await expect(dialog.getByText("金額は一致しています", { exact: true })).toBeVisible();
     await dialog.getByRole("button", { name: "この内容で保存", exact: true }).click();
     await expect(dialog).toBeHidden();
-    const readyItem = queue
-      .getByRole("region", { name: "登録できます" })
+    // Issue #1766: 内容が確定した下書きは保存と同時に自動登録され、登録済みに並ぶ。
+    const registeredItem = queue
+      .getByRole("region", { name: "登録済み" })
       .locator(".ai-expense-queue-item")
       .filter({ hasText: "E2E税率別集計店" });
-    await expect(readyItem).toContainText("1,060円");
-    await readyItem.getByRole("button", { name: "修正する", exact: true }).click();
-    await expect(dialog.getByText("金額は一致しています", { exact: true })).toBeVisible();
-    await expect(dialog.getByRole("spinbutton", { name: "対象額", exact: true })).toHaveCount(0);
+    await expect(registeredItem).toContainText("1,060円");
   });
 });

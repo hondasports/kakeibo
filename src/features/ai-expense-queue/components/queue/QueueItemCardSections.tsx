@@ -93,6 +93,11 @@ export function QueueItemNoticeSection({
           {item.failureHint}
         </Typography>
       )}
+      {item.status === "ready" && item.autoRegistrationError && (
+        <Typography color="error" variant="body2">
+          {item.autoRegistrationError}
+        </Typography>
+      )}
       {(item.status === "analyzing" || item.status === "registering") && (
         <LinearProgress aria-label={`${secondaryLabel}の処理状況`} />
       )}

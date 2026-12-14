@@ -52,6 +52,8 @@ export function formatReviewSaveMessage(args: {
   shopName?: string;
   amountYen?: number;
   categoryName?: string;
+  /** 保存時の自動登録が失敗した理由。ready に残ったときだけ意味を持つ。 */
+  autoRegistrationError?: string;
 }): string {
   const subject = [
     args.shopName?.trim() || "レシート",
@@ -68,6 +70,16 @@ export function formatReviewSaveMessage(args: {
     ]
       .filter(Boolean)
       .join("\n");
+  }
+
+  // 保存と同時に自動登録まで進んだ場合は、手動登録が残っているかのような文言にしない。
+  if (args.status === "registered") {
+    return ["保存しました。支出に登録しました。", subject].join("\n");
+  }
+
+  // 自動登録が失敗して ready に残った場合は失敗を伝える。詳しい理由は一覧カードに出す。
+  if (args.autoRegistrationError) {
+    return ["保存しました。自動登録できませんでした。", subject].join("\n");
   }
 
   return ["保存しました。登録できます。", subject].join("\n");

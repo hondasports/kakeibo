@@ -29,9 +29,12 @@ export function canRegisterReadyBatch({
   readyItemIds: string[];
   selectedBatchReadyIds: string[];
 }) {
+  // 自動登録が主経路になったあとは、まとめて登録は自動登録に失敗した下書きへの再試行。
+  // 確認待ち・登録済みは再試行を妨げないが、解析中の画像が残る間は結果が変わりうるので待つ。
   return (
     !batchSummary ||
-    (batchSummary.isAllReady &&
+    (batchSummary.processingCount === 0 &&
+      batchSummary.missingCount === 0 &&
       readyItemIds.length > 0 &&
       selectedBatchReadyIds.length === readyItemIds.length)
   );
@@ -106,16 +109,8 @@ export function resolveReadyRegisterDisabledReason({
     return null;
   }
   if (batchSummary) {
-    if (!batchSummary.isAllReady) {
-      if (batchSummary.processingCount > 0) {
-        return "解析が終わるまで登録できません";
-      }
-      const unresolvedCount =
-        batchSummary.needsReviewCount + batchSummary.failedCount + batchSummary.missingCount;
-      if (unresolvedCount > 0) {
-        return "すべての下書きが登録できる状態になると登録できます";
-      }
-      return "登録済みの下書きを含むため、この追加分はまとめて登録できません";
+    if (batchSummary.processingCount > 0 || batchSummary.missingCount > 0) {
+      return "解析が終わるまで登録できません";
     }
     if (selectedBatchReadyIds.length !== readyItemIds.length) {
       return selectedBatchReadyIds.length === 0

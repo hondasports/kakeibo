@@ -159,8 +159,9 @@ type CreatedDraftClassificationInput = AiExpenseDraftClassificationInput & {
 
 /**
  * 抽出直後の下書きを分類する。
- * 技術設計に従い、画像解析直後は `user_confirmation_required` を付与して
- * 常に `needs_review` とする（それ以外の理由があればマージする）。
+ * 確認が要る理由が無ければそのまま `ready` とし、支出エントリへの自動登録へ進める。
+ * 曖昧な構造行・金額が読めない明細など、内容に由来する確認理由は
+ * `input.reviewReasons` 経由で引き継ぐ（#1766）。
  */
 export function classifyCreatedDraft(input: CreatedDraftClassificationInput): {
   status: AiExpenseDraftClassificationStatus;
@@ -169,7 +170,6 @@ export function classifyCreatedDraft(input: CreatedDraftClassificationInput): {
   const computed = classifyAiExpenseDraft(input);
   const reviewReasons = mergeReviewReasons(computed.reviewReasons, [
     ...(input.reviewReasons ?? []),
-    "user_confirmation_required",
   ]);
   return {
     status: reviewReasons.length === 0 ? "ready" : "needs_review",

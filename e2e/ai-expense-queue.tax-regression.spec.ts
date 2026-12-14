@@ -111,20 +111,20 @@ test.describe("Issue #672 税判定回帰の代表E2E", () => {
       dialog.getByRole("region", { name: "全体の確認状態" }).getByText("金額は一致しています"),
     ).toBeVisible();
     await expect(dialog.getByRole("region", { name: "確認結果" })).toHaveCount(0);
+    // 保存前に各商品の税率が意図通りであることを確認する。
+    // Issue #1766 で確定済み下書きは保存と同時に自動登録され再オープンできないため、
+    // 税率の検証は保存前に行う。
+    for (const [itemName, expectedRate] of Object.entries(expectedMixedTaxRates)) {
+      await expectItemTaxRate(dialog, itemName, expectedRate);
+    }
     await dialog.getByRole("button", { name: "この内容で保存" }).click();
     await expect(dialog).toBeHidden();
 
-    const readyItem = queue
-      .getByRole("region", { name: "登録できます" })
+    const registeredItem = queue
+      .getByRole("region", { name: "登録済み" })
       .locator(".ai-expense-queue-item")
       .filter({ hasText: "E2E混在税レビュー店" })
       .first();
-    await expect(readyItem).toBeVisible({ timeout: 15_000 });
-    await readyItem.getByRole("button", { name: "修正する" }).click();
-    const reopenedDialog = page.getByRole("dialog", { name: "下書き確認" });
-    await expect(reopenedDialog).toBeVisible();
-    for (const [itemName, expectedRate] of Object.entries(expectedMixedTaxRates)) {
-      await expectItemTaxRate(reopenedDialog, itemName, expectedRate);
-    }
+    await expect(registeredItem).toBeVisible({ timeout: 15_000 });
   });
 });

@@ -272,7 +272,7 @@ describe("aiExpenseDrafts (create)", () => {
     );
   });
 
-  it("下書き保存時は抽出精度にかかわらずユーザー確認を必須にする", async () => {
+  it("下書き保存時は確認理由がなければユーザー確認なしで ready にする", async () => {
     const ctx = createMutationCtx(createIdentity(), {
       getDocById: {
         "category-food": {
@@ -282,8 +282,8 @@ describe("aiExpenseDrafts (create)", () => {
       insertedDoc: {
         ...ownedDraft,
         _id: "new-draft-id",
-        status: "needs_review",
-        reviewReasons: ["user_confirmation_required"],
+        status: "ready",
+        reviewReasons: [],
       },
     });
 
@@ -310,8 +310,14 @@ describe("aiExpenseDrafts (create)", () => {
     expect(dbInsert).toHaveBeenCalledWith(
       "aiExpenseDrafts",
       expect.objectContaining({
-        status: "needs_review",
-        reviewReasons: ["user_confirmation_required"],
+        status: "ready",
+        reviewReasons: [],
+      }),
+    );
+    expect(dbInsert).not.toHaveBeenCalledWith(
+      "aiExpenseDrafts",
+      expect.objectContaining({
+        reviewReasons: expect.arrayContaining(["user_confirmation_required"]),
       }),
     );
   });

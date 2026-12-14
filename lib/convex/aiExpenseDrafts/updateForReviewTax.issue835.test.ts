@@ -167,7 +167,7 @@ describe("#835 保存時の税再解釈で未確定を解消する", () => {
 
     await save(ctx, 3500);
 
-    expect(getDraft().status).toBe("ready");
+    expect(getDraft().status).toBe("registered"); // #1766: 確認理由の無い保存はその場で自動登録される
     for (const item of getItems()) {
       expect(item.taxAllocationStatus).toBe("allocated");
       expect(item.normalizedAmountYen).toBe(item.printedAmountYen);
@@ -229,7 +229,7 @@ describe("#835 保存時の税再解釈で未確定を解消する", () => {
 
     await save(ctx, 2507);
 
-    expect(getDraft().status).toBe("ready");
+    expect(getDraft().status).toBe("registered"); // #1766: 確認理由の無い保存はその場で自動登録される
     expect(getItems().every((i) => i.taxAllocationStatus === "allocated")).toBe(true);
     expect(getItems().reduce((sum, i) => sum + Number(i.normalizedAmountYen), 0)).toBe(2507);
     expect(register().reduce((sum, i) => sum + i.amountYen, 0)).toBe(2507);
@@ -280,7 +280,7 @@ describe("#835 保存時の税再解釈で未確定を解消する", () => {
       })),
     });
 
-    expect(getDraft().status).toBe("ready");
+    expect(getDraft().status).toBe("registered"); // #1766: 確認理由の無い保存はその場で自動登録される
     expect(getItems().every((i) => i.taxAllocationStatus === "allocated")).toBe(true);
     expect(
       buildDraftRegistrationItems(
@@ -347,7 +347,7 @@ describe("#835 保存時の税再解釈で未確定を解消する", () => {
 
     await save(ctx, 3500);
 
-    expect(getDraft().status).toBe("ready");
+    expect(getDraft().status).toBe("registered"); // #1766: 確認理由の無い保存はその場で自動登録される
     expect(getItems().every((i) => i.taxAllocationStatus === "allocated")).toBe(true);
     expect(register().reduce((sum, item) => sum + item.amountYen, 0)).toBe(3500);
     expect(getDraft().receiptInterpretation).toMatchObject({
@@ -371,17 +371,8 @@ describe("#835 保存時の税再解釈で未確定を解消する", () => {
         }),
       ],
     });
-    await updateForReviewHandler(ctx, {
-      draftId: DRAFT_ID,
-      documentType: "receipt",
-      shopName: "テスト店",
-      date: "2026-09-10",
-      amountYen: 4810,
-      categoryId: CAT_ID,
-      priceTaxTreatment: "included",
-      taxRateComposition: "rate10",
-    });
-    expect(getDraft().status).toBe("ready");
+    // #1766: 全体確認の保存で自動登録されると税率上書きは受け付けられないため、
+    // 実画面と同じく登録前（needs_review）の間に上書きを済ませる
     for (const taxRatePercent of [8, 10] as const) {
       await updateDraftItemTaxOverridesHandler(
         ctx,
@@ -393,8 +384,19 @@ describe("#835 保存時の税再解釈で未確定を解消する", () => {
         GROUP_ID,
       );
     }
+    await updateForReviewHandler(ctx, {
+      draftId: DRAFT_ID,
+      documentType: "receipt",
+      shopName: "テスト店",
+      date: "2026-09-10",
+      amountYen: 4810,
+      categoryId: CAT_ID,
+      priceTaxTreatment: "included",
+      taxRateComposition: "rate10",
+    });
+    expect(getDraft().status).toBe("registered"); // #1766: 確認理由の無い保存はその場で自動登録される
     await save(ctx, 4810);
-    expect(getDraft().status).toBe("ready");
+    expect(getDraft().status).toBe("registered"); // #1766: 確認理由の無い保存はその場で自動登録される
     expect(getDraft().taxSummaries).toMatchObject([
       { taxYen: 437, valueOrigin: { source: "items" } },
     ]);

@@ -146,8 +146,11 @@ export async function buildLinkedImageReply(
     return formatLineImageAnalysisFailedReply(buildLineImageReviewUrl());
   }
 
-  await deps.imageJobs.markImageJobDrafted(args.webhookEventId, draft.draftId);
-  return formatLineImageDraftCreatedReply(buildLineImageReviewUrl());
+  const { registrationOutcome } = await deps.imageJobs.markImageJobDrafted(
+    args.webhookEventId,
+    draft.draftId,
+  );
+  return formatLineImageDraftCreatedReply(buildLineImageReviewUrl(), registrationOutcome);
 }
 
 export async function processLinkedImage(

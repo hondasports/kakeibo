@@ -307,14 +307,15 @@ describe("updateForReviewHandler tax reinterpretation (tax reinterpretation)", (
       amountYen: 108,
       categoryId: CAT_ID,
     });
-    expect(confirmed.status).toBe("ready");
+    // #1766: 確認理由の無い保存はその場で自動登録される
+    expect(confirmed.status).toBe("registered");
     const items = getItems();
     expect(items[0]?.printedAmountYen).toBe(100);
     expect(items[0]?.taxResolutionStatus).toBe("resolved");
     expect(getDraft().taxSummaries).toBeDefined();
   });
 
-  it("外税レシートで一括適用後の明細手修正でも税状態が維持され ready になり得る", async () => {
+  it("外税レシートで一括適用後の明細手修正でも税状態が維持され自動登録され得る", async () => {
     const { ctx, getItems } = createInMemoryMutationCtx({
       draft: {
         _id: DRAFT_ID,
@@ -371,7 +372,8 @@ describe("updateForReviewHandler tax reinterpretation (tax reinterpretation)", (
       ],
     });
 
-    expect(result.status).toBe("ready");
+    // #1766: 確認理由の無い保存はその場で自動登録される
+    expect(result.status).toBe("registered");
     expect(getItems()[0]?.taxResolutionStatus).toBe("resolved");
   });
 

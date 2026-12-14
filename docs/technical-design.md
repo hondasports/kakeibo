@@ -1121,6 +1121,7 @@ active record が確認できない場合は fail closed にする。
 | confidence          | object                                                             | 主要フィールドごとのAI信頼度          |
 | warnings            | string[] (optional)                                                | 解析時の警告                          |
 | reviewReasons       | fixed enum array                                                   | 確認が必要な理由                      |
+| autoRegistrationError | string (optional)                                                | 自動登録に失敗した理由。`ready` に残った下書きの一覧表示と再試行案内に使う（#1766） |
 | registeredReceiptId | Id<"receipts"> (optional)                                          | 旧登録経路の保存済みデータ用。主導線では未設定 |
 | createdAt           | number                                                             | 作成日時                              |
 | updatedAt           | number                                                             | 更新日時                              |
@@ -1140,9 +1141,12 @@ active record が確認できない場合は fail closed にする。
 不一致がある場合も `needs_review` とし、該当する `reviewReasons` を保存する。
 明細が2カテゴリ以上に分かれた場合は `multiple_categories` として `needs_review` にし、ユーザーが
 カテゴリ別登録候補を確認した更新時だけ確認済みとして `ready` へ遷移できる。
-画像解析直後は `user_confirmation_required` を付与して常に `needs_review` とする。確認フォームから
-`updateForReview` を実行すると当該理由を除去し、確定したレシート記載日を `draft.date` に保存する。
+`user_confirmation_required` は無条件では付与せず、税の不整合や割引対象の未解決など
+内容に由来する確認が必要な場合だけ付与する（`judgeDraftAmountAndTax`）。
+確認理由がなければ解析直後から `ready` とし、サーバー側の自動登録へ進める（#1766）。
+確認フォームから `updateForReview` を実行すると当該理由を除去し、確定したレシート記載日を `draft.date` に保存する。
 カテゴリ別に生成する全 `expenseEntries.date` はこの確定日を使い、`createdAt` は登録時刻に限定する。
+自動登録される下書きでは、読み取ったレシート記載日を `draft.date` として登録に使う。
 
 AI支出下書き一覧の画像プレビューは、画像送信時にクライアントのReact stateで保持している
 リサイズ済みData URLを利用する。画像本体は `aiExpenseDrafts`、`receiptAnalysisImageJobs`、
@@ -1155,9 +1159,10 @@ Convex Storageへ保存しないため、ページ更新・別端末・別セッ
 利用でき、セッション画像がなければ画像を選び直す。解析完了時は旧下書きの `updatedAt` を検証し、
 再解析中にユーザーが編集した場合は新しい解析結果を破棄して旧下書きを維持する。画像品質の失敗ヒントは固定の一般案内であり、自動画質診断ではない。
 
-バッチの「まとめて登録」は、紐付く全ジョブが `ready` であり、登録準備OKの下書きIDが
-同一バッチ内で揃った場合だけ有効にする。`queued` / `running`、`needs_review`、`failed`、
-ジョブ未反映が残る間は無効とし、個別の確認・再試行・削除による既存の状態遷移を利用する。
+バッチの「まとめて登録」は、自動登録に失敗して `ready` に残った下書きへの再試行導線とする（#1766）。
+バッチ内に `ready` の下書きが無い場合はボタンを表示せず、`queued` / `running` や
+ジョブ未反映が残る間は無効にする。`needs_review` や `failed` が残っていても再試行はでき、
+個別の確認・再解析・削除による既存の状態遷移を利用する。
 初期表示の下書きなどセッションバッチに属さない項目は、従来どおり個別選択の一括登録対象とする。
 
 画像解析では所属グループの有効カテゴリ名を先に取得し、OpenAIのプロンプトへ命令ではなくJSONデータとして渡す。
@@ -1443,6 +1448,21 @@ active group を解決する。`draftId` や `categoryId` を受け取る処理�
 
 主導線の `registerReadyDraftsAsExpenseEntries` は `expenseEntries` を作成し、下書きを `status: "registered"` に更新する。
 `registeredReceiptId` は現行の登録経路では設定しない。
+
+登録処理（登録額・カテゴリ分割・認可・バリデーション）は自動登録と手動登録で共有する（#1766）。
+`ready` への遷移点ごとに、同じ transaction の中で下書きの状態を確かめてから登録し、
+登録済みへの更新までを atomic に行うため、自動登録・手動のまとめて登録・解析の再試行が
+重なっても同一下書きは1回だけ登録される。自動登録の入口は次の3経路。
+
+- Web 画像解析の確定（`receiptAnalysisJobs.internal.finalizeAnalysisAttempt` で下書きを `ready` にした直後）
+- LINE 画像の確定（`lineWebhook.internal.markImageJobDrafted` で、job への紐付けと同じ transaction で登録する。紐付け前に登録すると、紐付け完了前の障害で再試行が別下書きを作ったときに両方が登録され得るため）
+- 確認フォームの保存（`aiExpenseDrafts.mutations.updateForReview` で `ready` になった直後）
+
+自動登録では登録前の検証（必須項目・レビュー理由・カテゴリの利用可否・操作ユーザーの権限）を
+書き込みより先に行い、検証に失敗した場合は下書きを `ready` のまま残して `autoRegistrationError` に
+理由を保存する。一覧カードはこの理由を表示し、まとめて登録で再試行できる。検証を通らない
+失敗とは別に、予期しない例外は transaction ごとロールバックして呼び出し元の再試行に委ねる。
+登録に成功した場合は `autoRegistrationError` を消去する。
 
 既存データへの migration / backfill は不要とする。新しい下書きテーブルの追加のみで、
 既存 `receipts`、`categories`、`weekSessions` の必須項目は変更しないため、既存データの読み取りは
@@ -1991,7 +2011,7 @@ Messaging API channel の default Rich Menu は、既存の読み取り専用テ
 - 認可は unique な active `lineAccountLinks` から解決した kakeibo `userId` を使い、LINE userId を認可キーにしない。Clerk は webhook HTTP action に載せない。
 - 未連携、複数active linkの不整合、グループ未所属、activeグループ未解決では下書きを作らず、家計金額も返さない。未所属・未解決の返信文は読み取り専用サマリーと同じ文言を使う。
 - OpenAI へ送る前に、既存Webと同じ `users.receiptImageExternalApiConsentAcceptedAt` を確認する。LINE画像送信そのものを同意とは扱わない。同意UIはLINE側に作らない。
-- 抽出と下書き作成は Web と同じ `extractReceiptFieldsFromImage` と `classifyCreatedDraft()` を使う。画像作成直後は `user_confirmation_required` により常に `needs_review` とする。`expenseEntries` / `receipts` への自動登録はしない。
+- 抽出と下書き作成は Web と同じ `extractReceiptFieldsFromImage` と `classifyCreatedDraft()` を使う。確認理由のない下書きは `ready` となり、job への紐付けと同じ transaction で `expenseEntries` へ自動登録する（#1766）。確認が必要なものだけ `needs_review` として残る。`receipts` への登録は行わない。
 - 有料解析の開始前に、Webと同じグループごと・日本時間の暦日100回の日次利用枠を同じtransactionで消費する。上限に達していれば有料解析は実行せず、jobを `daily_limit` でスキップし、上限に達した案内を返信する。枠の判定・消費は `lib/convex/receiptAnalysisJobs/dailyUsageConsumption.ts` をWeb経路と共有する。
 - 返信は Messaging API の reply のみとし、Push は使わない。確認導線は `APP_BASE_URL` の `/weeks/current/input` へ誘導する。返信文に家計金額を含めない。
 - 過大または非対応画像はリサイズせずスキップして失敗返信する。解析失敗時は Web と同じ failed 下書きを残す。

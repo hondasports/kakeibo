@@ -28,7 +28,7 @@ async function confirmProducts(page: Page, dialog: Locator) {
   }
 }
 
-test(`@smoke Issue #1015 1280px 商品確認→自動計算→即時保存→再表示→登録が一致する`, async ({
+test(`@smoke Issue #1015 1280px 商品確認→自動計算→即時保存→再表示→自動登録が一致する`, async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -61,17 +61,7 @@ test(`@smoke Issue #1015 1280px 商品確認→自動計算→即時保存→再
     await expect(dialog.getByRole("region", { name: "確認件数" })).toHaveCount(0);
     await dialog.getByRole("button", { name: "この内容で保存", exact: true }).click();
     await expect(dialog).toBeHidden();
-    const ready = queue
-      .getByRole("region", { name: "登録できます" })
-      .locator(".ai-expense-queue-item")
-      .filter({ hasText: "E2E対象額レビュー店" });
-    await expect(ready).toContainText("4,810円");
-    await expect(ready).not.toContainText("金額・税内訳の確認が必要");
-    await ready.getByRole("button", { name: "修正する", exact: true }).click();
-    await expect(dialog.getByRole("region", { name: "確認件数" })).toHaveCount(0);
-    await dialog.getByRole("button", { name: "この内容で保存", exact: true }).click();
-    await expect(dialog).toBeHidden();
-    await ready.getByRole("button", { name: "登録する", exact: true }).click();
+    // Issue #1766: 内容が確定した下書きは保存と同時にサーバー側で自動登録される。
     await expect(queue.getByRole("region", { name: "登録済み" })).toContainText("4,810円");
   } finally {
     await cleanupTestReceipts();
@@ -81,7 +71,7 @@ test(`@smoke Issue #1015 1280px 商品確認→自動計算→即時保存→再
   }
 });
 
-test("@smoke Issue #1548 印字税内訳に矛盾があっても、支払額と一致する明細を登録できる", async ({
+test("@smoke Issue #1548 印字税内訳に矛盾があっても、支払額と一致する明細を自動登録できる", async ({
   page,
 }) => {
   await gotoAuthenticated(page, "/weeks/current/input");
@@ -102,12 +92,7 @@ test("@smoke Issue #1548 印字税内訳に矛盾があっても、支払額と�
     await expect(dialog.getByText("10%対象 4,373円", { exact: true })).toBeVisible();
     await dialog.getByRole("button", { name: "この内容で保存", exact: true }).click();
     await expect(dialog).toBeHidden();
-    const ready = queue
-      .getByRole("region", { name: "登録できます" })
-      .locator(".ai-expense-queue-item")
-      .filter({ hasText: "E2E対象額レビュー店" });
-    await expect(ready).toContainText("4,810円");
-    await ready.getByRole("button", { name: "登録する", exact: true }).click();
+    // Issue #1766: 内容が確定した下書きは保存と同時にサーバー側で自動登録される。
     await expect(queue.getByRole("region", { name: "登録済み" })).toContainText("4,810円");
   } finally {
     await cleanupE2eExpenseEntries();
@@ -167,15 +152,7 @@ test("@smoke Issue #1015 片軸確認を保存してから残りを確認でき�
     await expect(dialog.getByText("金額は一致しています", { exact: true })).toBeVisible();
     await dialog.getByRole("button", { name: "この内容で保存", exact: true }).click();
     await expect(dialog).toBeHidden();
-    const ready = queue
-      .getByRole("region", { name: "登録できます" })
-      .locator(".ai-expense-queue-item")
-      .filter({ hasText: "E2E税レビュー店" });
-    await ready.getByRole("button", { name: "修正する", exact: true }).click();
-    await expect(dialog.getByText("金額は一致しています", { exact: true })).toBeVisible();
-    await dialog.getByRole("button", { name: "この内容で保存", exact: true }).click();
-    await expect(dialog).toBeHidden();
-    await ready.getByRole("button", { name: "登録する", exact: true }).click();
+    // Issue #1766: 内容が確定した下書きは保存と同時にサーバー側で自動登録される。
     await expect(queue.getByRole("region", { name: "登録済み" })).toContainText("108円");
   } finally {
     await cleanupTestReceipts();
@@ -258,15 +235,7 @@ for (const saveBeforeRate of [false, true]) {
       ).toHaveCount(0);
       await dialog.getByRole("button", { name: "この内容で保存", exact: true }).click();
       await expect(dialog).toBeHidden();
-      const ready = queue
-        .getByRole("region", { name: "登録できます" })
-        .locator(".ai-expense-queue-item")
-        .filter({ hasText: "E2E税レビュー店" });
-      await ready.getByRole("button", { name: "修正する", exact: true }).click();
-      await expect(dialog.getByText("金額は一致しています", { exact: true })).toBeVisible();
-      await dialog.getByRole("button", { name: "この内容で保存", exact: true }).click();
-      await expect(dialog).toBeHidden();
-      await ready.getByRole("button", { name: "登録する", exact: true }).click();
+      // Issue #1766: 内容が確定した下書きは保存と同時にサーバー側で自動登録される。
       await expect(queue.getByRole("region", { name: "登録済み" })).toContainText("108円");
     } finally {
       await cleanupTestReceipts();

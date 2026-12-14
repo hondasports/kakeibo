@@ -58,6 +58,8 @@ export type AiExpenseDraftFields = {
   reviewReasons: AiExpenseDraftReviewReason[];
   registeredReceiptId?: string;
   registeredAt?: number;
+  /** 自動登録が失敗したときのユーザー向け理由。登録成功時は未設定。 */
+  autoRegistrationError?: string;
   /** 一覧用の保存サマリ。無い下書きは一覧で明細を読まず、未解決として扱う。 */
   listSummary?: DraftListSummary;
   createdAt: number;

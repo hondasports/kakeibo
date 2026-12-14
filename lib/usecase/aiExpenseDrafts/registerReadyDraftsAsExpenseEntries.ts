@@ -117,6 +117,8 @@ async function markDraftsAsRegistered(
           categoryIds: registeredCategoryIds.get(draft.id!) ?? [],
           registeredAt: now,
         }),
+        // 登録に成功したので自動登録の失敗理由は残さない（手動登録でも同じ経路で消す）。
+        autoRegistrationError: undefined,
         updatedAt: now,
       }),
     ),

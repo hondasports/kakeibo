@@ -260,7 +260,10 @@ describe("updateForReview の明細差分更新", () => {
     });
 
     expect(vi.mocked(ctx.db.delete)).not.toHaveBeenCalled();
-    expect(vi.mocked(ctx.db.insert)).not.toHaveBeenCalled();
+    // #1766: 保存での自動登録が expenseEntries を insert するため、明細テーブルへの insert に絞って確認する
+    expect(
+      vi.mocked(ctx.db.insert).mock.calls.filter((call) => call[0] === "aiExpenseDraftItems"),
+    ).toHaveLength(0);
     expect(patchIds(ctx).filter((id) => id !== DRAFT_ID)).toHaveLength(0);
   });
 
@@ -297,14 +300,15 @@ describe("updateForReview の明細差分更新", () => {
     expect(patchIds(ctx)).toContain("item-1");
     expect(vi.mocked(ctx.db.delete)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(ctx.db.delete)).toHaveBeenCalledWith("item-2");
-    expect(vi.mocked(ctx.db.insert)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(ctx.db.insert)).toHaveBeenCalledWith(
-      "aiExpenseDraftItems",
-      expect.objectContaining({ itemName: "商品C" }),
-    );
+    // #1766: 保存での自動登録が expenseEntries を insert するため、明細テーブルへの insert に絞って確認する
+    const itemInserts = vi
+      .mocked(ctx.db.insert)
+      .mock.calls.filter((call) => call[0] === "aiExpenseDraftItems");
+    expect(itemInserts).toHaveLength(1);
+    expect(itemInserts[0][1]).toEqual(expect.objectContaining({ itemName: "商品C" }));
   });
 
-  it("updateForReview は下書きを1回・明細一覧を2回読む", async () => {
+  it("updateForReview の読み取り回数は自動登録を含めた baseline に収まる", async () => {
     const { ctx } = createInMemoryMutationCtx({
       draft: { ...noTaxDraftSeed, amountYen: 300 },
       items: noTaxItemSeeds.map((item) => ({ ...item })),
@@ -325,7 +329,10 @@ describe("updateForReview の明細差分更新", () => {
       })),
     });
 
-    expect(getCallsFor(ctx, DRAFT_ID)).toHaveLength(1);
-    expect(itemReadCalls(ctx)).toHaveLength(2);
+    // #1766: 確認理由の無い保存は自動登録まで進む。下書きの読み取りは
+    // レビュー保存1回 + 自動登録の状態確認1回 + 登録usecase内1回 + 返却用の再読1回、
+    // 明細一覧はレビュー保存2回 + 自動登録・登録usecaseの追加分になる
+    expect(getCallsFor(ctx, DRAFT_ID)).toHaveLength(4);
+    expect(itemReadCalls(ctx)).toHaveLength(4);
   });
 });

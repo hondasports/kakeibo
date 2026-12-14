@@ -55,6 +55,8 @@ export type AiExpenseDraft = {
   amountYen?: number;
   categoryId?: string;
   reviewReasons: string[];
+  /** 自動登録が失敗した理由。ready に残った下書きへ一覧で表示する。 */
+  autoRegistrationError?: string;
   warnings?: string[];
   taxSummaries?: Array<Omit<ExtractedTaxSummary, "confidence">>;
   receiptTotalResolution?: ReceiptTotalResolution;
@@ -157,4 +159,6 @@ export type ReviewItemValues = AiExpenseItemTaxDetails & {
 export type AiExpenseReviewSubmitResult = {
   status: ReviewableDraftStatus;
   reviewReasons: string[];
+  /** 保存時の自動登録が失敗した理由。登録できた・確認待ちのときは無い。 */
+  autoRegistrationError?: string;
 };

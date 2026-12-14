@@ -17,5 +17,4 @@ export type AiExpenseQueueBatchSummary = AiExpenseUploadBatch & {
   failedCount: number;
   registeredCount: number;
   missingCount: number;
-  isAllReady: boolean;
 };

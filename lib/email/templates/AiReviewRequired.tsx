@@ -15,7 +15,7 @@ export function AiReviewRequired({ pendingCount }: AiReviewRequiredPayload) {
             <Text>
               レシートの読み取りで、{String(pendingCount)}件だけ確認したいところがあります。
             </Text>
-            <Text>内容を確認すると、そのまま登録できます。</Text>
+            <Text>内容を確認して保存すると、そのまま登録されます。</Text>
           </Section>
           <Section>
             <Button

@@ -78,7 +78,6 @@ describe("キューの用途別ジョブ購読", () => {
     expect(result.current.sessionBatchSummaries[0]).toMatchObject({
       readyCount: 1,
       missingCount: 0,
-      isAllReady: true,
     });
   });
 

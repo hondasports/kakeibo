@@ -6,6 +6,7 @@
  */
 import type { LineQuickReplyAction } from "../lineSummary/quickReply";
 import type { LineReplyKind } from "../lineSummary/quickReply";
+import type { LineImageDraftCreatedOutcome } from "../lineImage/reply";
 import type { LineImageSkipReason, LineImageJobStatus } from "./records";
 import type { LineCategoryHint } from "./summaryDataReader";
 import type { SummaryReplyJobArgs } from "./scheduler";
@@ -33,7 +34,10 @@ export type LineImageProcessingContext = {
 export interface LineImageJobRunner {
   getImageJob(webhookEventId: string): Promise<LineImageJobView | null>;
   markImageJobSkipped(webhookEventId: string, skipReason: LineImageSkipReason): Promise<void>;
-  markImageJobDrafted(webhookEventId: string, draftId: string): Promise<void>;
+  markImageJobDrafted(
+    webhookEventId: string,
+    draftId: string,
+  ): Promise<{ registrationOutcome: LineImageDraftCreatedOutcome }>;
   markImageJobFailed(webhookEventId: string, draftId?: string): Promise<void>;
 }
 

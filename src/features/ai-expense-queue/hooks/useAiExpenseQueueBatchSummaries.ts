@@ -74,10 +74,6 @@ function summarizeBatch({
     failedCount,
     registeredCount,
     missingCount: batch.jobIds.length - batchItems.length - registeredOutsidePageCount,
-    isAllReady:
-      batchItems.length === batch.jobIds.length &&
-      batchItems.length > 0 &&
-      batchItems.every((item) => item.status === "ready"),
   };
 }
 

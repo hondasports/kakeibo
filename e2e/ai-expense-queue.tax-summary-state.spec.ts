@@ -39,7 +39,7 @@ test.describe("Issue #1015 旧形式の税内訳", () => {
     await cleanupTestCategories();
   });
 
-  test("@smoke summary892 確認済み商品から保存・再表示・登録で1782円を維持する", async ({
+  test("@smoke summary892 確認済み商品から保存・自動登録で1782円を維持する", async ({
     page,
   }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -51,21 +51,13 @@ test.describe("Issue #1015 旧形式の税内訳", () => {
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(1280);
     await dialog.getByText("読み取り原文（参考）", { exact: true }).click();
     await expect(dialog.getByRole("list", { name: "OCR原文" })).toContainText("合計 1,782円");
+    // Issue #1766 で確定済み下書きは保存と同時に自動登録され再オープンできないため、
+    // 登録額の根拠は保存前のこの時点で確認する。
+    await expect(dialog.getByLabel("合計金額", { exact: true })).toHaveValue("1782");
     await dialog.screenshot({ path: testInfo.outputPath("legacy-tax-derived.png") });
     await dialog.getByRole("button", { name: "この内容で保存", exact: true }).click();
     await expect(dialog).toBeHidden();
-    const ready = queue
-      .getByRole("region", { name: "登録できます" })
-      .locator(".ai-expense-queue-item")
-      .filter({ hasText: "E2E税内訳補完店" });
-    await expect(ready).toContainText("1,782円");
-    await expect(ready).not.toContainText("金額・税内訳の確認が必要");
-    await ready.getByRole("button", { name: "修正する", exact: true }).click();
-    await expectResolved(dialog);
-    await expect(dialog.getByLabel("合計金額", { exact: true })).toHaveValue("1782");
-    await dialog.getByRole("button", { name: "この内容で保存", exact: true }).click();
-    await expect(dialog).toBeHidden();
-    await ready.getByRole("button", { name: "登録する", exact: true }).click();
+    // Issue #1766: 内容が確定した下書きは保存と同時にサーバー側で自動登録される。
     await expect(queue.getByRole("region", { name: "登録済み" })).toContainText("1,782円");
   });
 

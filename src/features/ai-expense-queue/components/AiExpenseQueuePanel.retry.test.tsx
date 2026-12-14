@@ -28,7 +28,7 @@ const savedDrafts = [queueItems[1], queueItems[2]].map((item) => ({
 }));
 
 describe("AiExpenseQueuePanel（再試行・削除）", () => {
-  it("登録準備OKカードの主アクションから単体登録できる", async () => {
+  it("登録できますカードの主アクションから単体登録できる", async () => {
     const user = userEvent.setup();
     renderWithProviders(<AiExpenseQueuePanel initialItems={queueItems} />);
 
@@ -262,7 +262,7 @@ describe("AiExpenseQueuePanel（再試行・削除）", () => {
     }
   });
 
-  it("登録準備OKカードではカテゴリ別登録候補を重複表示しない", () => {
+  it("登録できますカードではカテゴリ別登録候補を重複表示しない", () => {
     renderWithProviders(
       <AiExpenseQueuePanel
         initialItems={[

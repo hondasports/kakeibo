@@ -93,9 +93,9 @@ export function GuidePage() {
           </Typography>
           <GuideSteps>
             <ListItem disableGutters>入力画面の「レシート入力」から画像を選びます。</ListItem>
-            <ListItem disableGutters>AI下書きの候補を確認し、必要な項目を修正します。</ListItem>
+            <ListItem disableGutters>読み取れた内容は、自動で支出に登録されます。</ListItem>
             <ListItem disableGutters>
-              内容を確認してから登録します。候補は自動確定されません。
+              確認が必要なものは内容を修正して保存すると、そのまま登録されます。
             </ListItem>
           </GuideSteps>
         </GuideSection>

@@ -170,7 +170,8 @@ describe("旧形式税内訳の保存・登録", () => {
       });
     await submit();
     const saved = await load();
-    expect(saved.draft.status).toBe("ready");
+    // #1766: 確認理由の無い保存はその場で自動登録される
+    expect(saved.draft.status).toBe("registered");
     expect(saved.draft.reviewReasons).toEqual([]);
     expect(saved.draft.reviewReasons).not.toContain("amount_mismatch");
     expect(saved.draft.amountYen).toBe(1782);
@@ -190,14 +191,21 @@ describe("旧形式税内訳の保存・登録", () => {
       ).status,
     ).toBe("resolved");
     await submit();
+    // #1766: 自動登録済みなので手動登録はスキップされ、支出エントリは1件分だけ存在する
     const result = await t
       .withIdentity(identity)
       .mutation(api.aiExpenseDrafts.mutations.registerReadyDraftsAsExpenseEntries, {
         draftIds: [draftId],
       });
-    expect(result.registeredDraftIds).toEqual([draftId]);
+    expect(result.registeredDraftIds).toEqual([]);
+    expect(result.alreadyRegisteredDraftIds).toEqual([draftId]);
     const entries = await t.run(async ({ db }) =>
-      Promise.all(result.createdExpenseEntryIds.map((id) => db.get(id))),
+      db
+        .query("expenseEntries")
+        .withIndex("by_group_id_and_ai_expense_draft_id", (q) =>
+          q.eq("groupId", ids.groupId).eq("aiExpenseDraftId", draftId),
+        )
+        .collect(),
     );
     expect(entries.reduce((sum, entry) => sum + (entry?.amount ?? 0), 0)).toBe(1782);
   });

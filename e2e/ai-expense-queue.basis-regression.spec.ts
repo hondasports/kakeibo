@@ -17,7 +17,7 @@ const receipt = {
   amounts: ["98", "138", "168"],
 } as const;
 
-test(`@smoke #890 税抜補正・再保存・登録で税込${receipt.paidYen}円と印字税額を維持する`, async ({
+test(`@smoke #890 税抜補正・再保存・自動登録で税込${receipt.paidYen}円と印字税額を維持する`, async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -33,22 +33,44 @@ test(`@smoke #890 税抜補正・再保存・登録で税込${receipt.paidYen}�
       .filter({ hasText: `E2E税基準確認店${receipt.paidYen}` });
     await row.getByRole("button", { name: "確認する", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "下書き確認" });
-    for (const name of ["商品1", "商品2", "商品3"]) {
+    // Issue #1766: 完全に解決した状態で保存すると自動登録され再オープンできない。
+    // 永続化の検証が必要なため、商品3を未確認のまま一度保存して確認待ちに留める。
+    for (const name of ["商品1", "商品2"]) {
       const detail = dialog.locator("details").filter({ hasText: name }).first();
       await expandDetailsIfClosed(detail);
       await detail.getByRole("combobox", { name: name + "の表示価格", exact: true }).click();
       await page.getByRole("option", { name: "税抜", exact: true }).click();
     }
+    // 商品3の確認が残っているため、この時点では確認待ちのはず。
+    await expect(dialog.getByRole("region", { name: "確認件数" })).toContainText(
+      "税の確認待ち 1件",
+    );
+    await dialog.getByRole("button", { name: "下書きを保存", exact: true }).click();
+    await expect(dialog).toBeHidden();
+
+    // リロード後も商品1・商品2の税抜と金額がサーバーに永続化されていることを確認する。
+    await page.reload();
+    await row.getByRole("button", { name: "確認する", exact: true }).click();
+    for (const [index, amount] of receipt.amounts.slice(0, 2).entries()) {
+      const name = `商品${index + 1}`;
+      const detail = dialog.locator("details").filter({ hasText: name }).first();
+      await expandDetailsIfClosed(detail);
+      await expect(
+        detail.getByRole("combobox", { name: name + "の表示価格", exact: true }),
+      ).toHaveText("税抜");
+      await expect(detail.getByLabel("レシートの金額", { exact: true })).toHaveValue(amount);
+    }
+
+    // 商品3を確認して完全に解決し、登録額の算定と印字税額の根拠を保存前に検証する。
+    const third = dialog.locator("details").filter({ hasText: "商品3" }).first();
+    await expandDetailsIfClosed(third);
+    await third.getByRole("combobox", { name: "商品3の表示価格", exact: true }).click();
+    await page.getByRole("option", { name: "税抜", exact: true }).click();
     const matched = dialog
       .getByRole("region", { name: "全体の確認状態" })
       .getByText("金額は一致しています");
     await expect(matched).toBeVisible();
     await expect(dialog.getByText("比較不能", { exact: true })).toHaveCount(0);
-    await dialog.getByRole("button", { name: "この内容で保存", exact: true }).click();
-    await expect(dialog).toBeHidden();
-    await page.reload();
-    await row.getByRole("button", { name: "修正する", exact: true }).click();
-    await expect(matched).toBeVisible();
     let registeredTotalYen = 0;
     for (const [index, amount] of receipt.amounts.entries()) {
       const name = `商品${index + 1}`;
@@ -77,18 +99,9 @@ test(`@smoke #890 税抜補正・再保存・登録で税込${receipt.paidYen}�
     await expect(reference.getByRole("list", { name: "OCR原文" })).toContainText(
       `内消費税等8% ${receipt.taxYen}円`,
     );
+    // Issue #1766: 内容が確定した下書きは保存と同時にサーバー側で自動登録される。
     await dialog.getByRole("button", { name: "この内容で保存", exact: true }).click();
     await expect(dialog).toBeHidden();
-    await row.getByRole("button", { name: "修正する", exact: true }).click();
-    await expect(matched).toBeVisible();
-    await expandDetailsIfClosed(reference);
-    await expect(taxSummary).toHaveCount(0);
-    await expect(reference.getByRole("list", { name: "OCR原文" })).toContainText(
-      `内消費税等8% ${receipt.taxYen}円`,
-    );
-    await dialog.getByRole("button", { name: "この内容で保存", exact: true }).click();
-    await expect(dialog).toBeHidden();
-    await row.getByRole("button", { name: "登録する", exact: true }).click();
     await expect(row).toContainText("登録済み", { timeout: 20_000 });
     await expect(row).toContainText(`${receipt.paidYen}円`);
   } finally {

@@ -1188,7 +1188,7 @@ describe("保存仕様の説明", () => {
     const status = screen.getByLabelText("保存状態");
     const saveButton = screen.getByRole("button", { name: "下書きを保存" });
     expect(status).toHaveTextContent(`「${saveButton.textContent}」で下書きに保存されます`);
-    expect(status).toHaveTextContent("登録は一覧の「登録する」から行います");
+    expect(status).toHaveTextContent("内容が確定すると自動で登録されます");
     expect(status).not.toHaveTextContent("変更は下書きに保存されます");
     expect(status).not.toHaveTextContent("変更ごとに下書きへ保存されます");
     expect(status).not.toHaveTextContent("この内容で保存」で保存します");
@@ -1216,7 +1216,7 @@ describe("保存仕様の説明", () => {
     const status = screen.getByLabelText("保存状態");
     expect(screen.getByRole("button", { name: "修正が必要な項目へ" })).toBeInTheDocument();
     expect(status).toHaveTextContent("修正が必要な項目を直すと下書きに保存できます");
-    expect(status).toHaveTextContent("登録は一覧の「登録する」から行います");
+    expect(status).toHaveTextContent("内容が確定すると自動で登録されます");
     expect(status).not.toHaveTextContent("で下書きに保存されます");
   });
 });

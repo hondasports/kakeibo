@@ -44,7 +44,27 @@ describe("classifyAiExpenseDraft signed items", () => {
 });
 
 describe("classifyCreatedDraft", () => {
-  it("画像解析直後は user_confirmation_required を付与して needs_review とする", () => {
+  it("確認理由のない画像解析直後の下書きは ready とする", () => {
+    const result = classifyCreatedDraft({
+      documentType: "receipt",
+      shopName: "コンビニ",
+      date: "2026-08-07",
+      amountYen: 1000,
+      categoryId: "category-food",
+      confidence: {
+        documentType: 0.99,
+        shopName: 0.99,
+        date: 0.99,
+        amountYen: 0.99,
+        categoryId: 0.99,
+      },
+      warnings: [],
+    });
+    expect(result.status).toBe("ready");
+    expect(result.reviewReasons).not.toContain("user_confirmation_required");
+  });
+
+  it("カテゴリが無ければユーザー確認の強制がなくても needs_review とする", () => {
     const result = classifyCreatedDraft({
       documentType: "receipt",
       shopName: "コンビニ",
@@ -60,7 +80,8 @@ describe("classifyCreatedDraft", () => {
       warnings: [],
     });
     expect(result.status).toBe("needs_review");
-    expect(result.reviewReasons).toContain("user_confirmation_required");
+    expect(result.reviewReasons).toContain("ambiguous_category");
+    expect(result.reviewReasons).not.toContain("user_confirmation_required");
   });
 
   it("既存の reviewReasons をマージする", () => {
@@ -74,7 +95,7 @@ describe("classifyCreatedDraft", () => {
         categoryId: 0.99,
       },
       warnings: [],
-      reviewReasons: ["amount_mismatch"],
+      reviewReasons: ["user_confirmation_required", "amount_mismatch"],
     });
     expect(result.status).toBe("needs_review");
     expect(result.reviewReasons).toContain("user_confirmation_required");

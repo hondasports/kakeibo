@@ -324,8 +324,9 @@ describe("金額・税の書込契約", () => {
       expect(draft.reviewReasons.includes("amount_mismatch")).toBe(
         judgment.reasons.includes("amount_mismatch"),
       );
-      expect(draft.reviewReasons).toContain("user_confirmation_required");
-      expect(draft.status).toBe("needs_review");
+      // 一律のユーザー確認は付かない。確認理由がなければ ready になる（#1766）
+      expect(draft.reviewReasons).not.toContain("user_confirmation_required");
+      expect(draft.status).toBe(draft.reviewReasons.length ? "needs_review" : "ready");
       expect(draft.listSummary).toEqual(
         buildDraftListSummary(draftDocToFields(draft), rows.map(draftItemDocToFields)),
       );
@@ -535,7 +536,9 @@ describe("金額・税の書込契約", () => {
           },
         ],
       });
-    const verify = async (id: Id<"aiExpenseDrafts">) => {
+    // #1766: 保存で ready になるとその場で自動登録され、登録済みは税率上書きを受け付けない。
+    // 実画面の操作順（税率の調整→最後に保存）に合わせ、登録前に税操作を済ませる。
+    const verify = async (id: Id<"aiExpenseDrafts">, expectRegistered = false) => {
       const { saved, rows } = await t.run(async ({ db }) => ({
         saved: (await db.get(id))!,
         rows: await db
@@ -549,26 +552,15 @@ describe("金額・税の書込契約", () => {
       );
       if (judgment.reasons.includes("user_confirmation_required"))
         expect(saved.reviewReasons).toContain("user_confirmation_required");
-      expect(saved.status).toBe(saved.reviewReasons.length ? "needs_review" : "ready");
+      expect(saved.status).toBe(
+        saved.reviewReasons.length ? "needs_review" : expectRegistered ? "registered" : "ready",
+      );
       expect(saved.listSummary).toEqual(
         buildDraftListSummary(draftDocToFields(saved), rows.map(draftItemDocToFields)),
       );
       return rows;
     };
     let rows = await verify(draft._id);
-    await t.withIdentity(identity).mutation(api.aiExpenseDrafts.mutations.updateForReview, {
-      draftId: draft._id,
-      documentType: "receipt",
-      shopName: "店",
-      date: "2026-11-01",
-      amountYen: 100,
-      categoryId: ids.categoryId,
-      registrationMode: "detailed",
-      items: [
-        { itemId: rows[0]._id, itemName: "商品", amountYen: 100, categoryId: ids.categoryId },
-      ],
-    });
-    rows = await verify(draft._id);
     await t
       .withIdentity(identity)
       .mutation(api.aiExpenseDrafts.mutations.updateDraftItemTaxOverrides, {
@@ -583,7 +575,20 @@ describe("金額・税の書込契約", () => {
       taxRatePercent: 10,
       amountBasis: "tax_included",
     });
-    await verify(draft._id);
+    rows = await verify(draft._id);
+    await t.withIdentity(identity).mutation(api.aiExpenseDrafts.mutations.updateForReview, {
+      draftId: draft._id,
+      documentType: "receipt",
+      shopName: "店",
+      date: "2026-11-01",
+      amountYen: 100,
+      categoryId: ids.categoryId,
+      registrationMode: "detailed",
+      items: [
+        { itemId: rows[0]._id, itemName: "商品", amountYen: 100, categoryId: ids.categoryId },
+      ],
+    });
+    await verify(draft._id, true);
     for (const registrationMode of ["totalOnly", "detailed"] as const) {
       await t.withIdentity(identity).mutation(api.aiExpenseDrafts.mutations.updateForReview, {
         draftId: draft._id,
@@ -594,7 +599,7 @@ describe("金額・税の書込契約", () => {
         categoryId: ids.categoryId,
         registrationMode,
       });
-      await verify(draft._id);
+      await verify(draft._id, true);
     }
   });
   it.each([
@@ -642,7 +647,8 @@ describe("金額・税の書込契約", () => {
           },
         });
       expect(draft.reviewReasons.includes("amount_mismatch")).toBe(mismatch);
-      expect(draft.reviewReasons).toContain("user_confirmation_required");
+      // 再解析でも一律のユーザー確認は付かない（#1766）
+      expect(draft.reviewReasons).not.toContain("user_confirmation_required");
       expect(draft.listSummary?.amountAndTaxResolved).toBe(!mismatch);
       expect(draft.receiptInterpretation?.values.amountYen).toBe(aiAmount);
     },

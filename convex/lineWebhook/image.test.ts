@@ -143,7 +143,7 @@ describe("LINE linked image processing", () => {
     vi.useRealTimers();
     vi.unstubAllEnvs();
   });
-  it("同意とグループがある連携ユーザーの画像はneeds_review下書きになり、自動登録しない", async () => {
+  it("同意とグループがある連携ユーザーの画像は確認理由が残るときneeds_review下書きになり、登録しない", async () => {
     const t = convexTest(schema, convexTestModules);
     vi.stubEnv("APP_ENV", "development");
     vi.stubEnv("RECEIPT_IMAGE_EXTRACTOR_MODE", "mock");
@@ -167,7 +167,7 @@ describe("LINE linked image processing", () => {
     );
 
     expect(getContent).toHaveBeenCalledWith(MESSAGE_ID);
-    expect(reply).toBe(formatLineImageDraftCreatedReply(buildLineImageReviewUrl()));
+    expect(reply).toBe(formatLineImageDraftCreatedReply(buildLineImageReviewUrl(), "not_ready"));
     expect(reply).not.toMatch(/\d+円/);
 
     const state = await t.run(async (ctx) => {
@@ -184,7 +184,9 @@ describe("LINE linked image processing", () => {
       sourceType: "image_upload",
       status: "needs_review",
     });
-    expect(state.drafts[0]?.reviewReasons).toContain("user_confirmation_required");
+    // 確認が要る理由は内容由来のものだけになり、一律のユーザー確認は付かない（#1766）
+    expect(state.drafts[0]?.reviewReasons).not.toContain("user_confirmation_required");
+    expect(state.drafts[0]?.reviewReasons.length).toBeGreaterThan(0);
     expect(state.entries).toHaveLength(0);
     expect(state.receipts).toHaveLength(0);
     expect(state.jobs[0]).toMatchObject({ status: "drafted", draftId: state.drafts[0]?._id });
@@ -591,7 +593,7 @@ describe("LINE linked image processing", () => {
         getContent,
       );
 
-      expect(reply).toBe(formatLineImageDraftCreatedReply(buildLineImageReviewUrl()));
+      expect(reply).toBe(formatLineImageDraftCreatedReply(buildLineImageReviewUrl(), "not_ready"));
       expect(await readGroupUsage(t, groupId)).toMatchObject({
         jstDate: getTodayDateStringInJapan(Date.now()),
         count: 100,
@@ -622,7 +624,7 @@ describe("LINE linked image processing", () => {
         getContent,
       );
 
-      expect(reply).toBe(formatLineImageDraftCreatedReply(buildLineImageReviewUrl()));
+      expect(reply).toBe(formatLineImageDraftCreatedReply(buildLineImageReviewUrl(), "not_ready"));
       expect(await readGroupUsage(t, groupId)).toMatchObject({
         jstDate: getTodayDateStringInJapan(Date.now()),
         count: 1,

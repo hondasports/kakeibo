@@ -64,38 +64,29 @@ it.each([false, true])(
           categoryId: CAT_ID,
         })),
       });
-    for (const [index, choice] of choices.entries()) {
-      await updateDraftItemTaxOverridesHandler(
-        ctx,
-        { draftId: DRAFT_ID, itemId: getItems()[0]._id as Id<"aiExpenseDraftItems">, ...choice },
-        GROUP_ID,
-      );
-      await save();
-      expect(getItems()[0].taxConfirmedFields).toHaveLength(index + 1);
-      expect(getDraft().status).toBe(index === 0 ? "needs_review" : "ready");
-      if (index === 0)
-        expect(() =>
-          buildDraftRegistrationItems(
-            getDraft() as unknown as Doc<"aiExpenseDrafts">,
-            getItems() as unknown as Doc<"aiExpenseDraftItems">[],
-          ),
-        ).toThrow(/未確定/);
-    }
-    const saved = getItems() as unknown as Doc<"aiExpenseDraftItems">[];
-    const preview = buildReviewTaxPreview(mapDraftItemsToReviewItems(saved), {
-      paidTotalYen: 4810,
-      taxSummaries: getDraft().taxSummaries as never,
-      receiptTotalResolution: getDraft().receiptTotalResolution as never,
-    });
-    expect(preview.items[0]).toMatchObject({
-      taxAllocationStatus: "allocated",
-      normalizedAmountYen: 4810,
-      taxConfirmedFields: ["amountBasis", "taxRatePercent"],
-    });
-    expect(
-      buildDraftRegistrationItems(getDraft() as unknown as Doc<"aiExpenseDrafts">, saved)[0]
-        .amountYen,
-    ).toBe(4810);
+    // 片軸だけの確認では needs_review に留まり、登録は拒否される
+    await updateDraftItemTaxOverridesHandler(
+      ctx,
+      { draftId: DRAFT_ID, itemId: getItems()[0]._id as Id<"aiExpenseDraftItems">, ...choices[0] },
+      GROUP_ID,
+    );
+    await save();
+    expect(getItems()[0].taxConfirmedFields).toHaveLength(1);
+    expect(getDraft().status).toBe("needs_review");
+    expect(() =>
+      buildDraftRegistrationItems(
+        getDraft() as unknown as Doc<"aiExpenseDrafts">,
+        getItems() as unknown as Doc<"aiExpenseDraftItems">[],
+      ),
+    ).toThrow(/未確定/);
+
+    await updateDraftItemTaxOverridesHandler(
+      ctx,
+      { draftId: DRAFT_ID, itemId: getItems()[0]._id as Id<"aiExpenseDraftItems">, ...choices[1] },
+      GROUP_ID,
+    );
+    // #1766: 両軸そろった保存は自動登録され、登録済みは税率上書きを受け付けない。
+    // 確認解除の振る舞いは登録前の編集可能な窓で確認し、戻してから保存する。
     await updateDraftItemTaxOverridesHandler(
       ctx,
       {
@@ -112,5 +103,33 @@ it.each([false, true])(
         getItems() as unknown as Doc<"aiExpenseDraftItems">[],
       ),
     ).toThrow(/未確定/);
+    await updateDraftItemTaxOverridesHandler(
+      ctx,
+      {
+        draftId: DRAFT_ID,
+        itemId: getItems()[0]._id as Id<"aiExpenseDraftItems">,
+        taxRatePercent: 10,
+      },
+      GROUP_ID,
+    );
+    await save();
+    expect(getItems()[0].taxConfirmedFields).toHaveLength(2);
+    expect(getDraft().status).toBe("registered");
+
+    const saved = getItems() as unknown as Doc<"aiExpenseDraftItems">[];
+    const preview = buildReviewTaxPreview(mapDraftItemsToReviewItems(saved), {
+      paidTotalYen: 4810,
+      taxSummaries: getDraft().taxSummaries as never,
+      receiptTotalResolution: getDraft().receiptTotalResolution as never,
+    });
+    expect(preview.items[0]).toMatchObject({
+      taxAllocationStatus: "allocated",
+      normalizedAmountYen: 4810,
+      taxConfirmedFields: ["amountBasis", "taxRatePercent"],
+    });
+    expect(
+      buildDraftRegistrationItems(getDraft() as unknown as Doc<"aiExpenseDrafts">, saved)[0]
+        .amountYen,
+    ).toBe(4810);
   },
 );

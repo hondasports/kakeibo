@@ -13,7 +13,7 @@ describe("軽減税率注記の保存と登録", () => {
     "印字税額の矛盾は保存後に確認でき、支払額と一致する税込額を登録する（矛盾=%s）",
     async (conflict) => {
       const t = convexTest(schema, convexTestModules);
-      const { draftId, categoryId } = await t.run(async ({ db }) => {
+      const { draftId, categoryId, groupId } = await t.run(async ({ db }) => {
         const groupId = await db.insert("groups", {
           name: "test",
           status: "active",
@@ -107,7 +107,7 @@ describe("軽減税率注記の保存と登録", () => {
             createdAt: 1,
             updatedAt: 1,
           });
-        return { draftId, categoryId };
+        return { draftId, categoryId, groupId };
       });
       const client = t.withIdentity(identity);
       await client.mutation(api.aiExpenseDrafts.mutations.updateForReview, {
@@ -134,13 +134,21 @@ describe("軽減税率注記の保存と登録", () => {
           .sort((a, b) => (a ?? 0) - (b ?? 0)),
       ).toEqual([116, 149]);
       expect(retrieved?.items.every((item) => item.taxAllocationStatus === "allocated")).toBe(true);
+      // #1766: 確認済みの保存で自動登録済みになる。手動登録は二重登録せずスキップする
       const result = await client.mutation(
         api.aiExpenseDrafts.mutations.registerReadyDraftsAsExpenseEntries,
         { draftIds: [draftId] },
       );
-      expect(result.registeredDraftIds).toEqual([draftId]);
+      expect(result.registeredDraftIds).toEqual([]);
+      expect(result.alreadyRegisteredDraftIds).toEqual([draftId]);
+      expect(result.createdExpenseEntryIds).toEqual([]);
       const entries = await t.run(async ({ db }) =>
-        Promise.all(result.createdExpenseEntryIds.map((id) => db.get(id))),
+        db
+          .query("expenseEntries")
+          .withIndex("by_group_id_and_ai_expense_draft_id", (q) =>
+            q.eq("groupId", groupId).eq("aiExpenseDraftId", draftId),
+          )
+          .collect(),
       );
       expect(entries.reduce((sum, item) => sum + (item?.amount ?? 0), 0)).toBe(265);
     },

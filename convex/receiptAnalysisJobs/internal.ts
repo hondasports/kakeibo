@@ -23,6 +23,7 @@ import {
   scheduleAiReviewNotificationIfNeeded as scheduleNotification,
   updateReceiptAnalysisJobStatus,
 } from "../../lib/usecase/receiptAnalysisJobs/operations";
+import { autoRegisterReadyDraftAsCreator } from "../../lib/convex/aiExpenseDrafts/autoRegister";
 import { requireGroupMembershipForGroup } from "../groups/membership";
 import { toConvexEndpointError } from "../lib/errors";
 import type { DraftResultImageJobStatus } from "../../lib/domain/receiptAnalysisJobs/status";
@@ -202,7 +203,16 @@ export async function finalizeAnalysisAttemptHandler(
   },
 ) {
   try {
-    return await finalizeReceiptAnalysisAttempt(createReceiptAnalysisMutationDeps(ctx), args);
+    const result = await finalizeReceiptAnalysisAttempt(
+      createReceiptAnalysisMutationDeps(ctx),
+      args,
+    );
+    // 解析確定で ready になった下書きは、確定と同じ transaction で支出エントリへ登録する。
+    // 採用されなかった結果（stale・差し替え）は applied=false なので登録しない（#1766）。
+    if (result.applied && args.status === "ready") {
+      await autoRegisterReadyDraftAsCreator(ctx, { draftId: args.newDraftId });
+    }
+    return result;
   } catch (error) {
     convexError(error);
   }
