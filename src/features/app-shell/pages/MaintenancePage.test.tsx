@@ -8,10 +8,10 @@ describe("MaintenancePage", () => {
     vi.unstubAllEnvs();
   });
 
-  it("メンテナンス文言と復帰導線を表示する", () => {
-    renderWithProviders(<MaintenancePage />);
+  it("メンテナンス文言と1つの主ボタンを表示する", () => {
+    const { container } = renderWithProviders(<MaintenancePage />);
 
-    expect(screen.getByText("Maintenance")).toBeInTheDocument();
+    expect(screen.getByText("メンテナンス中")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Suzumemo スズメモ" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "ただいまメンテナンス中です" })).toBeInTheDocument();
     expect(
@@ -20,11 +20,7 @@ describe("MaintenancePage", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "再読み込み" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "プライバシーポリシー" })).toHaveAttribute(
-      "href",
-      "/privacy",
-    );
-    expect(screen.getByRole("link", { name: "利用規約" })).toHaveAttribute("href", "/terms");
+    expect(container.querySelectorAll(".MuiButton-root")).toHaveLength(1);
   });
 
   it("環境変数で期間・理由・復旧見込みを渡すと表示する", () => {
