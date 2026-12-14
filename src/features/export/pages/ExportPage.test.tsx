@@ -129,6 +129,37 @@ describe("ExportPage", () => {
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });
 
+  it("初期描画から同じstatusライブリージョンを保ち、書き出し中と0件完了の文言を更新する", async () => {
+    let resolveQuery!: (value: unknown) => void;
+    queryMock.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveQuery = resolve;
+        }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    const initialStatus = screen.getByRole("status");
+    expect(initialStatus).toBeEmptyDOMElement();
+    setRange("2026-01-05", "2026-01-20");
+
+    await user.click(screen.getByRole("button", { name: "CSVをダウンロード" }));
+
+    const exportingStatus = screen.getByRole("status");
+    expect(exportingStatus).toBe(initialStatus);
+    expect(exportingStatus).toHaveTextContent("書き出し中です。完了までお待ちください。");
+    expect(screen.getByRole("progressbar", { name: "書き出し中" })).toBeInTheDocument();
+    expect(within(exportingStatus).queryByRole("progressbar")).not.toBeInTheDocument();
+
+    resolveQuery({ groupId: "g1", rows: [], truncated: false });
+
+    expect(await screen.findByText("指定期間の明細はありませんでした")).toBeInTheDocument();
+    const doneStatus = screen.getByRole("status");
+    expect(doneStatus).toBe(initialStatus);
+    expect(doneStatus).toHaveTextContent("指定期間の明細はありませんでした");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it.each([
     ["2026-05-31T14:59:59.999Z", "2026-05-01", "2026-05-31"],
     ["2026-05-31T15:00:00.000Z", "2026-06-01", "2026-06-30"],
@@ -231,6 +262,7 @@ describe("ExportPage", () => {
     queryMock.mockRejectedValue(new Error("書き出し中に利用グループが変更されました"));
     const user = userEvent.setup();
     renderPage();
+    const initialStatus = screen.getByRole("status");
     setRange("2026-01-05", "2026-01-20");
 
     await user.click(screen.getByRole("button", { name: "CSVをダウンロード" }));
@@ -238,6 +270,8 @@ describe("ExportPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "書き出し中に利用グループが変更されました",
     );
+    expect(screen.getByRole("status")).toBe(initialStatus);
+    expect(within(initialStatus).queryByRole("alert")).not.toBeInTheDocument();
     expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
   });
 

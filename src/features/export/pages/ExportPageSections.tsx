@@ -157,20 +157,35 @@ export function ExportEntryTypeField({ exportCsv }: { exportCsv: ExportCsvState 
 /** 書き出し中・失敗・完了の状態を表示する。 */
 export function ExportStatusMessages({ exportCsv }: { exportCsv: ExportCsvState }) {
   const shouldReduceMotion = useReducedMotion() ?? false;
-  if (!exportCsv.isExporting && !exportCsv.error && !exportCsv.doneMessage) return null;
+  const hasVisibleFeedback = Boolean(
+    exportCsv.isExporting || exportCsv.error || exportCsv.doneMessage,
+  );
+  const hasStatusContent = Boolean(exportCsv.isExporting || exportCsv.doneMessage);
 
   return (
-    <Stack spacing={1.5}>
-      {exportCsv.isExporting ? (
-        <Box role="status" sx={{ display: "grid", gap: 1 }}>
+    <Box sx={{ mt: hasVisibleFeedback ? 2 : 0 }}>
+      <Box aria-atomic="true" role="status" sx={{ display: "grid", gap: 1 }}>
+        {exportCsv.isExporting ? (
           <Typography sx={{ fontWeight: 700 }} variant="body2">
             書き出し中です。完了までお待ちください。
           </Typography>
-          {shouldReduceMotion ? null : <LinearProgress aria-label="書き出し中" />}
-        </Box>
+        ) : null}
+        {exportCsv.doneMessage ? (
+          <Alert role="presentation" severity="success" variant="outlined">
+            {exportCsv.doneMessage}
+          </Alert>
+        ) : null}
+      </Box>
+      {exportCsv.isExporting && !shouldReduceMotion ? (
+        <LinearProgress aria-label="書き出し中" sx={{ mt: 1 }} />
       ) : null}
       {exportCsv.error ? (
-        <Alert role="alert" severity="error" variant="outlined">
+        <Alert
+          role="alert"
+          severity="error"
+          sx={{ mt: hasStatusContent ? 1.5 : 0 }}
+          variant="outlined"
+        >
           <Box component="span" sx={{ display: "block", fontWeight: 700 }}>
             書き出せませんでした
           </Box>
@@ -182,12 +197,7 @@ export function ExportStatusMessages({ exportCsv }: { exportCsv: ExportCsvState 
           </Box>
         </Alert>
       ) : null}
-      {exportCsv.doneMessage ? (
-        <Alert role="status" severity="success" variant="outlined">
-          {exportCsv.doneMessage}
-        </Alert>
-      ) : null}
-    </Stack>
+    </Box>
   );
 }
 
@@ -274,8 +284,8 @@ export function ExportFormCard({ exportCsv }: { exportCsv: ExportCsvState }) {
             title="3. CSVを書き出す"
           />
           <ExportActions exportCsv={exportCsv} />
-          <ExportStatusMessages exportCsv={exportCsv} />
         </Stack>
+        <ExportStatusMessages exportCsv={exportCsv} />
       </Box>
     </Paper>
   );
