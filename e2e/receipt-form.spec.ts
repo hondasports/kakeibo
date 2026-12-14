@@ -46,9 +46,7 @@ async function expectSnackbarAnimationSettled(alert: Locator) {
           const animationTargets = [target, ...target.querySelectorAll("*")];
           return animationTargets
             .flatMap((element) => element.getAnimations())
-            .filter(
-              (animation) => animation.playState === "pending" || animation.playState === "running",
-            ).length;
+            .filter((animation) => animation.pending || animation.playState === "running").length;
         }),
       { timeout: 2_000 },
     )
@@ -186,7 +184,9 @@ test.describe("[Issue #1730] 保存直後の取り消し", () => {
     await cleanupTestReceipts({ page });
   });
 
-  test("@smoke [Issue #1730] 保存して元に戻すと今週の進捗が保存前に戻る", async ({ page }) => {
+  test("@smoke [Issue #1730] 保存直後に金額欄をクリックしても元に戻すと今週の進捗が保存前に戻る", async ({
+    page,
+  }) => {
     const progressPanel = page
       .locator(".paper-panel")
       .filter({ has: page.getByRole("heading", { name: "今週の進捗" }) });
@@ -199,7 +199,12 @@ test.describe("[Issue #1730] 保存直後の取り消し", () => {
     await expect(alert).toBeVisible();
     await expect(progressPanel).toContainText("1件・合計 1,280円", { timeout: 15_000 });
 
-    await alert.getByRole("button", { name: "元に戻す" }).click();
+    await page.getByLabel("合計金額").click();
+    await expectSnackbarAnimationSettled(alert);
+    const undoButton = alert.getByRole("button", { name: "元に戻す" });
+    await expect(undoButton).toBeVisible();
+    await expect(undoButton).toBeEnabled();
+    await undoButton.click();
 
     await expect(progressPanel).toContainText("0件・合計 0円", { timeout: 15_000 });
   });

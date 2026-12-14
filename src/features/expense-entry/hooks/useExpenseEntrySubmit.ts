@@ -1,6 +1,7 @@
 import { api } from "../../../../convex/_generated/api";
 import { useRef, useState } from "react";
 import { useMutation } from "convex/react";
+import type { SnackbarCloseReason } from "@mui/material";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { formatYen } from "../../../../lib/domain/common/currency";
 import {
@@ -509,7 +510,13 @@ export function useExpenseEntrySubmit({
     showConfirmDialog: state.showConfirmDialog,
     pendingDifference: state.pendingDifference,
     ...actions,
-    handleSnackbarClose: () => state.setSnackbar((prev) => ({ ...prev, open: false })),
+    handleSnackbarClose: (
+      _event?: React.SyntheticEvent<any> | Event | null,
+      reason?: SnackbarCloseReason,
+    ) => {
+      if (reason === "clickaway") return;
+      state.setSnackbar((prev) => ({ ...prev, open: false }));
+    },
     handleUndoSavedExpense,
   };
 }
