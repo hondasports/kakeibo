@@ -1,6 +1,8 @@
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { BottomNavigation, BottomNavigationAction, Paper } from "@mui/material";
-import { getBottomNavValue, type NavItem } from "../lib/navigationConfig";
+import { Link, useLocation } from "react-router-dom";
+import { BottomNavigation, BottomNavigationAction, Box, Paper } from "@mui/material";
+import { useReducedMotion } from "framer-motion";
+import { designTokens } from "../../../designTokens";
+import { getBottomNavValue, isNavItemSelected, type NavItem } from "../lib/navigationConfig";
 
 type AppBottomNavProps = {
   navItems: NavItem[];
@@ -8,7 +10,13 @@ type AppBottomNavProps = {
 
 export function AppBottomNav({ navItems }: AppBottomNavProps) {
   const location = useLocation();
-  const navigate = useNavigate();
+  const shouldReduceMotion = useReducedMotion() ?? false;
+  const actionTransition = shouldReduceMotion
+    ? "none"
+    : `color ${designTokens.motion.duration.short}ms var(--motion-easing-standard), background-color ${designTokens.motion.duration.short}ms var(--motion-easing-standard)`;
+  const labelTransition = shouldReduceMotion
+    ? "none"
+    : `font-size ${designTokens.motion.duration.short}ms var(--motion-easing-standard)`;
 
   return (
     <Paper
@@ -20,53 +28,103 @@ export function AppBottomNav({ navItems }: AppBottomNavProps) {
         left: 0,
         right: 0,
         zIndex: 1200,
-        borderTop: "1px solid",
-        borderColor: "divider",
         borderRadius: 0,
+        boxShadow: "none",
         pb: "env(safe-area-inset-bottom)",
+        transition: "none",
       }}
-      elevation={3}
+      elevation={0}
     >
       <BottomNavigation
         showLabels
         value={getBottomNavValue(location.pathname, navItems)}
-        onChange={(_event, newValue: number) => {
-          navigate(navItems[newValue].path);
-        }}
         sx={{
           height: "var(--size-bottom-nav-height)",
-          backgroundColor: "background.paper",
+          borderTop: "1px solid",
+          borderColor: "divider",
+          backgroundColor: "transparent",
           "& .MuiBottomNavigationAction-root": {
-            my: 0.5,
-            mx: 0.25,
-            minWidth: 64,
-            borderRadius: 1,
-            color: "secondary.dark",
+            position: "relative",
+            height: "100%",
+            minWidth: 0,
+            maxWidth: "none",
+            minHeight: designTokens.size.buttonMinHeightSp,
+            mx: 0,
+            my: 0,
+            px: 0.5,
+            pt: 0.5,
+            pb: 1,
+            borderRadius: 0,
+            color: "text.secondary",
             opacity: 1,
+            transition: actionTransition,
+            "&:hover": {
+              backgroundColor: "var(--color-surface-sunken)",
+            },
+            "&.Mui-selected": {
+              backgroundColor: "transparent",
+              color: "primary.dark",
+              "&:hover": {
+                backgroundColor: "var(--color-surface-sunken)",
+              },
+              "& .MuiBottomNavigationAction-label": {
+                fontSize: designTokens.typography.body2.fontSize,
+                fontWeight: 800,
+              },
+            },
+            "&.Mui-focusVisible": {
+              backgroundColor: "var(--color-surface-sunken)",
+              outline: `2px solid ${designTokens.color.primary.main}`,
+              outlineOffset: -2,
+              zIndex: 1,
+            },
             "& .MuiBottomNavigationAction-label": {
-              fontSize: "0.75rem",
-              fontWeight: 700,
+              fontSize: designTokens.typography.caption.fontSize,
+              fontWeight: 500,
+              lineHeight: 1.2,
               opacity: 1,
+              transition: labelTransition,
             },
             "& .MuiSvgIcon-root": {
-              fontSize: 24,
+              fontSize: 22,
             },
-          },
-          "& .Mui-selected": {
-            backgroundColor: "primary.light",
-            color: "primary.dark",
           },
         }}
       >
-        {navItems.map((item) => (
-          <BottomNavigationAction
-            key={item.path}
-            label={item.label}
-            icon={item.icon}
-            component={Link}
-            to={item.path}
-          />
-        ))}
+        {navItems.map((item) => {
+          const selected = isNavItemSelected(location.pathname, item.path);
+          return (
+            <BottomNavigationAction
+              key={item.path}
+              aria-current={selected ? "page" : undefined}
+              disableRipple
+              label={item.label}
+              icon={
+                <>
+                  {item.icon}
+                  {selected ? (
+                    <Box
+                      aria-hidden
+                      className="app-bottom-nav-current-indicator"
+                      component="span"
+                      sx={{
+                        position: "absolute",
+                        bottom: 3,
+                        left: "20%",
+                        right: "20%",
+                        height: 3,
+                        borderRadius: designTokens.radius.pill,
+                        backgroundColor: "primary.main",
+                      }}
+                    />
+                  ) : null}
+                </>
+              }
+              component={Link}
+              to={item.path}
+            />
+          );
+        })}
       </BottomNavigation>
     </Paper>
   );

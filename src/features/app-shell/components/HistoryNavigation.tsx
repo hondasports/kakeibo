@@ -1,5 +1,7 @@
 import { Box, Button, Stack, Typography } from "@mui/material";
 import { Link, useLocation } from "react-router-dom";
+import { useReducedMotion } from "framer-motion";
+import { designTokens } from "../../../designTokens";
 
 type HistoryNavigationProps = {
   weeklyPath: string;
@@ -27,6 +29,10 @@ function isSearchHistoryPath(pathname: string) {
 
 export function HistoryNavigation({ weeklyPath, monthlyPath, searchPath }: HistoryNavigationProps) {
   const { pathname } = useLocation();
+  const shouldReduceMotion = useReducedMotion() ?? false;
+  const stateTransition = shouldReduceMotion
+    ? "none"
+    : `color ${designTokens.motion.duration.short}ms var(--motion-easing-standard), background-color ${designTokens.motion.duration.short}ms var(--motion-easing-standard)`;
   const items: HistoryNavigationItem[] = [
     { label: "週次サマリー", path: weeklyPath, active: isWeeklyHistoryPath(pathname) },
     { label: "月次サマリー", path: monthlyPath, active: isMonthlyHistoryPath(pathname) },
@@ -38,10 +44,9 @@ export function HistoryNavigation({ weeklyPath, monthlyPath, searchPath }: Histo
       aria-label="履歴メニュー"
       component="nav"
       sx={{
-        border: "1px solid",
+        borderBottom: "1px solid",
         borderColor: "divider",
-        borderRadius: 1,
-        p: { xs: 0.5, sm: 1.5 },
+        py: { xs: 0.5, sm: 1 },
       }}
     >
       <Stack spacing={{ xs: 0, sm: 1 }}>
@@ -65,17 +70,49 @@ export function HistoryNavigation({ weeklyPath, monthlyPath, searchPath }: Histo
               key={item.label}
               aria-current={item.active ? "page" : undefined}
               component={Link}
+              disableRipple
               nativeButton={false}
               sx={{
+                position: "relative",
                 flex: { sm: "0 1 auto" },
-                minHeight: 44,
+                minHeight: designTokens.size.buttonMinHeightSp,
                 minWidth: { xs: 0 },
                 px: { xs: 0.5, sm: 2 },
+                borderRadius: designTokens.radius.sm,
+                color: item.active ? "primary.dark" : "text.secondary",
+                fontSize: designTokens.typography.body2.fontSize,
+                fontWeight: item.active ? 800 : 500,
+                lineHeight: 1.25,
                 whiteSpace: "nowrap",
+                transition: stateTransition,
+                "&:hover": {
+                  backgroundColor: "var(--color-surface-sunken)",
+                },
+                "&.Mui-focusVisible": {
+                  backgroundColor: "var(--color-surface-sunken)",
+                  outline: `2px solid ${designTokens.color.primary.main}`,
+                  outlineOffset: 2,
+                },
               }}
               to={item.path}
-              variant={item.active ? "contained" : "outlined"}
+              variant="text"
             >
+              {item.active ? (
+                <Box
+                  aria-hidden
+                  className="app-history-nav-current-indicator"
+                  component="span"
+                  sx={{
+                    position: "absolute",
+                    bottom: 3,
+                    left: "18%",
+                    right: "18%",
+                    height: 3,
+                    borderRadius: designTokens.radius.pill,
+                    backgroundColor: "primary.main",
+                  }}
+                />
+              ) : null}
               {item.label}
             </Button>
           ))}

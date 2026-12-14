@@ -12,6 +12,7 @@ import { NavigationPendingOutlet } from "./NavigationPendingOutlet";
 import { UserMenu } from "./UserMenu";
 import { createNavItems, isNavItemSelected } from "../lib/navigationConfig";
 import { ExpenseSearchBox } from "../../expense-search";
+import { designTokens } from "../../../designTokens";
 export function AppLayout() {
   const theme = useTheme();
   const isPC = useMediaQuery(theme.breakpoints.up("md"));
@@ -43,11 +44,12 @@ export function AppLayout() {
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 1.5,
-            px: 2,
+            gap: { xs: 1, sm: 1.5 },
+            px: { xs: 1.25, sm: 2 },
             py: 1,
             borderBottom: "1px solid",
             borderColor: "divider",
+            backgroundColor: "var(--color-surface-panel)",
           }}
         >
           {showHeaderBrand ? (
@@ -56,13 +58,21 @@ export function AppLayout() {
                 alt=""
                 component="img"
                 src="/suzumemo-app-icon.svg"
-                sx={{ height: 28, width: 28, flex: "0 0 auto" }}
+                sx={{
+                  height: 26,
+                  width: 26,
+                  flex: "0 0 auto",
+                }}
               />
               <Typography
                 className="app-header-title"
                 component="span"
                 noWrap
-                sx={{ fontSize: "0.95rem", fontWeight: 800, flexShrink: 0 }}
+                sx={{
+                  fontSize: designTokens.typography.h6.fontSize,
+                  fontWeight: 700,
+                  flexShrink: 0,
+                }}
                 variant="subtitle1"
               >
                 {headerTitle}
@@ -71,7 +81,7 @@ export function AppLayout() {
           ) : (
             <Box />
           )}
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 0 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 1, sm: 1.5 }, minWidth: 0 }}>
             <ExpenseSearchBox />
             <UserMenu />
           </Box>

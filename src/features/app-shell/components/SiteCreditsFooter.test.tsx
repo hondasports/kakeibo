@@ -10,6 +10,7 @@ describe("SiteCreditsFooter", () => {
     expect(screen.getByText("© 2026 Tatsuya Miyamoto")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
     expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
+    expect(screen.getByRole("link", { name: "Updates" })).toHaveAttribute("href", "/updates");
     expect(screen.getByRole("link", { name: "GitHub" })).toHaveAttribute(
       "href",
       "https://github.com/hondasports",
@@ -30,6 +31,7 @@ describe("SiteCreditsFooter", () => {
       "/privacy",
     );
     expect(screen.getByRole("link", { name: "利用規約" })).toHaveAttribute("href", "/terms");
+    expect(screen.getByRole("link", { name: "更新履歴" })).toHaveAttribute("href", "/updates");
     expect(screen.getByRole("link", { name: "GitHub" })).toHaveAttribute(
       "href",
       "https://github.com/hondasports",
