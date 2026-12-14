@@ -25,22 +25,26 @@ describe("AppErrorBoundary", () => {
   it("予期しない例外時にエラー画面を表示する", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
 
-    renderWithProviders(
+    const { container } = renderWithProviders(
       <AppErrorBoundary>
         <ThrowingChild shouldThrow />
       </AppErrorBoundary>,
     );
 
     expect(screen.getByRole("alert")).toBeInTheDocument();
-    expect(screen.getByText("Application Error")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "問題が発生しました" })).toBeInTheDocument();
+    expect(screen.getByText("エラーが発生しています")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "画面をうまく表示できませんでした" }),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(
-        /画面の表示中にエラーが発生しました。再読み込みしても直らない場合は、時間をおいてもう一度お試しください。/,
+        /再読み込みで直ることがあります。直らないときは、時間をおいてもう一度お試しください。/,
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "再読み込み" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "ホームへ戻る" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ホームへ戻る" })).toHaveAttribute("href", "/");
+    expect(screen.queryByRole("button", { name: "ホームへ戻る" })).not.toBeInTheDocument();
+    expect(container.querySelectorAll(".MuiButton-root")).toHaveLength(1);
   });
 
   it("再読み込みボタンでページをリロードする", async () => {

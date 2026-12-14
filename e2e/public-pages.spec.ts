@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { bypassClerkBotDetection } from "./helpers/auth";
+import { expectNoHorizontalOverflow } from "./helpers/viewport";
 
 /**
  * 公開・異常系ページ E2E（Milestone 23 / #249-#255, #266, #268）
@@ -7,6 +8,30 @@ import { bypassClerkBotDetection } from "./helpers/auth";
  * 未ログインでも閲覧できる公開ページ、404、メンテナンス、Error Boundary を確認する。
  * Clerkのログイン状態を持たない新規contextで実行し、Vercelの保護cookieは維持する。
  */
+
+type StatusPageActionCase = {
+  path: string;
+  actionRole: "button" | "link";
+  actionName: string;
+};
+
+const statusPageActionCases: StatusPageActionCase[] = [
+  {
+    path: "/this-route-does-not-exist-m23",
+    actionRole: "link",
+    actionName: "ホームへ戻る",
+  },
+  {
+    path: "/maintenance",
+    actionRole: "button",
+    actionName: "再読み込み",
+  },
+  {
+    path: "/__e2e__/app-error-boundary",
+    actionRole: "button",
+    actionName: "再読み込み",
+  },
+];
 
 test.describe("公開・異常系ページ", () => {
   test("@public @smoke 未ログインで /privacy を表示できる (#249)", async ({ page }) => {
@@ -33,12 +58,27 @@ test.describe("公開・異常系ページ", () => {
     );
   });
 
-  test("@public 未ログインで存在しないURLに404を表示する (#253/#266)", async ({ page }) => {
+  test("@public 未ログインで存在しないURLに404を表示し、主ボタンを1つに絞る (#253/#266/#1792)", async ({
+    page,
+  }) => {
     await page.goto("/this-route-does-not-exist-m23");
 
     await expect(
-      page.getByRole("heading", { name: "ページが見つかりません", level: 1 }),
+      page.getByRole("heading", { name: "お探しのページは見つかりませんでした", level: 1 }),
     ).toBeVisible();
+    await expect(page.getByRole("link", { name: "ホームへ戻る" })).toBeVisible();
+    await expect(page.locator("main .MuiButton-root")).toHaveCount(1);
+
+    const footer = page.locator("footer");
+    await expect(footer.getByRole("link", { name: "更新履歴" })).toHaveAttribute(
+      "href",
+      "/updates",
+    );
+    await expect(footer.getByRole("link", { name: "プライバシーポリシー" })).toHaveAttribute(
+      "href",
+      "/privacy",
+    );
+    await expect(footer.getByRole("link", { name: "利用規約" })).toHaveAttribute("href", "/terms");
   });
 
   test("@public 未ログインのログイン画面から法務ページへリンクできる (#249/#250)", async ({
@@ -63,27 +103,85 @@ test.describe("公開・異常系ページ", () => {
     );
   });
 
-  test("@public 未ログインで /maintenance を表示できる (#255)", async ({ page }) => {
+  test("@public 未ログインで /maintenance を表示し、主ボタンを1つに絞る (#255/#1792)", async ({
+    page,
+  }) => {
     await page.goto("/maintenance");
 
     await expect(
       page.getByRole("heading", { name: "ただいまメンテナンス中です", level: 1 }),
     ).toBeVisible();
+    await expect(page.getByRole("button", { name: "再読み込み" })).toBeVisible();
+    await expect(page.locator("main .MuiButton-root")).toHaveCount(1);
+
+    const footer = page.locator("footer");
+    await expect(footer.getByRole("link", { name: "プライバシーポリシー" })).toHaveAttribute(
+      "href",
+      "/privacy",
+    );
+    await expect(footer.getByRole("link", { name: "利用規約" })).toHaveAttribute("href", "/terms");
   });
 
-  test("@public 未ログインで Error Boundary のデザイン画面を表示する (#254/#268)", async ({
+  test("@public 未ログインで Error Boundary のデザイン画面を表示する (#254/#268/#1792)", async ({
     page,
   }) => {
     await page.goto("/__e2e__/app-error-boundary");
 
     await expect(page.getByRole("alert")).toBeVisible();
-    await expect(page.getByText("Application Error")).toBeVisible();
-    await expect(page.getByRole("img", { name: "Suzumemo" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "問題が発生しました" })).toBeVisible();
+    await expect(page.getByText("エラーが発生しています")).toBeVisible();
+    await expect(page.getByRole("img", { name: "Suzumemo スズメモ" })).toBeVisible();
     await expect(
-      page.getByText(/画面の表示中にエラーが発生しました。再読み込みしても直らない場合は/),
+      page.getByRole("heading", { name: "画面をうまく表示できませんでした" }),
     ).toBeVisible();
+    await expect(page.getByText(/再読み込みで直ることがあります。直らないときは/)).toBeVisible();
     await expect(page.getByRole("button", { name: "再読み込み" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "ホームへ戻る" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "ホームへ戻る" })).toHaveAttribute("href", "/");
+    await expect(page.getByRole("button", { name: "ホームへ戻る" })).toHaveCount(0);
+    await expect(page.locator("main .MuiButton-root")).toHaveCount(1);
+  });
+
+  // フォーカス表示（:focus-visible の実描画）、SPのタップ領域、reduced motion時のtransitionは jsdom では確かめられないためブラウザで確認する（#1792）。
+  test("@public 状態画面の主ボタンはSPで44px以上でキーボードフォーカスとreduced motionに対応する (#1792)", async ({
+    page,
+  }) => {
+    for (const statusPage of statusPageActionCases) {
+      await page.goto(statusPage.path);
+      const action = page.getByRole(statusPage.actionRole, { name: statusPage.actionName });
+      await expect(action).toBeVisible();
+
+      for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        const box = await action.boundingBox();
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+        await expectNoHorizontalOverflow(page);
+      }
+
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await expectNoHorizontalOverflow(page);
+
+      for (let index = 0; index < 20; index += 1) {
+        if (await action.evaluate((element) => element.ownerDocument.activeElement === element)) {
+          break;
+        }
+        await page.keyboard.press("Tab");
+      }
+      await expect(action).toBeFocused();
+      const focusOutline = await action.evaluate((element) => {
+        const style = window.getComputedStyle(element);
+        return { style: style.outlineStyle, width: style.outlineWidth };
+      });
+      expect(focusOutline.style).not.toBe("none");
+      expect(focusOutline.width).not.toBe("0px");
+
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const transitionDurations = await action.evaluate((element) =>
+        window
+          .getComputedStyle(element)
+          .transitionDuration.split(",")
+          .map((value) => value.trim()),
+      );
+      expect(transitionDurations.every((duration) => duration === "0s")).toBe(true);
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+    }
   });
 });
