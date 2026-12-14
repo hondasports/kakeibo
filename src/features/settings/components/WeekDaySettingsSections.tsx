@@ -14,7 +14,7 @@ import {
 } from "@mui/material";
 import { motion, useReducedMotion } from "framer-motion";
 import { designTokens } from "../../../designTokens";
-import { useJapanToday } from "../hooks/useJapanToday";
+import { useJapanToday } from "../../week";
 import type { useWeekDaySettings } from "./useWeekDaySettings";
 
 type WeekDaySettings = ReturnType<typeof useWeekDaySettings>;
