@@ -1,7 +1,6 @@
 import { motion } from "framer-motion";
 import { Button, CircularProgress } from "@mui/material";
 import type { ButtonProps } from "@mui/material";
-import { designTokens } from "../../../designTokens";
 
 /**
  * AnimatedButton コンポーネントのプロパティ
@@ -40,7 +39,7 @@ export function AnimatedButton({
       whileTap={!disabled && !loading ? "tap" : undefined}
       whileHover={!disabled && !loading ? "hover" : undefined}
       variants={buttonVariants}
-      transition={{ type: "spring", ...designTokens.motion.spring.press }}
+      transition={{ type: "spring", stiffness: 400, damping: 17 }}
       style={{ width: fullWidth ? "100%" : "auto" }}
     >
       <Button
