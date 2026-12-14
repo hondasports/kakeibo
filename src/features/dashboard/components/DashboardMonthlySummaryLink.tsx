@@ -1,6 +1,5 @@
 import { api } from "../../../../convex/_generated/api";
 import { useQuery } from "convex/react";
-import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { Box, Button, Typography } from "@mui/material";
 import { Link } from "react-router-dom";
 import { formatYen } from "../../../../lib/domain/common/currency";
@@ -22,7 +21,7 @@ export function DashboardMonthlyBudgetStatus({ month }: { month: string }) {
     <Typography
       aria-label="月予算の状況"
       color={progress.remainingYen < 0 ? "error.main" : "text.secondary"}
-      sx={{ mt: 0.5, textAlign: "center" }}
+      sx={{ mt: 0.25, textAlign: { xs: "center", sm: "left" } }}
       variant="caption"
     >
       {progress.remainingYen < 0
@@ -34,14 +33,23 @@ export function DashboardMonthlyBudgetStatus({ month }: { month: string }) {
 
 export function DashboardMonthlySummaryLink({ month }: { month: string }) {
   return (
-    <Box>
+    <Box sx={{ minWidth: 0 }}>
       <Button
         component={Link}
-        endIcon={<ChevronRightIcon />}
-        fullWidth
-        sx={{ minHeight: 44 }}
+        disableRipple
+        sx={{
+          justifyContent: "flex-start",
+          minHeight: 44,
+          px: { xs: 0, sm: 1 },
+          width: { xs: "100%", sm: "auto" },
+          "&:focus-visible": {
+            outline: "2px solid",
+            outlineColor: "primary.main",
+            outlineOffset: "2px",
+          },
+        }}
         to={`/months/${month}`}
-        variant="outlined"
+        variant="text"
       >
         今月の月次サマリーを見る
       </Button>
