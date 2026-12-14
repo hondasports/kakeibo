@@ -10,6 +10,7 @@ import { seedGroupMemberForUser, seedPendingGroupInvitationForUser } from "./hel
 import { withInvitationTestGroups } from "./helpers/invitationGroups";
 import { invitationGroupOperationsForPage } from "./helpers/invitationGroupClient";
 import { expandDangerZone } from "./helpers/ui";
+import { expectNoHorizontalOverflow } from "./helpers/viewport";
 
 async function expandGroupManagement(page: Page) {
   const trigger = page.getByRole("button", { name: "管理する" });
@@ -187,6 +188,73 @@ test.describe("グループアクセス", () => {
     await expect(page.getByRole("heading", { name: "管理操作ログ", level: 3 })).toBeVisible();
     await expect(page.getByText("グループ名を変更")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText("佐藤家 → 鈴木家")).toBeVisible({ timeout: 15_000 });
+  });
+
+  // フォーカス表示（:focus-visible の実描画）とSPのタップ領域は jsdom では確かめられないためブラウザで確認する（#1783）。
+  test("@smoke @group-access 複数グループでは /group/select で利用中を文字で示し、キーボードと44pxのタップ領域で選べる", async ({
+    page,
+  }) => {
+    await gotoAuthenticated(page, "/", { ensureGroup: false });
+    const userId = await getCurrentClerkTokenIdentifier(page);
+    const operations = await invitationGroupOperationsForPage(page, userId);
+    await withInvitationTestGroups(operations, userId, async (createGroup) => {
+      await createGroup("切替先の家計");
+      // 後に作ったグループが利用中になる
+      await createGroup("いまの家計");
+
+      await page.goto("/group/select");
+      await expect(page.getByRole("heading", { level: 1, name: "グループを選択" })).toBeVisible({
+        timeout: 15_000,
+      });
+
+      // 利用中のグループは文字で示し、選択操作を出さない
+      const activeItem = page.getByRole("listitem").filter({ hasText: "いまの家計" });
+      await expect(activeItem.getByText("利用中", { exact: true })).toBeVisible();
+      await expect(activeItem.getByRole("button")).toHaveCount(0);
+
+      // SPでは選択操作のタップ領域が44px以上で、横スクロールが出ない
+      const selectButtons = page.getByRole("button", { name: "このグループを使う" });
+      await expect(selectButtons.first()).toBeVisible();
+      for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const button of await selectButtons.all()) {
+          const box = await button.boundingBox();
+          expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+        }
+        await expectNoHorizontalOverflow(page);
+      }
+
+      // PC幅でも横スクロールが出ない
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await expectNoHorizontalOverflow(page);
+
+      // キーボードだけでグループを選べ、フォーカスが見える
+      const targetButton = page
+        .getByRole("listitem")
+        .filter({ hasText: "切替先の家計" })
+        .getByRole("button", { name: "このグループを使う" });
+      for (let index = 0; index < 40; index += 1) {
+        if (
+          await targetButton.evaluate((element) => element.ownerDocument.activeElement === element)
+        ) {
+          break;
+        }
+        await page.keyboard.press("Tab");
+      }
+      await expect(targetButton).toBeFocused();
+      const focusOutline = await targetButton.evaluate((element) => {
+        const style = window.getComputedStyle(element);
+        return { style: style.outlineStyle, width: style.outlineWidth };
+      });
+      expect(focusOutline.style).not.toBe("none");
+      expect(focusOutline.width).not.toBe("0px");
+
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL("/", { timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: "今週のダッシュボード" })).toBeVisible({
+        timeout: 15_000,
+      });
+    });
   });
 
   test("@smoke @group-access member ロールでは招待管理と危険な操作を表示しない", async ({
