@@ -20,6 +20,7 @@ import {
   createFromExtractionForUserHandler,
   createFromExtractionHandler,
 } from "../../lib/convex/aiExpenseDrafts/createFromExtraction";
+import { autoRegisterReadyDraftAsCreator as autoRegisterReadyDraftAsCreatorHandler } from "../../lib/convex/aiExpenseDrafts/autoRegister";
 import { DRAFT_JUDGMENT_ITEM_LIMIT } from "../../lib/domain/aiExpenseDrafts/judgmentItemWindow";
 import {
   createE2eReadyDraftForUserHandler,
@@ -110,6 +111,22 @@ export const createFailedDraftFromImageAnalysisForUser = internalMutation({
     imageFileName: v.optional(v.string()),
   },
   handler: createFailedDraftFromImageAnalysisForUserHandler,
+});
+
+export const autoRegisterReadyDraftAsCreator = internalMutation({
+  args: {
+    draftId: v.id("aiExpenseDrafts"),
+  },
+  returns: v.object({
+    outcome: v.union(
+      v.literal("registered"),
+      v.literal("already_registered"),
+      v.literal("not_ready"),
+      v.literal("failed"),
+    ),
+    reason: v.optional(v.string()),
+  }),
+  handler: async (ctx, args) => await autoRegisterReadyDraftAsCreatorHandler(ctx, args),
 });
 
 export const getForReanalysis = internalQuery({

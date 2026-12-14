@@ -1,6 +1,7 @@
 import type { Id } from "../_generated/dataModel";
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "../_generated/server";
+import { internal } from "../_generated/api";
 import type { QueryCtx } from "../_generated/server";
 import {
   createLineWebhookMutationDeps,
@@ -14,7 +15,6 @@ import {
 } from "../../lib/usecase/lineWebhook/imageJobTransitions";
 import { loadImageProcessingContext as loadImageProcessingContextUseCase } from "../../lib/usecase/lineWebhook/loadImageProcessingContext";
 import { consumeAnalysisQuotaForImageJob } from "../../lib/usecase/lineWebhook/consumeAnalysisQuotaForImageJob";
-import { autoRegisterReadyDraftAsCreator } from "../../lib/convex/aiExpenseDrafts/autoRegister";
 import {
   lineImageJobStatusValidator,
   lineImageSkipReasonValidator,
@@ -147,25 +147,26 @@ export const markImageJobDrafted = internalMutation({
     draftId: v.id("aiExpenseDrafts"),
   },
   returns: v.object({
-    registrationOutcome: v.union(
-      v.literal("registered"),
-      v.literal("already_registered"),
-      v.literal("not_ready"),
-      v.literal("failed"),
-    ),
+    autoRegistrationScheduled: v.boolean(),
   }),
   handler: async (ctx, args) => {
     const deps = createLineWebhookMutationDeps(ctx);
     await markImageJobDraftedUseCase(deps, args.webhookEventId, args.draftId);
-    // 下書きの job への紐付けと同じ transaction で ready 下書きを登録する。
-    // 紐付け前に登録すると、紐付け完了前の障害で再試行が別下書きを作ったときに
-    // 両方が登録されてしまう。紐付けと登録を atomic にすると重複を防げる（#1766）。
+    // 自動登録は紐付けの commit 後に実行する。紐付け前に登録すると、紐付け完了前の障害で
+    // 再試行が別下書きを作ったときに両方が登録されてしまう。登録の予期しない失敗でも
+    // 紐付けは残るよう、scheduler 経由の別 transaction にする（#1766）。
     const job = await deps.imageJobs.findByWebhookEventId(args.webhookEventId);
-    if (job?.status === "drafted" && job.draftId === args.draftId) {
-      const result = await autoRegisterReadyDraftAsCreator(ctx, { draftId: args.draftId });
-      return { registrationOutcome: result.outcome };
+    const draft = await ctx.db.get(args.draftId);
+    const shouldSchedule =
+      job?.status === "drafted" && job.draftId === args.draftId && draft?.status === "ready";
+    if (shouldSchedule) {
+      await ctx.scheduler.runAfter(
+        0,
+        internal.aiExpenseDrafts.internal.autoRegisterReadyDraftAsCreator,
+        { draftId: args.draftId },
+      );
     }
-    return { registrationOutcome: "not_ready" as const };
+    return { autoRegistrationScheduled: shouldSchedule };
   },
 });
 

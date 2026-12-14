@@ -6,7 +6,6 @@
  */
 import type { LineQuickReplyAction } from "../lineSummary/quickReply";
 import type { LineReplyKind } from "../lineSummary/quickReply";
-import type { LineImageDraftCreatedOutcome } from "../lineImage/reply";
 import type { LineImageSkipReason, LineImageJobStatus } from "./records";
 import type { LineCategoryHint } from "./summaryDataReader";
 import type { SummaryReplyJobArgs } from "./scheduler";
@@ -37,7 +36,7 @@ export interface LineImageJobRunner {
   markImageJobDrafted(
     webhookEventId: string,
     draftId: string,
-  ): Promise<{ registrationOutcome: LineImageDraftCreatedOutcome }>;
+  ): Promise<{ autoRegistrationScheduled: boolean }>;
   markImageJobFailed(webhookEventId: string, draftId?: string): Promise<void>;
 }
 

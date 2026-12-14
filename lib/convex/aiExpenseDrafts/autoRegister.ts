@@ -15,8 +15,8 @@ import { createAiExpenseDraftDeps } from "./draftUsecaseDeps";
 
 /**
  * 下書きの作成者を actor として自動登録する。
- * 呼び出し元の mutation と同じ transaction で実行し、下書きの状態確認・
- * 支出エントリ作成・registered 遷移を atomic にする。
+ * 下書きの状態確認・支出エントリ作成・registered 遷移を、呼び出した
+ * 自動登録 mutation の transaction で atomic に行う。
  */
 export async function autoRegisterReadyDraftAsCreator(
   ctx: MutationCtx,

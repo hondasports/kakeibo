@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { RECEIPT_ANALYSIS_JOB_STATUSES } from "../../lib/domain/receiptAnalysisJobs/records";
 import { internalMutation, internalQuery } from "../_generated/server";
+import { internal } from "../_generated/api";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
 import {
@@ -23,7 +24,6 @@ import {
   scheduleAiReviewNotificationIfNeeded as scheduleNotification,
   updateReceiptAnalysisJobStatus,
 } from "../../lib/usecase/receiptAnalysisJobs/operations";
-import { autoRegisterReadyDraftAsCreator } from "../../lib/convex/aiExpenseDrafts/autoRegister";
 import { requireGroupMembershipForGroup } from "../groups/membership";
 import { toConvexEndpointError } from "../lib/errors";
 import type { DraftResultImageJobStatus } from "../../lib/domain/receiptAnalysisJobs/status";
@@ -207,10 +207,15 @@ export async function finalizeAnalysisAttemptHandler(
       createReceiptAnalysisMutationDeps(ctx),
       args,
     );
-    // 解析確定で ready になった下書きは、確定と同じ transaction で支出エントリへ登録する。
-    // 採用されなかった結果（stale・差し替え）は applied=false なので登録しない（#1766）。
+    // 自動登録は解析確定とは別 transaction で実行する。登録の予期しない失敗で
+    // 解析結果まで rollback されないようにするため。採用されなかった結果
+    // （stale・差し替え）は applied=false なので予約しない（#1766）。
     if (result.applied && args.status === "ready") {
-      await autoRegisterReadyDraftAsCreator(ctx, { draftId: args.newDraftId });
+      await ctx.scheduler.runAfter(
+        0,
+        internal.aiExpenseDrafts.internal.autoRegisterReadyDraftAsCreator,
+        { draftId: args.newDraftId },
+      );
     }
     return result;
   } catch (error) {

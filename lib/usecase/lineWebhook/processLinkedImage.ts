@@ -146,11 +146,16 @@ export async function buildLinkedImageReply(
     return formatLineImageAnalysisFailedReply(buildLineImageReviewUrl());
   }
 
-  const { registrationOutcome } = await deps.imageJobs.markImageJobDrafted(
+  const { autoRegistrationScheduled } = await deps.imageJobs.markImageJobDrafted(
     args.webhookEventId,
     draft.draftId,
   );
-  return formatLineImageDraftCreatedReply(buildLineImageReviewUrl(), registrationOutcome);
+  const replyMode = autoRegistrationScheduled
+    ? "auto_registration_scheduled"
+    : draft.status === "needs_review"
+      ? "not_ready"
+      : undefined;
+  return formatLineImageDraftCreatedReply(buildLineImageReviewUrl(), replyMode);
 }
 
 export async function processLinkedImage(

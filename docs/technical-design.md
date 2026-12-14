@@ -1450,19 +1450,22 @@ active group を解決する。`draftId` や `categoryId` を受け取る処理�
 `registeredReceiptId` は現行の登録経路では設定しない。
 
 登録処理（登録額・カテゴリ分割・認可・バリデーション）は自動登録と手動登録で共有する（#1766）。
-`ready` への遷移点ごとに、同じ transaction の中で下書きの状態を確かめてから登録し、
-登録済みへの更新までを atomic に行うため、自動登録・手動のまとめて登録・解析の再試行が
-重なっても同一下書きは1回だけ登録される。自動登録の入口は次の3経路。
+自動登録では1件の下書きを対象に、同じ mutation transaction の中で下書きの状態を確かめてから登録し、
+登録済みへの更新までを atomic に行う。そのため自動登録・手動のまとめて登録・解析の再試行が
+重なっても同一下書きは1回だけ登録される。Web画像解析とLINE画像では
+`aiExpenseDrafts.internal.autoRegisterReadyDraftAsCreator` を scheduler 経由で呼び、
+確認フォームの保存では認証済みユーザーを actor として同じ登録 usecase を呼ぶ。
+自動登録の入口は次の3経路。
 
-- Web 画像解析の確定（`receiptAnalysisJobs.internal.finalizeAnalysisAttempt` で下書きを `ready` にした直後）
-- LINE 画像の確定（`lineWebhook.internal.markImageJobDrafted` で、job への紐付けと同じ transaction で登録する。紐付け前に登録すると、紐付け完了前の障害で再試行が別下書きを作ったときに両方が登録され得るため）
-- 確認フォームの保存（`aiExpenseDrafts.mutations.updateForReview` で `ready` になった直後）
+- Web 画像解析の確定（`receiptAnalysisJobs.internal.finalizeAnalysisAttempt` が下書きを `ready` に確定したあと、`ctx.scheduler.runAfter(0, ...)` で自動登録を予約する）
+- LINE 画像の確定（`lineWebhook.internal.markImageJobDrafted` が job への紐付けを確定し、`ready` の下書きなら同じく scheduler で自動登録を予約する。紐付け前に登録すると、紐付け完了前の障害で再試行が別下書きを作ったときに両方が登録され得るため、登録は紐付けの commit 後に実行する）
+- 確認フォームの保存（`aiExpenseDrafts.mutations.updateForReview` で `ready` になった直後。利用者操作への応答なので保存と同じ transaction で登録する）
 
 自動登録では登録前の検証（必須項目・レビュー理由・カテゴリの利用可否・操作ユーザーの権限）を
 書き込みより先に行い、検証に失敗した場合は下書きを `ready` のまま残して `autoRegistrationError` に
-理由を保存する。一覧カードはこの理由を表示し、まとめて登録で再試行できる。検証を通らない
-失敗とは別に、予期しない例外は transaction ごとロールバックして呼び出し元の再試行に委ねる。
-登録に成功した場合は `autoRegistrationError` を消去する。
+理由を保存する。一覧カードはこの理由を表示し、まとめて登録で再試行できる。予期しない例外では
+自動登録の transaction だけがロールバックされ、解析確定や LINE job の紐付けは残る。下書きは
+`ready` のまま一覧に残り、まとめて登録で再試行できる。登録に成功した場合は `autoRegistrationError` を消去する。
 
 既存データへの migration / backfill は不要とする。新しい下書きテーブルの追加のみで、
 既存 `receipts`、`categories`、`weekSessions` の必須項目は変更しないため、既存データの読み取りは
@@ -2011,7 +2014,7 @@ Messaging API channel の default Rich Menu は、既存の読み取り専用テ
 - 認可は unique な active `lineAccountLinks` から解決した kakeibo `userId` を使い、LINE userId を認可キーにしない。Clerk は webhook HTTP action に載せない。
 - 未連携、複数active linkの不整合、グループ未所属、activeグループ未解決では下書きを作らず、家計金額も返さない。未所属・未解決の返信文は読み取り専用サマリーと同じ文言を使う。
 - OpenAI へ送る前に、既存Webと同じ `users.receiptImageExternalApiConsentAcceptedAt` を確認する。LINE画像送信そのものを同意とは扱わない。同意UIはLINE側に作らない。
-- 抽出と下書き作成は Web と同じ `extractReceiptFieldsFromImage` と `classifyCreatedDraft()` を使う。確認理由のない下書きは `ready` となり、job への紐付けと同じ transaction で `expenseEntries` へ自動登録する（#1766）。確認が必要なものだけ `needs_review` として残る。`receipts` への登録は行わない。
+- 抽出と下書き作成は Web と同じ `extractReceiptFieldsFromImage` と `classifyCreatedDraft()` を使う。確認理由のない下書きは `ready` となり、job への紐付けを commit したあとに scheduler 経由の別 transaction で `expenseEntries` へ自動登録する（#1766）。確認が必要なものだけ `needs_review` として残る。`receipts` への登録は行わない。
 - 有料解析の開始前に、Webと同じグループごと・日本時間の暦日100回の日次利用枠を同じtransactionで消費する。上限に達していれば有料解析は実行せず、jobを `daily_limit` でスキップし、上限に達した案内を返信する。枠の判定・消費は `lib/convex/receiptAnalysisJobs/dailyUsageConsumption.ts` をWeb経路と共有する。
 - 返信は Messaging API の reply のみとし、Push は使わない。確認導線は `APP_BASE_URL` の `/weeks/current/input` へ誘導する。返信文に家計金額を含めない。
 - 過大または非対応画像はリサイズせずスキップして失敗返信する。解析失敗時は Web と同じ failed 下書きを残す。

@@ -24,11 +24,13 @@ describe("LINE image reply copy", () => {
     expect(failed).not.toMatch(/\d+円/);
   });
 
-  it("自動登録できたときは登録済みであることを伝える", () => {
+  it("自動登録を予約したときは登録結果を確定せず案内する", () => {
     const reviewUrl = "https://suzumemo.test/weeks/current/input";
-    const reply = formatLineImageDraftCreatedReply(reviewUrl, "registered");
-    expect(reply).toContain("登録");
+    const reply = formatLineImageDraftCreatedReply(reviewUrl, "auto_registration_scheduled");
+    expect(reply).toContain("自動登録します");
+    expect(reply).toContain("登録結果はWebで確認できます");
     expect(reply).toContain(reviewUrl);
+    expect(reply).not.toContain("登録しました");
     expect(reply).not.toContain("確認が必要");
   });
 
@@ -39,10 +41,12 @@ describe("LINE image reply copy", () => {
     expect(reply).not.toContain("登録してください");
   });
 
-  it("自動登録に失敗したときは手動登録の導線を伝える", () => {
+  it("下書き作成後の再送では登録結果を確定せず受付済みであることを伝える", () => {
     const reviewUrl = "https://suzumemo.test/weeks/current/input";
-    const reply = formatLineImageDraftCreatedReply(reviewUrl, "failed");
-    expect(reply).toContain("自動登録できませんでした");
-    expect(reply).toContain(reviewUrl);
+    const reply = formatLineImageDraftCreatedReply(reviewUrl);
+    expect(reply).toContain("受け付けました");
+    expect(reply).toContain("自動登録します");
+    expect(reply).not.toContain("登録済みです");
+    expect(reply).not.toContain("自動登録できませんでした");
   });
 });

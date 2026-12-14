@@ -345,7 +345,7 @@ MVPでは、ユーザーが好きなタイミングで軽く支出や収入を�
 - `aiExpenseDraftItems`: 親下書きに紐づく明細行を別テーブルで持つ。印字額、税込・税抜（`amountBasis`）、税率、税マーカー（`markers`/`taxMarker`）、按分税、正規化登録額（`normalizedAmountYen`）、税解決状態（`taxResolutionStatus`/`taxResolutionSource`/`taxReviewReasons`）を保持する。
 - 対応する書類種別は `receipt`、`convenience_payment`、`unknown`。
 - 状態は `queued`、`analyzing`、`ready`、`needs_review`、`failed`、`registered`。
-- `ready` になった下書きはサーバー側で `expenseEntries` へ自動登録し、下書きを `registered` に更新する。自動登録と手動のまとめて登録は同じ登録処理（`registerReadyDraftsAsExpenseEntries` の登録ロジック）を共有し、同一下書きへの重なった登録は1回だけ実行される。自動登録に失敗した下書きは `ready` のまま残し、失敗理由（`autoRegistrationError`）を一覧に表示して、まとめて登録で再試行できる。
+- `ready` になった下書きはサーバー側で `expenseEntries` へ自動登録し、下書きを `registered` に更新する。自動登録と手動のまとめて登録は同じ登録処理（`registerReadyDraftsAsExpenseEntries` の登録ロジック）を共有し、同一下書きへの重なった登録は1回だけ実行される。自動登録の事前検証に失敗した下書きは `ready` のまま残し、失敗理由（`autoRegistrationError`）を一覧に表示して、まとめて登録で再試行できる。予期しない例外で自動登録が失敗した場合も、解析確定や紐付けは残し、下書きは `ready` のまままとめて登録で再試行できる。
 - 商品明細はレシートに印字された行金額（`printedAmountYen`）を保持し、登録は正規化した税込額（`normalizedAmountYen`）とする。税額集計行は明細として登録しない。
 - 明細登録の税込額は、確定した明細金額・税率・税込／税抜・割引の付け先と支払額から算出する。税込明細は明細金額を使い、税抜明細は支払額と一致する税率別の端数配分が一意に決まる場合に登録できる。印字された税率別対象額・税額は照合結果とともに保持し、登録額が決まらない場合、または金額が一致しない場合は食い違いを確認推奨として表示する。登録額が決まり、金額が一致し、修正必須がない場合は表示しない（表示の詳細は [UI仕様](ui-ux-design.md) 6.7）。独立した支払合計の根拠が食い違う場合は支払額の確認を求める。
 - 外税・内税・税率不明は正規化処理で登録額を算出し、確認不能な場合は警告として下書き確認画面に表示する。
