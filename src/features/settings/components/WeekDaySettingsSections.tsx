@@ -78,6 +78,7 @@ function WeekDayOrderPreview({ startDay, endDay }: { startDay: number; endDay: n
         className="weekday-order-preview"
         component="ol"
         data-testid="weekday-order-preview"
+        role="list"
       >
         {orderedWeekdayValues(startDay).map((day) => {
           const isStart = day === startDay;
