@@ -64,7 +64,7 @@ export function UserMenu() {
         sx={{
           flexShrink: 0,
           gap: 0.75,
-          minWidth: 0,
+          minWidth: designTokens.size.buttonMinHeightSp,
           px: { xs: 0.5, sm: 1 },
           borderRadius: designTokens.radius.sm,
           color: "text.secondary",
