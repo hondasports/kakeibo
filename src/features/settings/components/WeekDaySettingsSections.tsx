@@ -14,7 +14,7 @@ import {
 } from "@mui/material";
 import { motion, useReducedMotion } from "framer-motion";
 import { designTokens } from "../../../designTokens";
-import { getTodayDateStringInJapan } from "../../../../lib/domain/common/date";
+import { useJapanToday } from "../hooks/useJapanToday";
 import type { useWeekDaySettings } from "./useWeekDaySettings";
 
 type WeekDaySettings = ReturnType<typeof useWeekDaySettings>;
@@ -67,7 +67,8 @@ function orderedWeekdayValues(startDay: number) {
 /** 保存前の開始曜日で並んだ7日間を、週間天気と同じ静かな帯で示す。 */
 function WeekDayOrderPreview({ startDay, endDay }: { startDay: number; endDay: number }) {
   const shouldReduceMotion = useReducedMotion() ?? false;
-  const today = new Date(`${getTodayDateStringInJapan()}T00:00:00Z`).getUTCDay();
+  const todayDate = useJapanToday();
+  const today = new Date(`${todayDate}T00:00:00Z`).getUTCDay();
   return (
     <Box aria-live="polite" className="weekday-order-preview-wrap">
       <Typography color="text.secondary" variant="caption">

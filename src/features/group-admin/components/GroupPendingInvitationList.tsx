@@ -40,6 +40,7 @@ export function GroupPendingInvitationList({
       component="ul"
       className="group-pending-invitation-list"
       data-testid="group-pending-invitation-list"
+      role="list"
     >
       {invitations.map((invitation) => (
         <Box className="group-member-row" component="li" key={invitation._id}>

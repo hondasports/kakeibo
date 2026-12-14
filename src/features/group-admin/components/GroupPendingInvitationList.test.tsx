@@ -27,6 +27,7 @@ describe("GroupPendingInvitationList", () => {
     );
 
     expect(screen.getByTestId("group-pending-invitation-list")).toBeInTheDocument();
+    expect(screen.getByTestId("group-pending-invitation-list")).toHaveAttribute("role", "list");
     expect(screen.getByText("pending@example.com")).toBeInTheDocument();
     expect(screen.getByText("招待中")).toBeInTheDocument();
     expect(screen.getByText(/^招待日時: /)).toBeInTheDocument();
