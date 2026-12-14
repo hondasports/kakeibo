@@ -1,4 +1,8 @@
-import { Alert, Box, Paper } from "@mui/material";
+import { Alert, Box, Paper, Stack } from "@mui/material";
+import {
+  GroupInvitationAcceptBrand,
+  GroupInvitationAcceptHeader,
+} from "../components/GroupInvitationAcceptSections";
 import { GroupInvitationAcceptView } from "../components/GroupInvitationAcceptView";
 import { useGroupInvitationAccept } from "../hooks/useGroupInvitationAccept";
 
@@ -30,9 +34,17 @@ export function GroupInvitationAcceptPage() {
     return (
       <Box className="auth-screen">
         <Paper className="auth-panel paper-panel" elevation={0}>
-          <Alert severity="error" variant="outlined">
-            招待トークンが見つかりませんでした。
-          </Alert>
+          <Stack spacing={3} sx={{ textAlign: "left", width: "100%" }}>
+            <GroupInvitationAcceptBrand />
+            <GroupInvitationAcceptHeader
+              missingToken
+              needsAccountSwitch={false}
+              needsProfileDetails={false}
+            />
+            <Alert severity="error" variant="outlined">
+              招待トークンが見つかりませんでした。
+            </Alert>
+          </Stack>
         </Paper>
       </Box>
     );
