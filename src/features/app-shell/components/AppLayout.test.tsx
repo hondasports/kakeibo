@@ -117,7 +117,10 @@ describe("AppLayout サイドバー開閉", () => {
       renderWithProviders(<AppLayout />);
 
       const drawer = screen.getByLabelText("サイドメニュー");
-      expect(within(drawer).getByRole("link", { name: "設定" })).toHaveClass("Mui-selected");
+      expect(within(drawer).getByRole("link", { name: "設定" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
     });
   });
 
@@ -179,8 +182,9 @@ describe("AppLayout サイドバー開閉", () => {
       expect(within(header as HTMLElement).getByText("設定")).toBeInTheDocument();
       expect(within(header as HTMLElement).queryByText("Suzumemo")).not.toBeInTheDocument();
       const bottomNavigation = screen.getByLabelText("ボトムナビゲーション");
-      expect(within(bottomNavigation).getByRole("link", { name: "設定" })).toHaveClass(
-        "Mui-selected",
+      expect(within(bottomNavigation).getByRole("link", { name: "設定" })).toHaveAttribute(
+        "aria-current",
+        "page",
       );
     });
 

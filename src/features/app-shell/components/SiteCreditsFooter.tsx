@@ -1,4 +1,5 @@
 import { Link as MuiLink, Stack, Typography } from "@mui/material";
+import type { SxProps, Theme } from "@mui/material/styles";
 import { designTokens } from "../../../designTokens";
 import { getCopyrightNotice, SITE_METADATA } from "../lib/siteMetadata";
 
@@ -12,6 +13,16 @@ type FooterLink = {
   external?: boolean;
 };
 
+const footerLinkSx: SxProps<Theme> = {
+  borderRadius: designTokens.radius.sm,
+  color: "text.secondary",
+  textUnderlineOffset: "0.18em",
+  "&:focus-visible": {
+    outline: `2px solid ${designTokens.color.primary.main}`,
+    outlineOffset: 2,
+  },
+};
+
 function FooterLinkRow({ links }: { links: FooterLink[] }) {
   return (
     <Stack
@@ -19,7 +30,7 @@ function FooterLinkRow({ links }: { links: FooterLink[] }) {
       spacing={0.75}
       sx={{
         alignItems: "center",
-        color: designTokens.color.text.muted,
+        color: designTokens.color.text.secondary,
         flexWrap: "wrap",
         fontSize: designTokens.typography.caption.fontSize,
         justifyContent: "center",
@@ -28,7 +39,7 @@ function FooterLinkRow({ links }: { links: FooterLink[] }) {
       {links.map((link, index) => (
         <Stack direction="row" key={link.label} spacing={0.75} sx={{ alignItems: "center" }}>
           {index > 0 ? (
-            <Typography component="span" variant="caption">
+            <Typography color="text.secondary" component="span" variant="caption">
               /
             </Typography>
           ) : null}
@@ -36,23 +47,24 @@ function FooterLinkRow({ links }: { links: FooterLink[] }) {
             <MuiLink
               href={link.href}
               rel="noopener noreferrer"
+              sx={footerLinkSx}
               target="_blank"
-              underline="hover"
+              underline="always"
               variant="caption"
             >
               {link.label}
             </MuiLink>
           ) : (
-            <MuiLink href={link.href} underline="hover" variant="caption">
+            <MuiLink href={link.href} sx={footerLinkSx} underline="always" variant="caption">
               {link.label}
             </MuiLink>
           )}
         </Stack>
       ))}
-      <Typography component="span" variant="caption">
+      <Typography color="text.secondary" component="span" variant="caption">
         /
       </Typography>
-      <Typography component="span" variant="caption">
+      <Typography color="text.secondary" component="span" variant="caption">
         {SITE_METADATA.serviceName}
       </Typography>
     </Stack>
@@ -77,10 +89,11 @@ export function SiteCreditsFooter({ variant = "default" }: SiteCreditsFooterProp
 
   return (
     <Stack
+      component="footer"
       spacing={0.75}
       sx={{
         alignItems: "center",
-        color: designTokens.color.text.muted,
+        color: designTokens.color.text.secondary,
         textAlign: "center",
       }}
     >
