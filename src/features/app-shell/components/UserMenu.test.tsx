@@ -2,6 +2,8 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
+import { designTokens } from "../../../designTokens";
+import { collectEmotionDeclarations } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { useSignOutState, setSignOutState } from "../../auth/hooks/signOutState";
 import { UserMenu } from "./UserMenu";
@@ -44,6 +46,25 @@ describe("UserMenu", () => {
 
     const link = screen.getByRole("menuitem", { name: "更新履歴" });
     expect(link).toHaveAttribute("href", "/updates");
+  });
+
+  it("ユーザーメニューボタンは44pxの最小幅を保つ", () => {
+    useClerkMock.mockReturnValue({
+      openUserProfile: vi.fn(),
+      signOut: vi.fn(),
+    });
+    useUserMock.mockReturnValue({ user: null });
+
+    renderWithProviders(
+      <MemoryRouter>
+        <UserMenu />
+      </MemoryRouter>,
+    );
+
+    const button = screen.getByRole("button", { name: "ユーザーメニューを開く" });
+    expect(collectEmotionDeclarations(button)).toMatch(
+      new RegExp(`min-width:\\s*${designTokens.size.buttonMinHeightSp}`),
+    );
   });
 
   it("prefers-reduced-motion のときメニュー開閉のtransitionを0msにする", async () => {
