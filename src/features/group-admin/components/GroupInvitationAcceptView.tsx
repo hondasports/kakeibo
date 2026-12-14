@@ -1,11 +1,14 @@
 import type { GroupInvitationPreview } from "../../../../lib/domain/groups/groupInvitation";
 import type { FormEvent } from "react";
-import { Alert, Box, Button, CircularProgress, Paper, Stack } from "@mui/material";
+import { Alert, Box, Divider, Paper, Stack } from "@mui/material";
 import {
+  GroupInvitationAcceptBrand,
   GroupInvitationAcceptHeader,
+  GroupInvitationAccountSwitchAction,
   GroupInvitationDetails,
   GroupInvitationPreviewLoading,
   GroupInvitationProfileForm,
+  GroupInvitationProgress,
 } from "./GroupInvitationAcceptSections";
 
 type GroupInvitationAcceptViewProps = {
@@ -55,25 +58,25 @@ export function GroupInvitationAcceptView({
   return (
     <Box className="auth-screen">
       <Paper className="auth-panel paper-panel" elevation={0}>
-        <Stack spacing={2.5} sx={{ alignItems: "center", textAlign: "center" }}>
-          {isCompletingInvitation ? <CircularProgress aria-label="招待を処理中" /> : null}
+        <Stack spacing={3} sx={{ textAlign: "left", width: "100%" }}>
+          <GroupInvitationAcceptBrand />
           <GroupInvitationAcceptHeader
             needsAccountSwitch={needsAccountSwitch}
             needsProfileDetails={needsProfileDetails}
           />
-          <Box id="clerk-captcha" sx={{ minHeight: 1 }} />
+          {isCompletingInvitation ? (
+            <GroupInvitationProgress label="招待を処理中" message="招待を処理しています。" />
+          ) : null}
+          <Box id="clerk-captcha" sx={{ minHeight: 1, maxWidth: "100%" }} />
+          <Divider />
           {!needsAccountSwitch && !needsProfileDetails && !invitation && isPreviewLoading ? (
             <GroupInvitationPreviewLoading />
           ) : null}
           {needsAccountSwitch ? (
-            <Button
-              disabled={isCompletingInvitation}
-              onClick={onAccountSwitch}
-              size="large"
-              variant="contained"
-            >
-              アカウントを切り替える
-            </Button>
+            <GroupInvitationAccountSwitchAction
+              isCompletingInvitation={isCompletingInvitation}
+              onAccountSwitch={onAccountSwitch}
+            />
           ) : null}
           {invitation ? (
             <GroupInvitationDetails

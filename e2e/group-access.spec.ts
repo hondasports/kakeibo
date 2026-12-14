@@ -305,9 +305,23 @@ test.describe("グループアクセス", () => {
         await page.goto(invitationPath);
         await expect(page.getByRole("heading", { name: "招待先の家計" })).toBeVisible();
         await expect(page.getByText(/「切替前の家計」から招待先に切り替わります/)).toBeVisible();
-        await expect(page.getByRole("button", { name: "このグループを表示する" })).toBeDisabled();
+        const displayGroupButton = page.getByRole("button", { name: "このグループを表示する" });
+        await expect(displayGroupButton).toBeDisabled();
+        await expect(page.getByRole("img", { name: "Suzumemo スズメモ" })).toBeVisible();
+
+        const originalViewport = page.viewportSize();
+        for (const width of [390, 320]) {
+          await page.setViewportSize({ width, height: 844 });
+          await expect(page.getByRole("img", { name: "Suzumemo スズメモ" })).toBeVisible();
+          await expect(displayGroupButton).toBeVisible();
+          const box = await displayGroupButton.boundingBox();
+          expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+          await expectNoHorizontalOverflow(page);
+        }
+        if (originalViewport) await page.setViewportSize(originalViewport);
+
         await page.reload();
-        await expect(page.getByRole("button", { name: "このグループを表示する" })).toBeDisabled();
+        await expect(displayGroupButton).toBeDisabled();
 
         await page.goto("/settings");
         await expandGroupManagement(page);
