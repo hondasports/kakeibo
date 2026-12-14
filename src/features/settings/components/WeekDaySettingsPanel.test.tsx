@@ -75,6 +75,7 @@ describe("WeekDaySettingsPanel", () => {
     renderWithProviders(<WeekDaySettingsPanel />);
 
     const preview = screen.getByTestId("weekday-order-preview");
+    expect(preview).toHaveAttribute("role", "list");
     const itemTexts = () =>
       within(preview)
         .getAllByRole("listitem")
