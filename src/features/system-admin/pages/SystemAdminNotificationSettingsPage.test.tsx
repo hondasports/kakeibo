@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { stubViewportWidth } from "../../../test/viewport";
 
 const { useMutationMock, useQueryMock } = vi.hoisted(() => ({
   useMutationMock: vi.fn(),
@@ -48,6 +49,22 @@ describe("SystemAdminNotificationSettingsPage", () => {
     useMutationMock.mockReset();
     useQueryMock.mockReturnValue(settingsResult);
     useMutationMock.mockReturnValue(vi.fn().mockResolvedValue({ changed: true }));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("スマートフォン幅では通知設定を表ではなく縦積みのlistで示す", () => {
+    stubViewportWidth(390);
+    render(<SystemAdminNotificationSettingsPage />);
+
+    const settingsList = screen.getByRole("list", { name: "通知設定一覧" });
+    expect(
+      within(settingsList).getByRole("switch", { name: "AIレビュー依頼のLINE通知" }),
+    ).toBeInTheDocument();
+    expect(within(settingsList).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.queryByRole("row")).not.toBeInTheDocument();
   });
 
   it("キャンセルではmutationを呼ばずダイアログを閉じる", async () => {
