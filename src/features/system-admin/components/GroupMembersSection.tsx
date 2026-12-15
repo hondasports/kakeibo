@@ -1,7 +1,10 @@
-import { Typography } from "@mui/material";
 import type { GroupDetail, GroupDetailMember } from "../hooks/useSystemAdminGroupDetail";
 import type { GroupRole } from "../../../../lib/domain/groups/role";
-import { SystemAdminLedgerList, SystemAdminSection } from "../pages/SystemAdminPageFrame";
+import {
+  SystemAdminEmptyState,
+  SystemAdminLedgerList,
+  SystemAdminSection,
+} from "../pages/SystemAdminPageFrame";
 import {
   GroupMembersTruncatedAlert,
   OwnerTransferSourceSelectionAlert,
@@ -61,7 +64,7 @@ export function GroupMembersSection(props: GroupMembersSectionProps) {
           ))}
         </SystemAdminLedgerList>
       ) : (
-        <Typography color="text.secondary">所属メンバーはいません。</Typography>
+        <SystemAdminEmptyState message="所属メンバーはいません。" />
       )}
       <GroupMembersTruncatedAlert detail={detail} />
       <OwnerTransferSourceSelectionAlert

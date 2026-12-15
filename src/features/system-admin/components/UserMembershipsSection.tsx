@@ -1,8 +1,12 @@
-import { TextField, Typography } from "@mui/material";
+import { TextField } from "@mui/material";
 import type { MembershipOperation } from "../../../../lib/domain/systemAdmin/membershipOperation";
 import type { MembershipDialogGroup } from "./SystemAdminMembershipChangeDialog";
 import type { GroupCandidate, UserDetail } from "../hooks/useSystemAdminUserDetail";
-import { SystemAdminLedgerList, SystemAdminSection } from "../pages/SystemAdminPageFrame";
+import {
+  SystemAdminEmptyState,
+  SystemAdminLedgerList,
+  SystemAdminSection,
+} from "../pages/SystemAdminPageFrame";
 import {
   GroupCandidateRow,
   GroupCandidateSearchStatus,
@@ -61,7 +65,7 @@ export function UserMembershipsSection(props: UserMembershipsSectionProps) {
           ))}
         </SystemAdminLedgerList>
       ) : (
-        <Typography color="text.secondary">所属グループはありません。</Typography>
+        <SystemAdminEmptyState message="所属グループはありません。" />
       )}
       <MembershipsTruncatedAlert detail={detail} />
       <TextField

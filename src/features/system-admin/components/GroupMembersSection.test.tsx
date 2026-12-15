@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { DETAIL_LIST_LIMIT } from "../../../../lib/domain/systemAdmin/searchQuery";
+import { collectEmotionDeclarations } from "../../../test/cssText";
 import type { GroupDetail } from "../hooks/useSystemAdminGroupDetail";
 import { GroupMembersSection } from "./GroupMembersSection";
 
@@ -64,5 +65,14 @@ describe("GroupMembersSection", () => {
   it("未打ち切りでは警告を出さない", () => {
     renderSection(baseDetail);
     expect(screen.queryByText(/上限.*件まで表示しています/)).not.toBeInTheDocument();
+  });
+
+  it("空のときは破線の空状態で案内する", () => {
+    renderSection({ ...baseDetail, members: [] });
+
+    const message = screen.getByText("所属メンバーはいません。");
+    const emptyState = message.parentElement;
+    expect(emptyState).not.toBeNull();
+    expect(collectEmotionDeclarations(emptyState as Element)).toMatch(/border:\s*1px\s+dashed/);
   });
 });
