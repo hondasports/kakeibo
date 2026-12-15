@@ -21,6 +21,8 @@ license: Apache-2.0
 | 指定なし・指摘対応 | `merge_ready`。required checks・承認・競合を照合 |
 | マージまで・監視してマージ | `merged`。ユーザーの明示が必要。マージ直前・事後は下の「マージ」 |
 
+依頼の到達点がマージを含む（「Issueを0件にする」「親Issueを閉じる」等）のに、マージを明言していないときは、着手時に対象PRとマージ方式を示してマージの承認を1回で取る。マージの承認が最後まで取れていないと、条件が揃ってもマージできず止まる。
+
 ## 複数の対象をまとめて進める
 
 - 着手前に対象を番号付きで固定し、対象外の理由とPRの分け方を書く。追加対象は一覧に足すか対象外と明記。
@@ -75,21 +77,18 @@ Agent自身は自分のセッションを新しく始め直せないため、新
 
 ### 待ち方
 
-- 待つ処理は用意されたコマンドを使い、自前のsleepループを書かない。checkの完了は `gh pr checks <番号> --watch --fail-fast` で待ち、コマンドが時間切れならwatchを再実行。
+- 待つ処理は用意されたコマンドを使い、自前のsleepループを書かない。マージできる状態になるまでの待機は `node scripts/check-merge-ready.mjs --pr <番号> --handled <ファイル> --wait`（下の「マージ」）で行い、終了コード2（期限切れ）なら再実行。
 - 委譲の完了は `skills/agent-handoff` の報告ファイルで判定し、`node scripts/wait-handoff-report.mjs` で待つ（間隔をあけた確認と期限はscriptが持つ）。
 - macOSには `timeout` コマンドが無い（exit 127で即終了する）。待機に期限を付けるときは、各コマンドの期限オプションを使う。
 - 待つためにturnを終える前に、完了時にAgentを再開させる通知（背景実行の完了通知・条件を見張る通知等。実行環境ごとの方法は `docs/agent-runtimes.md`）を仕掛ける。通知の無い背景実行だけでturnを終えない。合図が期限切れなら張り直す。待機中に進められる別対象は進める。
 
 ### マージ
 
-`preview`・`main` は完了地点が `merged` のときだけ。直前に最新HEADで全条件を取り直す。GitHubがマージを許しても条件の確認は必要。
+`preview`・`main` は完了地点が `merged` のときだけ。GitHubがマージを許しても、直前に最新HEADで次のコマンドを取り直す。
 
-- **必須checkの揃い方**。base（`main`・`preview`）の次の一覧を `gh pr checks <番号> --json name,state` の最新HEADと照合する。`--required` は報告済みcheckだけを絞るので、未登録の必須checkを拾えない。
-  - Ruleset: `gh api repos/{owner}/{repo}/rules/branches/<base> --jq '.[]|select(.type=="required_status_checks")|.parameters.required_status_checks[].context'`
-  - Branch protectionがあれば加算: `gh api repos/{owner}/{repo}/branches/<base> --jq '.protection.required_status_checks.contexts[]'`
-  - base `preview` は必須checkに加えて、最新HEADに `pr-update-spec.yml` のrunが揃うことも確認。
-- **結果**。全check success。workflow条件のskipは可、failure・cancelled・pendingは不可。未対応finding・未解決threadは各0、conflictなし。
-- **方式と事後**。方式はユーザー指定、なければ同じbaseの直近マージ済みPRと同じ。PRのmerged状態とマージ先の新SHAを確認し、`preview` なら `preview-deploy.yml` の結果も報告。
+- **マージしてよいかの判定**: `node scripts/check-merge-ready.mjs --pr <番号> --handled <ファイル> [--require-codex-review] [--wait]`。最新HEADで、PRの状態・conflict・必須check・全check・（base `preview` の）`pr-update-spec.yml`・未解決thread・未対応finding・（指定時の）Codexレビューを判定する。判定条件の詳細はscriptを正本とする。`--json` で機械可読な出力、`--wait` で `PENDING` の間の待機（間隔・期限は `--interval-seconds`・`--timeout-minutes`）。
+- **結果の扱い**: 終了コード0（`READY`）だけがマージしてよい状態。1（`BLOCKED`）は出力の理由を直す。2（`PENDING`）は `--wait` で待つか、期限切れなら外部待ちとして再開条件を書いて報告する。`--handled` を渡さないと `READY` にならない。
+- **方式と事後**: 方式はユーザー指定、なければ同じbaseの直近マージ済みPRと同じ。マージ後は `node scripts/check-merge-ready.mjs --pr <番号> --after-merge [--wait]` で、マージ済みであることとbaseのデプロイworkflowの結果を確認する。`preview` なら `preview-deploy.yml` の結果も報告。
 
 ## 止めてよい理由の例
 
