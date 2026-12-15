@@ -2,6 +2,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Box, Typography } from "@mui/material";
 import { designTokens } from "../../../designTokens";
 import { formatYen } from "../../../../lib/domain/common/currency";
+import { focusVisibleInnerOutlineSx } from "../../ui";
 import type { WeekBandDay } from "../lib/weekBand";
 
 const visuallyHiddenSx = {
@@ -21,6 +22,12 @@ const fillTransition = {
   ease: designTokens.motion.easing.standard,
 };
 
+const cellPaddingSx = {
+  px: 0.5,
+  py: { xs: 1, md: 1.5 },
+  textAlign: "center",
+} as const;
+
 type WeekWeatherBandProps = {
   days: readonly WeekBandDay[];
   inputDate?: string | null;
@@ -28,7 +35,19 @@ type WeekWeatherBandProps = {
   markedDate?: string | null;
   /** PC幅では各マスに合計まで出す。スマホ幅は件数だけ */
   showTotals: boolean;
+  /** 指定したときだけ、日のマスを支出の有無に応じて選択できるbuttonにする */
+  onDaySelect?: (day: WeekBandDay) => void;
 };
+
+function formatDayActionLabel(day: WeekBandDay): string {
+  const [month, date] = day.dateLabel.split("/").map(Number);
+  const descriptors = [day.weekdayLabel, day.isToday ? "今日" : null].filter(Boolean).join("・");
+  const dateLabel = `${month}月${date}日（${descriptors}）`;
+  if (day.expenseCount > 0) {
+    return `${dateLabel}の支出${day.expenseCount}件、合計${formatYen(day.expenseTotalYen)}へ移動`;
+  }
+  return `${dateLabel}は支出がありません`;
+}
 
 /** マスの中身（件数・合計、または空）。 */
 function DayRecord({ day, showTotals }: { day: WeekBandDay; showTotals: boolean }) {
@@ -46,7 +65,7 @@ function DayRecord({ day, showTotals }: { day: WeekBandDay; showTotals: boolean 
   }
   return (
     <>
-      <Box component="span" sx={{ display: "block", fontWeight: 700 }}>
+      <Box className="week-band-count" component="span" sx={{ display: "block", fontWeight: 700 }}>
         {day.expenseCount}件
       </Box>
       {showTotals ? (
@@ -91,39 +110,21 @@ function WeekWeatherBandCell({
   isInputTarget,
   isMarked,
   showTotals,
+  onDaySelect,
 }: {
   day: WeekBandDay;
   isInputTarget: boolean;
   isMarked: boolean;
   showTotals: boolean;
+  onDaySelect?: (day: WeekBandDay) => void;
 }) {
   const textColor = day.isToday
     ? "primary.contrastText"
     : isInputTarget || !day.isFuture
       ? "text.primary"
       : "text.disabled";
-  return (
-    <Box
-      aria-current={day.isToday ? "date" : undefined}
-      component="li"
-      data-input-target={isInputTarget ? "true" : undefined}
-      sx={{
-        bgcolor: day.isToday ? "primary.main" : "transparent",
-        borderRight: "1px solid",
-        borderColor: "divider",
-        boxShadow: isInputTarget ? `inset 0 -4px 0 0 ${designTokens.color.secondary.main}` : "none",
-        color: textColor,
-        listStyle: "none",
-        minWidth: 0,
-        outline: isMarked ? "2px solid" : "none",
-        outlineColor: "secondary.main",
-        outlineOffset: "-4px",
-        px: 0.5,
-        py: { xs: 1, md: 1.5 },
-        textAlign: "center",
-        "&:last-of-type": { borderRight: 0 },
-      }}
-    >
+  const content = (
+    <>
       <Typography
         component="span"
         sx={{ display: "block", fontWeight: 700, typography: { xs: "body2", md: "body1" } }}
@@ -175,6 +176,74 @@ function WeekWeatherBandCell({
           ✓ 保存
         </Box>
       ) : null}
+    </>
+  );
+
+  return (
+    <Box
+      aria-current={!onDaySelect && day.isToday ? "date" : undefined}
+      component="li"
+      data-input-target={isInputTarget ? "true" : undefined}
+      sx={{
+        bgcolor: day.isToday ? "primary.main" : "transparent",
+        borderRight: "1px solid",
+        borderColor: "divider",
+        boxShadow: isInputTarget ? `inset 0 -4px 0 0 ${designTokens.color.secondary.main}` : "none",
+        color: textColor,
+        height: "100%",
+        listStyle: "none",
+        minWidth: 0,
+        outline: isMarked ? "2px solid" : "none",
+        outlineColor: "secondary.main",
+        outlineOffset: "-4px",
+        "&:last-of-type": { borderRight: 0 },
+      }}
+    >
+      {onDaySelect ? (
+        <Box
+          aria-current={day.isToday ? "date" : undefined}
+          aria-label={formatDayActionLabel(day)}
+          component="button"
+          data-date={day.isoDate}
+          disabled={day.expenseCount === 0}
+          onClick={() => onDaySelect(day)}
+          sx={[
+            {
+              ...cellPaddingSx,
+              appearance: "none",
+              bgcolor: "transparent",
+              border: 0,
+              color: "inherit",
+              cursor: day.expenseCount === 0 ? "not-allowed" : "pointer",
+              display: "block",
+              font: "inherit",
+              height: "100%",
+              margin: 0,
+              minHeight: 44,
+              width: "100%",
+              "&:disabled": { cursor: "not-allowed" },
+              "&:not(:disabled) .week-band-count": {
+                textDecoration: "underline",
+                textUnderlineOffset: "3px",
+              },
+            },
+            focusVisibleInnerOutlineSx,
+            day.isToday
+              ? {
+                  "&:focus-visible": { outlineColor: "primary.contrastText" },
+                  "&.Mui-focusVisible": { outlineColor: "primary.contrastText" },
+                }
+              : {},
+          ]}
+          type="button"
+        >
+          {content}
+        </Box>
+      ) : (
+        <Box component="span" sx={{ ...cellPaddingSx, display: "block", height: "100%" }}>
+          {content}
+        </Box>
+      )}
     </Box>
   );
 }
@@ -188,6 +257,7 @@ export function WeekWeatherBand({
   inputDate = null,
   markedDate = null,
   showTotals,
+  onDaySelect,
 }: WeekWeatherBandProps) {
   return (
     <Box
@@ -213,6 +283,7 @@ export function WeekWeatherBand({
           isMarked={markedDate === day.isoDate}
           key={day.isoDate}
           showTotals={showTotals}
+          onDaySelect={onDaySelect}
         />
       ))}
     </Box>

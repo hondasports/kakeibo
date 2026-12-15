@@ -49,6 +49,16 @@ describe("ReceiptListCard", () => {
     expect(screen.queryByRole("button", { name: /さらに/ })).not.toBeInTheDocument();
   });
 
+  it("focusTargetがなければ行をフォーカス対象にしない", () => {
+    renderWithProviders(
+      <ReceiptListCard count={1} isLoading={false} receipts={receipts.slice(0, 1)} />,
+    );
+
+    const row = screen.getByTestId("receipt-row");
+    expect(row).not.toHaveClass("receipt-row--focus-target");
+    expect(row).not.toHaveAttribute("tabindex");
+  });
+
   it("読込中は既存データの全件展開ボタンを表示しない", () => {
     renderWithProviders(<ReceiptListCard count={7} isLoading receipts={receipts} />);
 

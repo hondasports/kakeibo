@@ -11,12 +11,12 @@ const focusVisibleInnerOutline = {
   outlineOffset: "-2px",
 } as const;
 
-export const focusVisibleOutlineSx: SxProps<Theme> = {
+export const focusVisibleOutlineSx = {
   "&:focus-visible": focusVisibleOutline,
   "&.Mui-focusVisible": focusVisibleOutline,
-};
+} satisfies SxProps<Theme>;
 
-export const focusVisibleInnerOutlineSx: SxProps<Theme> = {
+export const focusVisibleInnerOutlineSx = {
   "&:focus-visible": focusVisibleInnerOutline,
   "&.Mui-focusVisible": focusVisibleInnerOutline,
-};
+} satisfies SxProps<Theme>;

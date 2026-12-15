@@ -11,6 +11,7 @@ import {
 } from "./helpers/cleanup";
 import { addWeeks, getCurrentWeekStartDate } from "./helpers/currentPeriod";
 import { saveExpense } from "./helpers/expenseEntry";
+import { getTodayDateStringInJapan } from "../lib/domain/common/date";
 
 async function expectChartLabelsWithinBounds(graph: Locator) {
   await expect
@@ -455,11 +456,28 @@ test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", (
     await expect(page.getByText("前週差")).toBeVisible();
     await expect(page.getByText("直前2週平均との増減率")).toBeVisible();
 
+    const band = page.getByRole("list", { name: "今週の記録" });
+    const todayButton = band.locator(`[data-date="${getTodayDateStringInJapan()}"]`);
+    await expect(band).toBeVisible();
+    await expect(band.getByRole("listitem")).toHaveCount(7);
+    await expect(todayButton).toBeEnabled();
+    await expect(todayButton).toContainText(/件/);
+    await expect(todayButton).toContainText(/円/);
+    const [bandBounds, metricsBounds, todayButtonBounds] = await Promise.all([
+      band.boundingBox(),
+      page.getByTestId("weekly-summary-metrics").boundingBox(),
+      todayButton.boundingBox(),
+    ]);
+    expect(bandBounds?.y ?? 0).toBeLessThan(metricsBounds?.y ?? 0);
+    expect(todayButtonBounds?.height ?? 0).toBeGreaterThanOrEqual(44);
+
     const analysisGrid = page.locator(".weekly-summary-analysis-grid");
-    const chartPanel = analysisGrid.locator(".paper-panel").first();
+    const chartPanel = analysisGrid.locator(".weekly-trend-panel").first();
     const categoryPanel = analysisGrid.getByTestId("weekly-category-breakdown");
     await expect(chartPanel).toBeVisible();
     await expect(categoryPanel).toBeVisible();
+    await expect(page.getByTestId("weekly-summary-metrics")).toHaveCSS("border-top-width", "0px");
+    await expect(chartPanel).toHaveCSS("border-top-width", "1px");
     const [chartBounds, categoryBounds] = await Promise.all([
       chartPanel.boundingBox(),
       categoryPanel.boundingBox(),
@@ -476,13 +494,21 @@ test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", (
     await expect(expenseHeader.getByText("カテゴリ")).toHaveCount(0);
     await expect(expenseHeader.getByText("メモ")).toHaveCount(0);
 
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.locator(".receipt-list-header")).toBeHidden();
-    await expectNoHorizontalOverflow(page);
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(page.locator(".receipt-list-header")).toBeHidden();
+      await expectNoHorizontalOverflow(page);
+      await expect(band).toBeVisible();
+      await expect(todayButton).toContainText(/件/);
+      await expect(todayButton).not.toContainText(/円/);
+      const mobileTodayButtonBounds = await todayButton.boundingBox();
+      expect(mobileTodayButtonBounds?.height ?? 0).toBeGreaterThanOrEqual(44);
 
-    const mobileChartBounds = await chartPanel.boundingBox();
-    const mobileCategoryBounds = await categoryPanel.boundingBox();
-    expect(mobileChartBounds?.y ?? 0).toBeLessThan(mobileCategoryBounds?.y ?? 0);
+      const mobileChartBounds = await chartPanel.boundingBox();
+      const mobileCategoryBounds = await categoryPanel.boundingBox();
+      expect(mobileChartBounds?.y ?? 0).toBeLessThan(mobileCategoryBounds?.y ?? 0);
+    }
+
     const receiptRow = page.getByTestId("receipt-row").filter({ hasText: shopName });
     await expect(receiptRow).toBeVisible();
     await expect(receiptRow.getByText("5,280円")).toBeVisible();

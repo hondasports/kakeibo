@@ -52,8 +52,12 @@ export function WeeklyTrendChart({ chartData, isLoading = false }: WeeklyTrendCh
   }
 
   return (
-    <Paper className="paper-panel" data-testid="weekly-expense-trend-chart" elevation={0}>
-      <Box sx={{ p: { xs: 2, sm: 2.5 } }}>
+    <Paper
+      className="paper-panel weekly-trend-panel"
+      data-testid="weekly-expense-trend-chart"
+      elevation={0}
+    >
+      <Box className="weekly-trend-panel-content" sx={{ p: { xs: 2, sm: 2.5 } }}>
         <Typography component="h2" sx={{ mb: 1.5 }} variant="h6">
           週別支出推移
         </Typography>

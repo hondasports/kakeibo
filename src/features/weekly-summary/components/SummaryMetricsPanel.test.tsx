@@ -25,6 +25,25 @@ describe("SummaryMetricsPanel", () => {
     expect(screen.getByText("直前2週平均との増減率")).toBeInTheDocument();
   });
 
+  it("合計支出だけを大きな値として示し、指標値を見出しにしない", () => {
+    renderWithProviders(
+      <SummaryMetricsPanel
+        totalAmountYen={38_420}
+        totalIncomeYen={300_000}
+        previousDiff={-3_340}
+        averageRate={-5}
+      />,
+    );
+
+    const expenseValue = within(screen.getByLabelText("合計支出")).getByText("38,420円");
+    expect(expenseValue).toHaveClass("weekly-summary-metric-value--large");
+    expect(expenseValue.tagName).toBe("SPAN");
+    expect(within(screen.getByLabelText("合計収入")).getByText("300,000円")).not.toHaveClass(
+      "weekly-summary-metric-value--large",
+    );
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+  });
+
   it("前週差が増加したときは警告色で表示する", () => {
     renderWithProviders(
       <SummaryMetricsPanel
