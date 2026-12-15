@@ -1,10 +1,22 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { summarizeYearlyTrend } from "../../../../lib/domain/receipt/yearlySummary";
+import {
+  collectDocumentCssText,
+  collectEmotionDeclarations,
+  expectFocusVisibleOutline,
+  findEmotionClassName,
+} from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { buildYearlyTrendChartData } from "../utils/yearlyTrendChartData";
 import { YearlyTrendChart } from "./YearlyTrendChart";
+
+const { useReducedMotionMock } = vi.hoisted(() => ({ useReducedMotionMock: vi.fn() }));
+
+vi.mock("framer-motion", () => ({
+  useReducedMotion: () => useReducedMotionMock(),
+}));
 
 const chartData = buildYearlyTrendChartData(
   summarizeYearlyTrend({
@@ -21,6 +33,10 @@ const chartData = buildYearlyTrendChartData(
 );
 
 describe("YearlyTrendChart", () => {
+  beforeEach(() => {
+    useReducedMotionMock.mockReturnValue(false);
+  });
+
   it("収支の折れ線グラフを表示する", () => {
     renderWithProviders(
       <YearlyTrendChart chartData={chartData} mode="balance" onModeChange={vi.fn()} />,
@@ -31,6 +47,16 @@ describe("YearlyTrendChart", () => {
     expect(screen.getByRole("button", { name: "収支の折れ線グラフ" })).toHaveAttribute(
       "aria-pressed",
       "true",
+    );
+  });
+
+  it("グラフの月と金額ラベルを等幅数字で描く", () => {
+    renderWithProviders(
+      <YearlyTrendChart chartData={chartData} mode="balance" onModeChange={vi.fn()} />,
+    );
+
+    expect(collectDocumentCssText()).toMatch(
+      /\.css-[^\s{]+\s+text\s*\{[^}]*font-variant-numeric:\s*tabular-nums/,
     );
   });
 
@@ -147,5 +173,46 @@ describe("YearlyTrendChart", () => {
 
     await user.click(screen.getByRole("button", { name: "収支の折れ線グラフ" }));
     expect(onModeChange).not.toHaveBeenCalled();
+  });
+
+  it("グラフをPaperで囲わない", () => {
+    const { container } = renderWithProviders(
+      <YearlyTrendChart chartData={chartData} mode="balance" onModeChange={vi.fn()} />,
+    );
+
+    expect(container.querySelector(".MuiPaper-root")).toBeNull();
+    expect(container.querySelector(".paper-panel")).toBeNull();
+  });
+
+  it("表示切替は選択状態を太字と下線でも示し、波紋を出さずfocus-visibleの輪郭を持つ", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <YearlyTrendChart chartData={chartData} mode="balance" onModeChange={vi.fn()} />,
+    );
+
+    const balanceButton = screen.getByRole("button", { name: "収支の折れ線グラフ" });
+    expect(findEmotionClassName(balanceButton, "font-weight:\\s*700")).toBeTruthy();
+    expect(findEmotionClassName(balanceButton, "box-shadow:\\s*inset")).toBeTruthy();
+    expect(findEmotionClassName(balanceButton, "background-color:\\s*transparent")).toBeTruthy();
+    const selectedRuleBodies = Array.from(
+      collectDocumentCssText().matchAll(/\.css-[^\s{]+\.Mui-selected\s*\{([^}]*)\}/g),
+    )
+      .map((match) => match[1])
+      .join("\n");
+    expect(selectedRuleBodies).toMatch(/background-color:\s*transparent/);
+    expectFocusVisibleOutline(balanceButton);
+
+    await user.click(screen.getByRole("button", { name: "カテゴリ別の積み上げ面グラフ" }));
+    expect(document.querySelector(".MuiTouchRipple-root")).toBeNull();
+  });
+
+  it("prefers-reduced-motion のとき表示切替のtransitionを止める", () => {
+    useReducedMotionMock.mockReturnValue(true);
+    renderWithProviders(
+      <YearlyTrendChart chartData={chartData} mode="balance" onModeChange={vi.fn()} />,
+    );
+
+    const balanceButton = screen.getByRole("button", { name: "収支の折れ線グラフ" });
+    expect(collectEmotionDeclarations(balanceButton)).toMatch(/transition:\s*none/);
   });
 });

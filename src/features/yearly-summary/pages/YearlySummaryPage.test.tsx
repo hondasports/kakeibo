@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -85,18 +85,43 @@ describe("YearlySummaryPage", () => {
     useQueryExperimentalMock.mockReturnValue({ status: "success", data: { weeklyStartDay: 0 } });
   });
 
-  it("年次サマリーの指標・グラフ・月次導線を表示する", () => {
-    renderPage();
+  it("年次サマリーの指標・グラフ・月次導線をPaperなしで表示する", () => {
+    const { container } = renderPage();
 
     expect(screen.getByRole("heading", { name: "年次サマリー" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "年間の収支" })).toBeInTheDocument();
     expect(screen.getByLabelText("支出")).toHaveTextContent("3,000円");
     expect(screen.getByLabelText("収入")).toHaveTextContent("180,000円");
+    expect(screen.getByLabelText("収支")).toHaveTextContent("+177,000円");
     expect(screen.getByRole("heading", { name: "月ごとの収支推移" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "年間の支出カテゴリ" })).toBeInTheDocument();
+    const monthList = screen.getByRole("list", { name: "月ごとの支出一覧" });
+    expect(within(monthList).getAllByRole("listitem")).toHaveLength(12);
     expect(screen.getByRole("link", { name: /2025年8月/ })).toHaveAttribute(
       "href",
       "/months/2025-08",
     );
+    expect(container.querySelector(".MuiPaper-root")).toBeNull();
+    expect(container.querySelector(".paper-panel")).toBeNull();
+  });
+
+  it("年間指標のすぐ後に12か月一覧を置き、詳細なグラフとカテゴリを続ける", () => {
+    renderPage();
+
+    const metricsHeading = screen.getByRole("heading", { name: "年間の収支" });
+    const monthsHeading = screen.getByRole("heading", { name: "月ごとの支出" });
+    const chartHeading = screen.getByRole("heading", { name: "月ごとの収支推移" });
+    const categoryHeading = screen.getByRole("heading", { name: "年間の支出カテゴリ" });
+
+    expect(
+      metricsHeading.compareDocumentPosition(monthsHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      monthsHeading.compareDocumentPosition(chartHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      chartHeading.compareDocumentPosition(categoryHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("不正な年や未来年は今年へ正規化する", () => {
@@ -158,10 +183,32 @@ describe("YearlySummaryPage", () => {
     );
   });
 
-  it("読み込み中は指標スケルトンを表示する", () => {
-    useQueryMock.mockReturnValue(undefined);
+  it("月次データが一部だけでも12か月分の導線を出す", () => {
+    useQueryMock.mockReturnValue({
+      ...summaryResult,
+      months: summaryResult.months.filter((month) => month.month === "2025-08"),
+    });
     renderPage();
 
+    const monthList = screen.getByRole("list", { name: "月ごとの支出一覧" });
+    expect(within(monthList).getAllByRole("listitem")).toHaveLength(12);
+    expect(screen.getByRole("link", { name: /2025年1月、支出0円/ })).toHaveAttribute(
+      "href",
+      "/months/2025-01",
+    );
+    expect(screen.getByRole("link", { name: /2025年8月、支出3,000円/ })).toHaveAttribute(
+      "href",
+      "/months/2025-08",
+    );
+  });
+
+  it("読み込み中は指標・月一覧・グラフのスケルトンを表示する", () => {
+    useQueryMock.mockReturnValue(undefined);
+    const { container } = renderPage();
+
+    expect(container.querySelectorAll('[data-testid="yearly-metric-skeleton"]')).toHaveLength(3);
+    expect(screen.getAllByTestId("yearly-month-list-skeleton")).toHaveLength(3);
+    expect(screen.queryByRole("list", { name: "月ごとの支出一覧" })).not.toBeInTheDocument();
     expect(screen.getByTestId("yearly-trend-chart-loading")).toBeInTheDocument();
   });
 });

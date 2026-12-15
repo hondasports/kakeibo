@@ -1,4 +1,4 @@
-import { Box, Paper, useMediaQuery } from "@mui/material";
+import { Box, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import {
   groupedMaxYen,
@@ -84,16 +84,14 @@ export function YearlyTrendChart({
   const config = deriveYearlyChartRenderConfig({ chartData, isCompact, mode });
 
   return (
-    <Paper className="paper-panel" data-testid="yearly-trend-chart" elevation={0}>
-      <Box sx={{ p: { xs: 2, sm: 2.5 } }}>
-        <YearlyTrendChartHeader mode={mode} onModeChange={onModeChange} />
-        <YearlyTrendChartBody
-          config={config}
-          incomeColor={theme.palette.success.main}
-          isLoading={isLoading}
-          mode={mode}
-        />
-      </Box>
-    </Paper>
+    <Box component="section" data-testid="yearly-trend-chart">
+      <YearlyTrendChartHeader mode={mode} onModeChange={onModeChange} />
+      <YearlyTrendChartBody
+        config={config}
+        incomeColor={theme.palette.success.main}
+        isLoading={isLoading}
+        mode={mode}
+      />
+    </Box>
   );
 }

@@ -15,6 +15,46 @@ test.describe("年次サマリー（Issue #541）", () => {
     await cleanupTestReceipts({ page });
   });
 
+  test("@smoke 年次の12か月一覧からキーボードで月次へ移れる", async ({ page }) => {
+    const fixedNow = new Date("2026-08-12T03:00:00.000Z");
+    await page.clock.setFixedTime(fixedNow);
+    const currentYear = getCurrentYear(fixedNow);
+
+    await page.goto(`/years/${currentYear}`);
+    await expect(page.getByRole("heading", { name: "年次サマリー", level: 1 })).toBeVisible({
+      timeout: 15_000,
+    });
+
+    const monthList = page.getByRole("list", { name: "月ごとの支出一覧" });
+    await expect(monthList).toBeVisible();
+    await expect(monthList.getByRole("listitem")).toHaveCount(12);
+    const augustLink = monthList.getByRole("link", { name: new RegExp(`${currentYear}年8月`) });
+    await expect(augustLink).toBeVisible();
+
+    let focusedWithTab = false;
+    for (let index = 0; index < 80; index += 1) {
+      await page.keyboard.press("Tab");
+      focusedWithTab = await augustLink.evaluate((element) => element === document.activeElement);
+      if (focusedWithTab) break;
+    }
+
+    expect(focusedWithTab).toBe(true);
+    await expect(augustLink).toBeFocused();
+    const focusOutline = await augustLink.evaluate((element) => {
+      const style = window.getComputedStyle(element);
+      return {
+        style: style.outlineStyle,
+        width: Number.parseFloat(style.outlineWidth),
+      };
+    });
+    expect(focusOutline.style).toBe("solid");
+    expect(focusOutline.width).toBeGreaterThanOrEqual(2);
+
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(`/months/${currentYear}-08`);
+    await expect(page.getByRole("heading", { name: "月次サマリー", level: 1 })).toBeVisible();
+  });
+
   test("@smoke 年次と月次を行き来できる", async ({ page }) => {
     const fixedNow = new Date("2026-08-12T03:00:00.000Z");
     await page.clock.setFixedTime(fixedNow);
@@ -38,7 +78,7 @@ test.describe("年次サマリー（Issue #541）", () => {
     await expect(page.getByRole("button", { name: "収支の折れ線グラフ" })).toBeVisible();
     await expect(page.getByRole("button", { name: "カテゴリ別の積み上げ面グラフ" })).toBeVisible();
 
-    await page.getByRole("link", { name: /2026年8月/ }).click();
+    await page.getByRole("link", { name: new RegExp(`${currentYear}年8月`) }).click();
     await expect(page).toHaveURL(`/months/${currentYear}-08`);
     await expect(page.getByRole("heading", { name: "月次サマリー", level: 1 })).toBeVisible();
 
