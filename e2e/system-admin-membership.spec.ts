@@ -26,9 +26,9 @@ test.describe("system admin membership operation", () => {
       await expect(page.getByRole("heading", { name: "ユーザー詳細" })).toBeVisible();
       await page.getByRole("button", { name: "移動元に選択" }).click();
       await page.getByLabel("追加・移動先グループを検索").fill(`${prefix}-B`);
-      const targetRow = page
-        .getByRole("listitem")
-        .filter({ hasText: `${prefix}-B（${fixture.groupB}）` });
+      const targetRow = page.getByRole("listitem").filter({
+        has: page.getByRole("heading", { name: `${prefix}-B`, exact: true }),
+      });
       await targetRow.getByRole("button", { name: "このグループへ移動" }).click();
       await page.getByLabel("操作理由").fill("E2E transfer確認");
       await page.getByRole("button", { name: "実行する" }).click();
