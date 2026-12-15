@@ -14,6 +14,8 @@ import {
 const HEAD = "a".repeat(40);
 const OLD_HEAD = "b".repeat(40);
 const MERGE_SHA = "c".repeat(40);
+const BASE_SHA = "d".repeat(40);
+const NEW_HEAD = "e".repeat(40);
 
 /** `gh` 1回分の応答。 */
 const ok = (value) => ({ status: 0, stdout: JSON.stringify(value), stderr: "" });
@@ -23,7 +25,10 @@ function check(name, bucket, state = bucket.toUpperCase()) {
   return { name, bucket, state, workflow: "CI" };
 }
 
-function codexComment(state, { id = "IC_codex", updatedAt = "2026-12-15T00:00:00Z" } = {}) {
+function codexComment(
+  state,
+  { id = "IC_codex", updatedAt = "2026-12-15T00:00:00Z", login = "chatgpt-codex-connector" } = {},
+) {
   // 実PR（#1807・#1809）のcodex-review-state:v1と同じ書式
   const payload = {
     code_review: {
@@ -45,7 +50,7 @@ function codexComment(state, { id = "IC_codex", updatedAt = "2026-12-15T00:00:00
     url: `https://github.com/o/r/pull/7#${id}`,
     createdAt: updatedAt,
     updatedAt,
-    author: { login: "chatgpt-codex-connector" },
+    author: { login },
   };
 }
 
@@ -60,6 +65,7 @@ function makeWorld(over = {}) {
       mergeable: "MERGEABLE",
       mergeStateStatus: "CLEAN",
       headRefOid: HEAD,
+      baseRefOid: BASE_SHA,
       baseRefName: "preview",
       mergeCommit: null,
     },
@@ -85,7 +91,12 @@ function createGh(world) {
     calls.push(args);
     const [command, sub] = args;
     if (command === "repo" && sub === "view") return ok({ owner: { login: "o" }, name: "r" });
-    if (command === "pr" && sub === "view") return ok(world.pr);
+    if (command === "pr" && sub === "view") {
+      // world.prViews があれば、呼び出しごとに順に返す（判定中にHEADが動く状況を作る）
+      return ok(
+        world.prViews?.length > 1 ? world.prViews.shift() : (world.prViews?.[0] ?? world.pr),
+      );
+    }
     if (command === "pr" && sub === "checks") {
       if (world.noChecksReported) return fail("no checks reported on the 'x' branch");
       // gh は failure で1、pending で8を返しつつJSONを出力する
@@ -118,8 +129,23 @@ function createGh(world) {
     if (command === "run" && sub === "list") {
       const workflow = args[args.indexOf("--workflow") + 1];
       const commit = args[args.indexOf("--commit") + 1];
+      const flag = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
       calls.runCommits = [...(calls.runCommits ?? []), commit];
-      return ok(world.workflowRuns[workflow] ?? []);
+      calls.runFilters = [
+        ...(calls.runFilters ?? []),
+        { event: flag("--event"), branch: flag("--branch") },
+      ];
+      // gh の --event・--branch の絞り込みを再現する（フィールドを持たない固定データは対象外）
+      const runs = (world.workflowRuns[workflow] ?? []).filter(
+        (run) =>
+          (flag("--event") === undefined ||
+            run.event === undefined ||
+            run.event === flag("--event")) &&
+          (flag("--branch") === undefined ||
+            run.headBranch === undefined ||
+            run.headBranch === flag("--branch")),
+      );
+      return ok(runs);
     }
     throw new Error(`想定外のgh呼び出し: ${args.join(" ")}`);
   };
@@ -576,6 +602,32 @@ describe("codex-review", () => {
     expect(j.result).toBe("blocked");
   });
 
+  it("Codexのbot以外が書いた同じ形式のコメントは採用しない", () => {
+    const forged = codexComment({ sha: HEAD, status: "completed" }, { login: "someone" });
+    expect(judgeCodexReview([forged], HEAD).result).toBe("pending");
+    const noAuthor = { ...forged, author: null };
+    expect(judgeCodexReview([noAuthor], HEAD).result).toBe("pending");
+  });
+
+  it("botのloginは [bot] 付き（REST形式）でも採用する", () => {
+    const comment = codexComment(
+      { sha: HEAD, status: "completed" },
+      { login: "chatgpt-codex-connector[bot]" },
+    );
+    expect(judgeCodexReview([comment], HEAD).result).toBe("ok");
+  });
+
+  it("偽のcompletedがあっても、本物の最新HEADのfailedを見逃さない", () => {
+    const j = judgeCodexReview(
+      [
+        codexComment({ sha: HEAD, status: "completed" }, { id: "a", login: "someone" }),
+        codexComment({ sha: HEAD, status: "failed" }, { id: "b" }),
+      ],
+      HEAD,
+    );
+    expect(j.result).toBe("blocked");
+  });
+
   it("--require-codex-review のときだけ判定に含める", async () => {
     const stale = makeWorld({
       comments: [codexComment({ sha: OLD_HEAD, status: "completed" })],
@@ -613,6 +665,54 @@ describe("全体の結果", () => {
     });
     const report = await evaluateMergeReady(options(), createDeps(world));
     expect(report.result).toBe("BLOCKED");
+  });
+});
+
+describe("判定中のHEAD変更", () => {
+  it("判定中にHEADが変わったらREADYにせずPENDING", async () => {
+    const world = makeWorld();
+    world.prViews = [world.pr, { ...world.pr, headRefOid: NEW_HEAD }];
+    const report = await evaluateMergeReady(options(), createDeps(world));
+    expect(report.result).toBe("PENDING");
+    expect(report.head).toBe(HEAD);
+    const changed = judgmentOf(report, "head-changed");
+    expect(changed.result).toBe("pending");
+    expect(changed.reason).toContain("HEADまたはbaseが変わった");
+  });
+
+  it("判定中にbaseが進んだ場合もPENDING", async () => {
+    const world = makeWorld();
+    world.prViews = [world.pr, { ...world.pr, baseRefOid: "f".repeat(40) }];
+    const report = await evaluateMergeReady(options(), createDeps(world));
+    expect(report.result).toBe("PENDING");
+    expect(judgmentOf(report, "head-changed").result).toBe("pending");
+  });
+
+  it("変わらなければ判定を増やさない", async () => {
+    const world = makeWorld();
+    const report = await evaluateMergeReady(options(), createDeps(world));
+    expect(report.judgments.some((j) => j.name === "head-changed")).toBe(false);
+    expect(report.result).toBe("READY");
+  });
+
+  it("BLOCKEDの判定はHEADが変わっても隠さない", async () => {
+    const world = makeWorld({ pr: { ...makeWorld().pr, isDraft: true } });
+    world.prViews = [world.pr, { ...world.pr, headRefOid: NEW_HEAD }];
+    const report = await evaluateMergeReady(options(), createDeps(world));
+    expect(report.result).toBe("BLOCKED");
+  });
+
+  it("出力の1行目と--jsonに判定したHEADの完全なSHAを含める", async () => {
+    const lines = [];
+    await runCheckMergeReady(options(), { ...createDeps(makeWorld()), log: (l) => lines.push(l) });
+    expect(lines.join("\n").split("\n")[0]).toContain(`head=${HEAD}`);
+
+    const json = [];
+    await runCheckMergeReady(options({ json: true }), {
+      ...createDeps(makeWorld()),
+      log: (l) => json.push(l),
+    });
+    expect(JSON.parse(json[0]).head).toBe(HEAD);
   });
 });
 
@@ -677,6 +777,47 @@ describe("--after-merge", () => {
     expect((await evaluateMergeReady(options({ afterMerge: true }), createDeps(none))).result).toBe(
       "PENDING",
     );
+  });
+
+  it("デプロイrunはpushイベントかつbase branchのものだけを見る", async () => {
+    const world = mergedWorld("preview", {
+      "preview-deploy.yml": [
+        { status: "completed", conclusion: "success", createdAt: "2026-12-15T00:00:00Z" },
+      ],
+    });
+    const deps = createDeps(world);
+    await evaluateMergeReady(options({ afterMerge: true }), deps);
+    expect(deps.gh.calls.runFilters).toEqual([{ event: "push", branch: "preview" }]);
+  });
+
+  it("同じSHAでpushのrunが失敗し、手動起動（workflow_dispatch）のrunが成功してもBLOCKED", async () => {
+    const world = mergedWorld("preview", {
+      "preview-deploy.yml": [
+        {
+          status: "completed",
+          conclusion: "failure",
+          createdAt: "2026-12-15T00:00:00Z",
+          event: "push",
+          headBranch: "preview",
+        },
+        {
+          status: "completed",
+          conclusion: "success",
+          createdAt: "2026-12-15T00:30:00Z",
+          event: "workflow_dispatch",
+          headBranch: "preview",
+        },
+      ],
+    });
+    const report = await evaluateMergeReady(options({ afterMerge: true }), createDeps(world));
+    expect(judgmentOf(report, "deploy").result).toBe("blocked");
+    expect(report.result).toBe("BLOCKED");
+  });
+
+  it("pr-update-spec の判定にはpush・branchの絞り込みを付けない", async () => {
+    const deps = createDeps(makeWorld());
+    await evaluateMergeReady(options(), deps);
+    expect(deps.gh.calls.runFilters).toEqual([{ event: undefined, branch: undefined }]);
   });
 
   it("まだマージされていないPRはBLOCKED", async () => {
@@ -787,6 +928,33 @@ describe("runCheckMergeReady", () => {
       expect(code).toBe(EXIT_PENDING);
       expect(deps.clock.sleeps).toEqual([20_000, 20_000, 20_000]);
       expect(out.lines.join("\n").split("\n").at(-1)).toBe("RESULT: PENDING");
+    });
+
+    it("1回の判定に時間がかかり、待機後に期限を過ぎたら次の判定を始めず2で終わる", async () => {
+      const world = makeWorld({ checks: [check("Lint", "pass")] });
+      const deps = createDeps(world);
+      const baseGh = deps.gh;
+      let evaluations = 0;
+      const slowGh = (args) => {
+        if (args[0] === "repo") {
+          evaluations += 1;
+          deps.clock.time += 50_000; // 1回の判定に50秒かかる
+        }
+        return baseGh(args);
+      };
+      const flipAfterSleep = async (ms) => {
+        await deps.clock.sleep(ms);
+        // 待機のあとに判定すればREADYになる状況
+        world.checks = [check("Lint", "pass"), check("Test", "pass")];
+      };
+      const code = await runCheckMergeReady(
+        options({ wait: true, intervalSeconds: 20, timeoutMinutes: 1 }),
+        { ...deps, gh: slowGh, sleep: flipAfterSleep, log: () => {} },
+      );
+      expect(code).toBe(EXIT_PENDING);
+      expect(evaluations).toBe(1);
+      // 残り10秒しかないので、間隔の20秒ではなく残り時間だけ待つ
+      expect(deps.clock.sleeps).toEqual([10_000]);
     });
 
     it("既定の期限は60分", async () => {
