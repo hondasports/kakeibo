@@ -11,6 +11,7 @@ type PublicStatusLinkAction = {
 type PublicStatusButtonAction = {
   label: string;
   onClick: () => void;
+  disabled?: boolean;
 };
 
 type PublicStatusAction = PublicStatusLinkAction | PublicStatusButtonAction;
@@ -22,16 +23,29 @@ type PublicStatusSupportingLink = {
   href: string;
 };
 
-type PublicStatusPageProps = {
+type PublicStatusPageBaseProps = {
   label: string;
   labelTone?: PublicStatusLabelTone;
   title: string;
   description: string;
-  primaryAction: PublicStatusAction;
-  supportingLink?: PublicStatusSupportingLink;
+  brandVisual?: ReactNode;
   role?: string;
   children?: ReactNode;
 };
+
+type PublicStatusPageActionProps =
+  | {
+      primaryAction?: PublicStatusAction | undefined;
+      secondaryAction?: PublicStatusButtonAction | undefined;
+      supportingLink?: never;
+    }
+  | {
+      primaryAction?: PublicStatusAction | undefined;
+      secondaryAction?: never;
+      supportingLink?: PublicStatusSupportingLink;
+    };
+
+type PublicStatusPageProps = PublicStatusPageBaseProps & PublicStatusPageActionProps;
 
 const focusVisibleSx = {
   outline: `2px solid ${designTokens.color.primary.main}`,
@@ -73,7 +87,38 @@ function renderPrimaryAction(action: PublicStatusAction) {
   }
 
   return (
-    <Button disableRipple onClick={action.onClick} size="large" sx={sx} variant="contained">
+    <Button
+      disableRipple
+      disabled={action.disabled}
+      onClick={action.onClick}
+      size="large"
+      sx={sx}
+      variant="contained"
+    >
+      {action.label}
+    </Button>
+  );
+}
+
+function renderSecondaryAction(action: PublicStatusButtonAction) {
+  return (
+    <Button
+      disableRipple
+      disabled={action.disabled}
+      onClick={action.onClick}
+      sx={{
+        color: "text.secondary",
+        fontWeight: 500,
+        minHeight: 44,
+        px: 1,
+        textAlign: "center",
+        textDecoration: "underline",
+        textUnderlineOffset: "0.18em",
+        "&:focus-visible": focusVisibleSx,
+        ...reducedMotionSx,
+      }}
+      variant="text"
+    >
       {action.label}
     </Button>
   );
@@ -147,7 +192,9 @@ export function PublicStatusPage({
   title,
   description,
   primaryAction,
+  secondaryAction,
   supportingLink,
+  brandVisual,
   role,
   children,
 }: PublicStatusPageProps) {
@@ -161,7 +208,7 @@ export function PublicStatusPage({
           width: "min(100%, 560px)",
         }}
       >
-        <StatusBrand />
+        {brandVisual ?? <StatusBrand />}
 
         <Stack spacing={2.5} sx={{ alignItems: "center", width: "100%" }}>
           <Stack spacing={1.25} sx={{ width: "100%" }}>
@@ -178,31 +225,34 @@ export function PublicStatusPage({
 
           <AccentBars />
 
-          <Stack spacing={0.75} sx={{ alignItems: "center", width: "100%" }}>
-            {renderPrimaryAction(primaryAction)}
-            {supportingLink ? (
-              <MuiLink
-                href={supportingLink.href}
-                sx={{
-                  alignItems: "center",
-                  borderRadius: designTokens.radius.sm,
-                  color: "text.secondary",
-                  display: "inline-flex",
-                  fontWeight: 500,
-                  justifyContent: "center",
-                  minHeight: 44,
-                  px: 1,
-                  textUnderlineOffset: "0.18em",
-                  "&:focus-visible": focusVisibleSx,
-                  ...reducedMotionSx,
-                }}
-                underline="always"
-                variant="body2"
-              >
-                {supportingLink.label}
-              </MuiLink>
-            ) : null}
-          </Stack>
+          {primaryAction || secondaryAction || supportingLink ? (
+            <Stack spacing={0.75} sx={{ alignItems: "center", width: "100%" }}>
+              {primaryAction ? renderPrimaryAction(primaryAction) : null}
+              {secondaryAction ? renderSecondaryAction(secondaryAction) : null}
+              {supportingLink ? (
+                <MuiLink
+                  href={supportingLink.href}
+                  sx={{
+                    alignItems: "center",
+                    borderRadius: designTokens.radius.sm,
+                    color: "text.secondary",
+                    display: "inline-flex",
+                    fontWeight: 500,
+                    justifyContent: "center",
+                    minHeight: 44,
+                    px: 1,
+                    textUnderlineOffset: "0.18em",
+                    "&:focus-visible": focusVisibleSx,
+                    ...reducedMotionSx,
+                  }}
+                  underline="always"
+                  variant="body2"
+                >
+                  {supportingLink.label}
+                </MuiLink>
+              ) : null}
+            </Stack>
+          ) : null}
         </Stack>
 
         <SiteCreditsFooter variant="ja" />

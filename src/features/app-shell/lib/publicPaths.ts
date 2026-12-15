@@ -6,6 +6,8 @@ export { SERVICE_INVITATION_ACCEPT_PATH };
 export const UPDATES_PATH = "/updates";
 /** E2E専用: AppErrorBoundary の fallback UI 検証用（開発時のみ） */
 export const E2E_APP_ERROR_BOUNDARY_PATH = "/__e2e__/app-error-boundary";
+/** E2E専用: 認証状態画面のレイアウト検証用（開発時のみ） */
+export const E2E_AUTH_STATUS_PATH = "/__e2e__/auth-status";
 
 /** 認証・グループ選択なしで閲覧できる公開パス */
 export const PUBLIC_PATHS = [

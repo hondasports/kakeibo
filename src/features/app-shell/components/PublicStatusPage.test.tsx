@@ -63,6 +63,41 @@ describe("PublicStatusPage", () => {
     expect(onClick).toHaveBeenCalled();
   });
 
+  it("主ボタンを出さずにブランド表示だけを差し替えられる", () => {
+    const { container } = renderWithProviders(
+      <PublicStatusPage
+        brandVisual={<div data-testid="custom-brand-visual" />}
+        description="説明文です。"
+        label="処理中"
+        title="処理を待っています"
+      />,
+    );
+
+    expect(screen.getByTestId("custom-brand-visual")).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Suzumemo スズメモ" })).not.toBeInTheDocument();
+    expect(container.querySelector(".MuiButton-root")).toBeNull();
+  });
+
+  it("第2ボタンを文字リンク調の副操作として実行できる", async () => {
+    const onSecondaryClick = vi.fn();
+    const user = userEvent.setup();
+
+    const { container } = renderWithProviders(
+      <PublicStatusPage
+        description="説明文です。"
+        label="失敗"
+        labelTone="error"
+        primaryAction={{ label: "再読み込み", onClick: vi.fn() }}
+        secondaryAction={{ label: "ログアウトしてログインし直す", onClick: onSecondaryClick }}
+        title="データ同期の準備に失敗しました"
+      />,
+    );
+
+    expect(container.querySelectorAll(".MuiButton-root")).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: "ログアウトしてログインし直す" }));
+    expect(onSecondaryClick).toHaveBeenCalled();
+  });
+
   it("補助リンクを主ボタンの下の文字リンクとして表示する", () => {
     renderWithProviders(
       <PublicStatusPage
