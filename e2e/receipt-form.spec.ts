@@ -53,6 +53,14 @@ async function expectSnackbarAnimationSettled(alert: Locator) {
     .toBe(0);
 }
 
+/** キーボードフォーカスに輪郭が出ていることをcomputed styleで確かめる。 */
+async function expectVisibleFocusOutline(locator: Locator) {
+  await expect(locator).toHaveCSS("outline-style", "solid");
+  await expect(locator).toHaveCSS("outline-width", "2px");
+  const outlineColor = await locator.evaluate((element) => getComputedStyle(element).outlineColor);
+  expect(outlineColor).not.toBe("rgba(0, 0, 0, 0)");
+}
+
 /** 要素中心の最前面がSnackbarでないことをelementFromPointで確かめる。 */
 async function expectCenterNotCoveredBySnackbar(locator: Locator, label: string) {
   const probe = await locator.evaluate((target) => {
@@ -788,6 +796,7 @@ test.describe("入力画面の週間天気帯（Issue #1769 受け入れ確認�
     await page.keyboard.press("ArrowRight");
     await expect(categoryOptions.nth(1)).toBeFocused();
     await expect(categoryOptions.nth(1)).toHaveAttribute("aria-selected", "true");
+    await expectVisibleFocusOutline(categoryOptions.nth(1));
 
     await page.keyboard.press("Tab");
     await expect(page.getByLabel("店舗名 / 支払先")).toBeFocused();
@@ -799,6 +808,12 @@ test.describe("入力画面の週間天気帯（Issue #1769 受け入れ確認�
     await page.keyboard.press("End");
     await expect(dayOptions.last()).toBeFocused();
     await expect(dayOptions.last()).toHaveAttribute("aria-selected", "true");
+    await expectVisibleFocusOutline(dayOptions.last());
+
+    await page.keyboard.press("Tab");
+    const favoriteButton = page.getByRole("button", { name: "お気に入りから入力" });
+    await expect(favoriteButton).toBeFocused();
+    await expectVisibleFocusOutline(favoriteButton);
   });
 
   test("@smoke [Issue #1769] 週ナビゲーションで帯と入力対象が表示週へ切り替わる", async ({

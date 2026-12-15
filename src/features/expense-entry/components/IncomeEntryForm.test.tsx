@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   collectDocumentCssText,
+  expectFocusVisibleOutline,
   findEmotionClassName,
   mediaMinWidthRule,
 } from "../../../test/cssText";
@@ -112,5 +113,11 @@ describe("IncomeEntryForm", () => {
     expect(css).toMatch(mediaRule("900px", "position:\\s*static"));
     expect(css).toMatch(mediaRule("900px", "bottom:\\s*auto"));
     expect(css).not.toMatch(mediaRule("600px", "position:"));
+  });
+
+  it("保存ボタンはfocus-visibleの輪郭を持つ", () => {
+    render(<Form />);
+
+    expectFocusVisibleOutline(screen.getByRole("button", { name: "保存する" }));
   });
 });

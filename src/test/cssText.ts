@@ -1,3 +1,5 @@
+import { expect } from "vitest";
+
 /**
  * document に挿入された CSS（emotion 等）のテキストを集める。
  * `<style>` のテキストノードと CSSOM（insertRule 経由）の両方を読む。
@@ -51,6 +53,40 @@ export function collectEmotionDeclarations(element: Element): string {
     searchStart = bodyEnd + 1;
   }
   return declarations.join("\n");
+}
+
+function declarationsForSelector(css: string, selector: string) {
+  const selectorIndex = css.indexOf(selector);
+  if (selectorIndex < 0) return "";
+  const bodyStart = css.indexOf("{", selectorIndex);
+  const bodyEnd = css.indexOf("}", bodyStart);
+  if (bodyStart < 0 || bodyEnd < 0) return "";
+  return css.slice(bodyStart + 1, bodyEnd);
+}
+
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** 要素の emotion クラスに、主色の focus-visible 輪郭を示す規則があることを確かめる。 */
+export function expectFocusVisibleOutline(
+  element: Element,
+  {
+    outlineOffset = "2px",
+    selectorSuffix = ":focus-visible",
+  }: { outlineOffset?: string; selectorSuffix?: string } = {},
+) {
+  const css = collectDocumentCssText();
+  const declarations = Array.from(element.classList)
+    .filter((name) => name.startsWith("css-"))
+    .map((name) => declarationsForSelector(css, `.${name}${selectorSuffix}`))
+    .join("\n");
+
+  expect(declarations).toMatch(/outline:\s*2px solid/);
+  expect(declarations).toMatch(/outline-color:/);
+  expect(declarations).toMatch(
+    new RegExp(`outline-offset:\\s*${escapeRegExp(outlineOffset)}(?:;|\\s|$)`),
+  );
 }
 
 /**

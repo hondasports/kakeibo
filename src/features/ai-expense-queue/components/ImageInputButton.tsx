@@ -1,5 +1,6 @@
 import { Box, Button } from "@mui/material";
 import AddPhotoAlternateIcon from "@mui/icons-material/AddPhotoAlternate";
+import { focusVisibleOutlineSx } from "../../ui";
 
 export function ImageInputButton({
   buttonLabel,
@@ -33,6 +34,7 @@ export function ImageInputButton({
         onClick={() => inputRef.current?.click()}
         startIcon={<AddPhotoAlternateIcon />}
         sx={{
+          ...focusVisibleOutlineSx,
           justifyContent: "center",
           minWidth: 0,
           overflowWrap: "anywhere",

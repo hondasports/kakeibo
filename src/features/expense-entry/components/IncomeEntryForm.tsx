@@ -1,5 +1,6 @@
 import { Alert, Box, Button, Snackbar, Stack, TextField } from "@mui/material";
 import { designTokens } from "../../../designTokens";
+import { focusVisibleOutlineSx } from "../../ui";
 import type { useIncomeEntry } from "../hooks/useIncomeEntry";
 import { AmountYenField } from "./AmountYenField";
 import { ExpenseFormHeading } from "./ExpenseFormHeading";
@@ -89,7 +90,7 @@ export function IncomeEntryForm({
               disabled={incomeSubmitting}
               fullWidth
               size="large"
-              sx={{ minHeight: designTokens.size.buttonMinHeightSp }}
+              sx={{ minHeight: designTokens.size.buttonMinHeightSp, ...focusVisibleOutlineSx }}
               type="submit"
               variant="contained"
             >

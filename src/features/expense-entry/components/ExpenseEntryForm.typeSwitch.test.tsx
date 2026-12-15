@@ -2,12 +2,30 @@ import "./ExpenseEntryFormTestMocks";
 import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { expectFocusVisibleOutline } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { ExpenseEntryForm } from "./ExpenseEntryForm";
 import { createIncomeEntryMock, categories } from "./ExpenseEntryFormTestMocks";
 
 describe("ExpenseEntryForm（typeSwitch）", () => {
   describe("支出・収入切替", () => {
+    it("支出・収入タブは内側にfocus-visibleの輪郭を持つ", () => {
+      renderWithProviders(
+        <ExpenseEntryForm
+          weekStartDate="2026-06-02"
+          weekEndDate="2026-06-08"
+          categories={categories}
+        />,
+      );
+
+      expectFocusVisibleOutline(screen.getByRole("tab", { name: "支出" }), {
+        outlineOffset: "-2px",
+      });
+      expectFocusVisibleOutline(screen.getByRole("tab", { name: "収入" }), {
+        outlineOffset: "-2px",
+      });
+    });
+
     it("収入では支出専用項目を隠してカテゴリなしで保存する", async () => {
       const user = userEvent.setup();
       renderWithProviders(

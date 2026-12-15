@@ -1,6 +1,7 @@
 import CloseIcon from "@mui/icons-material/Close";
 import { Alert, Button, IconButton, Snackbar, Stack } from "@mui/material";
 import { designTokens } from "../../../designTokens";
+import { focusVisibleOutlineSx } from "../../ui";
 import { ConfirmDifferenceDialog } from "./ConfirmDifferenceDialog";
 import { EntryFavoritesDialog } from "./EntryFavoritesDialog";
 import { ExitMultiModeDialog } from "./ExitMultiModeDialog";
@@ -24,7 +25,7 @@ export function ExpenseEntryFavoriteActions({ favorites }: { favorites: Favorite
         disableRipple
         onClick={favorites.openFavorites}
         size="small"
-        sx={{ minHeight: designTokens.size.buttonMinHeightSp }}
+        sx={{ minHeight: designTokens.size.buttonMinHeightSp, ...focusVisibleOutlineSx }}
         type="button"
         variant="outlined"
       >
@@ -35,7 +36,7 @@ export function ExpenseEntryFavoriteActions({ favorites }: { favorites: Favorite
         disabled={!favorites.canSaveFavorite}
         onClick={() => void favorites.handleSaveFavorite()}
         size="small"
-        sx={{ minHeight: designTokens.size.buttonMinHeightSp }}
+        sx={{ minHeight: designTokens.size.buttonMinHeightSp, ...focusVisibleOutlineSx }}
         type="button"
         variant="text"
       >
@@ -224,7 +225,7 @@ export function ExpenseEntrySuccessSnackbar({ props }: { props: ExpenseEntryWork
                 disabled={undo.status !== "idle"}
                 onClick={() => void props.handleUndoSavedExpense()}
                 size="small"
-                sx={{ minHeight: designTokens.size.buttonMinHeightSp }}
+                sx={{ minHeight: designTokens.size.buttonMinHeightSp, ...focusVisibleOutlineSx }}
                 type="button"
               >
                 元に戻す
@@ -237,6 +238,7 @@ export function ExpenseEntrySuccessSnackbar({ props }: { props: ExpenseEntryWork
               onClick={props.handleSnackbarClose}
               size="small"
               sx={{
+                ...focusVisibleOutlineSx,
                 minHeight: designTokens.size.buttonMinHeightSp,
                 minWidth: designTokens.size.buttonMinHeightSp,
               }}

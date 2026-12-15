@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Doc } from "../../../../convex/_generated/dataModel";
 import { MemoryRouter } from "react-router-dom";
 import { apiMockWith } from "../../../test/apiMock";
+import { expectFocusVisibleOutline } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { RecurringDueSection } from "./RecurringDueSection";
 
@@ -107,6 +108,12 @@ describe("RecurringDueSection", () => {
     // 登録済み・停止中は出さない
     expect(screen.queryByText(/登録済みの定義/)).not.toBeInTheDocument();
     expect(screen.queryByText(/停止中の定義/)).not.toBeInTheDocument();
+  });
+
+  it("登録ボタンはfocus-visibleの輪郭を持つ", () => {
+    renderSection();
+
+    expectFocusVisibleOutline(screen.getByRole("button", { name: "2026-06-01分を登録" }));
   });
 
   it("登録ボタンでruleIdをmutationへ渡し、登録日付のメッセージを表示する", async () => {

@@ -2,6 +2,7 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import { Box, IconButton, Stack, TextField, Typography } from "@mui/material";
 import { currencyFormatter } from "../../../../lib/domain/common/currency";
 import { designTokens } from "../../../designTokens";
+import { focusVisibleOutlineSx } from "../../ui";
 import { extractAmountDigits } from "../../../utils/currency";
 import { CategoryGrid } from "./CategoryGrid";
 import type {
@@ -52,6 +53,7 @@ export function ExpenseItemRow({
               onClick={onRemove}
               disabled={disabled}
               sx={{
+                ...focusVisibleOutlineSx,
                 minWidth: { xs: designTokens.size.buttonMinHeightSp, md: "auto" },
                 minHeight: { xs: designTokens.size.buttonMinHeightSp, md: "auto" },
               }}

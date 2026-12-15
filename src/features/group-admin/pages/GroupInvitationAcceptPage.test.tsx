@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { collectDocumentCssText } from "../../../test/cssText";
+import { expectFocusVisibleOutline } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { GroupInvitationAcceptPage } from "./GroupInvitationAcceptPage";
 
@@ -88,27 +88,6 @@ function expectSuzumemoLogo() {
 
 function expectDocumentOrder(earlier: Element, later: Element) {
   expect(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-}
-
-function declarationsForSelector(css: string, selector: string) {
-  const selectorIndex = css.indexOf(selector);
-  if (selectorIndex < 0) return "";
-  const bodyStart = css.indexOf("{", selectorIndex);
-  const bodyEnd = css.indexOf("}", bodyStart);
-  if (bodyStart < 0 || bodyEnd < 0) return "";
-  return css.slice(bodyStart + 1, bodyEnd);
-}
-
-function expectFocusVisibleOutline(element: Element, selectorSuffix = ":focus-visible") {
-  const css = collectDocumentCssText();
-  const declarations = Array.from(element.classList)
-    .filter((name) => name.startsWith("css-"))
-    .map((name) => declarationsForSelector(css, `.${name}${selectorSuffix}`))
-    .join("\n");
-
-  expect(declarations).toMatch(/outline:\s*2px solid/);
-  expect(declarations).toMatch(/outline-color:/);
-  expect(declarations).toMatch(/outline-offset:\s*2px/);
 }
 
 describe("GroupInvitationAcceptPage", () => {
@@ -282,7 +261,7 @@ describe("GroupInvitationAcceptPage", () => {
     const checkboxRoot = checkbox.closest(".MuiCheckbox-root");
     if (!checkboxRoot) throw new Error("checkbox root not found");
 
-    expectFocusVisibleOutline(checkboxRoot, ":has(input:focus-visible)");
+    expectFocusVisibleOutline(checkboxRoot, { selectorSuffix: ":has(input:focus-visible)" });
     const user = userEvent.setup();
     await user.click(checkbox);
     expect(document.querySelector(".MuiTouchRipple-root")).toBeNull();

@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { expectFocusVisibleOutline } from "../../../test/cssText";
 import { WeekNavigator } from "./WeekNavigator";
 
 describe("WeekNavigator", () => {
@@ -61,5 +62,20 @@ describe("WeekNavigator", () => {
     expect(screen.getByRole("button", { name: "次の週へ" })).toBeInTheDocument();
     expect(screen.getByTestId("ChevronLeftIcon")).toBeInTheDocument();
     expect(screen.getByTestId("ChevronRightIcon")).toBeInTheDocument();
+  });
+
+  it("前後週ボタンはfocus-visibleの輪郭を持つ", () => {
+    render(
+      <WeekNavigator
+        weekStartDate="2026-05-11"
+        weekEndDate="2026-05-17"
+        isCurrentWeek={false}
+        onPreviousWeek={vi.fn()}
+        onNextWeek={vi.fn()}
+      />,
+    );
+
+    expectFocusVisibleOutline(screen.getByRole("button", { name: "前の週へ" }));
+    expectFocusVisibleOutline(screen.getByRole("button", { name: "次の週へ" }));
   });
 });

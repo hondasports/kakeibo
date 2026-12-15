@@ -3,6 +3,7 @@ import type { EntryKind } from "../../../../lib/domain/common/entryKind";
 import { useState } from "react";
 import { Box, Paper, Stack, Tab, Tabs } from "@mui/material";
 import type { ExpenseEntryPrefill } from "../types/prefill";
+import { focusVisibleInnerOutlineSx } from "../../ui";
 import { useExpenseEntryForm } from "../hooks/useExpenseEntryForm";
 import { useIncomeEntry } from "../hooks/useIncomeEntry";
 import { ExpenseEntryWorkbench } from "./ExpenseEntryWorkbench";
@@ -63,8 +64,14 @@ export function ExpenseEntryForm({
             variant="fullWidth"
             onChange={(_event, value: EntryKind) => setEntryType(value)}
           >
-            <Tab disableRipple disabled={expenseUnavailable} label="支出" value="expense" />
-            <Tab disableRipple label="収入" value="income" />
+            <Tab
+              disableRipple
+              disabled={expenseUnavailable}
+              label="支出"
+              sx={focusVisibleInnerOutlineSx}
+              value="expense"
+            />
+            <Tab disableRipple label="収入" sx={focusVisibleInnerOutlineSx} value="income" />
           </Tabs>
 
           {activeEntryType === "expense" ? (
