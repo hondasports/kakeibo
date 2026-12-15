@@ -25,10 +25,7 @@ import { fileURLToPath } from "node:url";
 const PROTECTED_BRANCHES = new Set(["main", "preview"]);
 
 // 消えても setup や作業で作り直せる ignored のエントリ。これ以外はローカルデータとして要判断にする。
-// .convex/ は e2e:isolated の使い捨てbackend（scripts/start-ci-convex.mjs）。ローカルConvexを開発に
-// 使っているworktreeは .env.local が正本と違うので、この判定より前に KEEP になる。
 const REGENERABLE_IGNORED = [
-  /^\.convex$/,
   /^e2e-results$/,
   /^(?:.*\/)?node_modules$/,
   /^\.husky\/_$/,
@@ -110,14 +107,38 @@ export function parseArguments(argv) {
   return options;
 }
 
-/** Returns the ignored entries that are local data (not regenerable); `.env.local` is judged apart. */
-export function judgeIgnoredEntries(entries) {
+/**
+ * Returns the ignored entries that are local data (not regenerable); `.env.local` is judged apart.
+ * `.convex/` は e2e:isolated の使い捨てbackendだが、local deploymentで開発するworktreeでは
+ * pnpm run dev のDBとcredentialも同じ場所に置く（skills/local-dev-env）ので、そのときだけ残す。
+ */
+export function judgeIgnoredEntries(entries, { localDeployment = false } = {}) {
   return entries
     .map((entry) => entry.replace(/\/+$/, ""))
     .map((entry, index) => ({ name: entry, raw: entries[index] }))
     .filter(({ name }) => name !== ".env.local")
+    .filter(({ name }) => !(name === ".convex" && !localDeployment))
     .filter(({ name }) => !REGENERABLE_IGNORED.some((pattern) => pattern.test(name)))
     .map(({ raw }) => raw);
+}
+
+function selectsLocalDeployment(envText) {
+  return /^CONVEX_DEPLOYMENT=\s*local:/m.test(envText ?? "");
+}
+
+/**
+ * Parses `lsof -a -d cwd -Fn`. Returns null when any process cwd could not be read
+ * (e.g. `n/proc/2047/cwd (readlink: Permission denied)`), because that process may be using a candidate.
+ */
+export function parseLsofCwdPaths(output) {
+  const names = String(output)
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith("n"))
+    .map((line) => line.slice(1));
+  if (names.length === 0) return null;
+  if (names.some((name) => !name.startsWith("/") || / \((?:[^)]*: )?[^)]*\)$/.test(name)))
+    return null;
+  return names;
 }
 
 function defaultGit(args, cwd) {
@@ -145,11 +166,7 @@ function defaultListCwdPaths() {
       stdio: ["ignore", "pipe", "pipe"],
       maxBuffer: 64 * 1024 * 1024,
     });
-    const paths = output
-      .split(/\r?\n/)
-      .filter((line) => line.startsWith("n"))
-      .map((line) => line.slice(1));
-    return paths.length > 0 ? paths : null;
+    return parseLsofCwdPaths(output);
   } catch {
     return null;
   }
@@ -207,7 +224,12 @@ function judgeCandidate(entry, ctx) {
   const using = cwdPaths.find((cwd) => roots.some((root) => isSameOrInside(cwd, root)));
   if (using) return { keep: `使用中（processのcwd: ${using}）` };
 
-  if (canonicalEnvPath && isSameOrInside(canonicalEnvPath, entry.path)) {
+  if (
+    canonicalEnvPath &&
+    [canonicalEnvPath, realPathOrResolved(canonicalEnvPath)].some((candidate) =>
+      roots.some((root) => isSameOrInside(candidate, root)),
+    )
+  ) {
     return { keep: ".env.localの正本がこのworktreeの中にある" };
   }
 
@@ -232,7 +254,10 @@ function judgeCandidate(entry, ctx) {
   } catch (error) {
     return { keep: `未確認（ignoredファイルを読めない: ${errorMessage(error)}）` };
   }
-  const localData = judgeIgnoredEntries(ignored);
+  const envText = existsSync(envPath) ? readFileSync(envPath, "utf8") : null;
+  const localData = judgeIgnoredEntries(ignored, {
+    localDeployment: selectsLocalDeployment(envText),
+  });
   if (localData.length > 0) return { keep: `要判断（ローカルデータ: ${localData.join(", ")}）` };
 
   return { eligible: true };

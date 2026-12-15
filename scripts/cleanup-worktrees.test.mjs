@@ -1,10 +1,23 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { judgeIgnoredEntries, parseArguments, runCleanup } from "./cleanup-worktrees.mjs";
+import {
+  judgeIgnoredEntries,
+  parseArguments,
+  parseLsofCwdPaths,
+  runCleanup,
+} from "./cleanup-worktrees.mjs";
 
 const gitEnv = Object.fromEntries(
   Object.entries(process.env).filter(
@@ -37,6 +50,24 @@ describe("parseArguments", () => {
     expect(() => parseArguments(["--force"])).toThrow(/--force/);
     expect(() => parseArguments(["--path"])).toThrow(/--path/);
     expect(() => parseArguments(["--delete-branch"])).toThrow(/--apply/);
+  });
+});
+
+describe("parseLsofCwdPaths", () => {
+  it("returns the cwd paths of readable processes", () => {
+    expect(parseLsofCwdPaths("p1\nfcwd\nn/Users/a/wt\np2\nfcwd\nn/tmp\n")).toEqual([
+      "/Users/a/wt",
+      "/tmp",
+    ]);
+  });
+
+  it("treats the result as unknown when any process cwd could not be read", () => {
+    expect(
+      parseLsofCwdPaths(
+        "p1\nfcwd\nn/Users/a/wt\np2047\nfcwd\nn/proc/2047/cwd (readlink: Permission denied)\n",
+      ),
+    ).toBeNull();
+    expect(parseLsofCwdPaths("")).toBeNull();
   });
 });
 
@@ -222,6 +253,30 @@ describe("runCleanup", () => {
     mkdirSync(path.join(task.path, "e2e-results"));
     writeFileSync(path.join(task.path, "e2e-results", "results.json"), "{}");
     expect(lineFor(run(), task.path)).toContain("=> ELIGIBLE");
+  });
+
+  it("keeps .convex/ for a human decision when the worktree runs a local Convex deployment for development", () => {
+    // pnpm run dev のlocal deploymentもDBとcredentialを .convex/local/default/ に置く（skills/local-dev-env）
+    const local = "CONVEX_DEPLOYMENT=local:dev\n";
+    writeFileSync(path.join(previewWorktree, ".env.local"), local);
+    const task = addTask("localdev");
+    writeFileSync(path.join(task.path, ".env.local"), local);
+    mkdirSync(path.join(task.path, ".convex", "local", "default"), { recursive: true });
+    writeFileSync(path.join(task.path, ".convex", "local", "default", "db.sqlite3"), "data");
+    const line = lineFor(run(), task.path);
+    expect(line).toContain("=> KEEP: 要判断");
+    expect(line).toContain(".convex");
+  });
+
+  it("keeps the worktree when the canonical .env.local reaches into it through a symlink", () => {
+    const task = addTask("linked");
+    writeFileSync(path.join(task.path, ".env.local"), "CONVEX_URL=canonical\n");
+    const link = path.join(root, "shared.env");
+    symlinkSync(path.join(task.path, ".env.local"), link);
+    const result = run([], { env: { KAKEIBO_E2E_ENV_CANONICAL: link } });
+    expect(lineFor(result, task.path)).toContain(
+      "=> KEEP: .env.localの正本がこのworktreeの中にある",
+    );
   });
 
   it("allows regenerable ignored directories", () => {
