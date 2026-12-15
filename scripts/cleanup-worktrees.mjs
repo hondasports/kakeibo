@@ -122,6 +122,8 @@ export function judgeIgnoredEntries(entries, { localDeployment = false } = {}) {
     .map(({ raw }) => raw);
 }
 
+const LSOF_DIAGNOSTIC = / \((?:readlink|stat|lstat|opendir|open|readdir): [^)]*\)$/;
+
 function selectsLocalDeployment(envText) {
   return /^CONVEX_DEPLOYMENT=\s*local:/m.test(envText ?? "");
 }
@@ -136,8 +138,8 @@ export function parseLsofCwdPaths(output) {
     .filter((line) => line.startsWith("n"))
     .map((line) => line.slice(1));
   if (names.length === 0) return null;
-  if (names.some((name) => !name.startsWith("/") || / \((?:[^)]*: )?[^)]*\)$/.test(name)))
-    return null;
+  // lsof が読み取りに失敗したときの診断（例: ` (readlink: Permission denied)`）。普通の名前の括弧書きとは区別する
+  if (names.some((name) => !name.startsWith("/") || LSOF_DIAGNOSTIC.test(name))) return null;
   return names;
 }
 
