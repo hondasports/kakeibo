@@ -1,6 +1,5 @@
 import { Stack, TextField, Typography } from "@mui/material";
-import { currencyFormatter } from "../../../../lib/domain/common/currency";
-import { extractAmountDigits } from "../../../utils/currency";
+import { AmountYenField } from "./AmountYenField";
 import { CategoryGrid } from "./CategoryGrid";
 import { ExpenseMemoField } from "./ExpenseMemoField";
 import type { ExpenseEntryCategory } from "../types/types";
@@ -38,35 +37,18 @@ export function SingleEntryFields({
 }: SingleEntryFieldsProps) {
   return (
     <>
-      <TextField
-        error={!!shopNameError}
-        fullWidth
-        helperText={shopNameError}
-        id="expense-shop-name"
-        label="店舗名 / 支払先"
-        slotProps={{ htmlInput: { "aria-label": "店舗名 / 支払先" } }}
-        onChange={(event) => onShopNameChange(event.target.value)}
-        placeholder="例: スーパー北浜"
-        value={shopName}
-      />
-
-      <TextField
-        error={!!sourceAmountError}
-        fullWidth
-        helperText={sourceAmountError}
+      <AmountYenField
+        ariaLabel="合計金額"
+        error={sourceAmountError}
         id="expense-source-amount"
         label="合計金額"
-        slotProps={{ htmlInput: { "aria-label": "合計金額", inputMode: "numeric" } }}
-        onChange={(event) => {
-          const digits = extractAmountDigits(event.target.value);
-          onSourceAmountChange(digits);
-        }}
+        onChange={onSourceAmountChange}
         placeholder="例: 4,280"
-        value={sourceAmount ? currencyFormatter.format(parseInt(sourceAmount, 10)) : ""}
+        value={sourceAmount}
       />
 
       <Stack spacing={1}>
-        <Typography component="p" variant="body2" sx={{ fontWeight: 700 }}>
+        <Typography component="p" variant="body1" sx={{ fontWeight: 700 }}>
           カテゴリ
         </Typography>
         {categoryError && (
@@ -81,6 +63,19 @@ export function SingleEntryFields({
           onSelect={onCategoryChange}
         />
       </Stack>
+
+      <TextField
+        error={!!shopNameError}
+        fullWidth
+        helperText={shopNameError}
+        id="expense-shop-name"
+        label="店舗名 / 支払先"
+        size="small"
+        slotProps={{ htmlInput: { "aria-label": "店舗名 / 支払先" } }}
+        onChange={(event) => onShopNameChange(event.target.value)}
+        placeholder="例: スーパー北浜"
+        value={shopName}
+      />
 
       <ExpenseMemoField memo={memo} memoError={memoError} onMemoChange={onMemoChange} />
     </>

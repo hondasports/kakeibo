@@ -1,7 +1,7 @@
 import "./ExpenseEntryFormTestMocks";
 import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../test/render";
 import { ExpenseEntryForm } from "./ExpenseEntryForm";
 import { createIncomeEntryMock, categories } from "./ExpenseEntryFormTestMocks";
@@ -38,6 +38,24 @@ describe("ExpenseEntryForm（typeSwitch）", () => {
           title: "給与",
         }),
       );
+    });
+
+    it("収入の入力開始をonEditStartへ伝える", async () => {
+      const user = userEvent.setup();
+      const onEditStart = vi.fn();
+      renderWithProviders(
+        <ExpenseEntryForm
+          weekStartDate="2026-06-02"
+          weekEndDate="2026-06-08"
+          categories={categories}
+          onEditStart={onEditStart}
+        />,
+      );
+
+      await user.click(screen.getByRole("tab", { name: "収入" }));
+      await user.type(screen.getByLabelText("金額"), "1");
+
+      expect(onEditStart).toHaveBeenCalled();
     });
 
     it("収入金額のカンマ区切りを正しく保存する", async () => {

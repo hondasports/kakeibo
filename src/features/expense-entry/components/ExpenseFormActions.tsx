@@ -1,4 +1,5 @@
 import { Button, Stack, Typography } from "@mui/material";
+import { designTokens } from "../../../designTokens";
 import { AnimatedButton } from "../../ui";
 import { stickyBottomBarSx } from "./stickyBottomBarSx";
 
@@ -31,16 +32,18 @@ export function ExpenseFormActions({
     >
       {!isMultiMode && (
         <Button
+          disableRipple
           variant="text"
           size="small"
           onClick={onEnterMultiMode}
           aria-label="カテゴリ別の内訳を追加"
-          sx={{ minHeight: 44 }}
+          sx={{ minHeight: designTokens.size.buttonMinHeightSp }}
         >
           カテゴリ別の内訳を追加
         </Button>
       )}
       <AnimatedButton
+        disableRipple
         type="submit"
         variant="contained"
         aria-describedby={isUndoInProgress ? "expense-save-blocked-reason" : undefined}

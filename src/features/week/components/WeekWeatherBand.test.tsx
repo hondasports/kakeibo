@@ -93,6 +93,13 @@ describe("WeekWeatherBand", () => {
     expect(getDayCell("12/7")).not.toHaveTextContent("保存");
   });
 
+  it("入力対象の日は「入力」の文字で示し、ほかの日には付けない", () => {
+    renderWithProviders(<WeekWeatherBand days={days} inputDate="2026-12-08" showTotals />);
+
+    expect(getDayCell("12/8")).toHaveTextContent("入力");
+    expect(getDayCell("12/7")).not.toHaveTextContent("入力");
+  });
+
   it("動きを減らす設定では、マスの中身を動きなしで描く", () => {
     useReducedMotionMock.mockReturnValue(true);
     renderWithProviders(<WeekWeatherBand days={days} markedDate="2026-12-12" showTotals />);

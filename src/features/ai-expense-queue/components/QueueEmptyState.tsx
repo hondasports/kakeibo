@@ -18,10 +18,11 @@ export function QueueEmptyState({
       </Typography>
       {onAddReceipt && (
         <Button
+          disableRipple
           disabled={addReceiptDisabled}
           onClick={onAddReceipt}
           type="button"
-          variant="contained"
+          variant="outlined"
           sx={{ alignSelf: "flex-start" }}
         >
           画像を読み取る

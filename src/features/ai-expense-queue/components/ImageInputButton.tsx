@@ -28,6 +28,7 @@ export function ImageInputButton({
       }}
     >
       <Button
+        disableRipple
         disabled={disabled}
         onClick={() => inputRef.current?.click()}
         startIcon={<AddPhotoAlternateIcon />}

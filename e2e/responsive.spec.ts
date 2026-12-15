@@ -227,15 +227,52 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
     const shopNameInput = page.getByLabel("店舗名 / 支払先");
     const amountInput = page.getByLabel("合計金額");
     const categoryList = page.getByRole("listbox", { name: "カテゴリ候補" });
+    const memoInput = page.getByLabel("メモ");
+    const dayList = page.getByRole("listbox", { name: "週内の日付候補" });
     const saveButton = page.getByRole("button", { name: "保存する" });
+    const band = page.getByRole("list", { name: "今週の記録" });
+    await expect(band).toBeVisible();
+    await expect(band.getByRole("listitem")).toHaveCount(7);
+    await expect(band.getByRole("listitem").filter({ hasText: "入力" })).toHaveCount(1);
     await expect(shopNameInput).toBeVisible();
     await expect(amountInput).toBeVisible();
     await expect(categoryList).toBeVisible();
+    await expect(memoInput).toBeVisible();
+    await expect(dayList).toBeVisible();
     await expect(saveButton).toBeVisible();
+
+    const [amountRect, categoryRect, shopNameRect, memoRect, dayRect] = await Promise.all([
+      amountInput.boundingBox(),
+      categoryList.boundingBox(),
+      shopNameInput.boundingBox(),
+      memoInput.boundingBox(),
+      dayList.boundingBox(),
+    ]);
+    if (!amountRect || !categoryRect || !shopNameRect || !memoRect || !dayRect) {
+      throw new Error("入力欄の位置を取得できませんでした");
+    }
+    expect(amountRect.y).toBeLessThan(categoryRect.y);
+    expect(categoryRect.y).toBeLessThan(shopNameRect.y);
+    expect(shopNameRect.y).toBeLessThan(memoRect.y);
+    expect(memoRect.y).toBeLessThan(dayRect.y);
+
+    for (const touchTarget of [
+      page.getByRole("button", { name: "前の週へ" }),
+      page.getByRole("button", { name: "次の週へ" }),
+      addReceiptButton,
+      cameraButton,
+      categoryList.getByRole("option").first(),
+      dayList.locator('[aria-selected="true"]'),
+      saveButton,
+    ]) {
+      const touchTargetBox = await touchTarget.boundingBox();
+      expect(touchTargetBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
 
     await waitForStableBounds(queueSection, shopNameInput, saveButton, bottomNavigation);
 
     await expectNoHorizontalOverflow(page);
+    await expectLocatorInsideViewport(band);
     await expectLocatorInsideViewport(queueSection);
     await expectLocatorInsideViewport(addReceiptButton);
     await expectLocatorInsideViewport(cameraButton);
@@ -475,6 +512,11 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
         }
         await expect(page.getByRole("button", { name: "サイドバーを閉じる" })).toBeVisible();
       }
+
+      const band = page.getByRole("list", { name: "今週の記録" });
+      await expect(band).toBeVisible();
+      await expect(band.getByRole("listitem")).toHaveCount(7);
+      await expectLocatorInsideViewport(band);
 
       const dayOptions = page.getByRole("listbox", { name: "週内の日付候補" }).getByRole("option");
       await expect(dayOptions.first()).toBeVisible();

@@ -37,4 +37,13 @@ describe("QueueHeader レスポンシブ表示", () => {
     expect(actions).not.toBeNull();
     expect(actions as HTMLElement).toHaveStyle({ flexWrap: "wrap" });
   });
+
+  it("AI読み取りの導線は主ボタンにしない", () => {
+    renderQueueHeader();
+
+    expect(screen.getByRole("button", { name: "画像を読み取る" })).toHaveClass(
+      "MuiButton-outlined",
+    );
+    expect(screen.getByRole("button", { name: "カメラで撮影" })).toHaveClass("MuiButton-outlined");
+  });
 });

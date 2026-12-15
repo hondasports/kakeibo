@@ -13,6 +13,10 @@ interface ExpenseEntryFormProps {
   weekEndDate: string;
   categories: Array<{ _id: Id<"categories">; name: string; color: string }>;
   initialPrefill?: ExpenseEntryPrefill;
+  onDateChange?: (date: string) => void;
+  onEditStart?: () => void;
+  onSaved?: (saved: { date: string }) => void;
+  onUndoSuccess?: () => void;
 }
 
 export function ExpenseEntryForm({
@@ -20,13 +24,34 @@ export function ExpenseEntryForm({
   weekEndDate,
   categories,
   initialPrefill,
+  onDateChange,
+  onEditStart,
+  onSaved,
+  onUndoSuccess,
 }: ExpenseEntryFormProps) {
   const [entryType, setEntryType] = useState<EntryKind>("expense");
   // 支出はカテゴリ必須、収入はカテゴリ不要。カテゴリ0件では支出タブを無効化して収入だけ使えるようにする
   const expenseUnavailable = categories.length === 0;
   const activeEntryType = expenseUnavailable ? "income" : entryType;
-  const expense = useExpenseEntryForm({ weekStartDate, weekEndDate, categories, initialPrefill });
+  const expense = useExpenseEntryForm({
+    weekStartDate,
+    weekEndDate,
+    categories,
+    initialPrefill,
+    onDateChange,
+    onEditStart,
+    onSaved,
+    onUndoSuccess,
+  });
   const income = useIncomeEntry(expense.date);
+  const handleIncomeAmountChange: typeof income.setIncomeAmount = (value) => {
+    onEditStart?.();
+    income.setIncomeAmount(value);
+  };
+  const handleIncomeTitleChange: typeof income.setIncomeTitle = (value) => {
+    onEditStart?.();
+    income.setIncomeTitle(value);
+  };
 
   return (
     <Paper className="paper-panel" elevation={0} sx={{ maxWidth: "100%", minWidth: 0 }}>
@@ -38,8 +63,8 @@ export function ExpenseEntryForm({
             variant="fullWidth"
             onChange={(_event, value: EntryKind) => setEntryType(value)}
           >
-            <Tab disabled={expenseUnavailable} label="支出" value="expense" />
-            <Tab label="収入" value="income" />
+            <Tab disableRipple disabled={expenseUnavailable} label="支出" value="expense" />
+            <Tab disableRipple label="収入" value="income" />
           </Tabs>
 
           {activeEntryType === "expense" ? (
@@ -56,6 +81,8 @@ export function ExpenseEntryForm({
               weekEndDate={weekEndDate}
               weekStartDate={weekStartDate}
               {...income}
+              setIncomeAmount={handleIncomeAmountChange}
+              setIncomeTitle={handleIncomeTitleChange}
             />
           )}
         </Stack>

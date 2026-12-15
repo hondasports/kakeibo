@@ -24,9 +24,34 @@ function Form() {
   );
 }
 
+function expectInDocumentOrder(earlier: Element, later: Element) {
+  expect(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+}
+
 describe("IncomeEntryForm", () => {
   beforeEach(() => {
     createIncomeEntry.mockReset().mockResolvedValue(undefined);
+  });
+
+  it("収入では金額を先に、内容と日付を後に並べる", () => {
+    render(<Form />);
+
+    const amount = screen.getByLabelText("金額");
+    const title = screen.getByLabelText("収入の内容・メモ");
+    const dateListbox = screen.getByRole("listbox", { name: "週内の日付候補" });
+
+    expectInDocumentOrder(amount, title);
+    expectInDocumentOrder(title, dateListbox);
+    expect(title.closest(".MuiInputBase-root")).toHaveClass("MuiInputBase-sizeSmall");
+  });
+
+  it("収入の金額を大きな太字で表示する", () => {
+    render(<Form />);
+
+    const amountRoot = screen.getByLabelText("金額").closest(".MuiInputBase-root");
+    expect(amountRoot).not.toBeNull();
+    expect(findEmotionClassName(amountRoot as Element, "font-size:\\s*1\\.75rem")).toBeDefined();
+    expect(findEmotionClassName(amountRoot as Element, "font-weight:\\s*700")).toBeDefined();
   });
 
   it.each([
