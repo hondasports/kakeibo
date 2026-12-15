@@ -193,6 +193,21 @@ describe("runSyncPreview", () => {
     expect(result.lines.join("\n")).toContain("node_modules");
   });
 
+  it("stops before merging when an unstaged change in the first status entry overlaps the incoming change", () => {
+    // status -z の先頭が " M"（未ステージ）のとき、出力を trim すると path の1文字目が欠けて重なりを見逃していた
+    const fixture = createFixture();
+    const wt = fixture.previewWorktree;
+    write(path.join(wt, "README.md"), "readme edited locally\n");
+    fixture.pushToPreview("README.md", "readme from remote\n");
+    const headBefore = git(wt, "rev-parse", "HEAD");
+
+    const result = run(fixture, { dryRun: true });
+
+    expect(result.status).toBe("STOP");
+    expect(result.lines.join("\n")).toContain("README.md");
+    expect(git(wt, "rev-parse", "HEAD")).toBe(headBefore);
+  });
+
   it("does not move HEAD with --dry-run and still reports the judgement", () => {
     const fixture = createFixture();
     const wt = fixture.previewWorktree;
