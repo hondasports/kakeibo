@@ -16,7 +16,7 @@ GitHubのIssueを書くときの手順。何を起票するかの判断は依頼
 
 ## 2. 本文を書く
 
-- 本文はファイルに書いて `gh issue create --title "<題>" --body-file <file>`（追記は `gh issue edit <番号> --body-file <file>` か `gh issue comment`）で渡す。shellの引数に長文を直接書かない（quoteやバッククォートの展開で壊れるため）。
+- 新規Issueの本文はファイルに書いて `gh issue create --title "<題>" --body-file <file>` で渡す。既存Issueへの追記は、元の本文を残して `gh issue comment <番号> --body-file <file>` で投稿する（`gh issue edit --body-file` は本文全体を置き換え、元の依頼や受入条件が消える）。本文そのものを直すときは、今の本文を取得して編集した全文を渡す。shellの引数に長文を直接書かない（quoteやバッククォートの展開で壊れるため）。
 - 見出しは `.github/ISSUE_TEMPLATE/` の項目（困っていること・やりたいこと・絶対に守りたいこと・補足）に合わせる。Agentが要件まで補えるときは、`skills/requirements` の書式の要求工程を本文に入れてよい（本文が要件の正本になる）。
 - 現象は、確認した環境（branchとcommit、backend、画面幅）・操作手順・期待と実際を、確かめた事実と推定に分けて書く。
 
@@ -31,8 +31,9 @@ GitHubのIssueを書くときの手順。何を起票するかの判断は依頼
 
 ## 4. 親子Issue
 
-- 親Issueを先に作り、子Issueを作ってから、子を親に登録する: `gh api -X POST repos/{owner}/{repo}/issues/<親>/sub_issues -F sub_issue_id=<子のid>`。`sub_issue_id` はIssue番号ではなく `gh api repos/{owner}/{repo}/issues/<子> --jq .id` の数値。
-- 登録したら、親の子一覧（`gh api "repos/{owner}/{repo}/issues/<親>/sub_issues?per_page=100" --jq '[.[].number]|sort'`）を取り、作った子と全件一致することを照合する。欠けた子だけを登録し直す（通信が途中で切れて1件だけ登録に失敗することがある）。
+- 子Issueの一覧は、新しく作ったものと、重複確認で既存のものを使うことにしたものを合わせて作る。既存のIssueが別の親に登録されていれば、付け替えずに今回の親の本文に関連Issueとして書き、付け替えるかはユーザーに確かめる。
+- 親Issueを先に作り、子Issueを作ってから、一覧の子を親に登録する: `gh api -X POST repos/{owner}/{repo}/issues/<親>/sub_issues -F sub_issue_id=<子のid>`。`sub_issue_id` はIssue番号ではなく `gh api repos/{owner}/{repo}/issues/<子> --jq .id` の数値。
+- 登録したら、親の子一覧（`gh api "repos/{owner}/{repo}/issues/<親>/sub_issues?per_page=100" --jq '[.[].number]|sort'`）を取り、上の一覧（新規と既存の両方）と全件一致することを照合する。欠けた子だけを登録し直す（通信が途中で切れて1件だけ登録に失敗することがある）。
 - 親の本文には、子の一覧・進める順番・子の間の依存（どれのマージを待つか）を書く。
 
 ## 5. 起票の後に
