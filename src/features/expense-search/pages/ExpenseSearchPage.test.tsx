@@ -104,6 +104,8 @@ describe("ExpenseSearchPage", () => {
     expect(screen.getByRole("button", { name: "開始日を選択" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "終了日を選択" })).toBeInTheDocument();
     expect(document.querySelector('input[type="date"]')).toBeNull();
+    expect(document.querySelector(".expense-search-page")).not.toBeNull();
+    expect(document.querySelector(".MuiTouchRipple-root")).toBeNull();
     expect(screen.getByText("条件に合う履歴はありません")).toBeInTheDocument();
   });
 

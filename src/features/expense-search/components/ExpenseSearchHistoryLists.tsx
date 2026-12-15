@@ -6,6 +6,7 @@ import type { CategoryPreview } from "../../summary-shared/components/ReceiptRow
 import { IncomeListCard } from "../../summary-shared/components/IncomeListCard";
 import { ReceiptListCard } from "../../summary-shared/components/ReceiptListCard";
 import type { useSpendingBulkSelection } from "../../summary-shared/hooks/useSpendingBulkSelection";
+import { focusVisibleOutlineSx } from "../../ui";
 import {
   groupReceiptItems,
   incomeItemToReceiptItem,
@@ -43,7 +44,12 @@ function EmptyHistoryState({
         条件に合う履歴はありません
       </Typography>
       {hasFilters ? (
-        <Button onClick={onClearAll} sx={{ minHeight: 44 }} variant="outlined">
+        <Button
+          disableRipple
+          onClick={onClearAll}
+          sx={{ minHeight: 44, ...focusVisibleOutlineSx }}
+          variant="outlined"
+        >
           条件をすべてクリア
         </Button>
       ) : null}
@@ -155,8 +161,9 @@ function LoadMoreControl({
       ) : null}
       <Button
         disabled={isLoadingMore}
+        disableRipple
         onClick={onLoadMore}
-        sx={{ alignSelf: "center", minHeight: 44 }}
+        sx={{ alignSelf: "center", minHeight: 44, ...focusVisibleOutlineSx }}
         variant="outlined"
       >
         {isLoadingMore ? "読み込み中…" : "さらに読み込む"}
@@ -224,7 +231,18 @@ export function ExpenseSearchHistoryLists({
   return (
     <>
       {deleteError ? (
-        <Alert severity="error" variant="outlined" onClose={onClearDeleteError}>
+        <Alert
+          severity="error"
+          sx={{
+            "& .MuiAlert-action .MuiIconButton-root": {
+              height: 44,
+              width: 44,
+              ...focusVisibleOutlineSx,
+            },
+          }}
+          variant="outlined"
+          onClose={onClearDeleteError}
+        >
           {deleteError}
         </Alert>
       ) : null}

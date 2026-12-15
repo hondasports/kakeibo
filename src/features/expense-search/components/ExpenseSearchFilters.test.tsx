@@ -1,12 +1,18 @@
 import { useState } from "react";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { expectFocusVisibleOutline } from "../../../test/cssText";
 import { renderWithDatePickers } from "../../../test/render";
 
-const { useMediaQueryMock } = vi.hoisted(() => ({
-  useMediaQueryMock: vi.fn((_query?: unknown) => false),
-}));
+const { desktopMediaQuery, useMediaQueryMock } = vi.hoisted(() => {
+  const desktop = (query?: unknown) =>
+    typeof query === "string" && query.includes("min-width:900px");
+  return {
+    desktopMediaQuery: desktop,
+    useMediaQueryMock: vi.fn(desktop),
+  };
+});
 
 vi.mock("@mui/material", async (importOriginal) => {
   const mod = await importOriginal<typeof import("@mui/material")>();
@@ -32,12 +38,24 @@ function StatefulFilters({ onClear, onSubmit }: { onClear: () => void; onSubmit:
 }
 
 describe("ExpenseSearchFilters", () => {
+  beforeEach(() => {
+    useMediaQueryMock.mockImplementation(desktopMediaQuery);
+  });
+
   it("条件を入力して絞り込む・クリアできる", async () => {
     const user = userEvent.setup();
     const onClear = vi.fn();
     const onSubmit = vi.fn();
 
     renderWithDatePickers(<StatefulFilters onClear={onClear} onSubmit={onSubmit} />);
+
+    expect(screen.getByRole("region", { name: "検索条件" })).toBeInTheDocument();
+    expectFocusVisibleOutline(screen.getByRole("button", { name: "絞り込む" }));
+    const entryTypeGroup = screen.getByRole("group", { name: "記録種別" });
+    expectFocusVisibleOutline(within(entryTypeGroup).getByRole("button", { name: "支出" }));
+    expect(screen.getByRole("group", { name: "並び順" })).not.toHaveClass(
+      "MuiToggleButtonGroup-vertical",
+    );
 
     await user.type(screen.getByLabelText("キーワード"), "北浜");
     await user.type(screen.getByLabelText("金額の下限"), "12ab34");
@@ -99,7 +117,7 @@ describe("ExpenseSearchFilters", () => {
   });
 
   it("SPでは閉じていても未適用の表示が見え、開閉はaria-expandedで伝わる", async () => {
-    useMediaQueryMock.mockReturnValue(true);
+    useMediaQueryMock.mockImplementation((query?: unknown) => !desktopMediaQuery(query));
     const user = userEvent.setup();
     renderWithDatePickers(
       <ExpenseSearchFilters
@@ -121,7 +139,9 @@ describe("ExpenseSearchFilters", () => {
       "aria-expanded",
       "true",
     );
-    useMediaQueryMock.mockReturnValue(false);
+    expect(screen.getByRole("group", { name: "並び順" })).toHaveClass(
+      "MuiToggleButtonGroup-vertical",
+    );
   });
 
   it("不正な日付は空扱いし、選択した日付はクリアできる", async () => {

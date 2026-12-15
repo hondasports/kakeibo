@@ -16,6 +16,7 @@ import {
   Typography,
 } from "@mui/material";
 import { MAX_SAVED_SEARCH_NAME_LENGTH } from "../../../../lib/domain/savedExpenseSearches/savedExpenseSearch";
+import { focusVisibleOutlineSx } from "../../ui";
 import { summarizeSearchQuery } from "../lib/searchFilterLabels";
 import type {
   SavedSearchEntry,
@@ -37,8 +38,9 @@ export function SaveCurrentSearchButton({
     <Stack>
       <Button
         disabled={!canSave}
+        disableRipple
         onClick={onOpen}
-        sx={{ alignSelf: "flex-start", minHeight: 44 }}
+        sx={{ alignSelf: "flex-start", minHeight: 44, ...focusVisibleOutlineSx }}
         variant="outlined"
       >
         この条件を保存
@@ -77,10 +79,10 @@ export function SavedSearchEntriesSection({
   if (entries.length === 0) return null;
   return (
     <Stack spacing={0.5}>
-      <Typography component="h2" variant="subtitle1">
+      <Typography color="text.secondary" component="h3" variant="subtitle2">
         {title}
       </Typography>
-      <List aria-label={ariaLabel} dense disablePadding>
+      <List aria-label={ariaLabel} dense disablePadding role="list">
         {entries.map((entry) => (
           <ListItem
             disablePadding
@@ -89,16 +91,21 @@ export function SavedSearchEntriesSection({
               onDelete ? (
                 <IconButton
                   aria-label={`${entry.name ?? "保存した検索"}を保存した検索から削除`}
+                  disableRipple
                   edge="end"
                   onClick={() => void onDelete(entry)}
-                  sx={{ width: 44, height: 44 }}
+                  sx={{ width: 44, height: 44, ...focusVisibleOutlineSx }}
                 >
                   <DeleteIcon />
                 </IconButton>
               ) : undefined
             }
           >
-            <ListItemButton onClick={() => onApply(entry)} sx={{ minHeight: 44 }}>
+            <ListItemButton
+              disableRipple
+              onClick={() => onApply(entry)}
+              sx={{ minHeight: 44, ...focusVisibleOutlineSx }}
+            >
               <ListItemText
                 primary={
                   useEntryNames ? entry.name : summarizeSearchQuery(entry.query, categoryNames)
@@ -155,7 +162,9 @@ export function SaveExpenseSearchDialog({ controller }: { controller: Controller
       <DialogActions>
         <Button
           disabled={controller.saving}
+          disableRipple
           onClick={() => controller.setDialogOpen(false)}
+          sx={{ minHeight: 44, ...focusVisibleOutlineSx }}
           type="button"
         >
           キャンセル
@@ -164,7 +173,9 @@ export function SaveExpenseSearchDialog({ controller }: { controller: Controller
           disabled={
             controller.saving || controller.trimmedName.length === 0 || controller.nameTooLong
           }
+          disableRipple
           onClick={() => void controller.handleSave()}
+          sx={{ minHeight: 44, ...focusVisibleOutlineSx }}
           type="button"
           variant="contained"
         >

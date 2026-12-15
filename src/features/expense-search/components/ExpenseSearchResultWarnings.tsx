@@ -1,6 +1,7 @@
 import { Alert, Button } from "@mui/material";
 import type { ExpenseSearchResult } from "../../../../lib/convex/expenseSearch/searchExpenses";
 import type { HistorySortOrder } from "../../../../lib/domain/expenseSearch/filter";
+import { focusVisibleOutlineSx } from "../../ui";
 
 /** 10,000件制限時の説明文を並び順に合わせて返す。 */
 function getTruncatedResultMessage(sortOrder: HistorySortOrder): string {
@@ -34,7 +35,13 @@ export function ExpenseSearchResultWarnings({
       {searchError !== null ? (
         <Alert
           action={
-            <Button color="inherit" onClick={retrySearch} size="small">
+            <Button
+              color="inherit"
+              disableRipple
+              onClick={retrySearch}
+              size="small"
+              sx={{ minHeight: 44, ...focusVisibleOutlineSx }}
+            >
               {isAdditionalSearchError ? "もう一度読み込む" : "再試行"}
             </Button>
           }

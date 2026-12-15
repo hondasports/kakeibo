@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import { expectFocusVisibleOutline } from "../../../test/cssText";
 import { EMPTY_EXPENSE_SEARCH_FORM } from "../lib/searchParams";
 import { AppliedSearchFilters } from "./AppliedSearchFilters";
 
@@ -17,8 +18,14 @@ it("上下限の円表示が実行環境の数値ロケールに依存しない"
         onChange={vi.fn()}
       />,
     );
+    expect(screen.getByRole("region", { name: "絞り込み中" })).toBeInTheDocument();
     expect(screen.getByText("1,234円以上")).toBeInTheDocument();
     expect(screen.getByText("56,789円以下")).toBeInTheDocument();
+    const chip = screen.getByText("1,234円以上").closest(".MuiChip-root");
+    if (!(chip instanceof HTMLElement)) {
+      throw new Error("適用中条件のChipが見つかりません");
+    }
+    expectFocusVisibleOutline(chip);
   } finally {
     locale.mockRestore();
   }

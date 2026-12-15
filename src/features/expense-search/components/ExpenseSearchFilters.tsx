@@ -1,6 +1,8 @@
 import { Box, Button, Collapse, Stack, Typography, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { useState } from "react";
+import { focusVisibleOutlineSx } from "../../ui";
+import { ExpenseSearchSection } from "./ExpenseSearchSection";
 import {
   AmountDateRangeFilterSection,
   DatePresetFilterSection,
@@ -23,9 +25,17 @@ function ExpenseSearchFilterForm(props: ExpenseSearchFiltersProps) {
         props.onSubmit();
       }}
     >
-      <Stack spacing={2}>
-        <EntryTypeFilterSection state={props.state} onChange={props.onChange} />
-        <SortOrderFilterSection state={props.state} onChange={props.onChange} />
+      <Stack spacing={{ xs: 2, md: 2.5 }}>
+        <Box
+          sx={{
+            display: "grid",
+            gap: 2,
+            gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" },
+          }}
+        >
+          <EntryTypeFilterSection state={props.state} onChange={props.onChange} />
+          <SortOrderFilterSection state={props.state} onChange={props.onChange} />
+        </Box>
         <KeywordCategoryFilterSection
           categories={props.categories}
           state={props.state}
@@ -60,30 +70,38 @@ export function ExpenseSearchFilters(props: ExpenseSearchFiltersProps) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const form = <ExpenseSearchFilterForm {...props} />;
 
-  if (!isCompact) {
-    return form;
-  }
-
   return (
-    <Box>
-      <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
-        <Button
-          aria-expanded={filtersOpen}
-          onClick={() => setFiltersOpen((open) => !open)}
-          sx={{ minHeight: 44 }}
-          variant="outlined"
-        >
-          {filtersOpen ? "絞り込み条件を閉じる" : "絞り込み条件を開く"}
-        </Button>
-        {props.hasUnappliedChanges ? (
-          <Typography color="text.secondary" variant="caption">
-            変更はまだ適用されていません
-          </Typography>
-        ) : null}
-      </Stack>
-      <Collapse in={filtersOpen}>
-        <Box sx={{ pt: 2 }}>{form}</Box>
-      </Collapse>
-    </Box>
+    <ExpenseSearchSection title="検索条件">
+      {isCompact ? (
+        <Box>
+          <Stack
+            direction="row"
+            spacing={1.5}
+            sx={{ alignItems: "center", flexWrap: "wrap" }}
+            useFlexGap
+          >
+            <Button
+              aria-expanded={filtersOpen}
+              disableRipple
+              onClick={() => setFiltersOpen((open) => !open)}
+              sx={{ minHeight: 44, ...focusVisibleOutlineSx }}
+              variant="outlined"
+            >
+              {filtersOpen ? "絞り込み条件を閉じる" : "絞り込み条件を開く"}
+            </Button>
+            {props.hasUnappliedChanges ? (
+              <Typography color="text.secondary" variant="caption">
+                変更はまだ適用されていません
+              </Typography>
+            ) : null}
+          </Stack>
+          <Collapse in={filtersOpen}>
+            <Box sx={{ pt: 2 }}>{form}</Box>
+          </Collapse>
+        </Box>
+      ) : (
+        form
+      )}
+    </ExpenseSearchSection>
   );
 }

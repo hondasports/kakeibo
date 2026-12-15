@@ -7,6 +7,7 @@ import {
   formatYenAxisTick,
   formatYenCompact,
 } from "../../../../lib/domain/common/currency";
+import { focusVisibleOutlineSx } from "../../ui";
 import { historyTrendPointLabel } from "./historyTrendChartModel";
 
 /** 推移グラフの読み込み状態を表示する。 */
@@ -70,9 +71,11 @@ export function HistoryTrendPeriodSelect({
           borderColor: "divider",
           borderRadius: 1,
           color: "text.primary",
-          minHeight: 40,
+          fontVariantNumeric: "tabular-nums",
+          minHeight: 44,
           minWidth: 180,
           px: 1,
+          ...focusVisibleOutlineSx,
         }}
       >
         <option value="">期間を選択</option>
@@ -111,7 +114,7 @@ export function HistoryTrendBarChart({
       aria-label="期間推移グラフ"
       data-chart-height={chartHeight}
       role="img"
-      sx={{ minWidth: 0, width: "100%" }}
+      sx={{ fontVariantNumeric: "tabular-nums", minWidth: 0, width: "100%" }}
     >
       <BarChart
         axisHighlight={{ x: "band" }}
