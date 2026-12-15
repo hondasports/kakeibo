@@ -1,5 +1,7 @@
 import {
   existsSync,
+  mkdirSync,
+  renameSync,
   lstatSync,
   mkdtempSync,
   readFileSync,
@@ -7,6 +9,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { EventEmitter } from "node:events";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -116,12 +119,92 @@ describe("runWorker", () => {
       for (const name of ["exit", "pid", "log"]) {
         expect(readFileSync(path.join(outside, name), "utf8"), name).toBe("keep\n");
       }
-      expect(lstatSync(path.join(dir, "exit")).isSymbolicLink()).toBe(false);
-      expect(readFileSync(path.join(dir, "exit"), "utf8").trim()).toBe("0");
+      // pid まで差し替えられた起動は自分の記録と確かめられないので、exit は書かない（リンクもたどらない）
+      expect(lstatSync(path.join(dir, "exit")).isSymbolicLink()).toBe(true);
       expect(lstatSync(path.join(dir, "log")).isSymbolicLink()).toBe(false);
       expect(readFileSync(path.join(dir, "log"), "utf8")).toContain("planted");
     } finally {
       rmSync(outside, { recursive: true, force: true });
     }
+  });
+
+  it("announces the worker pid so the caller can wait on this launch rather than an earlier one", async () => {
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    const errors = [];
+    vi.spyOn(process.stderr, "write").mockImplementation(
+      (chunk) => (errors.push(String(chunk)), true),
+    );
+    dir = mkdtempSync(path.join(os.tmpdir(), "run-worker-"));
+
+    await runWorker({ dir, command: process.execPath, args: ["-e", "0"] }, { keepAwake: () => {} });
+
+    const pid = readFileSync(path.join(dir, "pid"), "utf8").trim();
+    expect(errors.join("")).toContain(`RUN_WORKER pid=${pid}`);
+  });
+
+  it("does not write the exit code when a newer launch has taken over the pid file", async () => {
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    dir = mkdtempSync(path.join(os.tmpdir(), "run-worker-"));
+    // 後から起動した別の run-worker が pid を書き換えた状態を作る
+    const script = `require('node:fs').writeFileSync(${JSON.stringify(path.join(dir, "pid"))}, '99999\\n')`;
+
+    await runWorker(
+      { dir, command: process.execPath, args: ["-e", script] },
+      { keepAwake: () => {} },
+    );
+
+    expect(existsSync(path.join(dir, "exit"))).toBe(false);
+  });
+
+  it("refuses to write records when the handoff directory itself was swapped for a link", async () => {
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    dir = mkdtempSync(path.join(os.tmpdir(), "run-worker-"));
+    const outside = mkdtempSync(path.join(os.tmpdir(), "run-worker-outside-"));
+    try {
+      const script = [
+        "const fs = require('node:fs');",
+        `const d = ${JSON.stringify(dir)}; const o = ${JSON.stringify(outside)};`,
+        "fs.renameSync(d, d + '.moved'); fs.symlinkSync(o, d);",
+      ].join("");
+
+      await runWorker(
+        { dir, command: process.execPath, args: ["-e", script] },
+        { keepAwake: () => {} },
+      );
+
+      expect(existsSync(path.join(outside, "exit"))).toBe(false);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+      rmSync(`${dir}.moved`, { recursive: true, force: true });
+      rmSync(dir, { force: true });
+    }
+  });
+
+  it("keeps running to the end and records the failure when the log cannot be written", async () => {
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    dir = mkdtempSync(path.join(os.tmpdir(), "run-worker-"));
+    const failingLog = () => {
+      const stream = new EventEmitter();
+      stream.write = () => {
+        queueMicrotask(() =>
+          stream.emit("error", Object.assign(new Error("EFBIG"), { code: "EFBIG" })),
+        );
+        return true;
+      };
+      stream.end = (callback) => callback();
+      return stream;
+    };
+
+    const code = await runWorker(
+      { dir, command: process.execPath, args: ["-e", "console.log('x'); process.exit(4)"] },
+      { keepAwake: () => {}, createLog: failingLog },
+    );
+
+    expect(code).toBe(4);
+    expect(readFileSync(path.join(dir, "exit"), "utf8").trim()).toBe("4");
+    expect(readFileSync(path.join(dir, "log-error"), "utf8")).toContain("EFBIG");
   });
 });

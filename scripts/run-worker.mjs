@@ -25,7 +25,8 @@ import {
   mkdirSync,
   openSync,
   rmSync,
-  writeSync,
+  readFileSync,
+  writeFileSync,
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -62,7 +63,8 @@ function writeFresh(file, content) {
     try {
       const fd = openSync(file, FRESH_FILE_FLAGS, 0o644);
       try {
-        writeSync(fd, content);
+        // writeFileSync は全バイトを書き終えるまで書く（writeSync の部分書込を成功扱いしない）
+        writeFileSync(fd, content);
       } finally {
         closeSync(fd);
       }
@@ -74,13 +76,31 @@ function writeFresh(file, content) {
   }
 }
 
-function openLog(file) {
+function openLogStream(file) {
   try {
     if (lstatSync(file).isSymbolicLink()) rmSync(file);
   } catch {
     // 無ければ新しく作る
   }
-  return openSync(file, LOG_FLAGS, 0o644);
+  return createWriteStream(file, { fd: openSync(file, LOG_FLAGS, 0o644) });
+}
+
+/** Identifies the handoff directory itself; a symlink put in its place does not match. */
+function directoryIdentity(dir) {
+  try {
+    const stat = lstatSync(dir);
+    return stat.isDirectory() ? `${stat.dev}:${stat.ino}` : null;
+  } catch {
+    return null;
+  }
+}
+
+function readRegular(file) {
+  try {
+    return lstatSync(file).isFile() ? readFileSync(file, "utf8") : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Keep macOS awake until the worker exits. Missing caffeinate only loses the sleep guard. */
@@ -93,34 +113,82 @@ function caffeinate(pid) {
   guard.unref();
 }
 
-export function runWorker({ dir, command, args }, { keepAwake = caffeinate } = {}) {
+export function runWorker(
+  { dir, command, args },
+  { keepAwake = caffeinate, createLog = openLogStream } = {},
+) {
   mkdirSync(dir, { recursive: true });
+  const identity = directoryIdentity(dir);
+  if (identity === null)
+    throw new Error(`--dir がディレクトリではない（リンクは使わない）: ${dir}`);
+  const warn = (message) => process.stderr.write(`run-worker: ${message}\n`);
+  // 記録の直前に、handoffディレクトリが起動時と同じものかを確かめる（委譲先がリンクへ差し替えた場所に書かない）。
+  // 確かめてから書くまでの間の差し替えは、Nodeのfsでは防ぎきれない。
+  const record = (name, content) => {
+    if (directoryIdentity(dir) !== identity) {
+      warn(`handoffディレクトリが差し替えられたため ${name} を書かない: ${dir}`);
+      return false;
+    }
+    writeFresh(path.join(dir, name), content);
+    return true;
+  };
   rmSync(path.join(dir, "exit"), { force: true });
   rmSync(path.join(dir, "pid"), { force: true });
-  const logPath = path.join(dir, "log");
-  const log = createWriteStream(logPath, { fd: openLog(logPath) });
+  rmSync(path.join(dir, "log-error"), { force: true });
+  const log = createLog(path.join(dir, "log"));
+  let logError = null;
+  log.on("error", (error) => {
+    if (logError) return;
+    logError = error;
+    warn(`log に書けなくなった（以降のlogは不完全）: ${error.message}`);
+  });
+  const writeLog = (chunk) => {
+    if (!logError) log.write(chunk);
+  };
 
   return new Promise((resolve) => {
+    let childPid;
     const finish = (code) => {
       try {
-        writeFresh(path.join(dir, "exit"), `${code}\n`);
+        // 後から起動した別の run-worker が pid を書き換えていたら、その起動の exit を上書きしない
+        const recorded = readRegular(path.join(dir, "pid"))?.trim();
+        if (childPid !== undefined && recorded !== String(childPid)) {
+          warn(`pid が別の起動に替わっているため exit を書かない（終了コード ${code}）`);
+        } else {
+          record("exit", `${code}\n`);
+        }
+        if (logError) record("log-error", `${logError.message}\n`);
       } catch (error) {
-        process.stderr.write(`run-worker: exit を書けなかった: ${error.message}\n`);
+        warn(`exit を書けなかった: ${error.message}`);
       }
-      log.end(() => resolve(code));
+      if (logError) resolve(code);
+      else log.end(() => resolve(code));
     };
 
     const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"] });
     child.on("error", (error) => {
       const message = `run-worker: 起動できなかった: ${error.message}\n`;
-      log.write(message);
+      writeLog(message);
       process.stderr.write(message);
       finish(127);
     });
     if (child.pid === undefined) return;
+    childPid = child.pid;
 
-    writeFresh(path.join(dir, "pid"), `${child.pid}\n`);
-    keepAwake(child.pid);
+    let pidRecorded = false;
+    try {
+      pidRecorded = record("pid", `${child.pid}\n`);
+    } catch (error) {
+      warn(`pid を書けなかった: ${error.message}`);
+    }
+    if (!pidRecorded) {
+      // 待機側が終了を検知できない委譲先を走らせ続けない
+      warn("pid を記録できなかったため委譲先を止める");
+      child.kill("SIGTERM");
+    } else {
+      process.stderr.write(`RUN_WORKER pid=${child.pid}\n`);
+      keepAwake(child.pid);
+    }
 
     const forward = (signal) => child.kill(signal);
     process.on("SIGINT", forward);
@@ -132,7 +200,7 @@ export function runWorker({ dir, command, args }, { keepAwake = caffeinate } = {
     ]) {
       stream.on("data", (chunk) => {
         out.write(chunk);
-        log.write(chunk);
+        writeLog(chunk);
       });
     }
 

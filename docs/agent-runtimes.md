@@ -11,7 +11,7 @@ Agentの実行環境（Agent CLI・端末操作ツール）の名前・コマン
 ## 共通
 
 - 委譲先は、初回も再開も `node scripts/run-worker.mjs --dir <handoffディレクトリ> -- <起動コマンド>` で包んで起動する。stdinを閉じ（閉じないと追加入力を待って止まることがある）、出力を `<dir>/log` に追記し、子プロセスのPIDを `<dir>/pid`、終了コードを `<dir>/exit` に書く。macOSでは子プロセスの終了までスリープを抑止する（`caffeinate -i -w <PID>`）。`run-worker.mjs` 自体は子プロセスが終わるまで戻らないので、背景実行するか、端末のタブの中で起動する。
-- 報告は `node scripts/wait-handoff-report.mjs --report <dir>/report.md --round <N>` で待つ。`<dir>/pid` があれば、委譲先が報告を書かずに終わったときに `WORKER_EXITED`（終了コード3）で知らせる。起動できなかったとき（`pid` が無く `exit` だけがある）も同じく知らせる。`run-worker.mjs` を使わずに起動したときは `--pid <PID>` を渡す（`pid` ファイルと違うPIDなら、前回の `exit`・`log` は出さない）。起動前に待ち始めると前のroundの `pid` を見て誤って `WORKER_EXITED` を出すので、起動してから待つ。
+- 報告は、起動した `run-worker.mjs` が標準エラーに出す `RUN_WORKER pid=<PID>` を確かめてから、`node scripts/wait-handoff-report.mjs --report <dir>/report.md --round <N> --pid <PID>` で待つ。背景で起動した直後は前回の `pid`・`exit` が残っていることがあるので、今回のPIDを渡して前回の記録と取り違えない（`pid` ファイルと違うPIDなら、前回の `exit`・`log` は出さない）。委譲先が報告を書かずに終わったときや、起動できなかったとき（`pid` が無く `exit` だけがある）は `WORKER_EXITED`（終了コード3）で知らせる。`run-worker.mjs` は、handoffディレクトリが起動時と違うもの（リンクへの差し替え等）になっていたら記録を書かず、`pid` が後の起動に替わっていたら `exit` を書かない。`log` を書けなくなったら `log-error` に理由を残す。
 - 許可待ちを画面から判定するときは、`--surface <画面のref>` と、その実行環境の許可待ちの文言（下の各節）を `--approval-pattern` で渡す。画面は `cmux read-screen` で読む。
 - 編集前preflightのhookを置いているのはClaude Codeだけ（下の節）。Codex CLI・Devin CLIでは、編集前に `node scripts/check-task-worktree.mjs --require-clean` を自分で実行する。
 - 止めるときはPIDを確かめてから `kill <PID>` し、`kill -0 <PID>` が失敗する（消えた）ことを確かめる。`pkill -f "<文字列>"` はshimを通した外側のshellにだけ一致し、本体が残って同じworktreeを編集し続けることがある。
