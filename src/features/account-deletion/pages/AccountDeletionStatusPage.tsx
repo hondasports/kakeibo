@@ -1,15 +1,13 @@
 import { api } from "../../../../convex/_generated/api";
-import { Box, Paper, Stack, Typography } from "@mui/material";
 import { useConvexAuth, useQuery } from "convex/react";
 import { useNavigate } from "react-router-dom";
-import { SuzumemoLoadingState } from "../../ui";
+import { PublicStatusPage } from "../../app-shell";
 import { AccountDeletionErrorBoundary } from "../components/AccountDeletionErrorBoundary";
 import {
   AccountDeletionFailedPanel,
   AccountDeletionLoginRequiredPanel,
   AccountDeletionNotFoundPanel,
-  AccountDeletionProgressPanel,
-  resolveAccountDeletionStatusLabel,
+  AccountDeletionProcessingPanel,
 } from "./AccountDeletionStatusPanels";
 import { useAccountDeletionRetry } from "./useAccountDeletionRetry";
 
@@ -34,10 +32,11 @@ function AccountDeletionStatusPageContent() {
 
   if (isConvexAuthLoading) {
     return (
-      <SuzumemoLoadingState
-        label="ログイン状態を確認中"
-        message="ログイン状態を確認しています。"
-        variant="page"
+      <PublicStatusPage
+        description="退会状況を表示できるか確認しています。"
+        label="認証確認中"
+        role="status"
+        title="ログイン状態を確認しています"
       />
     );
   }
@@ -46,39 +45,19 @@ function AccountDeletionStatusPageContent() {
   }
   if (status === undefined) {
     return (
-      <SuzumemoLoadingState
-        label="退会状況を読み込み中"
-        message="退会処理の状況を確認しています。"
-        variant="page"
+      <PublicStatusPage
+        description="最新の退会処理の状態を確認しています。"
+        label="読込中"
+        role="status"
+        title="退会状況を読み込んでいます"
       />
     );
   }
   if (status === null) {
     return <AccountDeletionNotFoundPanel onBackToSettings={() => navigate("/settings")} />;
   }
-
-  const failed = status.status === "failed";
-  const isRetryWait = status.status === "retry_wait" || status.status === "finalization_retry_wait";
-  const isIdentityDeleted = status.status === "identity_deleted";
-  const statusLabel = resolveAccountDeletionStatusLabel(status.status);
-
-  return (
-    <Box className="app-main">
-      <Paper className="settings-ledger" elevation={0}>
-        <Stack spacing={2.5}>
-          <Typography component="h1" variant="h5">
-            {failed ? "アカウントを削除できませんでした" : statusLabel}
-          </Typography>
-          {failed ? (
-            <AccountDeletionFailedPanel retry={retry} />
-          ) : (
-            <AccountDeletionProgressPanel
-              isIdentityDeleted={isIdentityDeleted}
-              isRetryWait={isRetryWait}
-            />
-          )}
-        </Stack>
-      </Paper>
-    </Box>
-  );
+  if (status.status === "failed") {
+    return <AccountDeletionFailedPanel retry={retry} />;
+  }
+  return <AccountDeletionProcessingPanel status={status.status} />;
 }

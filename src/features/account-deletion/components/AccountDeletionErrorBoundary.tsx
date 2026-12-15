@@ -1,8 +1,9 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { Alert, Box, Button, Stack } from "@mui/material";
+import { PublicStatusPage } from "../../app-shell";
 
 type Props = {
   children: ReactNode;
+  component?: "main" | "div";
 };
 
 type State = {
@@ -31,16 +32,15 @@ export class AccountDeletionErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.error) {
       return (
-        <Box className="app-main">
-          <Stack spacing={1.5}>
-            <Alert severity="error" variant="outlined">
-              退会情報を読み込めませんでした。通信状況を確認して、もう一度お試しください。
-            </Alert>
-            <Button onClick={this.handleRetry} sx={{ alignSelf: "flex-start" }} variant="outlined">
-              もう一度試す
-            </Button>
-          </Stack>
-        </Box>
+        <PublicStatusPage
+          component={this.props.component}
+          description="通信状況を確認して、もう一度お試しください。"
+          label="読込失敗"
+          labelTone="error"
+          primaryAction={{ label: "もう一度試す", onClick: this.handleRetry }}
+          role="alert"
+          title="退会情報を読み込めませんでした"
+        />
       );
     }
 
