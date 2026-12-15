@@ -3,7 +3,7 @@ import {
   AuthCallbackStatusView,
   ConvexAuthFailureScreen,
 } from "../features/app-shell";
-import { SuzumemoLoadingState } from "../features/ui/components/SuzumemoLoadingState";
+import { SuzumemoLoadingState } from "../features/ui";
 
 /**
  * 認証状態画面のブラウザレイアウト確認用fixture。

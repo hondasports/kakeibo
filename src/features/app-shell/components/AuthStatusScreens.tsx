@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useClerk } from "@clerk/react";
 import { Box } from "@mui/material";
-import { SuzumemoLoadingLogo } from "../../ui/components/SuzumemoLoadingLogo";
+import { SuzumemoLoadingLogo } from "../../ui";
 import { PublicStatusPage } from "./PublicStatusPage";
 
 type AuthCallbackStatusViewProps = {
