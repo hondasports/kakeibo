@@ -32,10 +32,12 @@ const DEFAULT_INTERVAL_SECONDS = 30;
 const DEFAULT_TIMEOUT_MINUTES = 60;
 
 const SPEC_WORKFLOW = "pr-update-spec.yml";
+// Codexのレビュー状態コメントを書く投稿者（GraphQLのloginは `[bot]` なし、RESTは `[bot]` 付き）
+export const CODEX_BOT_LOGIN = "chatgpt-codex-connector";
 const DEPLOY_WORKFLOWS = { preview: "preview-deploy.yml", main: "production-release.yml" };
 
 const PR_FIELDS =
-  "number,url,state,isDraft,mergeable,mergeStateStatus,headRefOid,baseRefName,mergeCommit";
+  "number,url,state,isDraft,mergeable,mergeStateStatus,headRefOid,baseRefOid,baseRefName,mergeCommit";
 
 const judgment = (name, result, reason) => ({ name, result, reason });
 
@@ -280,8 +282,15 @@ export function parseCodexReviewStates(comments) {
   return states;
 }
 
+function isCodexBotComment(comment) {
+  return String(comment?.author?.login ?? "").replace(/\[bot\]$/, "") === CODEX_BOT_LOGIN;
+}
+
 export function judgeCodexReview(comments, headSha) {
-  const forHead = parseCodexReviewStates(comments).filter((state) => state.commitSha === headSha);
+  // 一般ユーザーが同じ形式の記載を書いても完了とは扱わない
+  const forHead = parseCodexReviewStates(comments.filter(isCodexBotComment)).filter(
+    (state) => state.commitSha === headSha,
+  );
   if (forHead.some((state) => state.status === "completed")) {
     return judgment("codex-review", "ok", "最新HEADのCodexレビューが完了");
   }
@@ -345,7 +354,7 @@ function fetchChecks(gh, repoArg, number) {
   return JSON.parse(result.stdout);
 }
 
-function fetchWorkflowRuns(gh, repoArg, workflow, sha) {
+function fetchWorkflowRuns(gh, repoArg, workflow, sha, extraArgs = []) {
   return ghJson(gh, [
     "run",
     "list",
@@ -354,6 +363,7 @@ function fetchWorkflowRuns(gh, repoArg, workflow, sha) {
     workflow,
     "--commit",
     sha,
+    ...extraArgs,
     "--limit",
     "20",
     "--json",
@@ -394,7 +404,13 @@ export async function evaluateMergeReady(options, deps = {}) {
           judgment("deploy", "blocked", `base ${base} のデプロイworkflowは未定義です`),
         );
       } else {
-        const runs = fetchWorkflowRuns(gh, repoArg, workflow, pr.mergeCommit.oid);
+        const runs = fetchWorkflowRuns(gh, repoArg, workflow, pr.mergeCommit.oid, [
+          // マージに伴う自動デプロイだけを見る（手動起動の別runを成功と取り違えない）
+          "--event",
+          "push",
+          "--branch",
+          base,
+        ]);
         judgments.push(judgeWorkflowRun("deploy", workflow, runs));
       }
     }
@@ -438,6 +454,23 @@ export async function evaluateMergeReady(options, deps = {}) {
     );
   }
 
+  if (!options.afterMerge) {
+    // 判定中にHEADやbaseが動いたら、古いHEADの結果でREADYにしない
+    const latest = ghJson(gh, [
+      "pr",
+      "view",
+      ...(options.pr ? [String(options.pr)] : []),
+      ...repoArg,
+      "--json",
+      "headRefOid,baseRefOid",
+    ]);
+    if (latest.headRefOid !== pr.headRefOid || latest.baseRefOid !== pr.baseRefOid) {
+      judgments.push(
+        judgment("head-changed", "pending", "判定中にHEADまたはbaseが変わった。取り直す"),
+      );
+    }
+  }
+
   return { pr: pr.number, head: pr.headRefOid, base, result: summarize(judgments), judgments };
 }
 
@@ -446,9 +479,7 @@ export async function evaluateMergeReady(options, deps = {}) {
 const EXIT_CODES = { READY: EXIT_READY, BLOCKED: EXIT_BLOCKED, PENDING: EXIT_PENDING };
 
 function formatReport(report) {
-  const lines = [
-    `MERGE_READY: PR #${report.pr} base=${report.base} head=${String(report.head).slice(0, 7)}`,
-  ];
+  const lines = [`MERGE_READY: PR #${report.pr} base=${report.base} head=${report.head}`];
   for (const j of report.judgments) lines.push(`[${j.result}] ${j.name}: ${j.reason}`);
   lines.push(`RESULT: ${report.result}`);
   return lines.join("\n");
@@ -469,9 +500,13 @@ export async function runCheckMergeReady(options, deps = {}) {
 
   const deadline = now() + options.timeoutMinutes * 60_000;
   let report = await evaluateMergeReady(options, deps);
-  while (options.wait && report.result === "PENDING" && now() < deadline) {
+  while (options.wait && report.result === "PENDING") {
+    const remaining = deadline - now();
+    if (remaining <= 0) break;
     logError(pendingSummary(report));
-    await sleep(options.intervalSeconds * 1000);
+    await sleep(Math.min(options.intervalSeconds * 1000, remaining));
+    // 待機で期限を過ぎたら、期限後の判定を結果にしない
+    if (now() >= deadline) break;
     report = await evaluateMergeReady(options, deps);
   }
   log(

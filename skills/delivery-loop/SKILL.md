@@ -88,6 +88,7 @@ Agent自身は自分のセッションを新しく始め直せないため、新
 
 - **マージしてよいかの判定**: `node scripts/check-merge-ready.mjs --pr <番号> --handled <ファイル> [--require-codex-review] [--wait]`。最新HEADで、PRの状態・conflict・必須check・全check・（base `preview` の）`pr-update-spec.yml`・未解決thread・未対応finding・（指定時の）Codexレビューを判定する。判定条件の詳細はscriptを正本とする。`--json` で機械可読な出力、`--wait` で `PENDING` の間の待機（間隔・期限は `--interval-seconds`・`--timeout-minutes`）。
 - **結果の扱い**: 終了コード0（`READY`）だけがマージしてよい状態。1（`BLOCKED`）は出力の理由を直す。2（`PENDING`）は `--wait` で待つか、期限切れなら外部待ちとして再開条件を書いて報告する。`--handled` を渡さないと `READY` にならない。
+- **マージの実行**: `READY` で出力された完全なHEAD SHA（40桁）を `--match-head-commit` に渡してマージする。判定とマージの間にHEADが動いたら、GitHubがマージを拒否する。
 - **方式と事後**: 方式はユーザー指定、なければ同じbaseの直近マージ済みPRと同じ。マージ後は `node scripts/check-merge-ready.mjs --pr <番号> --after-merge [--wait]` で、マージ済みであることとbaseのデプロイworkflowの結果を確認する。`preview` なら `preview-deploy.yml` の結果も報告。
 
 ## 止めてよい理由の例
