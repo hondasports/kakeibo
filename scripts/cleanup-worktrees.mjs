@@ -25,7 +25,11 @@ import { fileURLToPath } from "node:url";
 const PROTECTED_BRANCHES = new Set(["main", "preview"]);
 
 // 消えても setup や作業で作り直せる ignored のエントリ。これ以外はローカルデータとして要判断にする。
+// .convex/ は e2e:isolated の使い捨てbackend（scripts/start-ci-convex.mjs）。ローカルConvexを開発に
+// 使っているworktreeは .env.local が正本と違うので、この判定より前に KEEP になる。
 const REGENERABLE_IGNORED = [
+  /^\.convex$/,
+  /^e2e-results$/,
   /^(?:.*\/)?node_modules$/,
   /^\.husky\/_$/,
   /^\.indexion$/,
@@ -332,6 +336,7 @@ export function runCleanup({
   }
 
   const statusBefore = git(["status", "--porcelain"], canonicalPath);
+  const removed = new Set();
   for (const entry of eligible) {
     try {
       git(["worktree", "remove", entry.path], canonicalPath);
@@ -340,6 +345,7 @@ export function runCleanup({
       exitCode = 1;
       continue;
     }
+    removed.add(entry);
     log(`REMOVED: ${entry.path}`);
     if (options.deleteBranch) {
       try {
@@ -357,7 +363,12 @@ export function runCleanup({
 
   const remaining = parseWorktreePorcelain(git(["worktree", "list", "--porcelain"], canonicalPath));
   for (const entry of eligible) {
-    if (existsSync(entry.path)) continue;
+    if (!removed.has(entry)) continue;
+    if (existsSync(entry.path)) {
+      logError(`error: 削除後もディレクトリが残っている: ${entry.path}`);
+      exitCode = 1;
+      continue;
+    }
     if (remaining.some((item) => normalizePath(item.path) === normalizePath(entry.path))) {
       logError(`error: 削除後もgit worktree listに残っている: ${entry.path}`);
       exitCode = 1;
