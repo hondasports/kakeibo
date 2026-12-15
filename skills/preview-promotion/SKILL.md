@@ -35,7 +35,7 @@ node scripts/sync-preview.mjs             # 同期する。worktreeを明示す�
 - タイトルは `release: <取り込む変更の要約> を main に反映`。
 - 本文は雛形の見出し（概要・変更内容・リスク・確認事項・検証）のとおり。雛形の `（記入）` を埋めてから `--body-file` で渡す（未検証の項目、関連Issue、`preview-deploy.yml` の同じSHAの結果）。
 - baseが `preview` ではないため、更新履歴ブロック（`docs/development-process.md` の「PR本文の更新履歴ブロック」）は書かない。原稿は取り込む元PRの本文が正本。
-- 作成は `node scripts/promote-preview.mjs --create --title "release: ..." [--body-file <埋めた本文>]`。`--create` を付けたときだけ作り、マージはしない。
+- 作成は `node scripts/promote-preview.mjs --create --title "release: ..." --body-file <埋めた本文>`（本文に `（記入）` が残っていれば作らない）。`--create` を付けたときだけ作り、マージはしない。
 
 ### 監視とマージ
 
