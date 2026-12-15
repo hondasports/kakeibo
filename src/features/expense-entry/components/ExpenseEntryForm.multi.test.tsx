@@ -2,6 +2,7 @@ import "./ExpenseEntryFormTestMocks";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { expectFocusVisibleOutline } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { ExpenseEntryForm } from "./ExpenseEntryForm";
 import { createExpenseEntriesMock, categories } from "./ExpenseEntryFormTestMocks";
@@ -26,6 +27,24 @@ describe("ExpenseEntryForm（multi）", () => {
       expect(screen.getByText("5,000")).toBeInTheDocument();
       expect(screen.getByLabelText("差額")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "項目を追加" })).toBeInTheDocument();
+    });
+
+    it("複数項目モードの項目追加・内訳終了ボタンはfocus-visibleの輪郭を持つ", async () => {
+      const user = userEvent.setup();
+      renderWithProviders(
+        <ExpenseEntryForm
+          weekStartDate="2026-06-02"
+          weekEndDate="2026-06-08"
+          categories={categories}
+        />,
+      );
+
+      await user.type(screen.getByLabelText("店舗名 / 支払先"), "スーパー北浜");
+      await user.type(screen.getByLabelText("合計金額"), "5000");
+      await user.click(screen.getByRole("button", { name: "カテゴリ別の内訳を追加" }));
+
+      expectFocusVisibleOutline(screen.getByRole("button", { name: "項目を追加" }));
+      expectFocusVisibleOutline(screen.getByRole("button", { name: "内訳をやめる" }));
     });
 
     it("複数支出項目を入力して保存できる", async () => {

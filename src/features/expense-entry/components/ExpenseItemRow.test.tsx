@@ -4,6 +4,7 @@ import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
   collectDocumentCssText,
+  expectFocusVisibleOutline,
   findEmotionClassName,
   mediaMinWidthRule,
 } from "../../../test/cssText";
@@ -100,5 +101,11 @@ describe("ExpenseItemRow", () => {
     expect(css).toMatch(mediaRule("900px", "min-width:\\s*auto"));
     expect(css).toMatch(mediaRule("900px", "min-height:\\s*auto"));
     expect(css).not.toMatch(mediaRule("600px", "min-width:"));
+  });
+
+  it("削除ボタンはfocus-visibleの輪郭を持つ", () => {
+    renderRow(0);
+
+    expectFocusVisibleOutline(screen.getByRole("button", { name: "項目1を削除" }));
   });
 });

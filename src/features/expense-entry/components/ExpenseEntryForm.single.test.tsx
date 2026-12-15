@@ -4,7 +4,7 @@ import { userEvent } from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../test/render";
-import { findEmotionClassName } from "../../../test/cssText";
+import { expectFocusVisibleOutline, findEmotionClassName } from "../../../test/cssText";
 import { ExpenseEntryForm } from "./ExpenseEntryForm";
 import {
   createExpenseEntriesMock,
@@ -109,6 +109,13 @@ describe("ExpenseEntryForm（single）", () => {
       expect(screen.getByRole("button", { name: "保存する" })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "カテゴリ別の内訳を追加" })).toBeInTheDocument();
       expect(screen.getByRole("option", { name: /食費/ })).toHaveAttribute("aria-selected", "true");
+    });
+
+    it("お気に入り操作ボタンはfocus-visibleの輪郭を持つ", () => {
+      renderSingleExpenseEntryForm();
+
+      expectFocusVisibleOutline(screen.getByRole("button", { name: "お気に入りから入力" }));
+      expectFocusVisibleOutline(screen.getByRole("button", { name: "お気に入りに保存" }));
     });
 
     it("支出ワークベンチをcontainer queryの幅コンテナで包む", () => {
@@ -422,6 +429,18 @@ describe("ExpenseEntryForm（single）", () => {
 
       expect(await screen.findByText("スーパー北浜 2,000円を保存しました")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "元に戻す" })).toBeInTheDocument();
+    });
+
+    it("保存成功通知の元に戻す・閉じるボタンはfocus-visibleの輪郭を持つ", async () => {
+      createExpenseEntriesMock.mockResolvedValueOnce(["entry-created-1"]);
+      renderSingleExpenseEntryForm();
+
+      submitSingleExpenseEntry("スーパー北浜", "2000");
+      await flushSingleExpenseEntrySave();
+
+      const alert = await screen.findByRole("alert");
+      expectFocusVisibleOutline(within(alert).getByRole("button", { name: "元に戻す" }));
+      expectFocusVisibleOutline(within(alert).getByRole("button", { name: "閉じる" }));
     });
 
     it("成功通知の表示中に入力欄をクリックしても「元に戻す」が残る", async () => {

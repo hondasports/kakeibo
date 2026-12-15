@@ -2,6 +2,7 @@ import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { Box, Button, Stack, Typography } from "@mui/material";
 import { designTokens } from "../../../designTokens";
+import { focusVisibleOutlineSx } from "../../ui";
 import { formatWeekPeriod } from "../lib/weekNavigation";
 
 type WeekNavigatorProps = {
@@ -39,10 +40,11 @@ export function WeekNavigator({
         sx={
           compactOnMobile
             ? {
+                ...focusVisibleOutlineSx,
                 minWidth: designTokens.size.buttonMinHeightSp,
                 px: { xs: 1, sm: 2 },
               }
-            : undefined
+            : focusVisibleOutlineSx
         }
         variant="outlined"
       >
@@ -62,10 +64,11 @@ export function WeekNavigator({
         sx={
           compactOnMobile
             ? {
+                ...focusVisibleOutlineSx,
                 minWidth: designTokens.size.buttonMinHeightSp,
                 px: { xs: 1, sm: 2 },
               }
-            : undefined
+            : focusVisibleOutlineSx
         }
         variant="outlined"
       >

@@ -1,6 +1,7 @@
 import { createRef } from "react";
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { expectFocusVisibleOutline } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { QueueHeader } from "./QueueHeader";
 
@@ -45,5 +46,12 @@ describe("QueueHeader レスポンシブ表示", () => {
       "MuiButton-outlined",
     );
     expect(screen.getByRole("button", { name: "カメラで撮影" })).toHaveClass("MuiButton-outlined");
+  });
+
+  it("画像追加と撮影ボタンはfocus-visibleの輪郭を持つ", () => {
+    renderQueueHeader();
+
+    expectFocusVisibleOutline(screen.getByRole("button", { name: "画像を読み取る" }));
+    expectFocusVisibleOutline(screen.getByRole("button", { name: "カメラで撮影" }));
   });
 });

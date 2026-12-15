@@ -1,5 +1,5 @@
 import { Button, Stack, Typography } from "@mui/material";
-import { CollapsibleHelp } from "../../ui";
+import { CollapsibleHelp, focusVisibleOutlineSx } from "../../ui";
 
 export function QueueEmptyState({
   addReceiptDisabled = false,
@@ -23,7 +23,7 @@ export function QueueEmptyState({
           onClick={onAddReceipt}
           type="button"
           variant="outlined"
-          sx={{ alignSelf: "flex-start" }}
+          sx={{ alignSelf: "flex-start", ...focusVisibleOutlineSx }}
         >
           画像を読み取る
         </Button>

@@ -1,5 +1,6 @@
 import { Button, Divider, Stack, Typography } from "@mui/material";
 import { designTokens } from "../../../designTokens";
+import { focusVisibleOutlineSx } from "../../ui";
 import { DifferenceDisplay } from "./DifferenceDisplay";
 import { ExpenseItemRow } from "./ExpenseItemRow";
 import type {
@@ -63,6 +64,7 @@ export function MultiEntryFields({
         onClick={onAddItem}
         aria-label="項目を追加"
         disabled={isSubmitting}
+        sx={focusVisibleOutlineSx}
       >
         + 項目を追加
       </Button>
@@ -74,7 +76,11 @@ export function MultiEntryFields({
         onClick={onExitMultiMode}
         aria-label="内訳をやめる"
         disabled={isSubmitting}
-        sx={{ alignSelf: "flex-start", minHeight: designTokens.size.buttonMinHeightSp }}
+        sx={{
+          alignSelf: "flex-start",
+          minHeight: designTokens.size.buttonMinHeightSp,
+          ...focusVisibleOutlineSx,
+        }}
       >
         内訳をやめる
       </Button>
