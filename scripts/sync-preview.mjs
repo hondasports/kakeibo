@@ -176,11 +176,16 @@ export function diffSnapshots(before, after) {
   return differences;
 }
 
-function must(result, description) {
+/** Returns stdout as is; status -z output starts with a column that may be a space. */
+function mustRaw(result, description) {
   if (result.status !== 0) {
     throw new StopError(`${description} に失敗`, [result.stderr.trim() || result.stdout.trim()]);
   }
-  return result.stdout.trim();
+  return result.stdout;
+}
+
+function must(result, description) {
+  return mustRaw(result, description).trim();
 }
 
 function findPreviewWorktree({ cwd, worktree, git }) {
@@ -222,7 +227,7 @@ export function runSyncPreview({
       throw new StopError(`進行中の操作がある: ${inProgress.join(", ")}`);
     }
 
-    const statusOutput = must(
+    const statusOutput = mustRaw(
       git(["status", "--porcelain", "--ignored", "-z"], { cwd: root }),
       "git status",
     );
