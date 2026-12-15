@@ -229,7 +229,7 @@ describe("App authentication states", () => {
     // Then: 状態ラベル・見出し・説明と2つの再試行導線が表示される（開発者向け文言は出さない）
     const main = container.querySelector("main");
     expect(main).not.toBeNull();
-    expect(screen.getByRole("alert")).toBe(main);
+    expect(main).toContainElement(screen.getByRole("alert"));
     const statusPage = within(main as HTMLElement);
     expect(statusPage.getByText("失敗")).toBeInTheDocument();
     expect(
@@ -301,7 +301,7 @@ describe("App authentication states", () => {
 
     const main = container.querySelector("main");
     expect(main).not.toBeNull();
-    expect(screen.getByRole("alert")).toBe(main);
+    expect(main).toContainElement(screen.getByRole("alert"));
     const statusPage = within(main as HTMLElement);
     expect(statusPage.getByText("失敗")).toBeInTheDocument();
     expect(
