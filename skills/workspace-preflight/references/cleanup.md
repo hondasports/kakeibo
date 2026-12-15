@@ -13,6 +13,6 @@
 3. 消す: `node scripts/cleanup-worktrees.mjs --apply --path <worktree>`。ローカルbranchも消すときは `--delete-branch` を足す。`ELIGIBLE` だけが消える。
 4. 出力の `VERIFIED` 行で、`git worktree list` から消えたことと、clone元の `git status` が変わっていないことを確かめる。終了コードが1なら、出力の `error:` を報告して止める。
 
-自分のshellの作業ディレクトリが対象worktreeの中にあると `KEEP: 使用中` になるので、clone元など対象の外から実行する。E2Eの出力（`e2e-results/`）は作り直せるものとして扱う。`.convex/` は、`.env.local` がlocal deploymentを選んでいれば `pnpm run dev` のDBとcredentialも持つので要判断として残し、それ以外（`e2e:isolated` の使い捨てbackendだけ）なら作り直せるものとして扱う（`skills/local-dev-env`）。
+自分のshellの作業ディレクトリが対象worktreeの中にあると `KEEP: 使用中` になるので、clone元など対象の外から実行する。E2Eの出力（`e2e-results/`）は作り直せるものとして扱う。`.convex/`（local deploymentのDBとcredential。`pnpm run dev`・`e2e:isolated` が使う）はローカルでのテスト用なので、使い終われば消してよい。次に `pnpm run dev` を起動すると作り直されるので、そのworktreeでE2Eを流すなら `pnpm run e2e:env-sync` も流し直す（`skills/local-dev-env`）。
 
 リモートbranchは、このscriptでは消さない。scriptが守るのは、未コミットの変更・マージ済みPRと一致しないHEAD・使用中のprocess・`.env.local` の正本・ローカルデータ。大きさや古さは優先度の目安で、削除してよい根拠ではない。

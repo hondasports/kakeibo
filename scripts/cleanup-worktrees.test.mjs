@@ -262,17 +262,15 @@ describe("runCleanup", () => {
     expect(lineFor(run(), task.path)).toContain("=> ELIGIBLE");
   });
 
-  it("keeps .convex/ for a human decision when the worktree runs a local Convex deployment for development", () => {
-    // pnpm run dev のlocal deploymentもDBとcredentialを .convex/local/default/ に置く（skills/local-dev-env）
+  it("treats .convex/ of a local deployment as regenerable test data (2026-12-15 owner decision)", () => {
+    // pnpm run dev のlocal deploymentのデータもローカルでのテスト用で、使い終わったら消してよい（オーナー決定）
     const local = "CONVEX_DEPLOYMENT=local:dev\n";
     writeFileSync(path.join(previewWorktree, ".env.local"), local);
     const task = addTask("localdev");
     writeFileSync(path.join(task.path, ".env.local"), local);
     mkdirSync(path.join(task.path, ".convex", "local", "default"), { recursive: true });
     writeFileSync(path.join(task.path, ".convex", "local", "default", "db.sqlite3"), "data");
-    const line = lineFor(run(), task.path);
-    expect(line).toContain("=> KEEP: 要判断");
-    expect(line).toContain(".convex");
+    expect(lineFor(run(), task.path)).toContain("=> ELIGIBLE");
   });
 
   it("keeps the worktree when the canonical .env.local reaches into it through a symlink", () => {
