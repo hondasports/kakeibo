@@ -24,9 +24,7 @@ const inputSx = {
   transition: "border-color 150ms ease, box-shadow 150ms ease",
   "&.Mui-focused": focusRingSx,
   "& .MuiInputBase-input": {
-    flex: "1 1 0%",
-    width: "auto",
-    minWidth: 0,
+    boxSizing: "border-box",
     minHeight: { xs: designTokens.size.buttonMinHeightSp, md: designTokens.size.inputMinHeight },
     py: 0,
   },
@@ -137,7 +135,7 @@ export function AccountDeletionConfirmationForm({
       <Typography component="h2" variant="h6">
         確認して削除を開始する
       </Typography>
-      <Box sx={{ display: "grid", gap: 2, mt: 2 }}>
+      <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: "minmax(0, 1fr)", mt: 2 }}>
         <TextField
           fullWidth
           helperText="誤操作を防ぐため「削除」と入力してください"
