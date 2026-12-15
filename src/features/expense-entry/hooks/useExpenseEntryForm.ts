@@ -1,6 +1,7 @@
+import { useEffect } from "react";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import type { ExpenseEntryPrefill } from "../types/prefill";
-import { useExpenseEntryMode } from "./useExpenseEntryMode";
+import { useExpenseEntryMode, type ExpenseItemState } from "./useExpenseEntryMode";
 import { useExpenseEntrySubmit } from "./useExpenseEntrySubmit";
 
 export type { ExpenseItemState } from "./useExpenseEntryMode";
@@ -10,14 +11,28 @@ type UseExpenseEntryFormArgs = {
   weekEndDate: string;
   categories: Array<{ _id: Id<"categories">; name: string; color: string }>;
   initialPrefill?: ExpenseEntryPrefill;
+  onDateChange?: (date: string) => void;
+  onEditStart?: () => void;
+  onSaved?: (saved: { date: string }) => void;
+  onUndoSuccess?: () => void;
 };
 
 export function useExpenseEntryForm({
   weekStartDate,
   categories,
   initialPrefill,
+  onDateChange,
+  onEditStart,
+  onSaved,
+  onUndoSuccess,
 }: UseExpenseEntryFormArgs) {
   const mode = useExpenseEntryMode({ weekStartDate, categories, initialPrefill });
+
+  useEffect(() => {
+    onDateChange?.(mode.date);
+  }, [mode.date, onDateChange]);
+
+  const notifyEditStart = () => onEditStart?.();
 
   const submit = useExpenseEntrySubmit({
     date: mode.date,
@@ -35,6 +50,8 @@ export function useExpenseEntryForm({
     setItemErrors: mode.setItemErrors,
     setMemoError: mode.setMemoError,
     resetAfterSave: mode.resetAfterSave,
+    onSaved,
+    onUndoSuccess,
   });
 
   return {
@@ -56,18 +73,51 @@ export function useExpenseEntryForm({
     snackbar: submit.snackbar,
     showConfirmDialog: submit.showConfirmDialog,
     pendingDifference: submit.pendingDifference,
-    setShopName: mode.setShopName,
-    setSourceAmount: mode.setSourceAmount,
-    setMemo: mode.setMemo,
-    setDate: mode.setDate,
-    applyEntryPrefill: mode.applyEntryPrefill,
-    handleEnterMultiMode: mode.handleEnterMultiMode,
-    handleAddItem: mode.handleAddItem,
-    handleRemoveItem: mode.handleRemoveItem,
-    handleItemChange: mode.handleItemChange,
+    setShopName: (value: string) => {
+      notifyEditStart();
+      mode.setShopName(value);
+    },
+    setSourceAmount: (value: string) => {
+      notifyEditStart();
+      mode.setSourceAmount(value);
+    },
+    setMemo: (value: string) => {
+      notifyEditStart();
+      mode.setMemo(value);
+    },
+    setDate: (date: string) => {
+      notifyEditStart();
+      mode.setDate(date);
+    },
+    applyEntryPrefill: (prefill: ExpenseEntryPrefill) => {
+      notifyEditStart();
+      mode.applyEntryPrefill(prefill);
+    },
+    handleEnterMultiMode: () => {
+      notifyEditStart();
+      mode.handleEnterMultiMode();
+    },
+    handleAddItem: () => {
+      notifyEditStart();
+      mode.handleAddItem();
+    },
+    handleRemoveItem: (index: number) => {
+      notifyEditStart();
+      mode.handleRemoveItem(index);
+    },
+    handleItemChange: (index: number, field: keyof ExpenseItemState, value: string) => {
+      notifyEditStart();
+      mode.handleItemChange(index, field, value);
+    },
     showExitMultiConfirm: mode.showExitMultiConfirm,
-    handleExitMultiMode: mode.handleExitMultiMode,
-    handleConfirmExitMultiMode: mode.handleConfirmExitMultiMode,
+    handleExitMultiMode: () => {
+      notifyEditStart();
+      mode.handleExitMultiMode();
+    },
+    handleConfirmExitMultiMode: () => {
+      notifyEditStart();
+      mode.handleConfirmExitMultiMode();
+    },
     handleCancelExitMultiMode: mode.handleCancelExitMultiMode,
     handleSubmit: submit.handleSubmit,
     handleConfirmSave: submit.handleConfirmSave,

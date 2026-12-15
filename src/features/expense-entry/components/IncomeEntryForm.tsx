@@ -1,7 +1,7 @@
 import { Alert, Box, Button, Snackbar, Stack, TextField } from "@mui/material";
-import { currencyFormatter } from "../../../../lib/domain/common/currency";
-import { extractAmountDigits } from "../../../utils/currency";
+import { designTokens } from "../../../designTokens";
 import type { useIncomeEntry } from "../hooks/useIncomeEntry";
+import { AmountYenField } from "./AmountYenField";
 import { ExpenseFormHeading } from "./ExpenseFormHeading";
 import { stickyBottomBarSx } from "./stickyBottomBarSx";
 import { WeekDaySelector } from "./WeekDaySelector";
@@ -44,27 +44,17 @@ export function IncomeEntryForm({
             </Alert>
           ) : null}
 
-          <WeekDaySelector
-            selectedDate={date}
-            weekEndDate={weekEndDate}
-            weekStartDate={weekStartDate}
-            onSelectDate={setDate}
-          />
-
-          <TextField
-            autoComplete="off"
-            error={Boolean(incomeAmountError)}
-            fullWidth
-            helperText={incomeAmountError}
+          <AmountYenField
+            ariaLabel="金額"
+            error={incomeAmountError}
             label="金額"
             name="incomeAmountYen"
-            onChange={(event) => {
-              setIncomeAmount(extractAmountDigits(event.target.value));
+            onChange={(digits) => {
+              setIncomeAmount(digits);
               setIncomeAmountError("");
             }}
             placeholder="例: 320,000…"
-            slotProps={{ htmlInput: { inputMode: "numeric" } }}
-            value={incomeAmount ? currencyFormatter.format(Number(incomeAmount)) : ""}
+            value={incomeAmount}
           />
 
           <TextField
@@ -81,16 +71,25 @@ export function IncomeEntryForm({
               setIncomeTitleError("");
             }}
             placeholder="例: 給与、賞与、立替精算など…"
+            size="small"
             value={incomeTitle}
+          />
+
+          <WeekDaySelector
+            selectedDate={date}
+            weekEndDate={weekEndDate}
+            weekStartDate={weekStartDate}
+            onSelectDate={setDate}
           />
 
           <Box sx={stickyBottomBarSx}>
             <Button
               aria-busy={incomeSubmitting}
+              disableRipple
               disabled={incomeSubmitting}
               fullWidth
               size="large"
-              sx={{ minHeight: 44 }}
+              sx={{ minHeight: designTokens.size.buttonMinHeightSp }}
               type="submit"
               variant="contained"
             >

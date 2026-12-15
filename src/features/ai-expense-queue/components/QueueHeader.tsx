@@ -51,7 +51,7 @@ export function QueueHeader({
           inputLabel="読み取り用画像を追加"
           inputRef={inputRef}
           onFilesSelected={onFilesSelected}
-          variant="contained"
+          variant="outlined"
         />
         <ImageInputButton
           buttonLabel="カメラで撮影"

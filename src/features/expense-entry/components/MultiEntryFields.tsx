@@ -1,4 +1,5 @@
 import { Button, Divider, Stack, Typography } from "@mui/material";
+import { designTokens } from "../../../designTokens";
 import { DifferenceDisplay } from "./DifferenceDisplay";
 import { ExpenseItemRow } from "./ExpenseItemRow";
 import type {
@@ -56,6 +57,7 @@ export function MultiEntryFields({
       ))}
 
       <Button
+        disableRipple
         variant="outlined"
         size="small"
         onClick={onAddItem}
@@ -66,12 +68,13 @@ export function MultiEntryFields({
       </Button>
 
       <Button
+        disableRipple
         variant="text"
         size="small"
         onClick={onExitMultiMode}
         aria-label="内訳をやめる"
         disabled={isSubmitting}
-        sx={{ alignSelf: "flex-start", minHeight: 44 }}
+        sx={{ alignSelf: "flex-start", minHeight: designTokens.size.buttonMinHeightSp }}
       >
         内訳をやめる
       </Button>

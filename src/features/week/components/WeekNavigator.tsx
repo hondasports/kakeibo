@@ -1,6 +1,7 @@
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { Box, Button, Stack, Typography } from "@mui/material";
+import { designTokens } from "../../../designTokens";
 import { formatWeekPeriod } from "../lib/weekNavigation";
 
 type WeekNavigatorProps = {
@@ -32,9 +33,17 @@ export function WeekNavigator({
     >
       <Button
         aria-label="前の週へ"
+        disableRipple
         onClick={onPreviousWeek}
         startIcon={compactOnMobile ? <ChevronLeftIcon /> : undefined}
-        sx={compactOnMobile ? { minWidth: { xs: 44, sm: 112 }, px: { xs: 1, sm: 2 } } : undefined}
+        sx={
+          compactOnMobile
+            ? {
+                minWidth: designTokens.size.buttonMinHeightSp,
+                px: { xs: 1, sm: 2 },
+              }
+            : undefined
+        }
         variant="outlined"
       >
         <Box component="span" sx={compactOnMobile ? { display: { xs: "none", sm: "inline" } } : {}}>
@@ -46,10 +55,18 @@ export function WeekNavigator({
       </Typography>
       <Button
         aria-label="次の週へ"
+        disableRipple
         disabled={isCurrentWeek}
         endIcon={compactOnMobile ? <ChevronRightIcon /> : undefined}
         onClick={onNextWeek}
-        sx={compactOnMobile ? { minWidth: { xs: 44, sm: 112 }, px: { xs: 1, sm: 2 } } : undefined}
+        sx={
+          compactOnMobile
+            ? {
+                minWidth: designTokens.size.buttonMinHeightSp,
+                px: { xs: 1, sm: 2 },
+              }
+            : undefined
+        }
         variant="outlined"
       >
         <Box component="span" sx={compactOnMobile ? { display: { xs: "none", sm: "inline" } } : {}}>

@@ -1,8 +1,10 @@
 import "./ExpenseEntryFormTestMocks";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../test/render";
+import { findEmotionClassName } from "../../../test/cssText";
 import { ExpenseEntryForm } from "./ExpenseEntryForm";
 import {
   createExpenseEntriesMock,
@@ -26,14 +28,21 @@ function stubReducedMotion() {
   );
 }
 
-function renderSingleExpenseEntryForm() {
+function renderSingleExpenseEntryForm(
+  extraProps: Partial<ComponentProps<typeof ExpenseEntryForm>> = {},
+) {
   renderWithProviders(
     <ExpenseEntryForm
       weekStartDate="2026-06-02"
       weekEndDate="2026-06-08"
       categories={categories}
+      {...extraProps}
     />,
   );
+}
+
+function expectInDocumentOrder(earlier: Element, later: Element) {
+  expect(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 }
 
 function submitSingleExpenseEntry(shopName: string, amount: string) {
@@ -116,6 +125,32 @@ describe("ExpenseEntryForm（single）", () => {
       ).not.toBeNull();
     });
 
+    it("単一支出では金額・カテゴリを先に、店舗・メモ・日付を後に並べる", () => {
+      renderSingleExpenseEntryForm();
+
+      const amount = screen.getByLabelText("合計金額");
+      const categoriesListbox = screen.getByRole("listbox", { name: "カテゴリ候補" });
+      const shop = screen.getByLabelText("店舗名 / 支払先");
+      const dateListbox = screen.getByRole("listbox", { name: "週内の日付候補" });
+      const memo = screen.getByLabelText("メモ");
+
+      expectInDocumentOrder(amount, categoriesListbox);
+      expectInDocumentOrder(categoriesListbox, shop);
+      expectInDocumentOrder(shop, memo);
+      expectInDocumentOrder(memo, dateListbox);
+      expect(shop.closest(".MuiInputBase-root")).toHaveClass("MuiInputBase-sizeSmall");
+      expect(memo.closest(".MuiInputBase-root")).toHaveClass("MuiInputBase-sizeSmall");
+    });
+
+    it("合計金額を大きな太字で表示する", () => {
+      renderSingleExpenseEntryForm();
+
+      const amountRoot = screen.getByLabelText("合計金額").closest(".MuiInputBase-root");
+      expect(amountRoot).not.toBeNull();
+      expect(findEmotionClassName(amountRoot as Element, "font-size:\\s*1\\.75rem")).toBeDefined();
+      expect(findEmotionClassName(amountRoot as Element, "font-weight:\\s*700")).toBeDefined();
+    });
+
     it("表示週に今日が含まれるとき、日付の初期選択は今日になる", () => {
       // JST 2026-06-04（木）。週は 6/2〜6/8
       vi.useFakeTimers();
@@ -143,6 +178,20 @@ describe("ExpenseEntryForm（single）", () => {
       );
       const dayOptions = within(screen.getByRole("listbox", { name: "週内の日付候補" }));
       expect(dayOptions.getByRole("option", { selected: true })).toHaveAccessibleName(/5\/26/);
+    });
+
+    it("入力対象日の初期値と変更をonDateChangeへ伝える", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-06-04T03:00:00Z"));
+      const onDateChange = vi.fn();
+      const onEditStart = vi.fn();
+      renderSingleExpenseEntryForm({ onDateChange, onEditStart });
+
+      expect(onDateChange).toHaveBeenLastCalledWith("2026-06-04");
+      const dayOptions = within(screen.getByRole("listbox", { name: "週内の日付候補" }));
+      fireEvent.click(dayOptions.getByRole("option", { name: /6\/3/ }));
+      expect(onDateChange).toHaveBeenLastCalledWith("2026-06-03");
+      expect(onEditStart).toHaveBeenCalled();
     });
 
     it("店舗名・金額・カテゴリを入力して単一項目を保存できる", async () => {
@@ -175,6 +224,42 @@ describe("ExpenseEntryForm（single）", () => {
           }),
         );
       });
+    });
+
+    it("保存した日をonSavedへ伝え、保存後のリセットではonEditStartを呼ばない", async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-06-04T03:00:00Z"));
+      const onSaved = vi.fn();
+      const onEditStart = vi.fn();
+      renderSingleExpenseEntryForm({ onSaved, onEditStart });
+
+      fireEvent.change(screen.getByLabelText("店舗名 / 支払先"), {
+        target: { value: "スーパー北浜" },
+      });
+      fireEvent.change(screen.getByLabelText("合計金額"), { target: { value: "4280" } });
+      expect(onEditStart).toHaveBeenCalled();
+      onEditStart.mockClear();
+
+      const form = screen.getByRole("button", { name: "保存する" }).closest("form");
+      expect(form).not.toBeNull();
+      fireEvent.submit(form as HTMLFormElement);
+      await flushSingleExpenseEntrySave();
+
+      expect(onSaved).toHaveBeenCalledWith({ date: "2026-06-04" });
+      expect(onEditStart).not.toHaveBeenCalled();
+    });
+
+    it("Undoが成功したことをonUndoSuccessへ伝える", async () => {
+      createExpenseEntriesMock.mockResolvedValueOnce(["expense-1"]);
+      const onUndoSuccess = vi.fn();
+      renderSingleExpenseEntryForm({ onUndoSuccess });
+
+      submitSingleExpenseEntry("1件目の店", "1000");
+      await flushSingleExpenseEntrySave();
+      fireEvent.click(await screen.findByRole("button", { name: "元に戻す" }));
+      await flushSingleExpenseEntrySave();
+
+      expect(onUndoSuccess).toHaveBeenCalledOnce();
     });
 
     it("店舗名が空の場合、保存せずエラーを表示する", async () => {

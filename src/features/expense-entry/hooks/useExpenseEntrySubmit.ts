@@ -202,6 +202,8 @@ type UseExpenseEntrySubmitArgs = {
   setItemErrors: (errors: ExpenseItemEntryErrors[]) => void;
   setMemoError: (error: string) => void;
   resetAfterSave: () => void;
+  onSaved?: (saved: { date: string }) => void;
+  onUndoSuccess?: () => void;
 };
 
 /** 支出保存の進行・エラー・確認dialog状態を保持する。 */
@@ -245,6 +247,7 @@ type ExpenseSaveInput = Pick<
   | "resetAfterSave"
   | "setItemErrors"
   | "setMemoError"
+  | "onSaved"
 >;
 
 /** 保存成功通知に出す店舗名 / 支払先と金額を組み立てる。 */
@@ -323,6 +326,7 @@ function useExpenseEntrySave({
           : {}),
       });
       setSaveCount((prev) => prev + 1);
+      input.onSaved?.({ date: input.date });
     } catch (err) {
       setStatus("error");
       setApiError(
@@ -335,10 +339,12 @@ function useExpenseEntrySave({
 /** 保存直後の支出を既存の削除mutationで取り消す操作を組み立てる。 */
 function useExpenseEntryUndo({
   deleteExpenseEntry,
+  onUndoSuccess,
   setSnackbar,
   snackbar,
 }: {
   deleteExpenseEntry: (args: { expenseEntryId: Id<"expenseEntries"> }) => Promise<null>;
+  onUndoSuccess?: () => void;
   setSnackbar: React.Dispatch<React.SetStateAction<ExpenseSnackbarState>>;
   snackbar: ExpenseSnackbarState;
 }) {
@@ -363,6 +369,7 @@ function useExpenseEntryUndo({
           ? { ...prev, open: false, undo: { ...undo, status: "success" } }
           : prev,
       );
+      onUndoSuccess?.();
     } catch {
       setSnackbar((prev) =>
         prev.undo?.expenseEntryId === undo.expenseEntryId
@@ -457,6 +464,8 @@ export function useExpenseEntrySubmit({
   setItemErrors,
   setMemoError,
   resetAfterSave,
+  onSaved,
+  onUndoSuccess,
 }: UseExpenseEntrySubmitArgs) {
   const state = useExpenseSubmitState();
   const createExpenseEntries = useMutation(api.expenseEntries.mutations.createExpenseEntries);
@@ -469,6 +478,7 @@ export function useExpenseEntrySubmit({
       isMultiMode,
       items,
       memo,
+      onSaved,
       resetAfterSave,
       setItemErrors,
       setMemoError,
@@ -485,6 +495,7 @@ export function useExpenseEntrySubmit({
   });
   const handleUndoSavedExpense = useExpenseEntryUndo({
     deleteExpenseEntry,
+    onUndoSuccess,
     setSnackbar: state.setSnackbar,
     snackbar: state.snackbar,
   });

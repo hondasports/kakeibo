@@ -23,6 +23,7 @@ const fillTransition = {
 
 type WeekWeatherBandProps = {
   days: readonly WeekBandDay[];
+  inputDate?: string | null;
   /** 保存した日。次の操作で呼び出し側が null に戻すまで目印を付ける */
   markedDate?: string | null;
   /** PC幅では各マスに合計まで出す。スマホ幅は件数だけ */
@@ -87,26 +88,31 @@ function AnimatedDayRecord({ day, showTotals }: { day: WeekBandDay; showTotals: 
 /** 帯の1日分のマス。 */
 function WeekWeatherBandCell({
   day,
+  isInputTarget,
   isMarked,
   showTotals,
 }: {
   day: WeekBandDay;
+  isInputTarget: boolean;
   isMarked: boolean;
   showTotals: boolean;
 }) {
+  const textColor = day.isToday
+    ? "primary.contrastText"
+    : isInputTarget || !day.isFuture
+      ? "text.primary"
+      : "text.disabled";
   return (
     <Box
       aria-current={day.isToday ? "date" : undefined}
       component="li"
+      data-input-target={isInputTarget ? "true" : undefined}
       sx={{
         bgcolor: day.isToday ? "primary.main" : "transparent",
         borderRight: "1px solid",
         borderColor: "divider",
-        color: day.isToday
-          ? "primary.contrastText"
-          : day.isFuture
-            ? "text.disabled"
-            : "text.primary",
+        boxShadow: isInputTarget ? `inset 0 -4px 0 0 ${designTokens.color.secondary.main}` : "none",
+        color: textColor,
         listStyle: "none",
         minWidth: 0,
         outline: isMarked ? "2px solid" : "none",
@@ -137,6 +143,11 @@ function WeekWeatherBandCell({
         {day.isToday ? (
           <Box component="span" sx={{ display: "block", fontWeight: 700 }}>
             今日
+          </Box>
+        ) : null}
+        {isInputTarget ? (
+          <Box component="span" sx={{ display: "block", fontWeight: 700 }}>
+            入力
           </Box>
         ) : null}
       </Typography>
@@ -172,7 +183,12 @@ function WeekWeatherBandCell({
  * 週間天気の帯。今週7日を1本の帯で見せ、今日を主色で強調する。
  * 並び順は渡された days の順（週の開始曜日は呼び出し側の週範囲で決まる）。
  */
-export function WeekWeatherBand({ days, markedDate = null, showTotals }: WeekWeatherBandProps) {
+export function WeekWeatherBand({
+  days,
+  inputDate = null,
+  markedDate = null,
+  showTotals,
+}: WeekWeatherBandProps) {
   return (
     <Box
       aria-label="今週の記録"
@@ -193,6 +209,7 @@ export function WeekWeatherBand({ days, markedDate = null, showTotals }: WeekWea
       {days.map((day) => (
         <WeekWeatherBandCell
           day={day}
+          isInputTarget={inputDate === day.isoDate}
           isMarked={markedDate === day.isoDate}
           key={day.isoDate}
           showTotals={showTotals}
