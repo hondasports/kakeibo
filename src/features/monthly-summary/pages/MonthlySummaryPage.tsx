@@ -7,10 +7,9 @@ import { CategoryBreakdownCard } from "../../summary-shared/components/CategoryB
 import { receiptItemToEntryPrefill } from "../../summary-shared/lib/receiptToEntryPrefill";
 import { HistoryNavigation } from "../../app-shell";
 import { SummarySectionErrorBoundary } from "../../summary-shared/components/SummarySectionErrorBoundary";
-import { focusVisibleOutlineSx } from "../../ui";
+import { focusVisibleOutlineSx, QuietInteractionThemeProvider } from "../../ui";
 import { getCurrentWeekStartDate } from "../../week";
 import { MonthlySpendingCalendar } from "../components/MonthlySpendingCalendar";
-import { MonthlySummaryThemeProvider } from "../components/MonthlySummaryThemeProvider";
 import { MonthNavigator } from "../components/MonthNavigator";
 import { MonthlyMetricsPanel } from "../../summary-shared/components/MonthlyMetricsPanel";
 import { formatYearLabel } from "../../../../lib/domain/common/year";
@@ -168,7 +167,7 @@ export function MonthlySummaryPage() {
   };
 
   return (
-    <MonthlySummaryThemeProvider>
+    <QuietInteractionThemeProvider>
       <Box className="app-main" sx={monthlySummaryPageSx}>
         <Stack spacing={3}>
           <HistoryNavigation
@@ -224,6 +223,6 @@ export function MonthlySummaryPage() {
           </SummarySectionErrorBoundary>
         </Stack>
       </Box>
-    </MonthlySummaryThemeProvider>
+    </QuietInteractionThemeProvider>
   );
 }
