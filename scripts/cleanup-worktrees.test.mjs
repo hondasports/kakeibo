@@ -69,6 +69,13 @@ describe("parseLsofCwdPaths", () => {
     ).toBeNull();
     expect(parseLsofCwdPaths("")).toBeNull();
   });
+
+  it("keeps ordinary directory names that end with a parenthesized word", () => {
+    expect(parseLsofCwdPaths("p1\nfcwd\nn/tmp/Backup (1)\np2\nfcwd\nn/Users/a/wt\n")).toEqual([
+      "/tmp/Backup (1)",
+      "/Users/a/wt",
+    ]);
+  });
 });
 
 describe("judgeIgnoredEntries", () => {
