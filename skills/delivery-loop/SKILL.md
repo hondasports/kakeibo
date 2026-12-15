@@ -77,7 +77,7 @@ Agent自身は自分のセッションを `/clear` できないため、新し�
 
 ### 待ち方
 
-- 待つ処理は用意されたコマンドを使い、自前のsleepループを書かない。マージできる状態になるまでの待機は `node scripts/check-merge-ready.mjs --pr <番号> --handled <ファイル> --wait`（下の「マージ」）で行い、終了コード2（期限切れ）なら再実行。
+- 待つ処理は用意されたコマンドを使い、自前のsleepループを書かない。checkの完了だけを待つときは `gh pr checks <番号> --watch --fail-fast` を使い、時間切れならwatchを再実行。指摘への対応を終えて、マージできる状態になるまで待つときは `node scripts/check-merge-ready.mjs --pr <番号> --handled <ファイル> --wait`（下の「マージ」）を使い、終了コード2（期限切れ）なら再実行。
 - 委譲の完了は `skills/agent-handoff` の報告ファイルで判定し、`node scripts/wait-handoff-report.mjs` で待つ（間隔をあけた確認と期限はscriptが持つ）。
 - macOSには `timeout` コマンドが無い（exit 127で即終了する）。待機に期限を付けるときは、各コマンドの期限オプションを使う。
 - 待つためにturnを終える前に、完了時にAgentを再開させる通知（Claude CodeのBash `run_in_background` の完了通知・Monitorの通知等）を仕掛ける。通知の無い背景実行だけでturnを終えない。合図が期限切れなら張り直す。待機中に進められる別対象は進める。
