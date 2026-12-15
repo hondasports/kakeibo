@@ -6,6 +6,7 @@ import {
   cleanupSystemAdminMembershipFixture,
   seedSystemAdminMembershipFixture,
 } from "./helpers/cleanup";
+import { expectNoHorizontalOverflow } from "./helpers/viewport";
 
 const adminFixtureEnabled = Boolean(
   process.env.VITE_CONVEX_SITE_URL &&
@@ -105,6 +106,17 @@ test.describe("通知設定（Issue #893）", () => {
     try {
       await page.goto("/admin/notifications");
       await expect(page.getByRole("heading", { name: "通知設定" })).toBeVisible();
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(page.getByRole("list", { name: "通知設定一覧" })).toBeVisible();
+      await expect(page.getByRole("switch", { name: "AIレビュー依頼のLINE通知" })).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      await page.setViewportSize({ width: 320, height: 720 });
+      await expectNoHorizontalOverflow(page);
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await expect(
+        page.getByRole("row").filter({ hasText: "AIレビュー依頼" }).first(),
+      ).toBeVisible();
 
       const lineRow = page
         .getByRole("row")

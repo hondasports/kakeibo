@@ -25,9 +25,9 @@ function accountMenuButtonName(label: string) {
   return `${label}（ログイン中のアカウント）のメニューを開く`;
 }
 
-function renderSystemAdminLayout() {
+function renderSystemAdminLayout(initialEntries: string[] = ["/admin"]) {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={initialEntries}>
       <SystemAdminLayout environment="preview" />
     </MemoryRouter>,
   );
@@ -62,6 +62,14 @@ describe("SystemAdminLayout", () => {
       "href",
       "/admin/invitations",
     );
+  });
+
+  it("家計の枠と同じブランドを示し、現在位置をaria-currentで示す", () => {
+    const { container } = renderSystemAdminLayout(["/admin/users"]);
+
+    expect(container.querySelector('img[src="/suzumemo-app-icon.svg"]')).not.toBeNull();
+    expect(screen.getByText("Suzumemo")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ユーザー" })).toHaveAttribute("aria-current", "page");
   });
 
   it("ログイン中アカウントの表示名をヘッダーへ出し、メニューでメールアドレスを確認できる", async () => {

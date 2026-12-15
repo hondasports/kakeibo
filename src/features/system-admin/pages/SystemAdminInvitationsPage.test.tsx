@@ -81,7 +81,7 @@ beforeEach(() => {
 
 describe("SystemAdminInvitationsPage", () => {
   it("招待ごとにClerkの状態・招待元・メールの送信状況を表示する（受入条件2）", async () => {
-    render(<SystemAdminInvitationsPage />);
+    const { container } = render(<SystemAdminInvitationsPage />);
     expect(await screen.findByText("invitee@example.test")).toBeInTheDocument();
 
     expect(screen.getAllByText("招待: 保留中")).toHaveLength(2);
@@ -90,6 +90,13 @@ describe("SystemAdminInvitationsPage", () => {
     expect(screen.getByText(/招待元: グループ（山田家）/)).toBeInTheDocument();
     expect(screen.getByText(/招待元: 不明（Dashboard作成）/)).toBeInTheDocument();
     expect(screen.getByText("3件中 1〜3件")).toBeInTheDocument();
+
+    const invitationList = screen.getByRole("list", { name: "招待の一覧" });
+    expect(within(invitationList).getAllByRole("listitem")).toHaveLength(3);
+    expect(
+      within(invitationList).getByRole("heading", { level: 4, name: "invitee@example.test" }),
+    ).toBeInTheDocument();
+    expect(container.querySelector(".MuiPaper-root:not(.MuiAlert-root)")).toBeNull();
   });
 
   it("再送・取り消しの操作は、できる招待にだけ出す（グループ由来は再送なし、受諾済みは操作なし）", async () => {

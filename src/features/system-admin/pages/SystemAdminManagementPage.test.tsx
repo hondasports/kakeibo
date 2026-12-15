@@ -1,6 +1,6 @@
 import { api } from "../../../../convex/_generated/api";
 import { getFunctionName } from "convex/server";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -92,7 +92,7 @@ describe("SystemAdminManagementPage", () => {
     render(<SystemAdminManagementPage />);
     await user.type(screen.getByRole("textbox", { name: "付与対象を検索" }), "対象");
     await user.click(screen.getByRole("button", { name: "候補を検索" }));
-    await user.click(await screen.findByRole("button", { name: "このユーザーを付与" }));
+    await user.click(await screen.findByRole("button", { name: "このユーザーに管理者権限を付与" }));
     await user.type(screen.getByRole("textbox", { name: "操作理由" }), "運用委任");
     await user.click(screen.getByRole("button", { name: "付与する" }));
     expect(grantMock).toHaveBeenCalledWith({
@@ -110,7 +110,7 @@ describe("SystemAdminManagementPage", () => {
     isReverificationCancelledErrorMock.mockReturnValue(true);
     render(<SystemAdminManagementPage />);
     await user.click(screen.getByRole("button", { name: "候補を検索" }));
-    await user.click(await screen.findByRole("button", { name: "このユーザーを付与" }));
+    await user.click(await screen.findByRole("button", { name: "このユーザーに管理者権限を付与" }));
     await user.type(screen.getByRole("textbox", { name: "操作理由" }), "運用委任");
     await user.click(screen.getByRole("button", { name: "付与する" }));
 
@@ -131,7 +131,7 @@ describe("SystemAdminManagementPage", () => {
     });
     render(<SystemAdminManagementPage />);
     await user.click(screen.getByRole("button", { name: "候補を検索" }));
-    await user.click(await screen.findByRole("button", { name: "このユーザーを付与" }));
+    await user.click(await screen.findByRole("button", { name: "このユーザーに管理者権限を付与" }));
     await user.type(screen.getByRole("textbox", { name: "操作理由" }), "運用委任");
     await user.click(screen.getByRole("button", { name: "付与する" }));
 
@@ -155,9 +155,28 @@ describe("SystemAdminManagementPage", () => {
     });
   });
 
+  it("付与候補と管理者一覧を台帳行のlistで示し、枠付きPaperで囲わない", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<SystemAdminManagementPage />);
+
+    await user.click(screen.getByRole("button", { name: "候補を検索" }));
+    const candidateList = await screen.findByRole("list", { name: "管理者付与候補" });
+    expect(within(candidateList).getAllByRole("listitem")).toHaveLength(1);
+    expect(
+      within(candidateList).getByRole("heading", { level: 4, name: "対象ユーザー" }),
+    ).toBeInTheDocument();
+
+    const adminList = screen.getByRole("list", { name: "管理者一覧" });
+    expect(within(adminList).getAllByRole("listitem")).toHaveLength(1);
+    expect(
+      within(adminList).getByRole("heading", { level: 4, name: "管理者" }),
+    ).toBeInTheDocument();
+    expect(container.querySelector(".MuiPaper-root:not(.MuiAlert-root)")).toBeNull();
+  });
+
   it("自分自身の剥奪を常時無効化する", () => {
     render(<SystemAdminManagementPage />);
-    expect(screen.getByRole("button", { name: "剥奪" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "管理者権限を剥奪" })).toBeDisabled();
     expect(screen.getByText("自分自身は剥奪できません。")).toBeInTheDocument();
   });
 });

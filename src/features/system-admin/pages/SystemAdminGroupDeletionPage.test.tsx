@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -49,10 +49,20 @@ describe("SystemAdminGroupDeletionPage", () => {
     });
   });
 
+  it("削除ジョブを台帳行のlistで示し、行の見出しをグループ名にする", () => {
+    render(<SystemAdminGroupDeletionPage />);
+
+    const jobList = screen.getByRole("list", { name: "削除ジョブ一覧" });
+    expect(within(jobList).getAllByRole("listitem")).toHaveLength(1);
+    expect(
+      within(jobList).getByRole("heading", { level: 4, name: "対象家計" }),
+    ).toBeInTheDocument();
+  });
+
   it("failed jobだけを再開確認し、理由を送信する", async () => {
     const user = userEvent.setup();
     render(<SystemAdminGroupDeletionPage />);
-    await user.click(screen.getByRole("button", { name: "再開" }));
+    await user.click(screen.getByRole("button", { name: "削除ジョブを再開" }));
     expect(screen.getByText("削除処理を再開")).toBeInTheDocument();
     await user.type(screen.getByRole("textbox", { name: "再開理由" }), "原因を確認したため");
     await user.click(screen.getByRole("button", { name: "再開する" }));

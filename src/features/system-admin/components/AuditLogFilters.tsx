@@ -5,12 +5,12 @@ import {
   FormHelperText,
   InputLabel,
   MenuItem,
-  Paper,
   Select,
   Stack,
   TextField,
   Typography,
 } from "@mui/material";
+import { SystemAdminSection } from "../pages/SystemAdminPageFrame";
 import type { SystemAdminAuditAction, SystemAdminAuditGroupRelation } from "../types";
 import { actionOptions, groupRelationOptions } from "../hooks/useSystemAdminAuditLog";
 
@@ -72,7 +72,7 @@ export function AuditLogFilters({
 }: AuditLogFiltersProps) {
   const dateError = "開始日が終了日より後になっています";
   return (
-    <Paper sx={{ p: 2 }} variant="outlined">
+    <SystemAdminSection title="絞り込み条件">
       <Stack spacing={2}>
         <Box sx={filterRowSx}>
           <TextField
@@ -188,6 +188,6 @@ export function AuditLogFilters({
           条件の変更は「絞り込む」を押した時点で反映されます。
         </Typography>
       </Stack>
-    </Paper>
+    </SystemAdminSection>
   );
 }

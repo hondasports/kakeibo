@@ -1,7 +1,8 @@
-import { Alert, Button, ListItem, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Stack, Typography } from "@mui/material";
 import { Link } from "react-router-dom";
 import { DETAIL_LIST_LIMIT } from "../../../../lib/domain/systemAdmin/searchQuery";
 import { displayLabel, groupRoleLabels } from "../lib/displayLabels";
+import { SystemAdminLedgerRow } from "../pages/SystemAdminPageFrame";
 import type { GroupDetail, GroupDetailMember } from "../hooks/useSystemAdminGroupDetail";
 import type { GroupMembersSectionProps } from "./GroupMembersSection";
 
@@ -218,28 +219,22 @@ export function SystemAdminGroupMemberListItem({
   | "onSelectRoleSource"
 >) {
   return (
-    <ListItem sx={{ display: "block" }}>
-      <Stack
-        sx={{
-          alignItems: "flex-start",
-          display: "flex",
-          flexDirection: "row",
-          flexWrap: "wrap",
-          gap: 1,
-        }}
-      >
-        <Typography sx={{ flex: 1, minWidth: 220 }}>
-          {member.displayName ?? "ユーザー"}（{member.email ?? "email未登録"}） /{" "}
-          {displayLabel(groupRoleLabels, member.role)}
-        </Typography>
+    <SystemAdminLedgerRow>
+      <Typography sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>
+        {member.displayName ?? "ユーザー"}（{member.email ?? "email未登録"}） /{" "}
+        {displayLabel(groupRoleLabels, member.role)}
+      </Typography>
+      <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1, mt: 0.5 }}>
         <GroupMemberActionButtons member={member} {...props} />
       </Stack>
       {member.role === "owner" ? (
-        <Typography color="text.secondary" variant="caption">
-          ownerの解除・付替えは、ownerが0人にならない条件でのみこの画面から行えます。
-        </Typography>
+        <Box sx={{ mt: 0.5 }}>
+          <Typography color="text.secondary" variant="caption">
+            ownerの解除・付替えは、ownerが0人にならない条件でのみこの画面から行えます。
+          </Typography>
+        </Box>
       ) : null}
-    </ListItem>
+    </SystemAdminLedgerRow>
   );
 }
 

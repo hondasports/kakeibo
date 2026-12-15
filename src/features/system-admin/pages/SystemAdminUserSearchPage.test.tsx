@@ -1,5 +1,5 @@
 import { MemoryRouter } from "react-router-dom";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -51,6 +51,26 @@ describe("SystemAdminUserSearchPage", () => {
       query: "対象",
       paginationOpts: { numItems: 20, cursor: null },
     });
+  });
+
+  it("検索条件・結果・各行を台帳の見出し階層とlistで示し、枠付きPaperで囲わない", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <MemoryRouter>
+        <SystemAdminUserSearchPage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("heading", { level: 3, name: "検索条件" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "検索" }));
+
+    expect(screen.getByRole("heading", { level: 3, name: "検索結果" })).toBeInTheDocument();
+    const resultList = await screen.findByRole("list", { name: "ユーザー検索結果" });
+    expect(within(resultList).getAllByRole("listitem")).toHaveLength(1);
+    expect(
+      within(resultList).getByRole("heading", { level: 4, name: "対象ユーザー" }),
+    ).toBeInTheDocument();
+    expect(container.querySelector(".MuiPaper-root:not(.MuiAlert-root)")).toBeNull();
   });
 
   it("次のページの取得に失敗しても再試行で同じページを取得し、前のページに戻れる", async () => {
