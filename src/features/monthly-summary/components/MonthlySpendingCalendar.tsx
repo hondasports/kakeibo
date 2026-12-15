@@ -1,11 +1,11 @@
-import { Box, Paper, Skeleton, Stack, Typography, useTheme } from "@mui/material";
+import { Box, Stack } from "@mui/material";
 import { getTodayDateStringInJapan } from "../../../../lib/domain/common/date";
 import { formatMonthLabel } from "../lib/monthNavigation";
 import { buildMonthlySpendingCalendarData } from "../utils/monthlySpendingCalendar";
 import {
-  MonthlyCalendarWeekdayRow,
-  MonthlySpendingCalendarDayCell,
   MonthlySpendingCalendarHeader,
+  MonthlySpendingCalendarSkeleton,
+  MonthlySpendingCalendarWeekRow,
 } from "./MonthlySpendingCalendarParts";
 
 type CalendarEntry = {
@@ -15,79 +15,56 @@ type CalendarEntry = {
 
 export function MonthlySpendingCalendar({
   expenses,
-  incomes,
+  incomes = [],
   isLoading = false,
   month,
   onDateSelect,
   selectedDate,
+  weeklyStartDay,
 }: {
   expenses: CalendarEntry[];
-  incomes: CalendarEntry[];
+  incomes?: CalendarEntry[];
   isLoading?: boolean;
   month: string;
   onDateSelect: (date: string) => void;
   selectedDate?: string | null;
+  weeklyStartDay?: number;
 }) {
-  const theme = useTheme();
-  const calendar = buildMonthlySpendingCalendarData({ expenses, incomes, month });
   const monthLabel = formatMonthLabel(month);
   const today = getTodayDateStringInJapan();
+  const calendar = buildMonthlySpendingCalendarData({
+    expenses,
+    incomes,
+    month,
+    today,
+    weeklyStartDay,
+  });
 
   return (
-    <Paper className="paper-panel monthly-spending-calendar" elevation={0}>
-      <Box sx={{ p: { xs: 2, sm: 2.5 } }}>
-        <Stack spacing={1.5}>
-          <MonthlySpendingCalendarHeader monthLabel={monthLabel} />
+    <Box
+      aria-label={`${monthLabel}の週ごとの支出`}
+      className="monthly-spending-calendar"
+      component="section"
+      sx={{ minWidth: 0 }}
+    >
+      <Stack spacing={1.5}>
+        <MonthlySpendingCalendarHeader monthLabel={monthLabel} />
 
-          {isLoading ? (
-            <Skeleton
-              data-testid="monthly-spending-calendar-loading"
-              height={280}
-              variant="rounded"
-            />
-          ) : (
-            <Box
-              aria-label={`${monthLabel}の支出カレンダー`}
-              role="grid"
-              sx={{ display: "grid", gap: 0.75, minWidth: 0 }}
-            >
-              <MonthlyCalendarWeekdayRow />
-
-              <Box
-                sx={{
-                  display: "grid",
-                  gap: 0.75,
-                  gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
-                }}
-              >
-                {calendar.cells.map((day, index) =>
-                  day === null ? (
-                    <Box
-                      aria-hidden
-                      key={`empty-${index}`}
-                      sx={{ minHeight: { xs: 68, sm: 78 } }}
-                    />
-                  ) : (
-                    <MonthlySpendingCalendarDayCell
-                      day={day}
-                      key={day.date}
-                      maxExpenseAmountYen={calendar.maxExpenseAmountYen}
-                      onDateSelect={onDateSelect}
-                      selectedDate={selectedDate}
-                      theme={theme}
-                      today={today}
-                    />
-                  ),
-                )}
-              </Box>
-            </Box>
-          )}
-
-          <Typography color="text.secondary" variant="caption">
-            日付をタップすると、その日の支出・収入一覧を表示します。収入は緑の印で区別しています。
-          </Typography>
-        </Stack>
-      </Box>
-    </Paper>
+        {isLoading ? (
+          <MonthlySpendingCalendarSkeleton />
+        ) : (
+          <Stack spacing={0.75} sx={{ minWidth: 0 }}>
+            {calendar.weeks.map((week) => (
+              <MonthlySpendingCalendarWeekRow
+                key={week.weekStartDate}
+                onDateSelect={onDateSelect}
+                selectedDate={selectedDate ?? undefined}
+                week={week}
+              />
+            ))}
+          </Stack>
+        )}
+      </Stack>
+    </Box>
   );
 }

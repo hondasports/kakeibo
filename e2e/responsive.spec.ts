@@ -461,6 +461,26 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
       await expectLocatorInsideViewport(monthNavigator);
       await expectLocatorLeftInsideViewport(monthNavigator);
 
+      const monthlyBand = page.getByRole("region", { name: "2026年7月の週ごとの支出" });
+      await expect(monthlyBand).toBeVisible();
+      const monthlyWeekRows = monthlyBand.getByRole("list", { name: /の週$/ });
+      await expect(monthlyWeekRows.first()).toBeVisible();
+      const monthlyWeekRowCount = await monthlyWeekRows.count();
+      expect(monthlyWeekRowCount).toBeGreaterThanOrEqual(5);
+      for (let index = 0; index < monthlyWeekRowCount; index += 1) {
+        await expect(monthlyWeekRows.nth(index).getByRole("listitem")).toHaveCount(7);
+      }
+      const monthlyDayBox = await monthlyBand
+        .locator(".monthly-week-band-day")
+        .first()
+        .boundingBox();
+      expect(monthlyDayBox).not.toBeNull();
+      expect(monthlyDayBox?.height).toBeGreaterThanOrEqual(44);
+      await expectNoContentOverflow(monthlyBand);
+      await expectLocatorInsideViewport(monthlyBand);
+      await expectLocatorLeftInsideViewport(monthlyBand);
+      await expectNoHorizontalOverflow(page);
+
       await page.goto("/years/2025");
       await expect(page.getByRole("heading", { name: "年次サマリー", level: 1 })).toBeVisible({
         timeout: 15_000,

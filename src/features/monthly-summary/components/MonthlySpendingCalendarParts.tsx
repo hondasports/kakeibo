@@ -1,310 +1,269 @@
-import { alpha, type Theme } from "@mui/material/styles";
-import { Box, ButtonBase, Stack, Typography, useTheme } from "@mui/material";
-import { formatJapaneseDate } from "../../../utils/date";
+import { Box, ButtonBase, Skeleton, Stack, Typography } from "@mui/material";
+import { formatYen } from "../../../../lib/domain/common/currency";
 import { designTokens } from "../../../designTokens";
-import { formatYen, formatYenCompact } from "../../../../lib/domain/common/currency";
-import {
-  CALENDAR_WEEKDAY_LABELS,
-  EXPENSE_INTENSITY_ALPHA,
-  getExpenseCellTextColor,
-  getExpenseIntensity,
-  isFutureCalendarDate,
-  type MonthlyCalendarDay,
-} from "../utils/monthlySpendingCalendar";
+import { formatJapaneseDate } from "../../../utils/date";
+import { focusVisibleInnerOutlineSx } from "../../ui";
+import type { MonthlyCalendarDay, MonthlyCalendarWeek } from "../utils/monthlySpendingCalendar";
 
-function LegendItem({
-  backgroundColor,
-  borderColor,
-  label,
-}: {
-  backgroundColor: string;
-  borderColor?: string;
-  label: string;
-}) {
-  return (
-    <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
-      <Box
-        aria-hidden
-        sx={{
-          backgroundColor,
-          border: borderColor ? `2px solid ${borderColor}` : undefined,
-          borderRadius: 1,
-          height: 14,
-          width: 14,
-        }}
-      />
-      <Typography color="text.secondary" variant="caption">
-        {label}
-      </Typography>
-    </Stack>
-  );
-}
+const visuallyHiddenSx = {
+  position: "absolute",
+  width: "1px",
+  height: "1px",
+  padding: 0,
+  margin: "-1px",
+  overflow: "hidden",
+  clip: "rect(0, 0, 0, 0)",
+  whiteSpace: "nowrap",
+  border: 0,
+} as const;
 
-/** 支出カレンダーの説明と色凡例を表示する。 */
+const todayFocusVisibleInnerOutline = {
+  outline: "2px solid",
+  outlineColor: designTokens.color.primary.contrastText,
+  outlineOffset: "-2px",
+} as const;
+
+const todayFocusVisibleInnerOutlineSx = {
+  "&:focus-visible": todayFocusVisibleInnerOutline,
+  "&.Mui-focusVisible": todayFocusVisibleInnerOutline,
+} as const;
+
 export function MonthlySpendingCalendarHeader({ monthLabel }: { monthLabel: string }) {
-  const theme = useTheme();
   return (
-    <Stack
-      direction={{ xs: "column", sm: "row" }}
-      spacing={{ xs: 1, sm: 2 }}
-      sx={{ alignItems: { xs: "flex-start", sm: "center" }, justifyContent: "space-between" }}
-    >
-      <Stack spacing={0.25}>
-        <Typography component="h2" variant="h6">
-          支出カレンダー
-        </Typography>
-        <Typography color="text.secondary" variant="body2">
-          {monthLabel}の支出日を色の濃さで確認できます
-        </Typography>
-      </Stack>
-      <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", rowGap: 0.5 }}>
-        <LegendItem
-          backgroundColor={alpha(theme.palette.primary.main, 0.38)}
-          label="支出額の濃さ"
-        />
-        <LegendItem
-          backgroundColor={alpha(theme.palette.success.main, 0.2)}
-          borderColor={theme.palette.success.main}
-          label="収入あり"
-        />
-      </Stack>
-    </Stack>
+    <Box>
+      <Typography component="h2" gutterBottom variant="h6">
+        週ごとの支出
+      </Typography>
+      <Typography color="text.secondary" variant="body2">
+        {`${monthLabel}の日を選ぶと、その日の支出・収入一覧を表示します。件数と合計は支出だけを数えます。`}
+      </Typography>
+    </Box>
   );
 }
 
-/** 曜日見出し行を表示する。 */
-export function MonthlyCalendarWeekdayRow() {
+function isUnrecordedFutureDay(day: MonthlyCalendarDay): boolean {
+  return day.isInMonth && day.isFuture && day.expenseCount === 0 && !day.hasIncome;
+}
+
+function getDayAriaLabel(day: MonthlyCalendarDay): string {
+  const dateLabel = formatJapaneseDate(day.isoDate);
+  if (!day.isInMonth) {
+    return `${dateLabel}（月外）`;
+  }
+  if (isUnrecordedFutureDay(day)) {
+    return `${dateLabel}（これからの日）`;
+  }
+  if (day.expenseCount === 0) {
+    return `${dateLabel}、${day.hasIncome ? "収入の記録あり" : "記録なし"}`;
+  }
+  return `${dateLabel}、支出${day.expenseCount}件、合計${formatYen(day.expenseTotalYen)}`;
+}
+
+function MonthlyDayRecord({ day }: { day: MonthlyCalendarDay }) {
+  if (!day.isInMonth) {
+    return (
+      <Box component="span" sx={{ display: "block", fontWeight: 700, overflowWrap: "anywhere" }}>
+        月外
+      </Box>
+    );
+  }
+
+  if (day.expenseCount === 0) {
+    return (
+      <>
+        <Box aria-hidden component="span" sx={{ display: "block" }}>
+          —
+        </Box>
+        <Box component="span" sx={visuallyHiddenSx}>
+          {day.hasIncome ? "収入の記録あり" : "記録なし"}
+        </Box>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Box component="span" sx={{ display: "block", fontWeight: 700 }}>
+        {day.expenseCount}件
+      </Box>
+      <Box component="span" sx={{ display: { xs: "none", md: "block" }, typography: "caption" }}>
+        {formatYen(day.expenseTotalYen)}
+      </Box>
+    </>
+  );
+}
+
+function MonthlyWeekBandDayCell({
+  day,
+  selectedDate,
+  onDateSelect,
+}: {
+  day: MonthlyCalendarDay;
+  selectedDate?: string;
+  onDateSelect?: (date: string) => void;
+}) {
+  const isUnrecordedFuture = isUnrecordedFutureDay(day);
+  const isTodayInMonth = day.isToday && day.isInMonth;
+  const isSelected = day.isInMonth && selectedDate === day.isoDate;
+  const canSelect = day.isInMonth && !isUnrecordedFuture && onDateSelect !== undefined;
+  const textColor = isTodayInMonth
+    ? "primary.contrastText"
+    : !day.isInMonth || isUnrecordedFuture
+      ? "text.secondary"
+      : "text.primary";
+
+  return (
+    <Box component="li" sx={{ display: "flex", listStyle: "none", minWidth: 0 }}>
+      <ButtonBase
+        aria-current={isTodayInMonth ? "date" : undefined}
+        aria-label={getDayAriaLabel(day)}
+        aria-pressed={canSelect ? isSelected : undefined}
+        className="monthly-week-band-day"
+        data-date={day.isoDate}
+        data-in-month={day.isInMonth ? "true" : "false"}
+        disabled={!canSelect}
+        disableRipple
+        onClick={() => {
+          if (canSelect) {
+            onDateSelect(day.isoDate);
+          }
+        }}
+        sx={{
+          ...(isTodayInMonth ? todayFocusVisibleInnerOutlineSx : focusVisibleInnerOutlineSx),
+          bgcolor: !day.isInMonth
+            ? designTokens.color.surface.sunken
+            : isTodayInMonth
+              ? "primary.main"
+              : "transparent",
+          borderRadius: 0,
+          boxShadow: isSelected
+            ? `inset 0 0 0 2px ${
+                isTodayInMonth
+                  ? designTokens.color.primary.contrastText
+                  : designTokens.color.secondary.main
+              }`
+            : "none",
+          color: textColor,
+          cursor: canSelect ? "pointer" : "default",
+          display: "flex",
+          flexDirection: "column",
+          height: "100%",
+          justifyContent: "flex-start",
+          minHeight: designTokens.size.buttonMinHeightSp,
+          minWidth: 0,
+          px: { xs: 0.25, sm: 0.5 },
+          py: { xs: 1, md: 1.5 },
+          textAlign: "center",
+          width: "100%",
+          "&:hover": canSelect
+            ? {
+                bgcolor: isTodayInMonth ? "primary.main" : designTokens.color.surface.accent,
+              }
+            : undefined,
+          "&.Mui-disabled": {
+            color: textColor,
+            opacity: 1,
+          },
+        }}
+        type="button"
+      >
+        <Typography
+          component="span"
+          sx={{ display: "block", fontWeight: 700, typography: { xs: "body2", md: "body1" } }}
+        >
+          {day.weekdayLabel}
+        </Typography>
+        <Typography
+          component="span"
+          sx={{
+            color: isTodayInMonth ? "inherit" : "text.secondary",
+            display: "block",
+            mb: 0.75,
+            overflowWrap: "anywhere",
+            typography: "caption",
+          }}
+        >
+          {day.dateLabel}
+          {isTodayInMonth ? (
+            <Box component="span" sx={{ display: "block", fontWeight: 700 }}>
+              今日
+            </Box>
+          ) : null}
+          {isUnrecordedFuture ? (
+            <Box component="span" sx={{ display: "block", fontWeight: 700 }}>
+              これから
+            </Box>
+          ) : null}
+        </Typography>
+        <Box
+          component="span"
+          sx={{
+            display: "block",
+            fontVariantNumeric: "tabular-nums",
+            minHeight: { xs: "1.25em", md: "2.5em" },
+            typography: { xs: "caption", md: "body2" },
+            width: "100%",
+          }}
+        >
+          <MonthlyDayRecord day={day} />
+        </Box>
+      </ButtonBase>
+    </Box>
+  );
+}
+
+export function MonthlySpendingCalendarWeekRow({
+  week,
+  selectedDate,
+  onDateSelect,
+}: {
+  week: MonthlyCalendarWeek;
+  selectedDate?: string;
+  onDateSelect?: (date: string) => void;
+}) {
+  const weekLabel = `${formatJapaneseDate(week.weekStartDate)}から${formatJapaneseDate(
+    week.weekEndDate,
+  )}の週`;
+
   return (
     <Box
-      role="row"
+      aria-label={weekLabel}
+      component="ol"
+      role="list"
       sx={{
+        bgcolor: "background.paper",
+        border: "1px solid",
+        borderColor: "divider",
+        borderRadius: 1,
         display: "grid",
-        gap: 0.75,
         gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
+        m: 0,
+        overflow: "hidden",
+        p: 0,
+        "& > li + li": {
+          borderLeft: "1px solid",
+          borderColor: "divider",
+        },
       }}
     >
-      {CALENDAR_WEEKDAY_LABELS.map((label) => (
-        <Typography
-          align="center"
-          color={label === "日" ? "error.main" : label === "土" ? "primary.main" : "text.secondary"}
-          component="span"
-          key={label}
-          role="columnheader"
-          sx={{ fontWeight: 700, py: 0.25 }}
-          variant="caption"
-        >
-          {label}
-        </Typography>
+      {week.days.map((day) => (
+        <MonthlyWeekBandDayCell
+          day={day}
+          key={day.isoDate}
+          onDateSelect={onDateSelect}
+          selectedDate={selectedDate}
+        />
       ))}
     </Box>
   );
 }
 
-// 今日より後で記録が無い日は、支出が無いのか未来だから空なのかを読み上げ名で区別する。記録がある未来の日は今日以前と同じ形にする。
-function getDayLabel(day: MonthlyCalendarDay, isUnrecordedFuture: boolean): string {
-  if (isUnrecordedFuture) {
-    return `${formatJapaneseDate(day.date)}（これからの日）`;
-  }
-  const expenseLabel = day.expenseAmountYen > 0 ? formatYen(day.expenseAmountYen) : "なし";
-  const incomeLabel = day.incomeAmountYen > 0 ? formatYen(day.incomeAmountYen) : "なし";
-  return `${formatJapaneseDate(day.date)}、支出${expenseLabel}、収入${incomeLabel}`;
-}
-
-function getCellBackgroundColor(intensity: number, primaryColor: string): string {
-  return intensity === 0
-    ? "var(--color-surface-panel)"
-    : alpha(primaryColor, EXPENSE_INTENSITY_ALPHA[intensity]);
-}
-
-/** 日付cellの選択・未来日・収入状態を導出する。 */
-function deriveCalendarDayCellState({
-  day,
-  maxExpenseAmountYen,
-  selectedDate,
-  today,
-}: {
-  day: MonthlyCalendarDay;
-  maxExpenseAmountYen: number;
-  selectedDate?: string | null;
-  today: string;
-}) {
-  const intensity = getExpenseIntensity(day.expenseAmountYen, maxExpenseAmountYen);
-  const isFuture = isFutureCalendarDate(day.date, today);
-  // 今日より後で記録が無い日だけ空欄・押せない・薄く表示する。記録がある未来の日は今日以前と同じ扱い。
-  const isUnrecordedFuture = isFuture && day.expenseAmountYen === 0 && day.incomeAmountYen === 0;
-  return {
-    hasIncome: day.incomeAmountYen > 0,
-    intensity,
-    isSelected: selectedDate === day.date,
-    isUnrecordedFuture,
-  };
-}
-
-/** 日付cellの状態に応じたstyleを返す。 */
-function getCalendarDayCellSx({
-  intensity,
-  isSelected,
-  isUnrecordedFuture,
-  theme,
-}: {
-  intensity: number;
-  isSelected: boolean;
-  isUnrecordedFuture: boolean;
-  theme: Theme;
-}) {
-  return {
-    alignItems: "stretch",
-    backgroundColor: isUnrecordedFuture
-      ? "var(--color-surface-sunken)"
-      : getCellBackgroundColor(intensity, theme.palette.primary.main),
-    border: isSelected ? `2px solid ${theme.palette.secondary.main}` : "1px solid",
-    borderColor: isSelected ? "secondary.main" : "divider",
-    borderRadius: 1,
-    borderStyle: isUnrecordedFuture ? "dashed" : undefined,
-    color: isUnrecordedFuture ? designTokens.color.text.secondary : getExpenseCellTextColor(),
-    flexDirection: "column",
-    justifyContent: "flex-start",
-    minHeight: { xs: 68, sm: 78 },
-    minWidth: 0,
-    overflow: "hidden",
-    p: { xs: 0.75, sm: 1 },
-    textAlign: "left",
-    transition: "border-color 120ms ease, box-shadow 120ms ease",
-    width: "100%",
-    "&:hover, &:focus-visible": {
-      borderColor: "secondary.main",
-      boxShadow: `0 0 0 2px ${alpha(theme.palette.secondary.main, 0.18)}`,
-    },
-  } as const;
-}
-
-/** 支出額の短い表示文字列を返す。 */
-function getCalendarDayExpenseLabel(expenseAmountYen: number, isUnrecordedFuture: boolean) {
-  if (isUnrecordedFuture) return null;
-  if (expenseAmountYen > 0) return formatYenCompact(expenseAmountYen);
-  return "支出なし";
-}
-
-/** 日付cell内の支出額を表示する。 */
-function CalendarDayExpenseAmount({
-  expenseAmountYen,
-  isUnrecordedFuture,
-}: {
-  expenseAmountYen: number;
-  isUnrecordedFuture: boolean;
-}) {
+export function MonthlySpendingCalendarSkeleton() {
   return (
-    <Typography
-      component="span"
-      noWrap
-      sx={{
-        display: { xs: "none", sm: "block" },
-        fontSize: { xs: "0.7rem", sm: "0.75rem" },
-        fontVariantNumeric: "tabular-nums",
-        mt: 0.5,
-        opacity: expenseAmountYen > 0 ? 1 : 0.55,
-        width: "100%",
-      }}
-    >
-      {getCalendarDayExpenseLabel(expenseAmountYen, isUnrecordedFuture)}
-    </Typography>
-  );
-}
-
-/** 日付cell内の収入額とsuccess色markerを表示する。 */
-function CalendarDayIncomeAmount({
-  incomeAmountYen,
-  intensity,
-}: {
-  incomeAmountYen: number;
-  intensity: number;
-}) {
-  return (
-    <Stack
-      direction="row"
-      spacing={0.35}
-      sx={{ alignItems: "center", mt: "auto", minWidth: 0, width: "100%" }}
-    >
-      <Box
-        aria-hidden
-        sx={{
-          backgroundColor: "success.main",
-          borderRadius: "50%",
-          flexShrink: 0,
-          height: 6,
-          width: 6,
-        }}
-      />
-      <Typography
-        component="span"
-        noWrap
-        sx={{
-          color: intensity >= 4 ? "inherit" : "success.dark",
-          display: { xs: "none", sm: "block" },
-          fontSize: { xs: "0.7rem", sm: "0.75rem" },
-          fontVariantNumeric: "tabular-nums",
-          fontWeight: 700,
-        }}
-      >
-        {formatYenCompact(incomeAmountYen)}
-      </Typography>
+    <Stack data-testid="monthly-spending-calendar-loading" spacing={0.75}>
+      {Array.from({ length: 5 }, (_, index) => (
+        <Skeleton height={72} key={index} sx={{ borderRadius: 1 }} variant="rounded" width="100%" />
+      ))}
     </Stack>
-  );
-}
-
-/** 1日分の支出・収入セルを表示する。 */
-export function MonthlySpendingCalendarDayCell({
-  day,
-  maxExpenseAmountYen,
-  onDateSelect,
-  selectedDate,
-  theme,
-  today,
-}: {
-  day: MonthlyCalendarDay;
-  maxExpenseAmountYen: number;
-  onDateSelect: (date: string) => void;
-  selectedDate?: string | null;
-  theme: Theme;
-  today: string;
-}) {
-  const state = deriveCalendarDayCellState({
-    day,
-    maxExpenseAmountYen,
-    selectedDate,
-    today,
-  });
-
-  return (
-    <ButtonBase
-      aria-label={getDayLabel(day, state.isUnrecordedFuture)}
-      aria-pressed={state.isSelected}
-      data-date={day.date}
-      data-expense-intensity={state.intensity}
-      data-has-income={state.hasIncome}
-      disabled={state.isUnrecordedFuture}
-      onClick={() => onDateSelect(day.date)}
-      sx={getCalendarDayCellSx({
-        intensity: state.intensity,
-        isSelected: state.isSelected,
-        isUnrecordedFuture: state.isUnrecordedFuture,
-        theme,
-      })}
-      type="button"
-    >
-      <Typography component="span" sx={{ fontWeight: 700, lineHeight: 1.1 }} variant="body2">
-        {day.dayOfMonth}
-      </Typography>
-      <CalendarDayExpenseAmount
-        expenseAmountYen={day.expenseAmountYen}
-        isUnrecordedFuture={state.isUnrecordedFuture}
-      />
-      {state.hasIncome && (
-        <CalendarDayIncomeAmount
-          incomeAmountYen={day.incomeAmountYen}
-          intensity={state.intensity}
-        />
-      )}
-    </ButtonBase>
   );
 }

@@ -1,122 +1,198 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { formatYen } from "../../../../lib/domain/common/currency";
 import { designTokens } from "../../../designTokens";
-import { formatYenCompact } from "../../../../lib/domain/common/currency";
 import {
   collectDocumentCssText,
+  expectFocusVisibleOutline,
   findEmotionClassName,
   mediaMinWidthRule,
 } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { MonthlySpendingCalendar } from "./MonthlySpendingCalendar";
 
-function expectCalendarAmountTextHiddenOnXs(element: Element) {
+function expectTotalTextHiddenOnXs(element: Element) {
   const className = findEmotionClassName(element, "display\\s*:");
   expect(className).toBeTruthy();
 
   const css = collectDocumentCssText();
   expect(css).toMatch(mediaMinWidthRule(className!, "0px", "display:\\s*none"));
-  expect(css).toMatch(mediaMinWidthRule(className!, "600px", "display:\\s*block"));
+  expect(css).toMatch(mediaMinWidthRule(className!, "900px", "display:\\s*block"));
+}
+
+function getWeekRows() {
+  return screen.getAllByRole("list", { name: /の週$/ });
+}
+
+function expectTodayFocusVisibleOutline(element: Element) {
+  const className = Array.from(element.classList).find((name) => name.startsWith("css-"));
+  expect(className).toBeTruthy();
+
+  const css = collectDocumentCssText();
+  expect(css).toMatch(
+    new RegExp(
+      `\\.${className}:focus-visible\\s*\\{[^}]*outline-color:\\s*${designTokens.color.primary.contrastText}(?:;|\\s|})`,
+      "i",
+    ),
+  );
 }
 
 describe("MonthlySpendingCalendar", () => {
-  it("支出額の濃淡と収入の区別を月間カレンダーへ表示する", () => {
+  it("週開始曜日にそろえた週の行を縦に積み、曜日・日付・件数と合計を表示する", () => {
     renderWithProviders(
       <MonthlySpendingCalendar
         expenses={[
-          { amountYen: 1000, date: "2026-07-01" },
+          { amountYen: 1200, date: "2026-07-01" },
+          { amountYen: 800, date: "2026-07-01" },
           { amountYen: 5000, date: "2026-07-15" },
         ]}
-        incomes={[{ amountYen: 250000, date: "2026-07-15" }]}
         month="2026-07"
         onDateSelect={vi.fn()}
+        weeklyStartDay={3}
       />,
     );
 
-    expect(screen.getByRole("heading", { name: "支出カレンダー" })).toBeInTheDocument();
-    expect(screen.getByText("支出額の濃さ")).toBeInTheDocument();
-    expect(screen.getByText("収入あり")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "週ごとの支出" })).toBeInTheDocument();
+    const rows = getWeekRows();
+    expect(rows).toHaveLength(5);
+    expect(rows[0]).toHaveAccessibleName("2026年7月1日から2026年7月7日の週");
 
-    expect(screen.getByRole("button", { name: /2026年7月1日/ })).toHaveAttribute(
-      "data-expense-intensity",
-      "1",
-    );
-    expect(screen.getByRole("button", { name: /2026年7月15日/ })).toHaveAttribute(
-      "data-expense-intensity",
-      "4",
-    );
-    expect(screen.getByRole("button", { name: /2026年7月15日/ })).toHaveAttribute(
-      "data-has-income",
-      "true",
-    );
+    for (const row of rows) {
+      expect(within(row).getAllByRole("listitem")).toHaveLength(7);
+    }
+    const firstRowItems = within(rows[0]).getAllByRole("listitem");
+    expect(firstRowItems[0]).toHaveTextContent("水");
+    expect(firstRowItems[0]).toHaveTextContent("7/1");
+
+    const day = screen.getByRole("button", {
+      name: "2026年7月1日、支出2件、合計2,000円",
+    });
+    expect(day).toHaveTextContent("2件");
+    expect(day).toHaveTextContent(formatYen(2000));
   });
 
-  it("SPではセル内の金額テキストを隠し、sm以上では表示する", () => {
+  it("月外の日は「月外」の文字で示し、件数・合計を出さず押せないようにする", () => {
     renderWithProviders(
       <MonthlySpendingCalendar
-        expenses={[{ amountYen: 5000, date: "2026-07-15" }]}
-        incomes={[{ amountYen: 250000, date: "2026-07-15" }]}
+        expenses={[
+          { amountYen: 500, date: "2026-06-30" },
+          { amountYen: 1000, date: "2026-07-01" },
+          { amountYen: 700, date: "2026-08-01" },
+        ]}
         month="2026-07"
         onDateSelect={vi.fn()}
+        weeklyStartDay={1}
       />,
     );
 
-    const amountDay = screen.getByRole("button", { name: /2026年7月15日/ });
-    expectCalendarAmountTextHiddenOnXs(within(amountDay).getByText(formatYenCompact(5000)));
-    expectCalendarAmountTextHiddenOnXs(within(amountDay).getByText(formatYenCompact(250000)));
+    for (const name of ["2026年6月30日（月外）", "2026年8月1日（月外）"]) {
+      const outsideDay = screen.getByRole("button", { name });
+      expect(outsideDay).toBeDisabled();
+      expect(outsideDay).toHaveAttribute("data-in-month", "false");
+      expect(outsideDay).toHaveTextContent("月外");
+      expect(outsideDay).not.toHaveTextContent("件");
+      expect(outsideDay).not.toHaveTextContent("円");
+    }
 
-    const noExpenseDay = screen.getByRole("button", {
-      name: "2026年7月1日、支出なし、収入なし",
-    });
-    expectCalendarAmountTextHiddenOnXs(within(noExpenseDay).getByText("支出なし"));
+    expect(
+      screen.getByRole("button", { name: "2026年7月1日、支出1件、合計1,000円" }),
+    ).toBeEnabled();
   });
 
-  it("日付を押すと選択コールバックへISO日付を渡す", async () => {
+  it("記録のない日は空として示し、読み上げでは「記録なし」とする", () => {
+    renderWithProviders(
+      <MonthlySpendingCalendar
+        expenses={[]}
+        month="2026-07"
+        onDateSelect={vi.fn()}
+        weeklyStartDay={1}
+      />,
+    );
+
+    const emptyDay = screen.getByRole("button", { name: "2026年7月2日、記録なし" });
+    expect(emptyDay).toHaveTextContent("—");
+    expect(emptyDay).toHaveTextContent("記録なし");
+    expect(emptyDay).not.toHaveTextContent("0件");
+  });
+
+  it("日付をキーボードで選ぶと選択コールバックへISO日付を渡す", async () => {
     const user = userEvent.setup();
     const onDateSelect = vi.fn();
 
     renderWithProviders(
       <MonthlySpendingCalendar
         expenses={[]}
-        incomes={[]}
         month="2026-07"
         onDateSelect={onDateSelect}
+        weeklyStartDay={1}
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: /2026年7月10日/ }));
+    const day = screen.getByRole("button", { name: "2026年7月10日、記録なし" });
+    day.focus();
+    await user.keyboard("{Enter}");
 
     expect(onDateSelect).toHaveBeenCalledWith("2026-07-10");
   });
 
-  it("最も濃い日でも金額の文字は濃い文字色で表示する", () => {
-    renderWithProviders(
-      <MonthlySpendingCalendar
-        expenses={[{ amountYen: 5000, date: "2026-07-15" }]}
-        incomes={[]}
-        month="2026-07"
-        onDateSelect={vi.fn()}
-      />,
-    );
-
-    expect(screen.getByRole("button", { name: /2026年7月15日/ })).toHaveAttribute(
-      "data-expense-intensity",
-      "4",
-    );
-    expect(screen.getByRole("button", { name: /2026年7月15日/ })).toHaveStyle({
-      color: designTokens.color.text.primary,
-    });
-  });
-
-  it("読み込み中はカレンダーのスケルトンを表示する", () => {
+  it("選択中の日を aria-pressed と色だけに頼らない内側の線で示す", () => {
     renderWithProviders(
       <MonthlySpendingCalendar
         expenses={[]}
-        incomes={[]}
+        month="2026-07"
+        onDateSelect={vi.fn()}
+        selectedDate="2026-07-10"
+        weeklyStartDay={1}
+      />,
+    );
+
+    const selectedDay = screen.getByRole("button", { name: "2026年7月10日、記録なし" });
+    expect(selectedDay).toHaveAttribute("aria-pressed", "true");
+    expect(selectedDay).toHaveStyle({
+      boxShadow: `inset 0 0 0 2px ${designTokens.color.secondary.main}`,
+    });
+  });
+
+  it("波紋を止めた日付操作に内側のフォーカス輪郭を付ける", () => {
+    renderWithProviders(
+      <MonthlySpendingCalendar
+        expenses={[]}
+        month="2026-07"
+        onDateSelect={vi.fn()}
+        weeklyStartDay={1}
+      />,
+    );
+
+    expectFocusVisibleOutline(screen.getByRole("button", { name: "2026年7月10日、記録なし" }), {
+      outlineOffset: "-2px",
+    });
+  });
+
+  it("合計はSPでは隠し、md以上では表示する", () => {
+    renderWithProviders(
+      <MonthlySpendingCalendar
+        expenses={[{ amountYen: 5000, date: "2026-07-15" }]}
+        month="2026-07"
+        onDateSelect={vi.fn()}
+        weeklyStartDay={1}
+      />,
+    );
+
+    const amountDay = screen.getByRole("button", {
+      name: "2026年7月15日、支出1件、合計5,000円",
+    });
+    expectTotalTextHiddenOnXs(within(amountDay).getByText(formatYen(5000)));
+  });
+
+  it("読み込み中は週の帯のスケルトンを表示する", () => {
+    renderWithProviders(
+      <MonthlySpendingCalendar
+        expenses={[]}
         isLoading
         month="2026-07"
         onDateSelect={vi.fn()}
+        weeklyStartDay={1}
       />,
     );
 
@@ -135,86 +211,148 @@ describe("MonthlySpendingCalendar の今日より後の日", () => {
     vi.setSystemTime(new Date(instant));
   }
 
-  it("今日より後の日は「支出なし」を出さず、押せないようにする", () => {
-    // JST 2026-11-18 の午前。
+  it("今日は「今日」の文字と aria-current で示す", () => {
     setToday("2026-11-18T03:00:00+09:00");
 
     renderWithProviders(
-      <MonthlySpendingCalendar expenses={[]} incomes={[]} month="2026-11" onDateSelect={vi.fn()} />,
+      <MonthlySpendingCalendar
+        expenses={[]}
+        month="2026-11"
+        onDateSelect={vi.fn()}
+        weeklyStartDay={1}
+      />,
     );
 
-    const yesterday = screen.getByRole("button", { name: "2026年11月17日、支出なし、収入なし" });
-    const today = screen.getByRole("button", { name: "2026年11月18日、支出なし、収入なし" });
-    const tomorrow = screen.getByRole("button", { name: "2026年11月19日（これからの日）" });
-
-    expect(within(yesterday).getByText("支出なし")).toBeInTheDocument();
-    expect(within(today).getByText("支出なし")).toBeInTheDocument();
-    expect(yesterday).toBeEnabled();
-    expect(today).toBeEnabled();
-
-    expect(tomorrow).toBeDisabled();
-    expect(within(tomorrow).queryByText("支出なし")).not.toBeInTheDocument();
+    const today = screen.getByRole("button", { name: "2026年11月18日、記録なし" });
+    expect(today).toHaveTextContent("今日");
+    expect(today).toHaveAttribute("aria-current", "date");
   });
 
-  it("今日より後の日でも、支出や収入の記録がある日は金額を出して押せるようにする", () => {
+  it("今日の主色の地の上では白いフォーカス輪郭を付ける", () => {
+    setToday("2026-11-18T03:00:00+09:00");
+
+    renderWithProviders(
+      <MonthlySpendingCalendar
+        expenses={[]}
+        month="2026-11"
+        onDateSelect={vi.fn()}
+        weeklyStartDay={1}
+      />,
+    );
+
+    const today = screen.getByRole("button", { name: "2026年11月18日、記録なし" });
+    expectTodayFocusVisibleOutline(today);
+
+    today.classList.add("Mui-focusVisible");
+    expect(getComputedStyle(today).outlineColor).toBe("rgb(255, 255, 255)");
+    expect(getComputedStyle(today).outlineOffset).toBe("-2px");
+  });
+
+  it("今日より後の記録が無い日は「これから」と示し、押せないようにする", () => {
+    setToday("2026-11-18T03:00:00+09:00");
+
+    renderWithProviders(
+      <MonthlySpendingCalendar
+        expenses={[]}
+        month="2026-11"
+        onDateSelect={vi.fn()}
+        weeklyStartDay={1}
+      />,
+    );
+
+    const yesterday = screen.getByRole("button", { name: "2026年11月17日、記録なし" });
+    const today = screen.getByRole("button", { name: "2026年11月18日、記録なし" });
+    const tomorrow = screen.getByRole("button", { name: "2026年11月19日（これからの日）" });
+
+    expect(yesterday).toBeEnabled();
+    expect(today).toBeEnabled();
+    expect(tomorrow).toBeDisabled();
+    expect(tomorrow).toHaveTextContent("これから");
+  });
+
+  it("今日より後の日でも、支出の記録がある日は件数を出して押せるようにする", () => {
     setToday("2026-11-18T03:00:00+09:00");
 
     renderWithProviders(
       <MonthlySpendingCalendar
         expenses={[{ amountYen: 5000, date: "2026-11-20" }]}
-        incomes={[{ amountYen: 250000, date: "2026-11-21" }]}
         month="2026-11"
         onDateSelect={vi.fn()}
+        weeklyStartDay={1}
       />,
     );
 
-    const expenseDay = screen.getByRole("button", { name: /2026年11月20日、支出/ });
+    const expenseDay = screen.getByRole("button", {
+      name: "2026年11月20日、支出1件、合計5,000円",
+    });
     expect(expenseDay).toBeEnabled();
-    expect(expenseDay).toHaveTextContent(formatYenCompact(5000));
-    expect(expenseDay).not.toHaveTextContent("支出なし");
-
-    const incomeDay = screen.getByRole("button", { name: /2026年11月21日、支出なし、収入/ });
-    expect(incomeDay).toBeEnabled();
-    expect(incomeDay).toHaveAttribute("data-has-income", "true");
+    expect(expenseDay).toHaveTextContent("1件");
+    expect(expenseDay).toHaveTextContent(formatYen(5000));
   });
 
-  it("月をまたぐ判定でも、来月以降の日は押せず「支出なし」を出さない", () => {
+  it("今日より後の日でも、収入だけの記録がある日は押せるようにする", () => {
     setToday("2026-11-18T03:00:00+09:00");
 
     renderWithProviders(
-      <MonthlySpendingCalendar expenses={[]} incomes={[]} month="2026-12" onDateSelect={vi.fn()} />,
+      <MonthlySpendingCalendar
+        expenses={[]}
+        incomes={[{ amountYen: 250000, date: "2026-11-21" }]}
+        month="2026-11"
+        onDateSelect={vi.fn()}
+        weeklyStartDay={1}
+      />,
+    );
+
+    const incomeDay = screen.getByRole("button", { name: "2026年11月21日、収入の記録あり" });
+    expect(incomeDay).toBeEnabled();
+    expect(incomeDay).toHaveTextContent("—");
+  });
+
+  it("月をまたぐ判定でも、来月以降の記録が無い日は押せない", () => {
+    setToday("2026-11-18T03:00:00+09:00");
+
+    renderWithProviders(
+      <MonthlySpendingCalendar
+        expenses={[]}
+        month="2026-12"
+        onDateSelect={vi.fn()}
+        weeklyStartDay={1}
+      />,
     );
 
     const firstDay = screen.getByRole("button", { name: "2026年12月1日（これからの日）" });
     expect(firstDay).toBeDisabled();
-    expect(within(firstDay).queryByText("支出なし")).not.toBeInTheDocument();
   });
 
-  it("過去の月の日は、支出が0円でも「支出なし」を出して押せる", () => {
+  it("過去の月の日は、支出が0円でも空の日として押せる", () => {
     setToday("2026-11-18T03:00:00+09:00");
 
     renderWithProviders(
-      <MonthlySpendingCalendar expenses={[]} incomes={[]} month="2026-10" onDateSelect={vi.fn()} />,
+      <MonthlySpendingCalendar
+        expenses={[]}
+        month="2026-10"
+        onDateSelect={vi.fn()}
+        weeklyStartDay={1}
+      />,
     );
 
-    const lastDay = screen.getByRole("button", { name: "2026年10月31日、支出なし、収入なし" });
-    expect(within(lastDay).getByText("支出なし")).toBeInTheDocument();
+    const lastDay = screen.getByRole("button", { name: "2026年10月31日、記録なし" });
     expect(lastDay).toBeEnabled();
   });
 
   it("日本時間の日付で今日を判定する（UTCでは前日の15:00以降）", () => {
-    // UTC 2026-11-18 15:00 は JST 2026-11-19 00:00。今日は 11/19 になる。
     setToday("2026-11-18T15:00:00Z");
 
     renderWithProviders(
-      <MonthlySpendingCalendar expenses={[]} incomes={[]} month="2026-11" onDateSelect={vi.fn()} />,
+      <MonthlySpendingCalendar
+        expenses={[]}
+        month="2026-11"
+        onDateSelect={vi.fn()}
+        weeklyStartDay={1}
+      />,
     );
 
-    const today = screen.getByRole("button", { name: "2026年11月19日、支出なし、収入なし" });
-    const tomorrow = screen.getByRole("button", { name: "2026年11月20日（これからの日）" });
-
-    expect(within(today).getByText("支出なし")).toBeInTheDocument();
-    expect(today).toBeEnabled();
-    expect(tomorrow).toBeDisabled();
+    expect(screen.getByRole("button", { name: "2026年11月19日、記録なし" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "2026年11月20日（これからの日）" })).toBeDisabled();
   });
 });

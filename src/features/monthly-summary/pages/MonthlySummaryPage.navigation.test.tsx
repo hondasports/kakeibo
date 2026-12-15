@@ -8,6 +8,7 @@ import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { jaJP } from "@mui/x-date-pickers/locales";
 import "dayjs/locale/ja";
 import { getCurrentMonth } from "../../../../lib/domain/common/month";
+import { collectDocumentCssText } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { getCurrentWeekStartDate } from "../../week";
 import { MonthlySummaryPage } from "./MonthlySummaryPage";
@@ -48,6 +49,49 @@ describe("MonthlySummaryPage（表示・遷移）", () => {
       "/years/2026",
     );
   });
+
+  it("既存情報を囲うPaperの枠と画面内の波紋を抑える", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <MemoryRouter initialEntries={["/months/2026-07"]}>
+        <LocalizationProvider dateAdapter={AdapterDayjs}>
+          <MonthlySummaryPage />
+        </LocalizationProvider>
+      </MemoryRouter>,
+    );
+
+    const css = collectDocumentCssText();
+    expect(css).toMatch(/\.paper-panel\s*\{[^}]*background-color:\s*transparent/i);
+    expect(css).toMatch(/\.paper-panel\s*\{[^}]*border:\s*0/i);
+    expect(css).toMatch(/\.paper-panel\s*>\s*div\s*\{[^}]*padding:\s*0/i);
+    expect(css).toMatch(/\.Mui-focusVisible\s*\{[^}]*outline-width:\s*2px/i);
+
+    await user.click(screen.getByRole("button", { name: /スーパー.*を編集$/ }));
+    expect(document.querySelector(".MuiTouchRipple-root")).toBeNull();
+
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "キャンセル" }));
+    expect(document.querySelector(".MuiTouchRipple-root")).toBeNull();
+  });
+
+  it("ユーザー設定の週開始曜日で週の行を並べる", () => {
+    renderWithProviders(
+      <MemoryRouter initialEntries={["/months/2026-07"]}>
+        <LocalizationProvider dateAdapter={AdapterDayjs}>
+          <MonthlySummaryPage />
+        </LocalizationProvider>
+      </MemoryRouter>,
+    );
+
+    const firstWeekRow = screen.getByRole("list", {
+      name: "2026年7月1日から2026年7月7日の週",
+    });
+    const items = within(firstWeekRow).getAllByRole("listitem");
+    expect(items).toHaveLength(7);
+    expect(items[0]).toHaveTextContent("水");
+    expect(items[0]).toHaveTextContent("7/1");
+  });
+
   it("データがない月は支出・収入の空状態を表示する", () => {
     useQueryMock.mockImplementation((_query: unknown, args: unknown) => {
       if (args && typeof args === "object" && "month" in args) {
