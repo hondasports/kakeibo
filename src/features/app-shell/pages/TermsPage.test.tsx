@@ -19,6 +19,9 @@ describe("TermsPage", () => {
 
     expect(screen.getByRole("heading", { name: "利用規約" })).toBeInTheDocument();
     expect(screen.getByText(/制定日:/)).toBeInTheDocument();
+    expect(getComputedStyle(screen.getByText(/本利用規約（以下「本規約」）/)).fontSize).toBe(
+      "16px",
+    );
   });
 
   it("目次から各節へのアンカーリンクを辿れる", () => {
@@ -28,6 +31,14 @@ describe("TermsPage", () => {
     const link = within(toc).getByRole("link", { name: "AI解析・自動分類機能" });
     expect(link).toHaveAttribute("href", "#AI解析・自動分類機能");
     expect(document.getElementById("AI解析・自動分類機能")).not.toBeNull();
+
+    const links = within(toc).getAllByRole("link");
+    expect(links.length).toBeGreaterThan(1);
+    for (const tocLink of links) {
+      const href = tocLink.getAttribute("href");
+      expect(href).not.toBeNull();
+      expect(document.getElementById(decodeURIComponent(href!.slice(1)))).not.toBeNull();
+    }
   });
 
   it("未改定の間は最終改定日を表示しない", () => {
