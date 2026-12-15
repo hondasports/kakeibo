@@ -45,7 +45,15 @@ describe("judgeIgnoredEntries", () => {
     expect(
       judgeIgnoredEntries(["node_modules/", ".husky/_/", ".tmp/", ".indexion/", "dist/"]),
     ).toEqual([]);
-    expect(judgeIgnoredEntries([".convex/", "node_modules/", ".env.local"])).toEqual([".convex/"]);
+    expect(
+      judgeIgnoredEntries([
+        ".convex/",
+        "e2e-results/",
+        "node_modules/",
+        ".env.local",
+        ".env.local.e2e-isolated.bak",
+      ]),
+    ).toEqual([".env.local.e2e-isolated.bak"]);
   });
 });
 
@@ -67,7 +75,7 @@ describe("runCleanup", () => {
     writeFileSync(path.join(repo, "README.md"), "# repo\n");
     writeFileSync(
       path.join(repo, ".gitignore"),
-      ".env.local\n.convex/\nnode_modules/\n.tmp/\n.husky/_/\n",
+      ".env.local\n.env.*\n.convex/\ne2e-results\nnode_modules/\n.tmp/\n.husky/_/\n",
     );
     git(repo, "add", ".");
     git(repo, "commit", "-q", "-m", "init");
@@ -199,12 +207,21 @@ describe("runCleanup", () => {
     );
   });
 
-  it("keeps a worktree with local data such as .convex/ for a human decision", () => {
+  it("keeps a worktree with local data such as a left-over .env.local backup for a human decision", () => {
     const task = addTask("convex");
-    mkdirSync(path.join(task.path, ".convex"));
-    writeFileSync(path.join(task.path, ".convex", "db.sqlite"), "data");
+    writeFileSync(path.join(task.path, ".env.local.e2e-isolated.bak"), "CONVEX_DEPLOYMENT=dev:x\n");
     expect(lineFor(run(), task.path)).toContain("=> KEEP: 要判断");
-    expect(lineFor(run(), task.path)).toContain(".convex");
+    expect(lineFor(run(), task.path)).toContain(".env.local.e2e-isolated.bak");
+  });
+
+  it("treats the disposable isolated E2E backend (.convex/) and E2E output as regenerable", () => {
+    // .env.local が無い（正本と違う設定でローカルConvexを開発に使っていない）worktreeの .convex/ は使い捨て
+    const task = addTask("isolated");
+    mkdirSync(path.join(task.path, ".convex", "local", "default"), { recursive: true });
+    writeFileSync(path.join(task.path, ".convex", "local", "default", "db.sqlite3"), "data");
+    mkdirSync(path.join(task.path, "e2e-results"));
+    writeFileSync(path.join(task.path, "e2e-results", "results.json"), "{}");
+    expect(lineFor(run(), task.path)).toContain("=> ELIGIBLE");
   });
 
   it("allows regenerable ignored directories", () => {
@@ -260,6 +277,20 @@ describe("runCleanup", () => {
     expect(git(repo, "status", "--porcelain")).toBe(before);
     expect(result.output).toContain(`REMOVED: ${eligible.path}`);
     expect(result.output).toContain("VERIFIED: ");
+  });
+
+  it("fails when the worktree directory is still there after git reported a removal", () => {
+    const task = addTask("sticky");
+    const realGit = (args, cwd) =>
+      execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    // worktree remove が成功を返したのに消えていない状態を作る
+    const result = run(["--apply"], {
+      git: (args, cwd) =>
+        args[0] === "worktree" && args[1] === "remove" ? "" : realGit(args, cwd),
+    });
+    expect(result.code).toBe(1);
+    expect(existsSync(task.path)).toBe(true);
+    expect(result.errors.join("\n")).toContain(`削除後もディレクトリが残っている: ${task.path}`);
   });
 
   it("deletes the local branch with --delete-branch and never touches remotes", () => {

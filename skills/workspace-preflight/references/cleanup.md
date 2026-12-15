@@ -13,4 +13,6 @@
 3. 消す: `node scripts/cleanup-worktrees.mjs --apply --path <worktree>`。ローカルbranchも消すときは `--delete-branch` を足す。`ELIGIBLE` だけが消える。
 4. 出力の `VERIFIED` 行で、`git worktree list` から消えたことと、clone元の `git status` が変わっていないことを確かめる。終了コードが1なら、出力の `error:` を報告して止める。
 
+自分のshellの作業ディレクトリが対象worktreeの中にあると `KEEP: 使用中` になるので、clone元など対象の外から実行する。`e2e:isolated` の使い捨てbackend（`.convex/`）とE2Eの出力（`e2e-results/`）は、`.env.local` が正本と同じ（ローカルConvexを開発に使っていない）worktreeに限って作り直せるものとして扱う。
+
 リモートbranchは、このscriptでは消さない。scriptが守るのは、未コミットの変更・マージ済みPRと一致しないHEAD・使用中のprocess・`.env.local` の正本・ローカルデータ。大きさや古さは優先度の目安で、削除してよい根拠ではない。
