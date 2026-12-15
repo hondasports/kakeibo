@@ -64,7 +64,7 @@ describe("Suzumemo loading Lottie", () => {
     expect(css).toContain("width: min(600px, 100%)");
   });
 
-  it("ペーパーカラー1色の半透明オーバーレイとして描画する", () => {
+  it("認証状態画面と同じキャンバス背景の全画面オーバーレイとして描画する", () => {
     const css = readFileSync(resolve("src/features/ui/components/SuzumemoLoading.css"), "utf8");
     const state = css.match(/\.suzumemo-loading-state\s*\{(?<rules>[^}]*)\}/)?.groups?.rules;
     const overlay = css.match(/\.suzumemo-loading-state--fullscreen\s*\{(?<rules>[^}]*)\}/)?.groups
@@ -74,9 +74,11 @@ describe("Suzumemo loading Lottie", () => {
     expect(overlay).toContain("position: fixed");
     expect(overlay).toContain("inset: 0");
     expect(state).toContain("box-sizing: border-box");
-    expect(overlay).toContain("var(--color-brand-paper)");
-    expect(overlay).toContain("82%");
-    expect(overlay).toContain("transparent");
+    expect(overlay).toContain("linear-gradient");
+    expect(overlay).toContain("var(--color-surface-canvas-rgb)");
+    expect(overlay).toContain("var(--color-surface-panel-rgb)");
+    expect(overlay).toContain("var(--color-surface-canvas)");
+    expect(overlay).not.toContain("backdrop-filter");
     expect(overlay).not.toContain("var(--color-primary-dark)");
     expect(panel).toContain("background: transparent");
     expect(panel).not.toContain("border:");

@@ -17,7 +17,14 @@ export function SuzumemoLoadingState({ label, message, variant }: SuzumemoLoadin
     >
       <Box className="suzumemo-loading-panel">
         <SuzumemoLoadingLogo />
-        <Typography color="inherit">{message}</Typography>
+        <Box>
+          <Typography color="inherit" component="h2" variant="h6">
+            {label}
+          </Typography>
+          <Typography color="text.secondary" variant="body1">
+            {message}
+          </Typography>
+        </Box>
       </Box>
     </Box>
   );
