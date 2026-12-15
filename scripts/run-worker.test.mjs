@@ -1,4 +1,12 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -80,5 +88,40 @@ describe("runWorker", () => {
     expect(code).toBe(127);
     expect(readFileSync(path.join(dir, "exit"), "utf8").trim()).toBe("127");
     expect(existsSync(path.join(dir, "pid"))).toBe(false);
+  });
+
+  it("never follows symlinks the worker planted in the handoff directory", async () => {
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    dir = mkdtempSync(path.join(os.tmpdir(), "run-worker-"));
+    const outside = mkdtempSync(path.join(os.tmpdir(), "run-worker-outside-"));
+    try {
+      for (const name of ["exit", "pid", "log"]) {
+        writeFileSync(path.join(outside, name), "keep\n");
+        symlinkSync(path.join(outside, name), path.join(dir, name));
+      }
+      // 委譲先が実行中に exit・pid をリンクへ差し替える
+      const script = [
+        "const fs = require('node:fs'); const p = require('node:path');",
+        `const d = ${JSON.stringify(dir)}; const o = ${JSON.stringify(outside)};`,
+        "for (const n of ['exit', 'pid']) { fs.rmSync(p.join(d, n), { force: true }); fs.symlinkSync(p.join(o, n), p.join(d, n)); }",
+        "console.log('planted');",
+      ].join("");
+
+      const code = await runWorker(
+        { dir, command: process.execPath, args: ["-e", script] },
+        { keepAwake: () => {} },
+      );
+
+      expect(code).toBe(0);
+      for (const name of ["exit", "pid", "log"]) {
+        expect(readFileSync(path.join(outside, name), "utf8"), name).toBe("keep\n");
+      }
+      expect(lstatSync(path.join(dir, "exit")).isSymbolicLink()).toBe(false);
+      expect(readFileSync(path.join(dir, "exit"), "utf8").trim()).toBe("0");
+      expect(lstatSync(path.join(dir, "log")).isSymbolicLink()).toBe(false);
+      expect(readFileSync(path.join(dir, "log"), "utf8")).toContain("planted");
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 });

@@ -10,8 +10,8 @@ Agentの実行環境（Agent CLI・端末操作ツール）の名前・コマン
 
 ## 共通
 
-- 委譲先は `node scripts/run-worker.mjs --dir <handoffディレクトリ> -- <起動コマンド>` で包んで起動する。stdinを閉じ（閉じないと追加入力を待って止まることがある）、出力を `<dir>/log` に追記し、子プロセスのPIDを `<dir>/pid`、終了コードを `<dir>/exit` に書く。macOSでは子プロセスの終了までスリープを抑止する（`caffeinate -i -w <PID>`）。`run-worker.mjs` 自体は子プロセスが終わるまで戻らないので、背景実行するか、端末のタブの中で起動する。
-- 報告は `node scripts/wait-handoff-report.mjs --report <dir>/report.md --round <N>` で待つ。`<dir>/pid` があれば、委譲先が報告を書かずに終わったときに `WORKER_EXITED`（終了コード3）で知らせる。`run-worker.mjs` を使わずに起動したときは `--pid <PID>` を渡す。起動前に待ち始めると前のroundの `pid` を見て誤って `WORKER_EXITED` を出すので、起動してから待つ。
+- 委譲先は、初回も再開も `node scripts/run-worker.mjs --dir <handoffディレクトリ> -- <起動コマンド>` で包んで起動する。stdinを閉じ（閉じないと追加入力を待って止まることがある）、出力を `<dir>/log` に追記し、子プロセスのPIDを `<dir>/pid`、終了コードを `<dir>/exit` に書く。macOSでは子プロセスの終了までスリープを抑止する（`caffeinate -i -w <PID>`）。`run-worker.mjs` 自体は子プロセスが終わるまで戻らないので、背景実行するか、端末のタブの中で起動する。
+- 報告は `node scripts/wait-handoff-report.mjs --report <dir>/report.md --round <N>` で待つ。`<dir>/pid` があれば、委譲先が報告を書かずに終わったときに `WORKER_EXITED`（終了コード3）で知らせる。起動できなかったとき（`pid` が無く `exit` だけがある）も同じく知らせる。`run-worker.mjs` を使わずに起動したときは `--pid <PID>` を渡す（`pid` ファイルと違うPIDなら、前回の `exit`・`log` は出さない）。起動前に待ち始めると前のroundの `pid` を見て誤って `WORKER_EXITED` を出すので、起動してから待つ。
 - 許可待ちを画面から判定するときは、`--surface <画面のref>` と、その実行環境の許可待ちの文言（下の各節）を `--approval-pattern` で渡す。画面は `cmux read-screen` で読む。
 - 編集前preflightのhookを置いているのはClaude Codeだけ（下の節）。Codex CLI・Devin CLIでは、編集前に `node scripts/check-task-worktree.mjs --require-clean` を自分で実行する。
 - 止めるときはPIDを確かめてから `kill <PID>` し、`kill -0 <PID>` が失敗する（消えた）ことを確かめる。`pkill -f "<文字列>"` はshimを通した外側のshellにだけ一致し、本体が残って同じworktreeを編集し続けることがある。
@@ -35,7 +35,7 @@ Agentの実行環境（Agent CLI・端末操作ツール）の名前・コマン
 - commitは依頼側で行う。sandboxから `.git/worktrees/<名前>/index.lock` を作れず（`Operation not permitted`）commitできないことがあり、「worktreeの外は編集しない」とcommitを両方頼むと、commitを外の編集とみなして `STATUS: BLOCKED` で止まる。依頼の完了地点には「commitしない・変更はworktreeに残す」と書く。
 - 検証欄には、pre-pushと同じ範囲（`pnpm run verify:prepush`）を書く。ファイルを指定した `vitest run` だけだと、pre-pushの `vitest related` が拾う依存テストを落とす。
 - `-s read-only` ではvitestが `node_modules/.vite-temp` に書けず起動しない。`workspace-write` でもPlaywrightのChromiumは起動しない。ブラウザでの確認は依頼側が行う。
-- 再開: `codex exec -s workspace-write -C <worktree> -o <handoff>/last.md resume <session-id> "<追加指示>" < /dev/null`。session idはlogに出ないことがあるので、`~/.codex/sessions/<日付>/rollout-*.jsonl` の1行目の `cwd` でworktreeと対応させる。
+- 再開: `node scripts/run-worker.mjs --dir <handoff> -- codex exec -s workspace-write -C <worktree> -o <handoff>/last.md resume <session-id> "<追加指示>"`。session idはlogに出ないことがあるので、`~/.codex/sessions/<日付>/rollout-*.jsonl` の1行目の `cwd` でworktreeと対応させる。
 - 対話タブで再開するときは `codex resume <session-id> -s workspace-write -C <worktree>`。元のプロセスが残っていると開けないので、先に「共通」の手順で止める。
 - indexionは `.codex/config.toml` のMCP経由でも使える。
 
@@ -47,7 +47,7 @@ Agentの実行環境（Agent CLI・端末操作ツール）の名前・コマン
 - print mode（`-p`）では、許可外のコマンドを1回呼ぶと実行全体が止まる（`rejected a tool call that requires confirmation`。`rm`・`node -e`・`pnpm ls`・`date` で止まった例がある）。依頼の「使ってよいコマンド」に列挙する。
 - Macがスリープすると、print modeは `Agent error: Connection error, send a message to continue retrying` を出して報告を書かずに終わる（exit 0）。`wait-handoff-report.mjs` は `WORKER_EXITED` で知らせる。作業ツリーの途中の変更は残るので、下の再開で続ける。
 - 報告を書いたあともプロセスが終わらずに残ることがある。同じworktreeで次を起動する前に、「共通」の手順でPIDを確かめて止める。
-- 再開: worktreeをcwdにして `devin list --format json` でsession idを取り、`devin ... -r <session-id> -p "<追加指示>"`。
+- 再開: worktreeをcwdにして `devin list --format json` でsession idを取り、`node scripts/run-worker.mjs --dir <handoff> -- devin ... -r <session-id> -p "<追加指示>"`。
 - 対話タブで `/new` するとbypassが外れて承認待ちになる。承認はユーザーの関所なので代わりに押さず、ユーザーに知らせる。
 - indexionは `.devin/mcp_config.json` のMCP経由でも使える。
 
