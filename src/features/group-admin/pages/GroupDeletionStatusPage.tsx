@@ -1,15 +1,14 @@
 import { api } from "../../../../convex/_generated/api";
 import { Component, type ReactNode } from "react";
-import { Alert, Box, Button, Paper, Stack, Typography } from "@mui/material";
 import { useQuery } from "convex/react";
 import { useNavigate, useParams } from "react-router-dom";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import {
-  GroupDeletionCompletedActions,
-  GroupDeletionFailureActions,
   GroupDeletionMissingRequest,
-  GroupDeletionProgressNotice,
+  GroupDeletionStatusDetail,
   GroupDeletionStatusLoading,
+  GroupDeletionStatusShell,
+  GroupDeletionTargetGroup,
 } from "./GroupDeletionStatusSections";
 import { useGroupDeletionResume } from "./useGroupDeletionResume";
 
@@ -23,69 +22,58 @@ class StatusErrorBoundary extends Component<{ children: ReactNode }, { failed: b
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <Box className="app-main">
-        <Paper className="settings-ledger" elevation={0}>
-          <Stack spacing={2.5}>
-            <Typography component="h1" variant="h5">
-              グループ削除状況を読み込めませんでした
-            </Typography>
-            <Alert severity="error">通信状態を確認して、もう一度お試しください。</Alert>
-            <Button onClick={() => window.location.reload()} variant="outlined">
-              再読み込み
-            </Button>
-          </Stack>
-        </Paper>
-      </Box>
+      <GroupDeletionStatusShell
+        description="通信状態を確認して、もう一度お試しください。"
+        label="読み込みエラー"
+        labelTone="error"
+        primaryAction={{ label: "再読み込み", onClick: () => window.location.reload() }}
+        title="グループ削除状況を読み込めませんでした"
+      />
     );
   }
 }
 
-/** 削除状況に対応する見出しを返す。 */
-function getGroupDeletionHeading(status: string) {
-  if (status === "failed") return "グループの削除を完了できませんでした";
-  if (status === "completed") return "グループの完全削除が完了しました";
-  if (status === "retry_wait") return "グループの削除を自動再試行しています";
-  if (status === "requested") return "グループの削除処理を開始しました";
-  return "グループを削除しています";
-}
-
-/** 現在の削除状況に対応する操作・説明を表示する。 */
-function GroupDeletionStatusBody({
-  groups,
-  hasGroups,
-  retryDeletion,
-  retryError,
-  retrying,
-  status,
-  onNavigate,
-}: {
-  groups: unknown[] | undefined;
-  hasGroups: boolean;
-  retryDeletion: () => void;
-  retryError: string;
-  retrying: boolean;
-  status: { status: string };
-  onNavigate: () => void;
-}) {
-  if (status.status === "failed") {
-    return (
-      <GroupDeletionFailureActions
-        retryError={retryError}
-        retrying={retrying}
-        onRetry={retryDeletion}
-      />
-    );
+/** 削除状況に対応する状態ラベル・見出し・説明を返す。 */
+function getGroupDeletionStatusContent(status: string) {
+  if (status === "failed") {
+    return {
+      description:
+        "グループは利用できない状態のままです。削除を再開すると、残りの処理から進みます。",
+      label: "失敗",
+      labelTone: "error" as const,
+      title: "グループの削除を完了できませんでした",
+    };
   }
-  if (status.status === "completed") {
-    return (
-      <GroupDeletionCompletedActions
-        groupsLoading={groups === undefined}
-        hasGroups={hasGroups}
-        onNavigate={onNavigate}
-      />
-    );
+  if (status === "completed") {
+    return {
+      description: "対象グループのデータは削除されました。",
+      label: "完了",
+      labelTone: "neutral" as const,
+      title: "グループの削除が完了しました",
+    };
   }
-  return <GroupDeletionProgressNotice />;
+  if (status === "retry_wait") {
+    return {
+      description: "一時的な問題のため待機しています。操作は不要です。",
+      label: "自動再試行待ち",
+      labelTone: "neutral" as const,
+      title: "グループの削除を自動で再試行します",
+    };
+  }
+  if (status === "requested") {
+    return {
+      description: "削除処理を開始します。完了までしばらくお待ちください。",
+      label: "受付済み",
+      labelTone: "neutral" as const,
+      title: "グループの削除を受け付けました",
+    };
+  }
+  return {
+    description: "バックグラウンドで削除しています。完了までしばらくお待ちください。",
+    label: "削除中",
+    labelTone: "neutral" as const,
+    title: "グループを削除しています",
+  };
 }
 
 /** グループ削除jobの現在状態と操作を表示する。 */
@@ -115,26 +103,35 @@ function GroupDeletionStatusContent() {
     return <GroupDeletionStatusLoading />;
   }
 
+  const content = getGroupDeletionStatusContent(status.status);
+  const primaryAction =
+    status.status === "failed"
+      ? {
+          color: "error" as const,
+          disabled: retrying,
+          label: retrying ? "再開しています…" : "削除を再開する",
+          onClick: () => void retryDeletion(status.jobId),
+        }
+      : status.status === "completed"
+        ? {
+            disabled: groups === undefined,
+            label: hasGroups ? "グループ選択へ進む" : "新しいグループを作成する",
+            onClick: navigateToNextGroup,
+          }
+        : undefined;
+
   return (
-    <Box className="app-main">
-      <Paper className="settings-ledger" elevation={0}>
-        <Stack aria-live="polite" spacing={2.5}>
-          <Typography component="h1" variant="h5">
-            {getGroupDeletionHeading(status.status)}
-          </Typography>
-          <Typography color="text.secondary">対象: {status.groupName}</Typography>
-          <GroupDeletionStatusBody
-            groups={groups}
-            hasGroups={hasGroups}
-            retryDeletion={() => void retryDeletion(status.jobId)}
-            retryError={retryError}
-            retrying={retrying}
-            status={status}
-            onNavigate={navigateToNextGroup}
-          />
-        </Stack>
-      </Paper>
-    </Box>
+    <GroupDeletionStatusShell
+      description={content.description}
+      label={content.label}
+      labelTone={content.labelTone}
+      live
+      primaryAction={primaryAction}
+      title={content.title}
+    >
+      <GroupDeletionTargetGroup groupName={status.groupName} />
+      <GroupDeletionStatusDetail retryError={retryError} status={status.status} />
+    </GroupDeletionStatusShell>
   );
 }
 

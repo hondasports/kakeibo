@@ -236,8 +236,9 @@ SP での実際の表示順は §6.0 のレイアウト契約（実装正本）�
 - 退会状況ページは認証確認中・読込中・未認証・要求なし・処理中・失敗を区別して表示する。ページを閉じても処理は続き、完了は登録メールアドレスへ通知されることを案内する
 - グループの危険な操作はownerのみに表示し、初期状態では折りたたむ
 - グループ削除dialogは bounded previewを「N件」「100件以上」「件数は削除処理中に確定します」で表示し、即時利用不能・background処理・取消復元不可を明示する
-- 削除開始後はGroupRouteGuard外の`/group/delete/status/:jobId`へ遷移し、requested/running/retry_wait/failed/completedを区別する。進捗率、完了見込み、内部エラーは表示しない
-- failedではoriginal requesterだけに再開操作を表示し、completed後はグループ選択またはsetupへ進める
+- 削除開始後はGroupRouteGuard外の`/group/delete/status/:jobId`へ遷移し、すずめのロゴ・状態ラベル・見出し・説明・対象グループ名を1カラムで示す。requested/running/retry_wait/failed/completedを、それぞれ「受付済み」「削除中」「自動再試行待ち」「失敗」「完了」の状態ラベルと見出し・説明文で区別する。進捗率、完了見込み、内部エラーは表示しない
+- requested/running/retry_waitでは、ページを閉じても処理が続くことと取り消し・復元できないことを示す。failedではoriginal requesterだけに再開操作を表示し、completed後は所属グループが残っていればグループ選択、なければグループ作成へ進む主ボタン1つに絞る
+- グループ削除の状況画面は枠付きのPaperや影で囲わず、強弱は文字の大きさと太さで付ける。読込中は `SuzumemoLoadingState` で示し、主ボタンは波紋を付けず、フォーカスの輪郭線と44px程度のタップ領域を持たせる。`prefers-reduced-motion` では動きを止める
 - PCでは設定行を横並び、320〜899pxでは同じDOM順のまま縦積みにする
 - 長い名前やメールアドレスは折り返し、横スクロールを発生させない
 - スマートフォンでは台帳内ボタン・IconButtonのタップ対象を44px以上確保する（PCの台帳内ボタン・IconButtonは40px以上とする）

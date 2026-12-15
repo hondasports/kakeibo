@@ -545,16 +545,54 @@ test.describe("グループアクセス", () => {
     await expect(
       page
         .getByRole("heading", {
-          name: /グループの削除処理を開始しました|グループを削除しています|グループの削除を自動再試行しています|グループの完全削除が完了しました/,
+          name: /グループの削除を受け付けました|グループを削除しています|グループの削除を自動で再試行します|グループの削除が完了しました/,
         })
         .first(),
     ).toBeVisible({ timeout: 15_000 });
-    await expect(
-      page.getByRole("heading", { name: "グループの完全削除が完了しました" }),
-    ).toBeVisible({ timeout: 60_000 });
-    await page
-      .getByRole("button", { name: /^(グループ選択へ進む|新しいグループを作成する)$/ })
-      .click();
+    await expect(page.getByRole("heading", { name: "グループの削除が完了しました" })).toBeVisible({
+      timeout: 60_000,
+    });
+    const nextButton = page.getByRole("button", {
+      name: /^(グループ選択へ進む|新しいグループを作成する)$/,
+    });
+    await expect(nextButton).toBeEnabled({ timeout: 15_000 });
+    await expect(page.getByRole("button")).toHaveCount(1);
+
+    // SPでは完了後の導線が44px以上で、PC/SPのどちらでも横スクロールが出ない
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      const box = await nextButton.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await expectNoHorizontalOverflow(page);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expectNoHorizontalOverflow(page);
+
+    // キーボードだけで完了後の導線へ移れ、フォーカスが見える
+    for (let index = 0; index < 20; index += 1) {
+      if (await nextButton.evaluate((element) => element.ownerDocument.activeElement === element)) {
+        break;
+      }
+      await page.keyboard.press("Tab");
+    }
+    await expect(nextButton).toBeFocused();
+    const focusOutline = await nextButton.evaluate((element) => {
+      const style = window.getComputedStyle(element);
+      return { style: style.outlineStyle, width: style.outlineWidth };
+    });
+    expect(focusOutline.style).not.toBe("none");
+    expect(focusOutline.width).not.toBe("0px");
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const transitionDurations = await nextButton.evaluate((element) =>
+      window
+        .getComputedStyle(element)
+        .transitionDuration.split(",")
+        .map((value) => value.trim()),
+    );
+    expect(transitionDurations.every((duration) => duration === "0s")).toBe(true);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.keyboard.press("Enter");
 
     await expect(page).toHaveURL(/\/group\/(setup|select)/, { timeout: 15_000 });
     if (page.url().includes("/group/setup")) {
