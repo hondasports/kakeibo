@@ -48,6 +48,122 @@ test.describe("公開・異常系ページ", () => {
     await expect(page.getByRole("heading", { name: "利用規約", level: 1 })).toBeVisible();
   });
 
+  test("@public 法務ページの目次リンクで各節へ移動できる (#1790)", async ({ page }) => {
+    const legalPages = [
+      { path: "/privacy", linkName: "お問い合わせ先", targetId: "お問い合わせ先" },
+      { path: "/terms", linkName: "準拠法・管轄", targetId: "準拠法・管轄" },
+    ];
+
+    for (const legalPage of legalPages) {
+      await page.goto(legalPage.path);
+      const toc = page.getByRole("navigation", { name: "目次" });
+      const link = toc.getByRole("link", { name: legalPage.linkName });
+      await expect(link).toBeVisible();
+
+      await link.click();
+
+      await expect
+        .poll(() => page.evaluate(() => decodeURIComponent(window.location.hash)))
+        .toBe(`#${legalPage.targetId}`);
+      const target = page.locator(`[id="${legalPage.targetId}"]`);
+      await expect(target).toBeVisible();
+      await expect
+        .poll(() =>
+          target.evaluate((element) => {
+            const rect = element.getBoundingClientRect();
+            return rect.top >= 0 && rect.top < window.innerHeight;
+          }),
+        )
+        .toBe(true);
+    }
+  });
+
+  test("@public 法務ページの目次リンクはキーボードで操作できる (#1790)", async ({ page }) => {
+    await page.goto("/terms");
+    const link = page
+      .getByRole("navigation", { name: "目次" })
+      .getByRole("link", { name: "AI解析・自動分類機能" });
+
+    for (let index = 0; index < 30; index += 1) {
+      if (await link.evaluate((element) => element.ownerDocument.activeElement === element)) {
+        break;
+      }
+      await page.keyboard.press("Tab");
+    }
+    await expect(link).toBeFocused();
+
+    await page.keyboard.press("Enter");
+
+    await expect
+      .poll(() => page.evaluate(() => decodeURIComponent(window.location.hash)))
+      .toBe("#AI解析・自動分類機能");
+  });
+
+  // PCの行長、SPのタップ領域、:focus-visible、reduced motion時のtransitionは jsdom では確かめられないためブラウザで確認する（#1790）。
+  test("@public 法務ページはPCの行長を抑えSPの目次リンクを44px以上にする (#1790)", async ({
+    page,
+  }) => {
+    const legalPages = [
+      { path: "/privacy", linkName: "利用目的" },
+      { path: "/terms", linkName: "禁止事項" },
+    ];
+
+    for (const legalPage of legalPages) {
+      await page.goto(legalPage.path);
+      const tocLink = page
+        .getByRole("navigation", { name: "目次" })
+        .getByRole("link", { name: legalPage.linkName });
+      await expect(tocLink).toBeVisible();
+
+      for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        const box = await tocLink.boundingBox();
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+
+        const footerLinks = await page.locator("footer a").all();
+        for (const footerLink of footerLinks) {
+          const footerBox = await footerLink.boundingBox();
+          expect(footerBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+          expect(footerBox?.width ?? 0).toBeGreaterThanOrEqual(44);
+        }
+        await expectNoHorizontalOverflow(page);
+      }
+
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await expectNoHorizontalOverflow(page);
+      const articleBox = await page.locator("main article").boundingBox();
+      expect(articleBox?.width ?? 0).toBeGreaterThanOrEqual(560);
+      expect(articleBox?.width ?? 0).toBeLessThanOrEqual(720);
+      await expect(page.locator("main .MuiPaper-root")).toHaveCount(0);
+      await expect(page.locator("main .MuiTouchRipple-root")).toHaveCount(0);
+
+      for (let index = 0; index < 30; index += 1) {
+        if (await tocLink.evaluate((element) => element.ownerDocument.activeElement === element)) {
+          break;
+        }
+        await page.keyboard.press("Tab");
+      }
+      await expect(tocLink).toBeFocused();
+      const focusOutline = await tocLink.evaluate((element) => {
+        const style = window.getComputedStyle(element);
+        return { style: style.outlineStyle, width: style.outlineWidth };
+      });
+      expect(focusOutline.style).not.toBe("none");
+      expect(focusOutline.width).not.toBe("0px");
+
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const transitionDurations = await tocLink.evaluate((element) =>
+        window
+          .getComputedStyle(element)
+          .transitionDuration.split(",")
+          .map((value) => value.trim()),
+      );
+      expect(transitionDurations.every((duration) => duration === "0s")).toBe(true);
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+    }
+  });
+
   test("@public @smoke 未ログインで /updates を表示できる (#285/#1791)", async ({ page }) => {
     await page.goto("/updates");
 
