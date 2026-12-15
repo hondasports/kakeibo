@@ -626,6 +626,42 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
   });
 });
 
+test.describe("履歴検索のSPレイアウト（Issue #1778）", () => {
+  test("@smoke 320px・390pxで横スクロールなく絞り込み操作のタップ領域を保つ", async ({ page }) => {
+    await gotoAuthenticated(page, "/search");
+
+    const expectMinHeight = async (locator: Locator) => {
+      await expect(locator).toBeVisible();
+      const box = await locator.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    };
+
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(page.getByRole("heading", { name: "履歴検索", level: 1 })).toBeVisible({
+        timeout: 15_000,
+      });
+      await expectNoHorizontalOverflow(page);
+
+      const filterToggle = page.getByRole("button", { name: /絞り込み条件を/ });
+      await expectMinHeight(filterToggle);
+      if ((await filterToggle.getAttribute("aria-expanded")) === "false") {
+        await filterToggle.click();
+      }
+      await expect(filterToggle).toHaveAttribute("aria-expanded", "true");
+
+      const sortGroup = page.getByRole("group", { name: "並び順" });
+      await expect(sortGroup).toBeVisible();
+      await expectMinHeight(sortGroup.getByRole("button", { name: "日付が新しい順" }));
+      await expectMinHeight(sortGroup.getByRole("button", { name: "日付が古い順" }));
+      await expectMinHeight(sortGroup.getByRole("button", { name: "金額が大きい順" }));
+      await expectMinHeight(page.getByRole("button", { name: "期間を指定しない" }));
+      await expectNoHorizontalOverflow(page);
+    }
+  });
+});
+
 test.describe("設定カテゴリのSPレイアウト（Issue #1735）", () => {
   test.afterEach(async ({ page }) => {
     await cleanupTestCategories({ page });

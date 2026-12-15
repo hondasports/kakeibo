@@ -1,7 +1,8 @@
-import { Box, Paper, Typography, useMediaQuery } from "@mui/material";
+import { useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import type { HistoryTrendPoint } from "../../../../lib/domain/expenseSearch/analytics";
 import { yAxisWidthForLabels } from "../../../utils/chartAxisLayout";
+import { ExpenseSearchSection } from "./ExpenseSearchSection";
 import { buildHistoryTrendChartModel } from "./historyTrendChartModel";
 import {
   HistoryTrendBarChart,
@@ -32,34 +33,29 @@ export function HistoryTrendChart({
     : { bottom: 42, left: yAxisWidth, right: 12, top: 16 };
 
   return (
-    <Paper className="paper-panel" data-testid="history-trend-chart" elevation={0}>
-      <Box sx={{ p: { xs: 2, sm: 2.5 } }}>
-        <Typography component="h2" sx={{ mb: 1.5 }} variant="h6">
-          期間推移
-        </Typography>
-        {isLoading ? (
-          <HistoryTrendChartLoading height={chartHeight} />
-        ) : points.length === 0 || !model.hasData ? (
-          <HistoryTrendChartEmpty />
-        ) : (
-          <>
-            <HistoryTrendBarChart
-              axisMaxYen={model.axisMaxYen}
-              chartHeight={chartHeight}
-              chartMargin={chartMargin}
-              dataset={model.dataset}
-              onPointSelect={onPointSelect}
-              points={points}
-              theme={theme}
-              yAxisWidth={yAxisWidth}
-            />
-            <HistoryTrendChartLegend />
-            {onPointSelect ? (
-              <HistoryTrendPeriodSelect onPointSelect={onPointSelect} points={points} />
-            ) : null}
-          </>
-        )}
-      </Box>
-    </Paper>
+    <ExpenseSearchSection dataTestId="history-trend-chart" title="期間推移">
+      {isLoading ? (
+        <HistoryTrendChartLoading height={chartHeight} />
+      ) : points.length === 0 || !model.hasData ? (
+        <HistoryTrendChartEmpty />
+      ) : (
+        <>
+          <HistoryTrendBarChart
+            axisMaxYen={model.axisMaxYen}
+            chartHeight={chartHeight}
+            chartMargin={chartMargin}
+            dataset={model.dataset}
+            onPointSelect={onPointSelect}
+            points={points}
+            theme={theme}
+            yAxisWidth={yAxisWidth}
+          />
+          <HistoryTrendChartLegend />
+          {onPointSelect ? (
+            <HistoryTrendPeriodSelect onPointSelect={onPointSelect} points={points} />
+          ) : null}
+        </>
+      )}
+    </ExpenseSearchSection>
   );
 }

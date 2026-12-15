@@ -1,4 +1,5 @@
 import {
+  Box,
   Button,
   MenuItem,
   Stack,
@@ -6,7 +7,9 @@ import {
   ToggleButton,
   ToggleButtonGroup,
   Typography,
+  useMediaQuery,
 } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import {
   getHistoryDateRangeForPreset,
@@ -18,6 +21,7 @@ import {
   type HistorySortOrder,
 } from "../../../../lib/domain/expenseSearch/filter";
 import { extractAmountDigits } from "../../../utils/currency";
+import { focusVisibleOutlineSx } from "../../ui";
 import {
   dateFromIso,
   datePresetOptions,
@@ -29,16 +33,23 @@ import type { ExpenseSearchFiltersProps } from "./expenseSearchFilterTypes";
 
 type SectionProps = Pick<ExpenseSearchFiltersProps, "state" | "onChange">;
 
+const filterControlSx = {
+  minHeight: 44,
+  ...focusVisibleOutlineSx,
+  "&.Mui-selected": { fontWeight: 700 },
+};
+
 /** 記録種別の選択を表示する。 */
 export function EntryTypeFilterSection({ state, onChange }: SectionProps) {
   return (
     <Stack spacing={1}>
-      <Typography component="h2" variant="subtitle1">
+      <Typography color="text.secondary" component="h3" variant="subtitle2">
         記録種別
       </Typography>
       <ToggleButtonGroup
         aria-label="記録種別"
         exclusive
+        fullWidth
         onChange={(_event, value: HistoryEntryType | null) => {
           if (value !== null) {
             onChange({
@@ -50,13 +61,13 @@ export function EntryTypeFilterSection({ state, onChange }: SectionProps) {
         }}
         value={state.entryType}
       >
-        <ToggleButton sx={{ minHeight: 44 }} value="all">
+        <ToggleButton disableRipple sx={filterControlSx} value="all">
           すべて
         </ToggleButton>
-        <ToggleButton sx={{ minHeight: 44 }} value="expense">
+        <ToggleButton disableRipple sx={filterControlSx} value="expense">
           支出
         </ToggleButton>
-        <ToggleButton sx={{ minHeight: 44 }} value="income">
+        <ToggleButton disableRipple sx={filterControlSx} value="income">
           収入
         </ToggleButton>
       </ToggleButtonGroup>
@@ -66,26 +77,30 @@ export function EntryTypeFilterSection({ state, onChange }: SectionProps) {
 
 /** 検索結果の並び順選択を表示する。 */
 export function SortOrderFilterSection({ state, onChange }: SectionProps) {
+  const theme = useTheme();
+  const isCompact = !useMediaQuery(theme.breakpoints.up("md"));
   return (
     <Stack spacing={1}>
-      <Typography component="h2" variant="subtitle1">
+      <Typography color="text.secondary" component="h3" variant="subtitle2">
         並び順
       </Typography>
       <ToggleButtonGroup
         aria-label="並び順"
         exclusive
+        fullWidth
         onChange={(_event, value: HistorySortOrder | null) => {
           if (value !== null) onChange({ ...state, sortOrder: value });
         }}
+        orientation={isCompact ? "vertical" : "horizontal"}
         value={state.sortOrder}
       >
-        <ToggleButton sx={{ minHeight: 44 }} value="dateDesc">
+        <ToggleButton disableRipple sx={filterControlSx} value="dateDesc">
           日付が新しい順
         </ToggleButton>
-        <ToggleButton sx={{ minHeight: 44 }} value="dateAsc">
+        <ToggleButton disableRipple sx={filterControlSx} value="dateAsc">
           日付が古い順
         </ToggleButton>
-        <ToggleButton sx={{ minHeight: 44 }} value="amountDesc">
+        <ToggleButton disableRipple sx={filterControlSx} value="amountDesc">
           金額が大きい順
         </ToggleButton>
       </ToggleButtonGroup>
@@ -101,7 +116,13 @@ export function KeywordCategoryFilterSection({
   onChange,
 }: SectionProps & Pick<ExpenseSearchFiltersProps, "categories" | "errors">) {
   return (
-    <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
+    <Box
+      sx={{
+        display: "grid",
+        gap: 2,
+        gridTemplateColumns: { xs: "1fr", md: "repeat(2, minmax(0, 1fr))" },
+      }}
+    >
       <TextField
         error={errors?.shopQuery !== undefined}
         fullWidth
@@ -134,7 +155,7 @@ export function KeywordCategoryFilterSection({
           </MenuItem>
         ))}
       </TextField>
-    </Stack>
+    </Box>
   );
 }
 
@@ -157,7 +178,7 @@ export function DatePresetFilterSection({
   };
   return (
     <Stack spacing={1}>
-      <Typography component="h2" variant="subtitle1">
+      <Typography color="text.secondary" component="h3" variant="subtitle2">
         期間
       </Typography>
       <Stack
@@ -169,17 +190,19 @@ export function DatePresetFilterSection({
       >
         {datePresetOptions.map((option) => (
           <Button
+            disableRipple
             key={option.value}
             onClick={() => handlePresetChange(option.value)}
-            sx={{ minHeight: 44 }}
+            sx={{ ...filterControlSx, fontWeight: selectedPreset === option.value ? 700 : 400 }}
             variant={selectedPreset === option.value ? "contained" : "outlined"}
           >
             {option.label}
           </Button>
         ))}
         <Button
+          disableRipple
           onClick={() => onChange({ ...state, startDate: "", endDate: "" })}
-          sx={{ minHeight: 44 }}
+          sx={{ ...filterControlSx, fontWeight: hasDateRange ? 400 : 700 }}
           variant={hasDateRange ? "outlined" : "contained"}
         >
           期間を指定しない
@@ -197,7 +220,17 @@ export function AmountDateRangeFilterSection({
 }: SectionProps & Pick<ExpenseSearchFiltersProps, "errors">) {
   return (
     <>
-      <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
+      <Box
+        sx={{
+          display: "grid",
+          gap: 2,
+          gridTemplateColumns: {
+            xs: "1fr",
+            sm: "repeat(2, minmax(0, 1fr))",
+            lg: "repeat(4, minmax(0, 1fr))",
+          },
+        }}
+      >
         <TextField
           error={errors?.minAmountYen !== undefined}
           fullWidth
@@ -258,8 +291,8 @@ export function AmountDateRangeFilterSection({
           }}
           value={dateFromIso(state.endDate)}
         />
-      </Stack>
-      <Typography color="text.secondary" variant="caption">
+      </Box>
+      <Typography color="text.secondary" sx={{ mt: 1 }} variant="caption">
         金額は、支出はレシートごとの合計、収入は1件ごとの金額で比較します
       </Typography>
     </>
@@ -278,11 +311,11 @@ export function ExpenseSearchFilterActions({
 }) {
   return (
     <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }} useFlexGap>
-      <Button sx={{ minHeight: 44 }} type="submit" variant="contained">
+      <Button disableRipple sx={filterControlSx} type="submit" variant="contained">
         絞り込む
       </Button>
       {hasFilter ? (
-        <Button onClick={onClear} sx={{ minHeight: 44 }} type="button">
+        <Button disableRipple onClick={onClear} sx={filterControlSx} type="button">
           すべてクリア
         </Button>
       ) : null}

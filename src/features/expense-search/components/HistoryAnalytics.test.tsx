@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { vi } from "vitest";
+import { findEmotionClassName } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import type {
   HistoryComparison,
@@ -65,8 +66,8 @@ const comparison: HistoryComparison = {
 };
 
 describe("履歴検索の分析表示", () => {
-  it("件数・支出・収入・差引の指標を表示する", () => {
-    renderWithProviders(
+  it("件数・支出・収入・差引の指標を紙パネルなしの強い数値で表示する", () => {
+    const { container } = renderWithProviders(
       <HistoryMetricsPanel
         expenseCount={2}
         incomeCount={1}
@@ -77,7 +78,12 @@ describe("履歴検索の分析表示", () => {
       />,
     );
 
-    expect(screen.getByLabelText("該当件数")).toHaveTextContent("3件");
+    expect(screen.getByRole("region", { name: "結果の概要" })).toBeInTheDocument();
+    expect(container.querySelector(".MuiPaper-root")).toBeNull();
+    const countMetric = screen.getByLabelText("該当件数");
+    const countValue = within(countMetric).getByText("3件");
+    expect(countValue.tagName).toBe("STRONG");
+    expect(findEmotionClassName(countValue, "font-variant-numeric:\\s*tabular-nums")).toBeTruthy();
     expect(screen.getByLabelText("支出")).toHaveTextContent("1,500円");
     expect(screen.getByLabelText("支出")).toHaveTextContent("2件の合計");
     expect(screen.getByLabelText("収入")).toHaveTextContent("3,000円");
@@ -85,8 +91,8 @@ describe("履歴検索の分析表示", () => {
     expect(screen.queryByText(/グループ/)).not.toBeInTheDocument();
   });
 
-  it("期間推移とカテゴリ別の金額・構成比を表示する", () => {
-    renderWithProviders(
+  it("期間推移とカテゴリ別の金額・構成比を紙パネルなしで表示する", () => {
+    const { container } = renderWithProviders(
       <>
         <HistoryTrendChart points={trend} />
         <HistoryCategoryChart
@@ -103,9 +109,15 @@ describe("履歴検索の分析表示", () => {
       </>,
     );
 
+    expect(screen.getByRole("region", { name: "期間推移" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "カテゴリ別支出" })).toBeInTheDocument();
+    expect(container.querySelector(".MuiPaper-root")).toBeNull();
     expect(screen.getByRole("img", { name: "期間推移グラフ" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "カテゴリ別支出グラフ" })).toBeInTheDocument();
-    expect(screen.getByText("1,200円（100%）")).toBeInTheDocument();
+    const categoryAmount = screen.getByText("1,200円（100%）");
+    expect(
+      findEmotionClassName(categoryAmount, "font-variant-numeric:\\s*tabular-nums"),
+    ).toBeTruthy();
   });
 
   it("期間推移の読み込み中・空状態とカテゴリの空状態を表示する", () => {
@@ -150,12 +162,18 @@ describe("履歴検索の分析表示", () => {
     expect(screen.getByText(/その他を除く/)).toBeInTheDocument();
   });
 
-  it("前期間の増減とカテゴリ増減率を表示する", () => {
-    renderWithProviders(<HistoryComparisonCard comparison={comparison} />);
+  it("前期間の増減とカテゴリ増減率を紙パネルなしで表示する", () => {
+    const { container } = renderWithProviders(<HistoryComparisonCard comparison={comparison} />);
 
-    expect(screen.getByRole("heading", { name: "前期間との比較" })).toBeInTheDocument();
-    expect(screen.getByLabelText("支出の増減")).toHaveTextContent("+400円");
-    expect(screen.getByText("+400円（+50%）")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "前期間との比較" })).toBeInTheDocument();
+    expect(container.querySelector(".MuiPaper-root")).toBeNull();
+    const expenseDiff = within(screen.getByLabelText("支出の増減")).getByText("+400円");
+    expect(expenseDiff.tagName).toBe("STRONG");
+    expect(findEmotionClassName(expenseDiff, "font-variant-numeric:\\s*tabular-nums")).toBeTruthy();
+    const categoryDiff = screen.getByText("+400円（+50%）");
+    expect(
+      findEmotionClassName(categoryDiff, "font-variant-numeric:\\s*tabular-nums"),
+    ).toBeTruthy();
   });
 
   it("比較データがない場合は比較カードを表示しない", () => {

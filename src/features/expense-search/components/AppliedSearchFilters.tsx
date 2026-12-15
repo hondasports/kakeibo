@@ -1,6 +1,26 @@
-import { Chip, Stack, Typography } from "@mui/material";
+import { Chip, Stack } from "@mui/material";
 import type { ExpenseSearchFormState } from "../lib/searchParams";
+import { focusVisibleInnerOutlineSx, focusVisibleOutlineSx } from "../../ui";
+import { ExpenseSearchSection } from "./ExpenseSearchSection";
 import { describeSearchFilters, type SearchFilterChipKey } from "../lib/searchFilterLabels";
+
+const appliedFilterChipSx = {
+  borderRadius: 22,
+  height: 44,
+  ...focusVisibleOutlineSx,
+  "& .MuiChip-label": {
+    fontVariantNumeric: "tabular-nums",
+    px: 1.5,
+  },
+  "& .MuiChip-deleteIcon": {
+    borderRadius: "50%",
+    fontSize: "22px",
+    marginLeft: "-17px",
+    marginRight: "-6px",
+    padding: "11px",
+    ...focusVisibleInnerOutlineSx,
+  },
+};
 
 export function AppliedSearchFilters({
   state,
@@ -26,15 +46,23 @@ export function AppliedSearchFilters({
   }
 
   return (
-    <Stack aria-label="適用中の絞り込み" spacing={1}>
-      <Typography component="h2" variant="subtitle1">
-        絞り込み中
-      </Typography>
-      <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }} useFlexGap>
+    <ExpenseSearchSection title="絞り込み中">
+      <Stack
+        aria-label="適用中の絞り込み"
+        direction="row"
+        spacing={1}
+        sx={{ flexWrap: "wrap" }}
+        useFlexGap
+      >
         {chips.map((chip) => (
-          <Chip key={chip.key} label={chip.label} onDelete={removers[chip.key]} />
+          <Chip
+            key={chip.key}
+            label={chip.label}
+            onDelete={removers[chip.key]}
+            sx={appliedFilterChipSx}
+          />
         ))}
       </Stack>
-    </Stack>
+    </ExpenseSearchSection>
   );
 }

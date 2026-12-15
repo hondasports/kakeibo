@@ -1,4 +1,4 @@
-import { Box, Paper, Typography, useMediaQuery } from "@mui/material";
+import { useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import {
   buildHistoryCategoryBreakdown,
@@ -6,6 +6,7 @@ import {
 } from "../../../../lib/domain/expenseSearch/analytics";
 import type { CategorySummary } from "../../../../lib/domain/receipt/summary";
 import { yenAxisTickLabels } from "../../../utils/chartAxisLayout";
+import { ExpenseSearchSection } from "./ExpenseSearchSection";
 import {
   HistoryCategoryBarChart,
   HistoryCategoryChartEmpty,
@@ -60,24 +61,19 @@ export function HistoryCategoryChart({
   const config = deriveHistoryCategoryChartConfig({ categories, isCompact });
 
   return (
-    <Paper className="paper-panel" data-testid="history-category-chart" elevation={0}>
-      <Box sx={{ p: { xs: 2, sm: 2.5 } }}>
-        <Typography component="h2" sx={{ mb: 1.5 }} variant="h6">
-          カテゴリ別支出
-        </Typography>
-        {config.hasData ? (
-          <HistoryCategoryBarChart
-            color={theme.palette.primary.main}
-            config={config}
-            isCompact={isCompact}
-            onCategorySelect={onCategorySelect}
-          />
-        ) : (
-          <HistoryCategoryChartEmpty />
-        )}
-        <HistoryCategoryDetailList config={config} onCategorySelect={onCategorySelect} />
-        <HistoryCategorySelectionHint config={config} onCategorySelect={onCategorySelect} />
-      </Box>
-    </Paper>
+    <ExpenseSearchSection dataTestId="history-category-chart" title="カテゴリ別支出">
+      {config.hasData ? (
+        <HistoryCategoryBarChart
+          color={theme.palette.primary.main}
+          config={config}
+          isCompact={isCompact}
+          onCategorySelect={onCategorySelect}
+        />
+      ) : (
+        <HistoryCategoryChartEmpty />
+      )}
+      <HistoryCategoryDetailList config={config} onCategorySelect={onCategorySelect} />
+      <HistoryCategorySelectionHint config={config} onCategorySelect={onCategorySelect} />
+    </ExpenseSearchSection>
   );
 }

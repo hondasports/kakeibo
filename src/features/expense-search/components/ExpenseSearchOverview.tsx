@@ -1,3 +1,4 @@
+import { Box } from "@mui/material";
 import type { ExpenseSearchResult } from "../../../../lib/convex/expenseSearch/searchExpenses";
 import { HistoryCategoryChart } from "./HistoryCategoryChart";
 import { HistoryComparisonCard } from "./HistoryComparisonCard";
@@ -34,14 +35,24 @@ export function ExpenseSearchOverview({
         points={displayResult.trend}
         onPointSelect={(point) => onChartRangeSelect(point.startDate, point.endDate)}
       />
-      <HistoryCategoryChart
-        categories={displayResult.byCategory}
-        onCategorySelect={onCategorySelect}
-      />
-      <HistoryComparisonCard
-        comparison={displayResult.comparison}
-        onCategorySelect={onCategorySelect}
-      />
+      <Box
+        sx={{
+          alignItems: "start",
+          display: "grid",
+          gap: { xs: 2, lg: 3 },
+          gridTemplateColumns:
+            displayResult.comparison !== null ? { lg: "repeat(2, minmax(0, 1fr))" } : undefined,
+        }}
+      >
+        <HistoryCategoryChart
+          categories={displayResult.byCategory}
+          onCategorySelect={onCategorySelect}
+        />
+        <HistoryComparisonCard
+          comparison={displayResult.comparison}
+          onCategorySelect={onCategorySelect}
+        />
+      </Box>
     </>
   );
 }

@@ -5,4 +5,8 @@ export { PageTransition } from "./components/PageTransition";
 export { QuietInteractionThemeProvider } from "./components/QuietInteractionThemeProvider";
 export { SuzumemoLoadingLogo } from "./components/SuzumemoLoadingLogo";
 export { SuzumemoLoadingState } from "./components/SuzumemoLoadingState";
-export { focusVisibleInnerOutlineSx, focusVisibleOutlineSx } from "./focusVisibleSx";
+export {
+  focusVisibleInnerOutlineSx,
+  focusVisibleOutlineStyle,
+  focusVisibleOutlineSx,
+} from "./focusVisibleSx";

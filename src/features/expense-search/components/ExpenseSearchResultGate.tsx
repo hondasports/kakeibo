@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Alert, Button } from "@mui/material";
 import type { ExpenseSearchResult } from "../../../../lib/convex/expenseSearch/searchExpenses";
-import { SuzumemoLoadingState } from "../../ui";
+import { focusVisibleOutlineSx, SuzumemoLoadingState } from "../../ui";
 import type { ExpenseSearchFormValidation } from "../lib/searchParams";
 
 type ExpenseSearchResultGateProps = {
@@ -38,7 +38,13 @@ export function ExpenseSearchResultGate({
     return (
       <Alert
         action={
-          <Button color="inherit" onClick={retrySearch} size="small">
+          <Button
+            color="inherit"
+            disableRipple
+            onClick={retrySearch}
+            size="small"
+            sx={{ minHeight: 44, ...focusVisibleOutlineSx }}
+          >
             再試行
           </Button>
         }
