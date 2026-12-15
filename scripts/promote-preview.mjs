@@ -6,23 +6,23 @@
  *
  * 使い方:
  *   node scripts/promote-preview.mjs
- *   node scripts/promote-preview.mjs --create --title "release: <要約> を main に反映" [--body-file <path>]
+ *   node scripts/promote-preview.mjs --create --title "release: <要約> を main に反映" --body-file <path>
  *
  *   --create     昇格PRを作る（base main・head preview。branchは作らない）。既存の昇格PRがあれば作らない
  *   --title      PRタイトル。`release: ` で始める
- *   --body-file  PR本文のファイル。省略時は雛形をそのまま使う
+ *   --body-file  PR本文のファイル（--create では必須）。雛形の「（記入）」が残っていれば作らない
  *
  * 出力: `PROMOTE_PREVIEW status: EXISTING|READY|CREATED|NOTHING_TO_PROMOTE`
  * 終了コード: 0 EXISTING・READY・CREATED / 1 NOTHING_TO_PROMOTE（--create 時のみ）・引数エラー・gh/gitの失敗
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import os from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const TITLE_PREFIX = "release: ";
+const BLANK = "（記入）";
 const UNKNOWN_TITLE = "（PRとしてタイトルを取得できなかった。Issue番号の可能性がある）";
 
 /** 利用者に見える変化を作らないpath。 */
@@ -89,7 +89,7 @@ export function buildBody({ baseSha, headSha, counts, pulls, others = [], classi
     `- 作成時の head: \`preview\` ${headSha}`,
     `- main との差: main のみ ${counts.behind} commit、preview のみ ${counts.ahead} commit`,
     `- 関連PR: ${related}`,
-    "- 関連Issue: （記入）",
+    `- 関連Issue: ${BLANK}`,
     "",
     "## 変更内容",
     "",
@@ -101,11 +101,11 @@ export function buildBody({ baseSha, headSha, counts, pulls, others = [], classi
     `- \`convex/**\`: ${presence(classification.convex)}`,
     `- 認可まわり（\`convex/**\` の auth・member・admin を名前に含むファイル）: ${presence(classification.authorization)}`,
     `- \`vercel.json\`・\`.github/workflows/**\`・\`package.json\`・環境設定: ${presence(classification.config)}`,
-    "- 未検証の項目: （記入）",
+    `- 未検証の項目: ${BLANK}`,
     "",
     "## 検証",
     "",
-    `- \`preview-deploy.yml\` の ${headSha} の結果: （記入）`,
+    `- \`preview-deploy.yml\` の ${headSha} の結果: ${BLANK}`,
     "",
   ].join("\n");
 }
@@ -127,6 +127,9 @@ export function parseArguments(args) {
   }
   if (parsed.create && parsed.title === undefined) {
     throw new Error("--create には --title を指定してください");
+  }
+  if (parsed.create && parsed.bodyFile === undefined) {
+    throw new Error("--create には、雛形の（記入）を埋めた本文を --body-file で指定してください");
   }
   if (!parsed.create && (parsed.title !== undefined || parsed.bodyFile !== undefined)) {
     throw new Error("--title・--body-file は --create と一緒に指定してください");
@@ -257,34 +260,26 @@ export function runPromotePreview({
     return result("READY", lines);
   }
 
-  if (bodyFile !== undefined && !existsSync(bodyFile)) {
-    throw new Error(`--body-file が存在しない: ${bodyFile}`);
+  if (bodyFile === undefined || !existsSync(bodyFile)) {
+    throw new Error(`--body-file が存在しない: ${bodyFile ?? "(未指定)"}`);
   }
-  const directory =
-    bodyFile === undefined ? mkdtempSync(path.join(os.tmpdir(), "promote-preview-")) : null;
-  try {
-    let file = bodyFile;
-    if (directory !== null) {
-      file = path.join(directory, "body.md");
-      writeFileSync(file, body);
-    }
-    const url = gh([
-      "pr",
-      "create",
-      "--base",
-      "main",
-      "--head",
-      "preview",
-      "--title",
-      title,
-      "--body-file",
-      file,
-    ]).trim();
-    lines.push("", `昇格PRを作った: ${url}（マージはユーザーが行う）`);
-    return result("CREATED", lines);
-  } finally {
-    if (directory !== null) rmSync(directory, { recursive: true, force: true });
+  if (readFileSync(bodyFile, "utf8").includes(BLANK)) {
+    throw new Error(`本文に雛形の${BLANK}が残っている。埋めてから作る: ${bodyFile}`);
   }
+  const url = gh([
+    "pr",
+    "create",
+    "--base",
+    "main",
+    "--head",
+    "preview",
+    "--title",
+    title,
+    "--body-file",
+    bodyFile,
+  ]).trim();
+  lines.push("", `昇格PRを作った: ${url}（マージはユーザーが行う）`);
+  return result("CREATED", lines);
 }
 
 const invokedPath = process.argv[1] ? path.resolve(process.argv[1]) : "";

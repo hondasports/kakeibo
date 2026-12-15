@@ -135,12 +135,25 @@ describe("buildBody", () => {
 
 describe("parseArguments", () => {
   it("requires a release: title together with --create", () => {
-    expect(parseArguments(["--create", "--title", "release: x を main に反映"])).toMatchObject({
+    expect(
+      parseArguments([
+        "--create",
+        "--title",
+        "release: x を main に反映",
+        "--body-file",
+        "/tmp/b.md",
+      ]),
+    ).toMatchObject({
       create: true,
       title: "release: x を main に反映",
+      bodyFile: "/tmp/b.md",
     });
-    expect(() => parseArguments(["--create"])).toThrow("--title");
-    expect(() => parseArguments(["--create", "--title", "feat: x"])).toThrow("release: ");
+    expect(() => parseArguments(["--create", "--body-file", "/tmp/b.md"])).toThrow("--title");
+    expect(() =>
+      parseArguments(["--create", "--title", "feat: x", "--body-file", "/tmp/b.md"]),
+    ).toThrow("release: ");
+    // 雛形のままの本文（（記入）が残る）で作らないよう、本文ファイルを必須にする
+    expect(() => parseArguments(["--create", "--title", "release: x"])).toThrow("--body-file");
     expect(() => parseArguments(["--title", "release: x"])).toThrow("--create");
     expect(() => parseArguments(["--unknown"])).toThrow("未知の引数");
   });
@@ -223,10 +236,14 @@ describe("runPromotePreview", () => {
       titles: { 12: "feat: a" },
     });
 
+    const bodyPath = path.join(mkdtempSync(path.join(os.tmpdir(), "promote-test-")), "body.md");
+    writeFileSync(bodyPath, `## 概要\n${HEAD_SHA}\n`);
+
     const result = runPromotePreview({
       ...tools,
       create: true,
       title: "release: a を main に反映",
+      bodyFile: bodyPath,
     });
 
     const create = tools.calls.gh.find((args) => args[1] === "create");
@@ -249,6 +266,17 @@ describe("runPromotePreview", () => {
 
     const create = tools.calls.gh.find((args) => args[1] === "create");
     expect(create[create.indexOf("--body-file") + 1]).toBe(bodyPath);
+  });
+
+  it("refuses to create a PR whose body still has the template's blanks", () => {
+    const tools = fakeTools({ subjects: ["feat: a (#12)"], changed: ["src/App.tsx"] });
+    const bodyPath = path.join(mkdtempSync(path.join(os.tmpdir(), "promote-test-")), "body.md");
+    writeFileSync(bodyPath, "- 未検証の項目: （記入）\n");
+
+    expect(() =>
+      runPromotePreview({ ...tools, create: true, title: "release: a", bodyFile: bodyPath }),
+    ).toThrow("（記入）");
+    expect(tools.calls.gh.some((args) => args[1] === "create")).toBe(false);
   });
 
   it("does not create a PR when there is nothing to promote", () => {
