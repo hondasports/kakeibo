@@ -24,7 +24,9 @@ const inputSx = {
   transition: "border-color 150ms ease, box-shadow 150ms ease",
   "&.Mui-focused": focusRingSx,
   "& .MuiInputBase-input": {
-    boxSizing: "border-box",
+    flex: "1 1 0%",
+    width: "auto",
+    minWidth: 0,
     minHeight: { xs: designTokens.size.buttonMinHeightSp, md: designTokens.size.inputMinHeight },
     py: 0,
   },
