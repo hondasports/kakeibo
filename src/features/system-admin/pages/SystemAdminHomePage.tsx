@@ -1,5 +1,6 @@
 import { Link as RouterLink } from "react-router-dom";
 import { Link, Typography } from "@mui/material";
+import { designTokens } from "../../../designTokens";
 import {
   SystemAdminLedgerList,
   SystemAdminLedgerRow,
@@ -55,8 +56,11 @@ export function SystemAdminHomePage() {
                   color="primary.dark"
                   component={RouterLink}
                   sx={{
+                    alignItems: "center",
                     borderRadius: 1,
+                    display: "inline-flex",
                     fontWeight: 700,
+                    minHeight: { xs: designTokens.size.buttonMinHeightSp, md: 0 },
                     textUnderlineOffset: 4,
                     "&:focus-visible": {
                       outline: "2px solid",

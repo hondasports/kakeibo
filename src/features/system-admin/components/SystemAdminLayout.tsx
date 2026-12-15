@@ -58,6 +58,7 @@ function AdminBrandLink() {
       sx={{
         display: "flex",
         alignItems: "center",
+        minHeight: designTokens.size.buttonMinHeightSp,
         minWidth: 0,
         gap: 1,
         borderRadius: designTokens.radius.sm,

@@ -1,10 +1,11 @@
-import { Alert, Typography } from "@mui/material";
+import { Alert, Box, Typography } from "@mui/material";
 import type { UserDetail } from "../hooks/useSystemAdminUserDetail";
 import { displayLabel, invitationStatusLabels } from "../lib/displayLabels";
 import { DETAIL_LIST_LIMIT } from "../../../../lib/domain/systemAdmin/searchQuery";
 import {
   SystemAdminLedgerList,
   SystemAdminLedgerRow,
+  SystemAdminLedgerRowHeading,
   SystemAdminSection,
 } from "../pages/SystemAdminPageFrame";
 
@@ -23,8 +24,13 @@ export function UserInvitationsSection({
         <SystemAdminLedgerList label="招待状態の一覧">
           {invitations.map((invitation) => (
             <SystemAdminLedgerRow key={invitation.groupId}>
-              <Typography sx={{ overflowWrap: "anywhere" }}>
-                {invitation.groupName}（{invitation.groupId}） /{" "}
+              <SystemAdminLedgerRowHeading>
+                <Box component="span" sx={{ overflowWrap: "anywhere" }}>
+                  {invitation.groupName}
+                </Box>
+              </SystemAdminLedgerRowHeading>
+              <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }} variant="body2">
+                groupId: {invitation.groupId} /{" "}
                 {displayLabel(invitationStatusLabels, invitation.status)}
               </Typography>
             </SystemAdminLedgerRow>
