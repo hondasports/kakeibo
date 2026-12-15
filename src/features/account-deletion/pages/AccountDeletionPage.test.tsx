@@ -121,23 +121,24 @@ describe("AccountDeletionPage", () => {
     expect(container.querySelector(".MuiTouchRipple-root")).toBeNull();
   });
 
-  it("確認入力の内側inputはpadding込みでも入力枠からはみ出ない幅計算にする", () => {
+  it("確認入力のgrid列は狭い幅でも内容の最小幅で広がらない", () => {
     useQueryMock.mockReturnValue(previewWith({}));
     renderWithProviders(<AccountDeletionPage />);
 
     const input = screen.getByRole("textbox", { name: "確認用入力" });
-    const inputRoot = input.closest(".MuiInputBase-root");
-    const rootClassName = Array.from(inputRoot?.classList ?? []).find((name) =>
+    const textField = input.closest(".MuiTextField-root");
+    const formGrid = textField?.parentElement;
+    const gridClassName = Array.from(formGrid?.classList ?? []).find((name) =>
       name.startsWith("css-"),
     );
-    expect(rootClassName).toBeTruthy();
+    expect(gridClassName).toBeTruthy();
 
-    const escapedClassName = rootClassName!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const inputRule = new RegExp(`\\.${escapedClassName}[^\\n]* \\.MuiInputBase-input\\s*\\{[^}]*`);
+    const escapedClassName = gridClassName!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const gridRule = new RegExp(`\\.${escapedClassName}\\s*\\{[^}]*`);
     const css = collectDocumentCssText();
-    expect(css).toMatch(new RegExp(`${inputRule.source}flex\\s*:\\s*1 1 0%`));
-    expect(css).toMatch(new RegExp(`${inputRule.source}width\\s*:\\s*auto`));
-    expect(css).toMatch(new RegExp(`${inputRule.source}min-width\\s*:\\s*0(?:px)?`));
+    expect(css).toMatch(
+      new RegExp(`${gridRule.source}grid-template-columns\\s*:\\s*minmax\\(0,\\s*1fr\\)`),
+    );
   });
 
   it("唯一ownerのブロックグループを表示し、設定画面への導線でそのグループを開く", async () => {
