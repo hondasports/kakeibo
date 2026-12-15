@@ -102,13 +102,13 @@ export function GuidePage() {
 
         <GuideSection title="月次サマリーを見る">
           <Typography color="text.secondary" variant="body2">
-            月次サマリーでは、選択した月の支出・収入、カテゴリ別集計、日別の支出カレンダー、明細を確認できます。
+            月次サマリーでは、選択した月の支出・収入、カテゴリ別集計、週ごとの支出の帯、明細を確認できます。
           </Typography>
           <GuideSteps>
             <ListItem disableGutters>週次・年次サマリーやダッシュボードから月を開きます。</ListItem>
             <ListItem disableGutters>月の切り替えで、前後の月を確認します。</ListItem>
             <ListItem disableGutters>
-              カレンダーやカテゴリ別の金額から、使いすぎに気づいた項目を振り返ります。
+              週ごとの帯やカテゴリ別の金額から、使いすぎに気づいた項目を振り返ります。
             </ListItem>
           </GuideSteps>
           <Button
