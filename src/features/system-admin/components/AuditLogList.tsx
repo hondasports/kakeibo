@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { Button, Chip, Stack, Typography } from "@mui/material";
 import { auditResultLabels, displayLabel } from "../lib/displayLabels";
 import {
@@ -28,11 +29,20 @@ function AuditLogRow({
   onSelect: (item: SystemAdminAuditItem) => void;
 }) {
   const actionLabel = formatAction(item.action);
+  const rowId = useId();
+  const actionId = `${rowId}-action`;
+  const createdAtId = `${rowId}-created-at`;
+  const actorId = `${rowId}-actor`;
+  const targetId = `${rowId}-target`;
+  const resultId = `${rowId}-result`;
+  const detailId = `${rowId}-detail`;
   return (
     <SystemAdminLedgerRow>
-      <SystemAdminLedgerRowHeading>{actionLabel}</SystemAdminLedgerRowHeading>
+      <SystemAdminLedgerRowHeading>
+        <span id={actionId}>{actionLabel}</span>
+      </SystemAdminLedgerRowHeading>
       <Button
-        aria-label={`${actionLabel}の詳細を見る`}
+        aria-labelledby={`${actionId} ${createdAtId} ${actorId} ${targetId} ${resultId} ${detailId}`}
         fullWidth
         onClick={() => onSelect(item)}
         sx={{
@@ -53,23 +63,34 @@ function AuditLogRow({
           sx={{ justifyContent: "space-between" }}
         >
           <Stack spacing={0.25} sx={{ minWidth: 0 }}>
-            <Typography color="text.secondary" variant="body2">
+            <Typography color="text.secondary" id={createdAtId} variant="body2">
               {formatDateTimeWithSecondsInJapanTime(item.createdAt)}
             </Typography>
-            <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }} variant="body2">
+            <Typography
+              color="text.secondary"
+              id={actorId}
+              sx={{ overflowWrap: "anywhere" }}
+              variant="body2"
+            >
               操作者: {item.actorDisplayName ?? item.actorUserId ?? item.actorType}
             </Typography>
-            <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }} variant="body2">
+            <Typography
+              color="text.secondary"
+              id={targetId}
+              sx={{ overflowWrap: "anywhere" }}
+              variant="body2"
+            >
               対象: {item.targetDisplayName ?? item.targetUserId ?? item.targetId ?? "-"}
             </Typography>
           </Stack>
           <Stack spacing={0.5} sx={{ alignItems: "flex-end", flexShrink: 0 }}>
             <Chip
               color={item.result === "success" ? "success" : "error"}
+              id={resultId}
               label={displayLabel(auditResultLabels, item.result)}
               size="small"
             />
-            <Typography color="primary" variant="body2">
+            <Typography color="primary" id={detailId} variant="body2">
               詳細を見る
             </Typography>
           </Stack>

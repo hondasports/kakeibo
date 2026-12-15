@@ -6,6 +6,7 @@ import { DETAIL_LIST_LIMIT } from "../../../../lib/domain/systemAdmin/searchQuer
 import {
   SystemAdminLedgerList,
   SystemAdminLedgerRow,
+  SystemAdminLedgerRowHeading,
   SystemAdminSection,
 } from "../pages/SystemAdminPageFrame";
 
@@ -28,8 +29,13 @@ export function GroupInvitationsSection({
         <SystemAdminLedgerList label="グループ招待の一覧">
           {invitations.map((invitation) => (
             <SystemAdminLedgerRow key={invitation.id}>
-              <Typography sx={{ overflowWrap: "anywhere" }}>
-                {invitation.email} / {displayLabel(invitationStatusLabels, invitation.status)} /{" "}
+              <SystemAdminLedgerRowHeading>
+                <Box component="span" sx={{ overflowWrap: "anywhere" }}>
+                  {invitation.email}
+                </Box>
+              </SystemAdminLedgerRowHeading>
+              <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }} variant="body2">
+                {displayLabel(invitationStatusLabels, invitation.status)} /{" "}
                 {formatDateTimeForDisplay(invitation.createdAt)}
               </Typography>
               {invitation.status === "pending" ? (

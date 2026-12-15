@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { DETAIL_LIST_LIMIT } from "../../../../lib/domain/systemAdmin/searchQuery";
 import { formatDateTimeForDisplay } from "../../../utils/date";
 import { displayLabel, groupRoleLabels, groupStatusLabels } from "../lib/displayLabels";
-import { SystemAdminLedgerRow } from "../pages/SystemAdminPageFrame";
+import { SystemAdminLedgerRow, SystemAdminLedgerRowHeading } from "../pages/SystemAdminPageFrame";
 import type { UserMembershipsSectionProps } from "./UserMembershipsSection";
 
 type Props = UserMembershipsSectionProps;
@@ -46,9 +46,13 @@ export function UserMembershipListItem({
   return (
     <SystemAdminLedgerRow>
       <Box data-testid={`system-admin-membership-${membership.groupId}`}>
-        <Typography sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>
-          {membership.groupName}（{membership.groupId}） /{" "}
-          {displayLabel(groupRoleLabels, membership.role)}
+        <SystemAdminLedgerRowHeading>
+          <Box component="span" sx={{ overflowWrap: "anywhere" }}>
+            {membership.groupName}
+          </Box>
+        </SystemAdminLedgerRowHeading>
+        <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }} variant="body2">
+          groupId: {membership.groupId} / {displayLabel(groupRoleLabels, membership.role)}
         </Typography>
         <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1, mt: 0.5 }}>
           <Button
@@ -162,8 +166,13 @@ export function GroupCandidateRow({
   const target = { id: candidate.id, name: candidate.name, status: candidate.status };
   return (
     <SystemAdminLedgerRow>
-      <Typography sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>
-        {candidate.name}（{candidate.id}）
+      <SystemAdminLedgerRowHeading>
+        <Box component="span" sx={{ overflowWrap: "anywhere" }}>
+          {candidate.name}
+        </Box>
+      </SystemAdminLedgerRowHeading>
+      <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }} variant="body2">
+        groupId: {candidate.id}
       </Typography>
       <Typography color="text.secondary" variant="caption">
         {displayLabel(groupStatusLabels, candidate.status)} / 登録{" "}

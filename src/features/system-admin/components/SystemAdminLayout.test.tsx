@@ -2,6 +2,8 @@ import { MemoryRouter } from "react-router-dom";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { designTokens } from "../../../designTokens";
+import { collectEmotionDeclarations } from "../../../test/cssText";
 import { setSignOutState } from "../../auth";
 
 const { useClerkMock, useUserMock, useMediaQueryMock } = vi.hoisted(() => ({
@@ -70,6 +72,15 @@ describe("SystemAdminLayout", () => {
     expect(container.querySelector('img[src="/suzumemo-app-icon.svg"]')).not.toBeNull();
     expect(screen.getByText("Suzumemo")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "ユーザー" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("ブランドリンクは44pxの最小高さを持つ", () => {
+    renderSystemAdminLayout();
+
+    const brandLink = screen.getByRole("link", { name: /Suzumemo/ });
+    expect(collectEmotionDeclarations(brandLink)).toMatch(
+      new RegExp(`min-height:\\s*${designTokens.size.buttonMinHeightSp}`),
+    );
   });
 
   it("ログイン中アカウントの表示名をヘッダーへ出し、メニューでメールアドレスを確認できる", async () => {

@@ -43,6 +43,16 @@ function renderSection(detail: GroupDetail) {
 }
 
 describe("GroupMembersSection", () => {
+  it("メンバー行の主題だけをh4にし、emailとロールは見出しへ含めない", () => {
+    renderSection(baseDetail);
+
+    expect(screen.getByRole("heading", { level: 4, name: "ユーザー1" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { level: 4, name: /u1@example\.com/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 4, name: /オーナー/ })).not.toBeInTheDocument();
+  });
+
   it("打ち切り時は実際の取得上限（DETAIL_LIST_LIMIT=50）を警告に表示する", () => {
     renderSection({ ...baseDetail, membersTruncated: true });
     expect(

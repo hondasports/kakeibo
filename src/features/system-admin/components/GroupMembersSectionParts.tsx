@@ -2,7 +2,7 @@ import { Alert, Box, Button, Stack, Typography } from "@mui/material";
 import { Link } from "react-router-dom";
 import { DETAIL_LIST_LIMIT } from "../../../../lib/domain/systemAdmin/searchQuery";
 import { displayLabel, groupRoleLabels } from "../lib/displayLabels";
-import { SystemAdminLedgerRow } from "../pages/SystemAdminPageFrame";
+import { SystemAdminLedgerRow, SystemAdminLedgerRowHeading } from "../pages/SystemAdminPageFrame";
 import type { GroupDetail, GroupDetailMember } from "../hooks/useSystemAdminGroupDetail";
 import type { GroupMembersSectionProps } from "./GroupMembersSection";
 
@@ -220,9 +220,13 @@ export function SystemAdminGroupMemberListItem({
 >) {
   return (
     <SystemAdminLedgerRow>
-      <Typography sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>
-        {member.displayName ?? "ユーザー"}（{member.email ?? "email未登録"}） /{" "}
-        {displayLabel(groupRoleLabels, member.role)}
+      <SystemAdminLedgerRowHeading>
+        <Box component="span" sx={{ overflowWrap: "anywhere" }}>
+          {member.displayName ?? "ユーザー"}
+        </Box>
+      </SystemAdminLedgerRowHeading>
+      <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }} variant="body2">
+        {member.email ?? "email未登録"} / {displayLabel(groupRoleLabels, member.role)}
       </Typography>
       <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1, mt: 0.5 }}>
         <GroupMemberActionButtons member={member} {...props} />
