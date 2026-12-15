@@ -4,6 +4,7 @@ import { ConvexError } from "convex/values";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../test/render";
 import { apiMockWith } from "../../../test/apiMock";
+import { collectDocumentCssText } from "../../../test/cssText";
 import { AccountDeletionPage } from "./AccountDeletionPage";
 
 const {
@@ -118,6 +119,25 @@ describe("AccountDeletionPage", () => {
     expect(container.querySelector(".MuiPaper-root")).toBeNull();
     expect(container.querySelector(".MuiAlert-root")).toBeNull();
     expect(container.querySelector(".MuiTouchRipple-root")).toBeNull();
+  });
+
+  it("確認入力の内側inputはpadding込みでも入力枠からはみ出ない幅計算にする", () => {
+    useQueryMock.mockReturnValue(previewWith({}));
+    renderWithProviders(<AccountDeletionPage />);
+
+    const input = screen.getByRole("textbox", { name: "確認用入力" });
+    const inputRoot = input.closest(".MuiInputBase-root");
+    const rootClassName = Array.from(inputRoot?.classList ?? []).find((name) =>
+      name.startsWith("css-"),
+    );
+    expect(rootClassName).toBeTruthy();
+
+    const escapedClassName = rootClassName!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const inputRule = new RegExp(`\\.${escapedClassName}[^\\n]* \\.MuiInputBase-input\\s*\\{[^}]*`);
+    const css = collectDocumentCssText();
+    expect(css).toMatch(new RegExp(`${inputRule.source}flex\\s*:\\s*1 1 0%`));
+    expect(css).toMatch(new RegExp(`${inputRule.source}width\\s*:\\s*auto`));
+    expect(css).toMatch(new RegExp(`${inputRule.source}min-width\\s*:\\s*0(?:px)?`));
   });
 
   it("唯一ownerのブロックグループを表示し、設定画面への導線でそのグループを開く", async () => {
