@@ -56,6 +56,7 @@
 | ローカル `preview` とリモートの同期、`preview` → `main` 昇格PRの作成・監視・マージ | `skills/preview-promotion` |
 | 別のAgentへの委譲、依頼・報告ファイルでの受け渡し（委譲先として受け取ったときを含む） | `skills/agent-handoff` |
 | 差分・PRのレビュー（セルフレビュー・PRへのinline投稿を含む） | `skills/repo-code-review` |
+| Issueを起票する（まとめて起票する・親子Issueを作る・Issueに画像を添えるときを含む） | `skills/issue-filing` |
 | repository全体の定期点検（security・ssot・docs-drift・tests）。Issueにまとめるまでで、直す作業は含まない | `skills/codebase-audit` |
 
 ## Code Review Rules
