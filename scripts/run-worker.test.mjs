@@ -1,0 +1,84 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { parseArguments, runWorker } from "./run-worker.mjs";
+
+describe("parseArguments", () => {
+  it("splits the handoff directory from the command after --", () => {
+    expect(parseArguments(["--dir", "/tmp/h", "--", "node", "-e", "1", "--dir", "x"])).toEqual({
+      dir: "/tmp/h",
+      command: "node",
+      args: ["-e", "1", "--dir", "x"],
+    });
+  });
+
+  it("rejects a relative directory and a missing command", () => {
+    expect(() => parseArguments(["--dir", "h", "--", "node"])).toThrow();
+    expect(() => parseArguments(["--dir", "/tmp/h"])).toThrow();
+    expect(() => parseArguments(["--dir", "/tmp/h", "--"])).toThrow();
+  });
+});
+
+describe("runWorker", () => {
+  let dir;
+  afterEach(() => {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+    vi.restoreAllMocks();
+  });
+
+  it("closes stdin, records pid, log and exit code, and returns the child's exit code", async () => {
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    dir = mkdtempSync(path.join(os.tmpdir(), "run-worker-"));
+    writeFileSync(path.join(dir, "exit"), "9\n"); // 前のroundの終了コードは起動時に消える
+    const awake = [];
+    const script = [
+      "let input = '';",
+      "process.stdin.on('data', (d) => (input += d));",
+      // stdinが閉じていれば、追加入力を待たずにendが届く
+      "process.stdin.on('end', () => { console.log('stdin closed:' + JSON.stringify(input)); console.error('to stderr'); process.exit(3); });",
+    ].join("");
+
+    const code = await runWorker(
+      { dir, command: process.execPath, args: ["-e", script] },
+      { keepAwake: (pid) => awake.push(pid) },
+    );
+
+    expect(code).toBe(3);
+    const pid = Number(readFileSync(path.join(dir, "pid"), "utf8"));
+    expect(pid).toBeGreaterThan(0);
+    expect(awake).toEqual([pid]);
+    expect(readFileSync(path.join(dir, "exit"), "utf8").trim()).toBe("3");
+    const log = readFileSync(path.join(dir, "log"), "utf8");
+    expect(log).toContain('stdin closed:""');
+    expect(log).toContain("to stderr");
+  });
+
+  it("appends to an existing log instead of overwriting earlier rounds", async () => {
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    dir = mkdtempSync(path.join(os.tmpdir(), "run-worker-"));
+    writeFileSync(path.join(dir, "log"), "round 0\n");
+
+    await runWorker(
+      { dir, command: process.execPath, args: ["-e", "console.log('round 1')"] },
+      { keepAwake: () => {} },
+    );
+
+    expect(readFileSync(path.join(dir, "log"), "utf8")).toMatch(/^round 0\n[\s\S]*round 1/);
+  });
+
+  it("returns 127 and records it when the command cannot be started", async () => {
+    vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    dir = mkdtempSync(path.join(os.tmpdir(), "run-worker-"));
+
+    const code = await runWorker(
+      { dir, command: path.join(dir, "no-such-command"), args: [] },
+      { keepAwake: () => {} },
+    );
+
+    expect(code).toBe(127);
+    expect(readFileSync(path.join(dir, "exit"), "utf8").trim()).toBe("127");
+    expect(existsSync(path.join(dir, "pid"))).toBe(false);
+  });
+});
