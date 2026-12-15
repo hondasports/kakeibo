@@ -45,6 +45,10 @@ const RUNTIME_TERMS = [
   "`/new`",
   "print mode",
   "❭ Allow",
+  "codex exec",
+  "codex resume",
+  "devin --",
+  "devin list",
 ];
 
 const runtimeTermPattern = (term) => {
@@ -110,6 +114,11 @@ describe("repository skills", () => {
         "CodeRabbitとCodexのレビュー、Devin Reviewのflagを読む。strategyやagyroは対象外",
       ),
     ).toEqual([]);
+    expect(
+      runtimeTermsIn(
+        "`codex exec -s workspace-write -C <worktree>`\n`devin --prompt-file request.md -p`",
+      ).map((hit) => hit.term),
+    ).toEqual(["codex exec", "devin --"]);
   });
 
   test("AGENTS.md and skills name agent runtimes only through docs/agent-runtimes.md", () => {
