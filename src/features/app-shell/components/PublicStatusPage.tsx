@@ -11,6 +11,7 @@ type PublicStatusLinkAction = {
 type PublicStatusButtonAction = {
   label: string;
   onClick: () => void;
+  color?: "primary" | "error";
   disabled?: boolean;
 };
 
@@ -24,6 +25,7 @@ type PublicStatusSupportingLink = {
 };
 
 type PublicStatusPageBaseProps = {
+  component?: "main" | "div";
   label: string;
   labelTone?: PublicStatusLabelTone;
   title: string;
@@ -88,6 +90,7 @@ function renderPrimaryAction(action: PublicStatusAction) {
 
   return (
     <Button
+      color={action.color ?? "primary"}
       disableRipple
       disabled={action.disabled}
       onClick={action.onClick}
@@ -187,6 +190,7 @@ function AccentBars() {
 }
 
 export function PublicStatusPage({
+  component = "main",
   label,
   labelTone = "neutral",
   title,
@@ -199,7 +203,7 @@ export function PublicStatusPage({
   children,
 }: PublicStatusPageProps) {
   return (
-    <Box className="auth-screen public-status-screen" component="main" role={role}>
+    <Box className="auth-screen public-status-screen" component={component}>
       <Stack
         spacing={{ xs: 3, sm: 4 }}
         sx={{
@@ -210,7 +214,7 @@ export function PublicStatusPage({
       >
         {brandVisual ?? <StatusBrand />}
 
-        <Stack spacing={2.5} sx={{ alignItems: "center", width: "100%" }}>
+        <Stack role={role} spacing={2.5} sx={{ alignItems: "center", width: "100%" }}>
           <Stack spacing={1.25} sx={{ width: "100%" }}>
             <StatusLabel label={label} tone={labelTone} />
             <Typography component="h1" variant="h4">
