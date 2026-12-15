@@ -484,6 +484,14 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
       await expectNoContentOverflow(yearPickerInput);
       await expectLocatorInsideViewport(yearNavigator);
       await expectLocatorLeftInsideViewport(yearNavigator);
+
+      const monthList = page.getByRole("list", { name: "月ごとの支出一覧" });
+      await expect(monthList).toBeVisible();
+      await expect(monthList.getByRole("listitem")).toHaveCount(12);
+      await expectNoContentOverflow(monthList);
+      await expectLocatorInsideViewport(monthList);
+      await expectLocatorLeftInsideViewport(monthList);
+      await expectNoHorizontalOverflow(page);
     }
   });
 
