@@ -46,7 +46,7 @@ test.describe("通知設定（Issue #893）", () => {
   test("@smoke AIレビューのメール通知をOFF→再読込→ONに戻せる", async ({ page }) => {
     await gotoAuthenticated(page, "/settings");
     const section = page.locator("#notifications");
-    await expect(section.getByRole("heading", { name: "通知設定" })).toBeVisible();
+    await expect(section.getByRole("heading", { name: "通知設定", exact: true })).toBeVisible();
 
     const emailSwitch = section.getByRole("switch", { name: "AIレビューのメール通知" });
     await expect(emailSwitch).toBeChecked();
@@ -105,7 +105,7 @@ test.describe("通知設定（Issue #893）", () => {
 
     try {
       await page.goto("/admin/notifications");
-      await expect(page.getByRole("heading", { name: "通知設定" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "通知設定", exact: true })).toBeVisible();
 
       await page.setViewportSize({ width: 390, height: 844 });
       await expect(page.getByRole("list", { name: "通知設定一覧" })).toBeVisible();
@@ -197,7 +197,7 @@ test.describe("通知設定（Issue #893）", () => {
         await expect(detailDialog.getByText(`通知設定: ${lineTransition}`)).toBeVisible();
       } finally {
         await page.goto("/admin/notifications");
-        await expect(page.getByRole("heading", { name: "通知設定" })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "通知設定", exact: true })).toBeVisible();
         await setAdminNotificationSwitch(
           page,
           lineRow,
@@ -233,7 +233,7 @@ test.describe("通知設定（Issue #893）", () => {
     await expect(page.getByRole("button", { name: "Googleでログイン" })).toBeVisible({
       timeout: 30_000,
     });
-    await expect(page.getByRole("heading", { name: "通知設定" })).not.toBeVisible();
+    await expect(page.getByRole("heading", { name: "通知設定", exact: true })).not.toBeVisible();
 
     await gotoAuthenticated(page, "/admin/notifications");
     await expect(page.getByRole("heading", { name: "管理画面を利用できません" })).toBeVisible();
