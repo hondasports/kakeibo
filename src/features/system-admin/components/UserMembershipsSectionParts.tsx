@@ -3,7 +3,11 @@ import { Link } from "react-router-dom";
 import { DETAIL_LIST_LIMIT } from "../../../../lib/domain/systemAdmin/searchQuery";
 import { formatDateTimeForDisplay } from "../../../utils/date";
 import { displayLabel, groupRoleLabels, groupStatusLabels } from "../lib/displayLabels";
-import { SystemAdminLedgerRow, SystemAdminLedgerRowHeading } from "../pages/SystemAdminPageFrame";
+import {
+  SystemAdminEmptyState,
+  SystemAdminLedgerRow,
+  SystemAdminLedgerRowHeading,
+} from "../pages/SystemAdminPageFrame";
 import type { UserMembershipsSectionProps } from "./UserMembershipsSection";
 
 type Props = UserMembershipsSectionProps;
@@ -145,11 +149,15 @@ export function GroupCandidateSearchStatus(
   }
   if (candidateSearch === "done" && candidates.length === 0) {
     return (
-      <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
-        {candidatesTruncated
-          ? "先頭20件に追加先・移動先の候補はありません。検索条件を絞ってください。"
-          : "この条件で見つかる追加先・移動先の候補はありません。検索条件を変えてみてください。"}
-      </Typography>
+      <Box sx={{ mt: 1 }}>
+        <SystemAdminEmptyState
+          message={
+            candidatesTruncated
+              ? "先頭20件に追加先・移動先の候補はありません。検索条件を絞ってください。"
+              : "この条件で見つかる追加先・移動先の候補はありません。検索条件を変えてみてください。"
+          }
+        />
+      </Box>
     );
   }
   return null;

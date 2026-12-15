@@ -4,6 +4,7 @@ import { formatDateTimeForDisplay } from "../../../utils/date";
 import { displayLabel, invitationStatusLabels } from "../lib/displayLabels";
 import { DETAIL_LIST_LIMIT } from "../../../../lib/domain/systemAdmin/searchQuery";
 import {
+  SystemAdminEmptyState,
   SystemAdminLedgerList,
   SystemAdminLedgerRow,
   SystemAdminLedgerRowHeading,
@@ -55,7 +56,7 @@ export function GroupInvitationsSection({
           ))}
         </SystemAdminLedgerList>
       ) : (
-        <Typography color="text.secondary">招待情報はありません。</Typography>
+        <SystemAdminEmptyState message="招待情報はありません。" />
       )}
       {invitationsTruncated ? (
         <Alert severity="warning" sx={{ mt: 1 }}>
