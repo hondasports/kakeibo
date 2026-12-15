@@ -253,4 +253,55 @@ describe("waitForReport", () => {
       ),
     ).resolves.toBe(1);
   });
+
+  it("returns 3 when the launcher recorded an exit code without ever starting the worker", async () => {
+    const logs = vi.spyOn(console, "log").mockImplementation(() => {});
+    dir = mkdtempSync(path.join(os.tmpdir(), "handoff-wait-"));
+    writeFileSync(path.join(dir, "exit"), "127\n");
+    writeFileSync(path.join(dir, "log"), "run-worker: 起動できなかった: spawn codex ENOENT\n");
+
+    await expect(
+      waitForReport(
+        {
+          report: path.join(dir, "report.md"),
+          round: 0,
+          surface: "",
+          pid: null,
+          timeoutMinutes: 30,
+          intervalSeconds: 30,
+        },
+        { ...fakeClock(), isAlive: () => true },
+      ),
+    ).resolves.toBe(3);
+    const printed = logs.mock.calls.flat().join("\n");
+    expect(printed).toContain("WORKER_EXITED");
+    expect(printed).toContain("exit: 127");
+    expect(printed).toContain("ENOENT");
+  });
+
+  it("does not attach exit code and log recorded for a different pid", async () => {
+    const logs = vi.spyOn(console, "log").mockImplementation(() => {});
+    dir = mkdtempSync(path.join(os.tmpdir(), "handoff-wait-"));
+    writeFileSync(path.join(dir, "pid"), "111\n");
+    writeFileSync(path.join(dir, "exit"), "8\n");
+    writeFileSync(path.join(dir, "log"), "前回の失敗\n");
+
+    await expect(
+      waitForReport(
+        {
+          report: path.join(dir, "report.md"),
+          round: 0,
+          surface: "",
+          pid: 222,
+          timeoutMinutes: 30,
+          intervalSeconds: 30,
+        },
+        { ...fakeClock(), isAlive: () => false },
+      ),
+    ).resolves.toBe(3);
+    const printed = logs.mock.calls.flat().join("\n");
+    expect(printed).toContain("pid: 222");
+    expect(printed).not.toContain("exit: 8");
+    expect(printed).not.toContain("前回の失敗");
+  });
 });

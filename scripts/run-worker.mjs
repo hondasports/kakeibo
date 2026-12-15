@@ -17,7 +17,16 @@
  */
 
 import { spawn } from "node:child_process";
-import { createWriteStream, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  constants,
+  createWriteStream,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  rmSync,
+  writeSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,6 +49,40 @@ export function parseArguments(argv) {
   return { dir, command: command[0], args: command.slice(1) };
 }
 
+// handoffディレクトリは委譲先も書ける。委譲先が置いたシンボリックリンクを親がたどると、
+// 委譲先の書込制限の外にあるファイルを親の権限で上書きしてしまうため、リンクはたどらない。
+const FRESH_FILE_FLAGS = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL;
+const LOG_FLAGS =
+  constants.O_WRONLY | constants.O_CREAT | constants.O_APPEND | (constants.O_NOFOLLOW ?? 0);
+
+/** Replaces whatever is at `file` (including a symlink) with a new regular file. */
+function writeFresh(file, content) {
+  for (let attempt = 0; ; attempt += 1) {
+    rmSync(file, { force: true });
+    try {
+      const fd = openSync(file, FRESH_FILE_FLAGS, 0o644);
+      try {
+        writeSync(fd, content);
+      } finally {
+        closeSync(fd);
+      }
+      return;
+    } catch (error) {
+      // 消した直後に委譲先が作り直した場合だけ、やり直す
+      if (error?.code !== "EEXIST" || attempt >= 2) throw error;
+    }
+  }
+}
+
+function openLog(file) {
+  try {
+    if (lstatSync(file).isSymbolicLink()) rmSync(file);
+  } catch {
+    // 無ければ新しく作る
+  }
+  return openSync(file, LOG_FLAGS, 0o644);
+}
+
 /** Keep macOS awake until the worker exits. Missing caffeinate only loses the sleep guard. */
 function caffeinate(pid) {
   if (process.platform !== "darwin") return;
@@ -54,11 +97,16 @@ export function runWorker({ dir, command, args }, { keepAwake = caffeinate } = {
   mkdirSync(dir, { recursive: true });
   rmSync(path.join(dir, "exit"), { force: true });
   rmSync(path.join(dir, "pid"), { force: true });
-  const log = createWriteStream(path.join(dir, "log"), { flags: "a" });
+  const logPath = path.join(dir, "log");
+  const log = createWriteStream(logPath, { fd: openLog(logPath) });
 
   return new Promise((resolve) => {
     const finish = (code) => {
-      writeFileSync(path.join(dir, "exit"), `${code}\n`);
+      try {
+        writeFresh(path.join(dir, "exit"), `${code}\n`);
+      } catch (error) {
+        process.stderr.write(`run-worker: exit を書けなかった: ${error.message}\n`);
+      }
       log.end(() => resolve(code));
     };
 
@@ -71,7 +119,7 @@ export function runWorker({ dir, command, args }, { keepAwake = caffeinate } = {
     });
     if (child.pid === undefined) return;
 
-    writeFileSync(path.join(dir, "pid"), `${child.pid}\n`);
+    writeFresh(path.join(dir, "pid"), `${child.pid}\n`);
     keepAwake(child.pid);
 
     const forward = (signal) => child.kill(signal);

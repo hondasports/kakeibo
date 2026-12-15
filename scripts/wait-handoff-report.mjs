@@ -16,7 +16,7 @@
  * 画面を読めなくなったら SCREEN_UNAVAILABLE を出し、画面なしと同じ30分の期限に切り替える。
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,15 +45,31 @@ export function isProcessAlive(pid) {
   }
 }
 
+/** Reads a regular file the worker may have written; symlinks are not followed. */
+function readOptional(file) {
+  try {
+    return lstatSync(file).isFile() ? readFileSync(file, "utf8") : null;
+  } catch {
+    return null;
+  }
+}
+
 function readPidFile(report) {
-  const file = path.join(path.dirname(report), "pid");
-  if (!existsSync(file)) return null;
-  const pid = Number(readFileSync(file, "utf8").trim());
+  const text = readOptional(path.join(path.dirname(report), "pid"));
+  if (text === null) return null;
+  const pid = Number(text.trim());
   return Number.isInteger(pid) && pid > 0 ? pid : null;
 }
 
-function readOptional(file) {
-  return existsSync(file) ? readFileSync(file, "utf8") : null;
+function printWorkerExit(dir, pid, withRecords) {
+  console.log("WORKER_EXITED");
+  console.log(pid === null ? "pid: なし（起動できなかった）" : `pid: ${pid}`);
+  // 別のPIDの記録（前回の起動など）は、今回の終了理由として出さない
+  if (!withRecords) return;
+  const exitCode = readOptional(path.join(dir, "exit"));
+  if (exitCode !== null) console.log(`exit: ${exitCode.trim()}`);
+  const log = readOptional(path.join(dir, "log"));
+  if (log !== null) console.log(log.trimEnd().split("\n").slice(-LOG_TAIL_LINES).join("\n"));
 }
 
 export function parseArguments(argv) {
@@ -131,17 +147,18 @@ export async function waitForReport(
   };
   for (;;) {
     if (reportReady()) return 0;
-    const workerPid = pid ?? readPidFile(report);
+    const dir = path.dirname(report);
+    const recordedPid = readPidFile(report);
+    const workerPid = pid ?? recordedPid;
+    if (workerPid === null && pid === null && readOptional(path.join(dir, "exit")) !== null) {
+      // run-worker.mjs は起動時に前回の pid・exit を消すので、pid の無い exit は起動の失敗
+      printWorkerExit(dir, null, true);
+      return 3;
+    }
     if (workerPid !== null && !isAlive(workerPid)) {
       // 報告を書いた直後に終わった場合を取りこぼさないよう、終了を見てから報告をもう一度読む
       if (reportReady()) return 0;
-      console.log("WORKER_EXITED");
-      console.log(`pid: ${workerPid}`);
-      const dir = path.dirname(report);
-      const exitCode = readOptional(path.join(dir, "exit"));
-      if (exitCode !== null) console.log(`exit: ${exitCode.trim()}`);
-      const log = readOptional(path.join(dir, "log"));
-      if (log !== null) console.log(log.trimEnd().split("\n").slice(-LOG_TAIL_LINES).join("\n"));
+      printWorkerExit(dir, workerPid, recordedPid === workerPid);
       return 3;
     }
     if (watchedSurface) {
