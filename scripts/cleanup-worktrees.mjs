@@ -25,7 +25,10 @@ import { fileURLToPath } from "node:url";
 const PROTECTED_BRANCHES = new Set(["main", "preview"]);
 
 // 消えても setup や作業で作り直せる ignored のエントリ。これ以外はローカルデータとして要判断にする。
+// .convex/ はlocal deployment（pnpm run dev・e2e:isolated）のデータで、ローカルでのテスト用なので使い終われば
+// 消してよい（2026-12-15 オーナー決定）。次の pnpm run dev で作り直される（scripts/start-local-convex.mjs）。
 const REGENERABLE_IGNORED = [
+  /^\.convex$/,
   /^e2e-results$/,
   /^(?:.*\/)?node_modules$/,
   /^\.husky\/_$/,
@@ -107,26 +110,17 @@ export function parseArguments(argv) {
   return options;
 }
 
-/**
- * Returns the ignored entries that are local data (not regenerable); `.env.local` is judged apart.
- * `.convex/` は e2e:isolated の使い捨てbackendだが、local deploymentで開発するworktreeでは
- * pnpm run dev のDBとcredentialも同じ場所に置く（skills/local-dev-env）ので、そのときだけ残す。
- */
-export function judgeIgnoredEntries(entries, { localDeployment = false } = {}) {
+/** Returns the ignored entries that are local data (not regenerable); `.env.local` is judged apart. */
+export function judgeIgnoredEntries(entries) {
   return entries
     .map((entry) => entry.replace(/\/+$/, ""))
     .map((entry, index) => ({ name: entry, raw: entries[index] }))
     .filter(({ name }) => name !== ".env.local")
-    .filter(({ name }) => !(name === ".convex" && !localDeployment))
     .filter(({ name }) => !REGENERABLE_IGNORED.some((pattern) => pattern.test(name)))
     .map(({ raw }) => raw);
 }
 
 const LSOF_DIAGNOSTIC = / \((?:readlink|stat|lstat|opendir|open|readdir): [^)]*\)$/;
-
-function selectsLocalDeployment(envText) {
-  return /^CONVEX_DEPLOYMENT=\s*local:/m.test(envText ?? "");
-}
 
 /**
  * Parses `lsof -a -d cwd -Fn`. Returns null when any process cwd could not be read
@@ -256,10 +250,7 @@ function judgeCandidate(entry, ctx) {
   } catch (error) {
     return { keep: `未確認（ignoredファイルを読めない: ${errorMessage(error)}）` };
   }
-  const envText = existsSync(envPath) ? readFileSync(envPath, "utf8") : null;
-  const localData = judgeIgnoredEntries(ignored, {
-    localDeployment: selectsLocalDeployment(envText),
-  });
+  const localData = judgeIgnoredEntries(ignored);
   if (localData.length > 0) return { keep: `要判断（ローカルデータ: ${localData.join(", ")}）` };
 
   return { eligible: true };
