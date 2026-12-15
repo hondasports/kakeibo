@@ -19,10 +19,12 @@ function Metric({
   label,
   value,
   tone = "default",
+  valueVariant = "h5",
 }: {
   label: string;
   value: string;
   tone?: "default" | "good" | "warning";
+  valueVariant?: "h4" | "h5";
 }) {
   const color =
     tone === "good" ? "success.main" : tone === "warning" ? "error.main" : "text.primary";
@@ -31,7 +33,12 @@ function Metric({
       <Typography color="text.secondary" variant="body2">
         {label}
       </Typography>
-      <Typography sx={{ color, fontWeight: 700 }} variant="h5">
+      <Typography
+        className={`weekly-summary-metric-value${valueVariant === "h4" ? " weekly-summary-metric-value--large" : ""}`}
+        component="span"
+        sx={{ color, display: "block", fontWeight: 700 }}
+        variant={valueVariant}
+      >
         {value}
       </Typography>
     </Box>
@@ -66,7 +73,7 @@ export function SummaryMetricsPanel({
       ) : (
         <Box className="weekly-summary-metrics-grid">
           <Box className="weekly-summary-metric-stack">
-            <Metric label="合計支出" value={`${formatYen(totalAmountYen)}`} />
+            <Metric label="合計支出" value={`${formatYen(totalAmountYen)}`} valueVariant="h4" />
             <Metric label="合計収入" value={`${formatYen(totalIncomeYen)}`} tone="default" />
           </Box>
           <Metric

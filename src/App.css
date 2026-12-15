@@ -852,6 +852,11 @@
   border-bottom: 0;
 }
 
+.receipt-row--focus-target:focus {
+  outline: 2px solid var(--color-primary-main);
+  outline-offset: -2px;
+}
+
 .receipt-row--detail .receipt-row-name {
   padding-left: calc(var(--space-lg) + var(--space-sm));
 }
@@ -1120,6 +1125,32 @@
   margin-top: var(--space-md);
 }
 
+/* 週次サマリーは紙の上をそのまま読む台帳に寄せ、囲いの代わりに細い区切り線で分ける */
+.weekly-summary-panel .paper-panel {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.weekly-summary-panel .weekly-summary-metrics {
+  padding: 0;
+}
+
+.weekly-summary-panel .weekly-trend-panel,
+.weekly-summary-panel .weekly-category-panel,
+.weekly-summary-panel .weekly-receipt-panel,
+.weekly-summary-panel .weekly-income-panel {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.weekly-summary-panel .weekly-trend-panel-content,
+.weekly-summary-panel .weekly-category-panel,
+.weekly-summary-panel .receipt-list-card-content,
+.weekly-summary-panel .income-list-card-content {
+  padding: var(--space-md) 0 0;
+}
+
 @media not all and (min-width: 900px) {
   .settings-ledger-section {
     padding: var(--space-md);
@@ -1228,9 +1259,13 @@
     padding: 0 var(--space-xs);
   }
 
-  .weekly-summary-metric h5 {
+  .weekly-summary-metric .weekly-summary-metric-value {
     font-size: 1rem;
     white-space: nowrap;
+  }
+
+  .weekly-summary-metric .weekly-summary-metric-value--large {
+    font-size: 1.1rem;
   }
 
   .weekly-summary-analysis-grid {

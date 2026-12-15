@@ -1,4 +1,5 @@
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../test/render";
 import { buildWeekBandDays } from "../lib/weekBand";
@@ -98,6 +99,31 @@ describe("WeekWeatherBand", () => {
 
     expect(getDayCell("12/8")).toHaveTextContent("入力");
     expect(getDayCell("12/7")).not.toHaveTextContent("入力");
+  });
+
+  it("支出のある日をキーボードで選べ、支出のない日は押せない", async () => {
+    const user = userEvent.setup();
+    const onDaySelect = vi.fn();
+    renderWithProviders(<WeekWeatherBand days={days} onDaySelect={onDaySelect} showTotals />);
+
+    const expenseDayButton = screen.getByRole("button", {
+      name: "12月7日（月）の支出2件、合計1,700円へ移動",
+    });
+    const emptyDayButton = screen.getByRole("button", { name: "12月8日（火）は支出がありません" });
+    const todayButton = screen.getByRole("button", {
+      name: "12月12日（土・今日）の支出1件、合計98,000円へ移動",
+    });
+    expect(emptyDayButton).toBeDisabled();
+    expect(todayButton).toHaveAttribute("aria-current", "date");
+
+    await user.click(emptyDayButton);
+    expect(onDaySelect).not.toHaveBeenCalled();
+
+    expenseDayButton.focus();
+    await user.keyboard("{Enter}");
+    expect(onDaySelect).toHaveBeenCalledWith(
+      expect.objectContaining({ isoDate: "2026-12-07", expenseCount: 2 }),
+    );
   });
 
   it("動きを減らす設定では、マスの中身を動きなしで描く", () => {

@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { gotoAuthenticated } from "./helpers/auth";
 import { cleanupE2eExpenseEntries, cleanupTestReceipts } from "./helpers/cleanup";
 import { saveExpense } from "./helpers/expenseEntry";
+import { getTodayDateStringInJapan } from "../lib/domain/common/date";
 import {
   expectLocatorInsideContainer,
   expectNoContentOverflow,
@@ -22,6 +23,32 @@ test.describe("週次サマリーの一括操作（Issue #550）", () => {
   test.afterEach(async ({ page }) => {
     await cleanupE2eExpenseEntries({ page });
     await cleanupTestReceipts({ page });
+  });
+
+  test("@smoke [Issue #1775] 週間天気の帯から今日の支出行へキーボードで移る", async ({ page }) => {
+    const shop = uniqueName("QA週帯ジャンプ");
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await saveExpense(page, shop, "1100");
+
+    await page.getByRole("link", { name: "履歴" }).click();
+    await expect(page.getByRole("heading", { name: "週次サマリー", level: 1 })).toBeVisible();
+
+    const band = page.getByRole("list", { name: "今週の記録" });
+    const todayButton = band.locator(`[data-date="${getTodayDateStringInJapan()}"]`);
+    await expect(band).toBeVisible();
+    await expect(band.getByRole("listitem")).toHaveCount(7);
+    await expect(todayButton).toBeEnabled();
+    await expect(todayButton).toContainText("1件");
+    await expect(todayButton).toContainText("1,100円");
+    await expect(band.locator("button[disabled]").first()).toBeDisabled();
+
+    await todayButton.focus();
+    await page.keyboard.press("Enter");
+
+    const targetRow = page.getByTestId("receipt-row").filter({ hasText: shop }).first();
+    await expect(targetRow).toBeFocused();
+    await expect(targetRow).toHaveCSS("outline-width", "2px");
+    await expect(targetRow).toBeInViewport({ ratio: 1 });
   });
 
   test("@smoke 明細を選んでカテゴリ変更をプレビューし、削除は確認してから実行する", async ({

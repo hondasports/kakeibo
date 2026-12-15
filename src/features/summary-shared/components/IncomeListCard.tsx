@@ -41,7 +41,7 @@ export function IncomeListCard({
 
   return (
     <Paper className="paper-panel weekly-income-panel" elevation={0}>
-      <Box sx={{ p: 2.5 }}>
+      <Box className="income-list-card-content" sx={{ p: 2.5 }}>
         <Stack spacing={2}>
           <Typography component="h2" variant="h6">
             収入一覧（{count}件）

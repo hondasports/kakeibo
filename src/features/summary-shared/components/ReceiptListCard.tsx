@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { Alert, Box, Button, Paper, Stack, Typography } from "@mui/material";
 import type { CategoryPreview } from "./ReceiptRow";
@@ -12,6 +12,13 @@ import {
   resolveVisibleSelectionState,
 } from "./receiptListModel";
 
+/** 週次サマリーの日付ジャンプでスクロール・フォーカスを移す対象。 */
+export type ReceiptListFocusTarget = {
+  key: string;
+  requestId: number;
+  scrollBehavior: ScrollBehavior;
+};
+
 /** 支出一覧のグループ表示・選択操作・折りたたみを組み立てる。 */
 type ReceiptListCardProps = {
   count: number;
@@ -21,6 +28,8 @@ type ReceiptListCardProps = {
   isLoading: boolean;
   listAriaLabel?: string;
   maxVisibleGroups?: number;
+  /** 指定したときだけ、対象グループを展開してスクロール・フォーカスを移す */
+  focusTarget?: ReceiptListFocusTarget | null;
   /** true のとき入力順をそのまま表示する。検索結果のようにサーバー側で並び順が決まっている場合に使う */
   preserveOrder?: boolean;
   receipts: ReceiptItem[];
@@ -172,6 +181,7 @@ export function ReceiptListCard({
   isLoading,
   listAriaLabel = "週次サマリーの支出一覧",
   maxVisibleGroups = 5,
+  focusTarget = null,
   receipts,
   onDeleteReceipt,
   onCopyReceipt,
@@ -202,10 +212,34 @@ export function ReceiptListCard({
     preserveOrder,
     receipts,
   });
+  const focusTargetElementRef = useRef<HTMLDivElement | null>(null);
+  const completedFocusRequestIdRef = useRef<number | null>(null);
+  const isFocusTargetVisible = focusTarget
+    ? visibleState.visibleReceiptGroups.some((group) => group.id === focusTarget.key)
+    : false;
+  const [evaluatedFocusExpansionRequestId, setEvaluatedFocusExpansionRequestId] = useState<
+    number | null
+  >(null);
+  if (focusTarget && !isLoading && evaluatedFocusExpansionRequestId !== focusTarget.requestId) {
+    setEvaluatedFocusExpansionRequestId(focusTarget.requestId);
+    if (!isFocusTargetVisible) {
+      setExpanded(true);
+    }
+  }
+
+  useEffect(() => {
+    if (!focusTarget || completedFocusRequestIdRef.current === focusTarget.requestId) return;
+    if (isLoading || !isFocusTargetVisible) return;
+    const target = focusTargetElementRef.current;
+    if (!target) return;
+    completedFocusRequestIdRef.current = focusTarget.requestId;
+    target.scrollIntoView?.({ behavior: focusTarget.scrollBehavior, block: "center" });
+    target.focus({ preventScroll: true });
+  }, [focusTarget, isFocusTargetVisible, isLoading]);
 
   return (
     <Paper className="paper-panel weekly-receipt-panel" elevation={0}>
-      <Box sx={{ p: 2.5 }}>
+      <Box className="receipt-list-card-content" sx={{ p: 2.5 }}>
         <Stack spacing={2}>
           <Typography component="h2" variant="h6">
             {heading ?? `支出一覧（${visibleState.orderedReceiptGroups.length}件）`}
@@ -246,6 +280,8 @@ export function ReceiptListCard({
             onDeleteReceipt={onDeleteReceipt}
             onEditReceipt={onEditReceipt}
             weekSummaryPath={weekSummaryPath}
+            focusTargetKey={focusTarget?.key}
+            focusTargetRef={focusTargetElementRef}
           />
           <ReceiptListExpandButton
             count={count}
