@@ -53,12 +53,12 @@ pre-commitの `--staged` checkは最後の安全網で、編集前preflightの�
 
 ## Agent runtimeのhook
 
-Claude Codeでは `.claude/settings.json` のPreToolUse hookが、Edit・Write・MultiEdit・NotebookEditのたびに `.claude/hooks/workspace-preflight.sh` を通して `node scripts/check-task-worktree.mjs --hook` を実行する。
+実行環境によっては、編集ツールの実行前に `node scripts/check-task-worktree.mjs --hook` を走らせるhookを置いている。どの実行環境に置いているか、設定と終了コードの扱いは `docs/agent-runtimes.md`。
 
 - 対象はこのrepositoryの追跡対象（ignoredでない）ファイル。このrepository外・ignored（`.tmp/` 等）・pure docs（`--staged` と同じ例外）は通す。
-- 対象ファイルを含むworktreeでcleanを除くPASS条件を判定し、FAILならexit 2で編集を止める。止められたら、このskillの「FAILしたとき」に従う。hookを外したり、shellのリダイレクトやsedで書き換えて迂回したりしない。
-- 入力を読めないときはexit 3（編集は止めない）で、hookの故障として報告する。hookは `node`、無ければ `mise exec -- node` で起動する。どちらも無いときや起動に失敗したとき（0・2・3以外の終了コード）はexit 2で止める（`mise install` で直す）。
-- 他のruntime（Codex・Devin）には同等のhookを置いていない。編集前の `--require-clean` を自分で実行する。
+- 対象ファイルを含むworktreeでcleanを除くPASS条件を判定し、FAILなら編集を止める。止められたら、このskillの「FAILしたとき」に従う。hookを外したり、shellのリダイレクトやsedで書き換えて迂回したりしない。
+- hookが入力を読めない・起動できないときは、hookの故障として報告する。
+- hookを置いていない実行環境では、編集前の `--require-clean` を自分で実行する。
 
 ## 後片付け
 

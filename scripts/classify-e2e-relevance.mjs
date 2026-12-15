@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const COMMIT_SHA_PATTERN = /^[0-9a-f]{40}$/i;
 const PROCESS_ONLY_SCRIPT_PATTERN =
-  /^scripts\/(?:check-task-worktree|collect-pr-findings|setup-worktree|wait-handoff-report)(?:\.test)?\.mjs$/;
+  /^scripts\/(?:check-merge-ready|check-task-worktree|cleanup-worktrees|collect-pr-findings|promote-preview|run-worker|setup-worktree|sync-preview|wait-handoff-report)(?:\.test)?\.mjs$/;
 
 /** Normalize a Git path to a stable repository-relative form. */
 export function normalizeChangedPath(filePath) {
