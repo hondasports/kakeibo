@@ -92,6 +92,18 @@ describe("YearlyMonthList", () => {
     expect(smallerAmount.style.width).toBe(largerAmount.style.width);
   });
 
+  it("999円だけの年では金額列幅を円2ch分込みの5ch以上にする", () => {
+    const smallAmountMonths = months.map((month) => ({
+      ...month,
+      totalAmountYen: month.month === "2026-01" ? 999 : 0,
+    }));
+    renderList(smallAmountMonths);
+
+    const amount = screen.getByText("999円");
+    const widthInCh = Number(amount.style.width.match(/(\d+(?:\.\d+)?)ch/)?.[1]);
+    expect(widthInCh).toBeGreaterThanOrEqual(5);
+  });
+
   it("月次導線は波紋を出さずfocus-visibleの輪郭と44pxの高さを持つ", async () => {
     const user = userEvent.setup();
     renderList();

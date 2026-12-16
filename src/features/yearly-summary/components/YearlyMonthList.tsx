@@ -38,10 +38,11 @@ export function YearlyMonthList({
   months: readonly YearlyMonthComparisonSource[];
 }) {
   const rows = buildYearlyMonthComparisonRows(months);
-  const amountColumnWidth = `calc(${Math.max(
+  const maxAmountTextLength = Math.max(
     2,
     ...rows.map((row) => formatYen(row.totalAmountYen).length),
-  )}ch + 0.5em)`;
+  );
+  const amountColumnWidth = `${maxAmountTextLength + 1}ch`;
   const shouldReduceMotion = useReducedMotion() ?? false;
   const stateTransition = shouldReduceMotion
     ? "none"
