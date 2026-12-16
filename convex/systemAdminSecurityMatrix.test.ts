@@ -2,6 +2,8 @@
 /// <reference types="vite/client" />
 
 import { convexTest } from "convex-test";
+import { makeFunctionReference } from "convex/server";
+import { ConvexError } from "convex/values";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
@@ -308,4 +310,243 @@ describe("system admin security matrix", () => {
     expect(JSON.stringify(logs)).not.toContain("家計memo-secret");
     expect(JSON.stringify(logs)).not.toContain("secret-token-value");
   });
+});
+
+type TestT = ReturnType<typeof convexTest>;
+type Kind = "query" | "mutation" | "action";
+
+/** 管理者でない呼び出し元（未認証・一般ユーザー・権限を外された管理者）の検査に使う記録。 */
+async function seedNonAdminFixture(t: TestT) {
+  return await t.run(async (ctx) => {
+    const groupId = await ctx.db.insert("groups", {
+      name: "管理境界group",
+      status: "active",
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    const generalUserId = await ctx.db.insert("users", {
+      userId: "general",
+      displayName: "一般ユーザー",
+      activeGroupId: groupId,
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    const revokedAdminUserId = await ctx.db.insert("users", {
+      userId: "revoked-admin",
+      displayName: "権限を外された管理者",
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    await ctx.db.insert("groupMembers", {
+      groupId,
+      userId: "general",
+      role: "owner",
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    await ctx.db.insert("systemAdmins", {
+      userId: revokedAdminUserId,
+      status: "revoked",
+      createdAt: 1,
+      updatedAt: 1,
+      grantedAt: 1,
+      grantReason: "test",
+      revokedAt: 2,
+    });
+    const invitationId = await ctx.db.insert("groupInvitations", {
+      groupId,
+      email: "invitee@example.test",
+      token: "invitation-token",
+      status: "pending",
+      invitedByUserId: "general",
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    const deletedCounts = {
+      receiptAnalysisImageJobs: 0,
+      aiExpenseDraftItems: 0,
+      aiExpenseDrafts: 0,
+      receiptAnalysisBatches: 0,
+      expenseEntries: 0,
+      receipts: 0,
+      entryFavorites: 0,
+      sourceDocuments: 0,
+      storageFiles: 0,
+      weekSessions: 0,
+      categories: 0,
+      groupInvitations: 0,
+      managementAuditLogs: 0,
+      groupMembers: 0,
+      groups: 0,
+      recurringEntryRules: 0,
+      savedExpenseSearches: 0,
+    };
+    const jobId = await ctx.db.insert("groupDeletionJobs", {
+      targetGroupIdSnapshot: groupId,
+      targetGroupNameSnapshot: "管理境界group",
+      source: "owner",
+      actorUserIdSnapshot: "general",
+      status: "failed",
+      stage: "categories",
+      isActive: false,
+      attemptCount: 6,
+      maxAttempts: 6,
+      lastErrorCategory: "batch_processing_failed",
+      deletedCounts,
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    return { groupId, generalUserId, revokedAdminUserId, invitationId, jobId };
+  });
+}
+
+type NonAdminFixture = Awaited<ReturnType<typeof seedNonAdminFixture>>;
+
+/** 管理系の公開入口を、管理者なら通る形の引数で呼ぶための引数。 */
+function systemAdminArgs(endpoint: string, ids: NonAdminFixture): Record<string, unknown> {
+  const paginationOpts = { numItems: 10, cursor: null };
+  const write = { reason: "境界の確認", sessionToken: "session-token" };
+  const args: Record<string, Record<string, unknown>> = {
+    "notificationSettings:getNotificationSettings": {},
+    "systemAdminGroupDeletion:listGroupDeletionJobs": { paginationOpts },
+    "systemAdminInvitationAction:systemAdminServiceInvitationList": { limit: 10, offset: 0 },
+    "systemAdminInvitationAction:systemAdminServiceInvitationSend": {
+      ...write,
+      email: "invitee@example.test",
+      redirectUrl: "https://app.example.test/",
+    },
+    "systemAdminInvitationAction:systemAdminServiceInvitationRevoke": {
+      ...write,
+      invitationId: "clerk-invitation-id",
+    },
+    "systemAdminInvitationAction:systemAdminServiceInvitationResend": {
+      ...write,
+      invitationId: "clerk-invitation-id",
+      redirectUrl: "https://app.example.test/",
+    },
+    "systemAdminPendingInvitationAction:systemAdminPendingInvitationRevoke": {
+      ...write,
+      groupId: ids.groupId,
+      invitationId: ids.invitationId,
+    },
+    "systemAdminSearch:searchUsers": { queryType: "displayName", query: "一般", paginationOpts },
+    "systemAdminSearch:searchGroups": { queryType: "name", query: "管理境界", paginationOpts },
+    "systemAdminSearch:getUserDetail": { userId: ids.generalUserId },
+    "systemAdminSearch:getGroupDetail": { groupId: ids.groupId },
+    "systemAdminWriteActions:grantSystemAdmin": { ...write, targetUserId: ids.generalUserId },
+    "systemAdminWriteActions:revokeSystemAdmin": { ...write, targetUserId: ids.revokedAdminUserId },
+    "systemAdminWriteActions:systemAdminMembershipOperation": {
+      ...write,
+      targetUserId: ids.generalUserId,
+      operation: "clear_active",
+    },
+    "systemAdminWriteActions:systemAdminRoleOperation": {
+      ...write,
+      operation: "change_role",
+      groupId: ids.groupId,
+      targetUserId: ids.generalUserId,
+      newRole: "member",
+    },
+    "systemAdminWriteActions:recoverOwnerlessGroup": {
+      ...write,
+      groupId: ids.groupId,
+      targetUserId: ids.generalUserId,
+    },
+    "systemAdminWriteActions:resumeGroupDeletion": { ...write, jobId: ids.jobId },
+    "systemAdminWriteActions:updateNotificationSetting": {
+      ...write,
+      type: "group_deleted",
+      channel: "email",
+      enabled: false,
+    },
+    "systemAdmins:getMySystemAdminContext": {},
+    "systemAdmins:listSystemAdmins": { paginationOpts },
+    "systemAdmins:listSystemAdminAuditLogs": { paginationOpts },
+  };
+  const value = args[endpoint];
+  if (!value) throw new Error(`systemAdminArgs に ${endpoint} の引数がありません`);
+  return value;
+}
+
+async function snapshotAllTables(t: TestT) {
+  const entries = await Promise.all(
+    Object.keys(schema.tables).map(async (table) => [
+      table,
+      JSON.stringify(await t.run(async (ctx) => await ctx.db.query(table as never).collect())),
+    ]),
+  );
+  return Object.fromEntries(entries) as Record<string, string>;
+}
+
+function rejectionMessage(error: unknown): string {
+  if (error instanceof ConvexError) {
+    return typeof error.data === "string" ? error.data : JSON.stringify(error.data);
+  }
+  return error instanceof Error ? error.message : String(error);
+}
+
+// 画面の入口判定に使うため、管理者でなければ例外ではなく status: "none" | "revoked" を返す
+const MY_CONTEXT_ENDPOINT = "systemAdmins:getMySystemAdminContext";
+
+const SYSTEM_ADMIN_ENDPOINTS = [
+  ...REVERIFIED_SYSTEM_ADMIN_WRITE_ENDPOINTS,
+  ...READ_ONLY_SYSTEM_ADMIN_ENDPOINTS,
+]
+  .filter((endpoint) => endpoint !== MY_CONTEXT_ENDPOINT)
+  .map((endpoint) => ({ endpoint }));
+
+describe("system admin の公開入口を管理者でない呼び出し元から呼ぶ", () => {
+  beforeEach(() => {
+    vi.stubEnv("APP_ENV", "development");
+    vi.stubEnv("APP_DISPLAY_ENV", "development");
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  for (const caller of ["unauthenticated", "general_user", "revoked_admin"] as const) {
+    it.each(SYSTEM_ADMIN_ENDPOINTS)(
+      `${caller} では $endpoint を権限の理由で拒否し、書き込まない`,
+      async ({ endpoint }) => {
+        const rows = await listSystemAdminPublicFunctions();
+        const row = rows.find((candidate) => candidate.endpoint === endpoint);
+        expect(row, `missing public function: ${endpoint}`).toBeDefined();
+        const t = convexTest(schema, convexTestModules);
+        const ids = await seedNonAdminFixture(t);
+        const client =
+          caller === "unauthenticated"
+            ? t
+            : t.withIdentity(identity(caller === "general_user" ? "general" : "revoked-admin"));
+        const before = await snapshotAllTables(t);
+        const reference = makeFunctionReference<Kind, Record<string, unknown>, unknown>(endpoint);
+        let rejection: string | null = null;
+        try {
+          await client[row!.kind](reference as never, systemAdminArgs(endpoint, ids));
+        } catch (error) {
+          rejection = rejectionMessage(error);
+        }
+        expect(rejection, `${endpoint} resolved for ${caller}`).not.toBeNull();
+        expect(rejection).not.toMatch(/validation/i);
+        expect(await snapshotAllTables(t), `${endpoint} wrote to the database`).toEqual(before);
+      },
+    );
+  }
+
+  it.each([
+    { caller: "unauthenticated", expected: "none" },
+    { caller: "general_user", expected: "none" },
+    { caller: "revoked_admin", expected: "revoked" },
+  ] as const)(
+    "$caller の管理者コンテキストは active にならず、管理者の userId を返さない",
+    async ({ caller, expected }) => {
+      const t = convexTest(schema, convexTestModules);
+      await seedNonAdminFixture(t);
+      const client =
+        caller === "unauthenticated"
+          ? t
+          : t.withIdentity(identity(caller === "general_user" ? "general" : "revoked-admin"));
+      const context = await client.query(api.systemAdmins.getMySystemAdminContext, {});
+      expect(context).toEqual({ status: expected, environment: "development" });
+    },
+  );
 });
