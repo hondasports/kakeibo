@@ -228,6 +228,46 @@ describe("MonthlySpendingCalendar の今日より後の日", () => {
     expect(today).toHaveAttribute("aria-current", "date");
   });
 
+  it("今日と隣の日で、件数の前にある状態表示領域を同じ構造と高さ指定にそろえる", () => {
+    setToday("2026-11-18T03:00:00+09:00");
+
+    renderWithProviders(
+      <MonthlySpendingCalendar
+        expenses={[
+          { amountYen: 500, date: "2026-11-17" },
+          { amountYen: 800, date: "2026-11-18" },
+        ]}
+        month="2026-11"
+        onDateSelect={vi.fn()}
+        weeklyStartDay={1}
+      />,
+    );
+
+    const getStatusClassName = (day: HTMLElement) => {
+      const status = day.querySelector(".monthly-week-band-day-status");
+      const record = day.querySelector(".monthly-week-band-day-record");
+      expect(status).not.toBeNull();
+      expect(record).not.toBeNull();
+      expect(status?.nextElementSibling).toBe(record);
+      expect(record).toHaveTextContent("1件");
+
+      const className = Array.from(status?.classList ?? []).find((name) => name.startsWith("css-"));
+      expect(className).toBeTruthy();
+      expect(collectDocumentCssText()).toMatch(
+        new RegExp(`\\.${className}\\s*\\{[^}]*min-height:`, "i"),
+      );
+      return className;
+    };
+
+    const yesterday = screen.getByRole("button", {
+      name: "2026年11月17日、支出1件、合計500円",
+    });
+    const today = screen.getByRole("button", {
+      name: "2026年11月18日、支出1件、合計800円",
+    });
+    expect(getStatusClassName(today)).toBe(getStatusClassName(yesterday));
+  });
+
   it("今日の主色の地の上では白いフォーカス輪郭を付ける", () => {
     setToday("2026-11-18T03:00:00+09:00");
 

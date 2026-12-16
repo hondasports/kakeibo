@@ -59,13 +59,22 @@ function getDayAriaLabel(day: MonthlyCalendarDay): string {
   return `${dateLabel}、支出${day.expenseCount}件、合計${formatYen(day.expenseTotalYen)}`;
 }
 
+function getDayStatusLabel(day: MonthlyCalendarDay, isUnrecordedFuture: boolean): string | null {
+  if (!day.isInMonth) {
+    return "月外";
+  }
+  if (day.isToday) {
+    return "今日";
+  }
+  if (isUnrecordedFuture) {
+    return "これから";
+  }
+  return null;
+}
+
 function MonthlyDayRecord({ day }: { day: MonthlyCalendarDay }) {
   if (!day.isInMonth) {
-    return (
-      <Box component="span" sx={{ display: "block", fontWeight: 700, overflowWrap: "anywhere" }}>
-        月外
-      </Box>
-    );
+    return null;
   }
 
   if (day.expenseCount === 0) {
@@ -104,6 +113,7 @@ function MonthlyWeekBandDayCell({
 }) {
   const isUnrecordedFuture = isUnrecordedFutureDay(day);
   const isTodayInMonth = day.isToday && day.isInMonth;
+  const statusLabel = getDayStatusLabel(day, isUnrecordedFuture);
   const isSelected = day.isInMonth && selectedDate === day.isoDate;
   const canSelect = day.isInMonth && !isUnrecordedFuture && onDateSelect !== undefined;
   const textColor = isTodayInMonth
@@ -178,24 +188,28 @@ function MonthlyWeekBandDayCell({
           sx={{
             color: isTodayInMonth ? "inherit" : "text.secondary",
             display: "block",
-            mb: 0.75,
             overflowWrap: "anywhere",
             typography: "caption",
           }}
         >
           {day.dateLabel}
-          {isTodayInMonth ? (
-            <Box component="span" sx={{ display: "block", fontWeight: 700 }}>
-              今日
-            </Box>
-          ) : null}
-          {isUnrecordedFuture ? (
-            <Box component="span" sx={{ display: "block", fontWeight: 700 }}>
-              これから
-            </Box>
-          ) : null}
         </Typography>
         <Box
+          className="monthly-week-band-day-status"
+          component="span"
+          sx={{
+            display: "block",
+            fontWeight: 700,
+            mb: 0.75,
+            minHeight: { xs: "2.8em", sm: "1.4em" },
+            overflowWrap: "anywhere",
+            typography: "caption",
+          }}
+        >
+          {statusLabel}
+        </Box>
+        <Box
+          className="monthly-week-band-day-record"
           component="span"
           sx={{
             display: "block",

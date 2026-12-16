@@ -50,6 +50,7 @@ test.describe("月次サマリー（Issue #87）", () => {
   test("@smoke 週の帯からその日の明細へ遷移して月全体へ戻れる", async ({ page }) => {
     const fixedNow = new Date("2026-08-12T03:00:00.000Z");
     const expenseTitle = `E2E週の帯支出_${Date.now()}`;
+    const previousExpenseTitle = `E2E週の帯前日支出_${Date.now()}`;
     const incomeTitle = `E2E週の帯収入_${Date.now()}`;
     await page.clock.setFixedTime(fixedNow);
     const currentMonth = "2026-08";
@@ -60,6 +61,7 @@ test.describe("月次サマリー（Issue #87）", () => {
       .getByRole("option", { name: /8\/12/ })
       .click();
     await saveExpense(page, expenseTitle, "1234");
+    await saveExpense(page, previousExpenseTitle, "500", { date: "2026-08-11" });
 
     await page.getByRole("tab", { name: "収入" }).click();
     await page.getByLabel("金額").fill("77777");
@@ -73,7 +75,8 @@ test.describe("月次サマリー（Issue #87）", () => {
 
     const calendar = page.getByRole("region", { name: "2026年8月の週ごとの支出" });
     const dayButton = page.locator('[data-date="2026-08-12"]');
-    const noExpenseDayButton = page.locator('[data-date="2026-08-11"]');
+    const previousDayButton = page.locator('[data-date="2026-08-11"]');
+    const noExpenseDayButton = page.locator('[data-date="2026-08-10"]');
     await expect(calendar).toBeVisible();
     await expect(dayButton).toHaveAttribute("aria-label", "2026年8月12日、支出1件、合計1,234円");
 
@@ -100,9 +103,19 @@ test.describe("月次サマリー（Issue #87）", () => {
 
     await expect(dayButton.getByText("1件")).toBeVisible();
     await expect(dayButton.getByText("1,234円")).toBeVisible();
+    await expect(previousDayButton).toHaveAttribute(
+      "aria-label",
+      "2026年8月11日、支出1件、合計500円",
+    );
     await expect(dayButton.getByText("77,777円")).toHaveCount(0);
-    await expect(noExpenseDayButton).toHaveAttribute("aria-label", "2026年8月11日、記録なし");
+    await expect(noExpenseDayButton).toHaveAttribute("aria-label", "2026年8月10日、記録なし");
     await expect(noExpenseDayButton.getByText("—", { exact: true })).toBeVisible();
+
+    const todayCountBox = await dayButton.getByText("1件").boundingBox();
+    const previousCountBox = await previousDayButton.getByText("1件").boundingBox();
+    expect(todayCountBox).not.toBeNull();
+    expect(previousCountBox).not.toBeNull();
+    expect(Math.round(todayCountBox!.y)).toBe(Math.round(previousCountBox!.y));
 
     await expectUnframedPanel(page.locator(".monthly-summary-metrics"));
     await expectUnframedPanel(
