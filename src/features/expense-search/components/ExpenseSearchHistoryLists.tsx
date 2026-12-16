@@ -233,11 +233,9 @@ export function ExpenseSearchHistoryLists({
       {deleteError ? (
         <Alert
           severity="error"
-          sx={{
-            "& .MuiAlert-action .MuiIconButton-root": {
-              height: 44,
-              width: 44,
-              ...focusVisibleOutlineSx,
+          slotProps={{
+            closeButton: {
+              sx: { height: 44, width: 44, ...focusVisibleOutlineSx },
             },
           }}
           variant="outlined"

@@ -90,8 +90,8 @@ describe("ExpenseSearchThemeProvider", () => {
     expect(
       checkboxInput.closest(".MuiCheckbox-root")?.querySelector(".MuiTouchRipple-root"),
     ).toBeNull();
-    expectFocusVisibleOutline(button);
-    expectFocusVisibleOutline(iconButton);
+    expectFocusVisibleOutline(button, { selectorSuffix: ".Mui-focusVisible" });
+    expectFocusVisibleOutline(iconButton, { selectorSuffix: ".Mui-focusVisible" });
   });
 
   it("履歴検索内のcontainedボタンは影を付けない", () => {
