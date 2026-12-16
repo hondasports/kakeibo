@@ -42,7 +42,7 @@ export function YearlyMonthList({
     2,
     ...rows.map((row) => formatYen(row.totalAmountYen).length),
   );
-  const amountColumnWidth = `${maxAmountTextLength + 1}ch`;
+  const amountColumnWidth = `calc(${maxAmountTextLength + 1}ch + 0.5em)`;
   const shouldReduceMotion = useReducedMotion() ?? false;
   const stateTransition = shouldReduceMotion
     ? "none"
