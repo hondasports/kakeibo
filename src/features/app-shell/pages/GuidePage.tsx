@@ -7,7 +7,8 @@ import { focusVisibleOutlineSx, QuietInteractionThemeProvider } from "../../ui";
 const guideSections = [
   {
     title: "今日の1件",
-    description: "はじめて使うときは、グループを作ったあと /welcome で最初の支出を記録します。",
+    description:
+      "はじめて使うときは、グループを作ると「今日の1件」の画面が開きます。そこで最初の支出を記録します。",
     points: [
       "金額を入れて種類を選び、「保存する」を押します。",
       "保存すると「今週の記録」の帯でその日のマスが埋まり、「✓ 保存」の目印が付きます。",
