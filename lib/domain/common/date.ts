@@ -15,7 +15,7 @@ export function getTodayDateStringInJapan(now: Date | number = new Date()): stri
   if (!year || !month || !day) {
     throw new Error("Failed to format today's date in Japan timezone");
   }
-  return `${year}-${month}-${day}`;
+  return `${year.padStart(4, "0")}-${month}-${day}`;
 }
 
 export function addDays(dateStr: string, days: number): string {
@@ -24,7 +24,7 @@ export function addDays(dateStr: string, days: number): string {
   const y = date.getUTCFullYear();
   const m = String(date.getUTCMonth() + 1).padStart(2, "0");
   const d = String(date.getUTCDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+  return `${String(y).padStart(4, "0")}-${m}-${d}`;
 }
 
 export function getMonthEndDate(monthStartDate: string): string {

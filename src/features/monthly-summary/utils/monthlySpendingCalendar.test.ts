@@ -61,6 +61,21 @@ describe("monthlySpendingCalendar", () => {
     expect(february.weeks[3].weekEndDate).toBe("2026-02-28");
   });
 
+  it("年が4桁未満でも4桁の年と同じように週を作る", () => {
+    for (const month of ["0100-06", "2026-06"]) {
+      const result = buildMonthlySpendingCalendarData({
+        month,
+        expenses: [],
+        today: `${month}-15`,
+        weeklyStartDay: 1,
+      });
+
+      expect(result.weeks.length).toBeGreaterThan(0);
+      expect(result.weeks[0].days).toHaveLength(7);
+      expect(result.weeks[0].weekStartDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+
   it("日ごとの支出件数と合計を集計し、月外の日では0件0円にする", () => {
     const result = buildMonthlySpendingCalendarData({
       month: "2026-07",
