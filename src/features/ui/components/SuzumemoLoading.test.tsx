@@ -1,6 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import {
+  atRuleBlockBodies,
+  declarationsOf,
+  readCssSource,
+  stripAtRuleBlocks,
+} from "../../../test/cssSource";
 
 const animationDirectory = resolve("public/animations/suzumemo-loading");
 
@@ -32,10 +38,19 @@ describe("Suzumemo loading Lottie", () => {
   });
 
   it("動きを減らす設定ではアニメーションを停止する", () => {
-    const css = readFileSync(resolve("src/features/ui/components/SuzumemoLoading.css"), "utf8");
+    const css = readCssSource("src/features/ui/components/SuzumemoLoading.css");
+    const reducedMotionCss = atRuleBlockBodies(css, "@media (prefers-reduced-motion: reduce)").join(
+      "\n",
+    );
 
-    expect(css).toContain("@media (prefers-reduced-motion: reduce)");
-    expect(css).toContain("animation: none");
+    // 葉・英字・日本語の各レイヤーは共通の .suzumemo-loading-layer を持つ（SuzumemoLoadingLogo.tsx）
+    expect(declarationsOf(reducedMotionCss, ".suzumemo-loading-layer")).toMatch(
+      /animation:\s*none/,
+    );
+    // 動きを減らす設定の外では止めない
+    expect(declarationsOf(stripAtRuleBlocks(css), ".suzumemo-loading-layer")).not.toMatch(
+      /animation:\s*none/,
+    );
   });
 
   it("英字と日本語ロゴをフォント非依存のSVGパスで描画する", () => {
