@@ -50,7 +50,6 @@ export function YearNavigator({
     >
       <Button
         aria-label="前年へ"
-        disableRipple
         onClick={onPreviousYear}
         startIcon={<ChevronLeftIcon />}
         sx={{
@@ -77,7 +76,6 @@ export function YearNavigator({
           },
           openPickerButton: {
             "aria-label": pickerButtonLabel,
-            disableRipple: true,
             sx: {
               ...focusVisibleOutlineSx,
               transition: stateTransition,
@@ -130,7 +128,6 @@ export function YearNavigator({
 
       <Button
         aria-label="今年へ"
-        disableRipple
         disabled={year === currentYear}
         onClick={onCurrentYear}
         sx={{
@@ -148,7 +145,6 @@ export function YearNavigator({
 
       <Button
         aria-label="次年へ"
-        disableRipple
         disabled={year === currentYear}
         endIcon={<ChevronRightIcon />}
         onClick={onNextYear}

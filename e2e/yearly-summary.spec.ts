@@ -15,7 +15,9 @@ test.describe("年次サマリー（Issue #541）", () => {
     await cleanupTestReceipts({ page });
   });
 
-  test("@smoke 年次の12か月一覧からキーボードで月次へ移れる", async ({ page }) => {
+  test("@smoke 年次の12か月一覧は同じ幅の横棒トラックを持ちキーボードで月次へ移れる", async ({
+    page,
+  }) => {
     const fixedNow = new Date("2026-08-12T03:00:00.000Z");
     await page.clock.setFixedTime(fixedNow);
     const currentYear = getCurrentYear(fixedNow);
@@ -28,6 +30,12 @@ test.describe("年次サマリー（Issue #541）", () => {
     const monthList = page.getByRole("list", { name: "月ごとの支出一覧" });
     await expect(monthList).toBeVisible();
     await expect(monthList.getByRole("listitem")).toHaveCount(12);
+    const tracks = monthList.locator('[data-testid^="yearly-month-track-"]');
+    await expect(tracks).toHaveCount(12);
+    const trackWidths = await tracks.evaluateAll((elements) =>
+      elements.map((element) => element.getBoundingClientRect().width),
+    );
+    expect(new Set(trackWidths.map((width) => width.toFixed(2))).size).toBe(1);
     const augustLink = monthList.getByRole("link", { name: new RegExp(`${currentYear}年8月`) });
     await expect(augustLink).toBeVisible();
 

@@ -1,7 +1,7 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithDatePickers } from "../../../test/render";
 import { YearlySummaryPage } from "./YearlySummaryPage";
 
@@ -67,6 +67,25 @@ const summaryResult = {
   year: "2025",
 };
 
+const originalMatchMedia = window.matchMedia;
+
+function mockPrefersReducedMotion(matches: boolean) {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    writable: true,
+    value: (query: string) => ({
+      matches: query === "(prefers-reduced-motion: reduce)" ? matches : false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }),
+  });
+}
+
 function renderPage() {
   return renderWithDatePickers(
     <MemoryRouter>
@@ -76,6 +95,14 @@ function renderPage() {
 }
 
 describe("YearlySummaryPage", () => {
+  afterEach(() => {
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      writable: true,
+      value: originalMatchMedia,
+    });
+  });
+
   beforeEach(() => {
     routeYear.value = "2025";
     navigateMock.mockReset();
@@ -164,6 +191,26 @@ describe("YearlySummaryPage", () => {
     await user.click(screen.getByRole("button", { name: /表示する年を選ぶ/ }));
     await user.click(screen.getByRole("radio", { name: /^2026$/ }));
     expect(navigateMock).toHaveBeenCalledWith("/years/2026");
+  });
+
+  it("prefers-reduced-motion ではスマホ幅の年ピッカー開閉を0msにする", async () => {
+    mockPrefersReducedMotion(true);
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(screen.getByRole("button", { name: /表示する年を選ぶ/ }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    const dialogContainer = document.querySelector<HTMLElement>(".MuiDialog-container");
+    expect(dialogContainer).not.toBeNull();
+    await waitFor(() => {
+      expect(dialogContainer?.style.transition).toMatch(/^opacity 0ms /);
+    });
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(dialogContainer?.style.transition).toMatch(/^opacity 0ms /);
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
   });
 
   it("月次データが空でも12ヶ月分の導線を出す", () => {

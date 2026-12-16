@@ -38,6 +38,10 @@ export function YearlyMonthList({
   months: readonly YearlyMonthComparisonSource[];
 }) {
   const rows = buildYearlyMonthComparisonRows(months);
+  const amountColumnWidth = `calc(${Math.max(
+    2,
+    ...rows.map((row) => formatYen(row.totalAmountYen).length),
+  )}ch + 0.5em)`;
   const shouldReduceMotion = useReducedMotion() ?? false;
   const stateTransition = shouldReduceMotion
     ? "none"
@@ -94,7 +98,6 @@ export function YearlyMonthList({
                 row.totalAmountYen,
               )}、収入${formatYen(row.totalIncomeYen)}`}
               component={Link}
-              disableRipple
               fullWidth
               nativeButton={false}
               sx={{
@@ -132,11 +135,12 @@ export function YearlyMonthList({
               <Box
                 aria-hidden
                 component="span"
+                data-testid={`yearly-month-track-${row.month}`}
                 sx={{
                   backgroundColor: "var(--color-border-track)",
                   borderRadius: designTokens.radius.pill,
                   display: "block",
-                  flex: "1 1 auto",
+                  flex: "1 1 0",
                   height: 8,
                   minWidth: 0,
                   overflow: "hidden",
@@ -156,6 +160,7 @@ export function YearlyMonthList({
               </Box>
               <Box
                 component="span"
+                style={{ width: amountColumnWidth }}
                 sx={{
                   flex: "0 1 auto",
                   fontVariantNumeric: "tabular-nums",

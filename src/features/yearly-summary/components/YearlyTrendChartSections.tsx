@@ -68,7 +68,6 @@ export function YearlyTrendModeToggle({
     >
       <ToggleButton
         aria-label="収支の折れ線グラフ"
-        disableRipple
         sx={toggleButtonSx(mode === "balance")}
         value="balance"
       >
@@ -76,7 +75,6 @@ export function YearlyTrendModeToggle({
       </ToggleButton>
       <ToggleButton
         aria-label="カテゴリ別の積み上げ面グラフ"
-        disableRipple
         sx={toggleButtonSx(mode === "category")}
         value="category"
       >
