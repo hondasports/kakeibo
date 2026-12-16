@@ -85,8 +85,10 @@ export function WeeklySummaryPanel({
   const firstReceiptGroupKeyByDate = useMemo(() => {
     const keys = new Map<string, string>();
     for (const group of buildOrderedReceiptGroups(receipts)) {
-      if (!keys.has(group.date)) {
-        keys.set(group.date, group.id);
+      for (const item of group.items) {
+        if (!keys.has(item.date)) {
+          keys.set(item.date, group.id);
+        }
       }
     }
     return keys;

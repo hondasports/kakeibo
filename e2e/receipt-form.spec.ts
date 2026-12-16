@@ -9,7 +9,11 @@ import {
   cleanupTestReceipts,
   resetTestWeekSession,
 } from "./helpers/cleanup";
-import { addWeeks, getCurrentWeekStartDate } from "./helpers/currentPeriod";
+import {
+  addWeeks,
+  getCurrentWeekStartDate,
+  getWeekStartDateForDate,
+} from "./helpers/currentPeriod";
 import { saveExpense } from "./helpers/expenseEntry";
 import { getTodayDateStringInJapan } from "../lib/domain/common/date";
 
@@ -443,33 +447,35 @@ test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", (
   });
 
   test("@smoke [Issue #371] 週次サマリーがPC表形式とSP縦積み表示に切り替わる", async ({ page }) => {
+    const targetDate = getTodayDateStringInJapan();
+    const targetWeekStartDate = getWeekStartDateForDate(targetDate);
     const shopName = `QA週次サマリー371_${Date.now()}`;
     const memo = ["週末のまとめ買い", "牛乳とパン", "特売品を含む"].join("\n");
 
     await page.setViewportSize({ width: 1280, height: 800 });
     await gotoAuthenticated(page, "/weeks/current/input");
-    await saveExpense(page, shopName, "5280", { memo });
+    await saveExpense(page, shopName, "5280", { date: targetDate, memo });
 
-    await page.getByRole("link", { name: "履歴" }).click();
+    await page.goto(`/weeks/${targetWeekStartDate}`);
     await expect(page.getByRole("heading", { name: "週次サマリー", level: 1 })).toBeVisible();
     await expect(page.getByText("合計支出")).toBeVisible();
     await expect(page.getByText("前週差")).toBeVisible();
     await expect(page.getByText("直前2週平均との増減率")).toBeVisible();
 
     const band = page.getByRole("list", { name: "今週の記録" });
-    const todayButton = band.locator(`[data-date="${getTodayDateStringInJapan()}"]`);
+    const targetDayButton = band.locator(`[data-date="${targetDate}"]`);
     await expect(band).toBeVisible();
     await expect(band.getByRole("listitem")).toHaveCount(7);
-    await expect(todayButton).toBeEnabled();
-    await expect(todayButton).toContainText(/件/);
-    await expect(todayButton).toContainText(/円/);
-    const [bandBounds, metricsBounds, todayButtonBounds] = await Promise.all([
+    await expect(targetDayButton).toBeEnabled();
+    await expect(targetDayButton).toContainText(/件/);
+    await expect(targetDayButton).toContainText(/円/);
+    const [bandBounds, metricsBounds, targetDayButtonBounds] = await Promise.all([
       band.boundingBox(),
       page.getByTestId("weekly-summary-metrics").boundingBox(),
-      todayButton.boundingBox(),
+      targetDayButton.boundingBox(),
     ]);
     expect(bandBounds?.y ?? 0).toBeLessThan(metricsBounds?.y ?? 0);
-    expect(todayButtonBounds?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(targetDayButtonBounds?.height ?? 0).toBeGreaterThanOrEqual(44);
 
     const analysisGrid = page.locator(".weekly-summary-analysis-grid");
     const chartPanel = analysisGrid.locator(".weekly-trend-panel").first();
@@ -499,10 +505,10 @@ test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", (
       await expect(page.locator(".receipt-list-header")).toBeHidden();
       await expectNoHorizontalOverflow(page);
       await expect(band).toBeVisible();
-      await expect(todayButton).toContainText(/件/);
-      await expect(todayButton).not.toContainText(/円/);
-      const mobileTodayButtonBounds = await todayButton.boundingBox();
-      expect(mobileTodayButtonBounds?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await expect(targetDayButton).toContainText(/件/);
+      await expect(targetDayButton).not.toContainText(/円/);
+      const mobileTargetDayButtonBounds = await targetDayButton.boundingBox();
+      expect(mobileTargetDayButtonBounds?.height ?? 0).toBeGreaterThanOrEqual(44);
 
       const mobileChartBounds = await chartPanel.boundingBox();
       const mobileCategoryBounds = await categoryPanel.boundingBox();

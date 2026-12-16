@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 type SaveExpenseOptions = {
   categoryName?: string;
+  date?: string;
   /** メモ欄に入力する値。指定した場合は金額入力後・カテゴリ選択前に入力する */
   memo?: string;
   /** 店舗名クリア（=保存完了）の待機タイムアウト。デフォルト 10,000ms */
@@ -19,6 +20,13 @@ export async function saveExpense(
   amount: string,
   options: SaveExpenseOptions = {},
 ) {
+  if (options.date !== undefined) {
+    const [, month, day] = options.date.split("-").map(Number);
+    await page
+      .getByRole("listbox", { name: "週内の日付候補" })
+      .getByRole("option", { name: new RegExp(`曜日 ${month}/${day}(?: 選択中)?$`) })
+      .click();
+  }
   await page.getByLabel("店舗名 / 支払先").fill(shopName);
   await page.getByLabel("合計金額").fill(amount);
   if (options.memo !== undefined) {
