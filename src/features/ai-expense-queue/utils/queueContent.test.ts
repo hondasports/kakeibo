@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AiExpenseQueueItem } from "../../../types/aiExpenseQueue";
-import { getQueueContentSummary, reviewPriority } from "./queueContent";
+import { getQueueContentSummary } from "./queueContent";
 
 function makeItem(
   overrides: Partial<AiExpenseQueueItem> & Pick<AiExpenseQueueItem, "id">,
@@ -19,50 +19,6 @@ const emptyGrouped = {
   failed: [],
   registered: [],
 };
-
-describe("reviewPriority", () => {
-  it("金額不一致(amount_mismatch) があれば最優先（0）", () => {
-    expect(reviewPriority(makeItem({ id: "1", reviewReasons: ["amount_mismatch"] }))).toBe(0);
-  });
-
-  it("itemDifferenceYen が 0 でなければ最優先（0）", () => {
-    expect(reviewPriority(makeItem({ id: "1", itemDifferenceYen: 1 }))).toBe(0);
-    expect(reviewPriority(makeItem({ id: "2", itemDifferenceYen: -100 }))).toBe(0);
-  });
-
-  it("amount_mismatch と itemDifferenceYen=0 の両方がある場合も 0", () => {
-    expect(
-      reviewPriority(
-        makeItem({ id: "1", reviewReasons: ["amount_mismatch"], itemDifferenceYen: 0 }),
-      ),
-    ).toBe(0);
-  });
-
-  it("未分類(ambiguous_category) なら 1", () => {
-    expect(reviewPriority(makeItem({ id: "1", reviewReasons: ["ambiguous_category"] }))).toBe(1);
-  });
-
-  it("hasUncategorizedItems が true なら 1", () => {
-    expect(reviewPriority(makeItem({ id: "1", hasUncategorizedItems: true }))).toBe(1);
-  });
-
-  it("優先度 0 より 1 が混在する場合は 0 が先", () => {
-    expect(
-      reviewPriority(
-        makeItem({ id: "1", reviewReasons: ["amount_mismatch", "ambiguous_category"] }),
-      ),
-    ).toBe(0);
-  });
-
-  it("該当理由がなければ 2", () => {
-    expect(reviewPriority(makeItem({ id: "1" }))).toBe(2);
-    expect(reviewPriority(makeItem({ id: "2", reviewReasons: ["low_confidence"] }))).toBe(2);
-  });
-
-  it("itemDifferenceYen=0 は優先度に影響しない", () => {
-    expect(reviewPriority(makeItem({ id: "1", itemDifferenceYen: 0 }))).toBe(2);
-  });
-});
 
 describe("getQueueContentSummary", () => {
   it("空の状態で全カウント 0、firstReviewItem は undefined", () => {

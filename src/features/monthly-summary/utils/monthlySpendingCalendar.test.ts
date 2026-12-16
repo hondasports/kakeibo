@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  buildMonthlySpendingCalendarData,
-  isDateInMonth,
-  isFutureCalendarDate,
-} from "./monthlySpendingCalendar";
+import { buildMonthlySpendingCalendarData, isDateInMonth } from "./monthlySpendingCalendar";
 
 describe("monthlySpendingCalendar", () => {
   it("ユーザー設定の週開始曜日で、月に重なる週の行を作る", () => {
@@ -156,15 +152,6 @@ describe("monthlySpendingCalendar", () => {
     expect(isDateInMonth("invalid", "2026-07")).toBe(false);
     expect(isDateInMonth("0099-12-15", "0099-12")).toBe(false);
     expect(isDateInMonth("0100-02-28", "0100-02")).toBe(true);
-  });
-
-  it("日付が今日より後かどうかを、今日当日を含めずに判定する", () => {
-    expect(isFutureCalendarDate("2026-11-17", "2026-11-18")).toBe(false);
-    expect(isFutureCalendarDate("2026-11-18", "2026-11-18")).toBe(false);
-    expect(isFutureCalendarDate("2026-11-19", "2026-11-18")).toBe(true);
-    expect(isFutureCalendarDate("2026-12-01", "2026-11-30")).toBe(true);
-    expect(isFutureCalendarDate("2026-11-30", "2026-12-01")).toBe(false);
-    expect(isFutureCalendarDate("2027-01-01", "2026-12-31")).toBe(true);
   });
 
   it("不正な金額は従来どおり0円として扱い、件数には数える", () => {

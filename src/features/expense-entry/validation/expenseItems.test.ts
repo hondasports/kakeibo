@@ -1,103 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Id } from "../../../../convex/_generated/dataModel";
-import {
-  validateExpenseItems,
-  validateExpenseItemEntry,
-  type ExpenseItemEntryInput,
-} from "./expenseItems";
+import { validateExpenseItems, type ExpenseItemEntryInput } from "./expenseItems";
 
 // テスト用: 文字列リテラルを Id<"categories"> として扱うヘルパー
 const catId = (s: string) => s as Id<"categories">;
-
-describe("validateExpenseItemEntry", () => {
-  it("正常なカテゴリ・金額・タイトルで success: true を返す", () => {
-    const result = validateExpenseItemEntry({
-      categoryId: catId("cat-food"),
-      amountYen: "2000",
-      title: "食料品",
-    });
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.amountYen).toBe(2000);
-      expect(result.data.categoryId).toBe("cat-food");
-      expect(result.data.title).toBe("食料品");
-    }
-  });
-
-  it("カテゴリ未選択の場合、categoryId エラーを返す", () => {
-    const result = validateExpenseItemEntry({
-      categoryId: "",
-      amountYen: "2000",
-      title: "食料品",
-    });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.errors.categoryId).toBeTruthy();
-    }
-  });
-
-  it("金額が0円の場合、amountYen エラーを返す", () => {
-    const result = validateExpenseItemEntry({
-      categoryId: catId("cat-food"),
-      amountYen: "0",
-      title: "食料品",
-    });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.errors.amountYen).toBeTruthy();
-    }
-  });
-
-  it("金額が9,999,999円を超える場合、amountYen エラーを返す", () => {
-    const result = validateExpenseItemEntry({
-      categoryId: catId("cat-food"),
-      amountYen: "10000000",
-      title: "食料品",
-    });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.errors.amountYen).toBeTruthy();
-    }
-  });
-
-  it("タイトルが空の場合、title エラーを返す", () => {
-    const result = validateExpenseItemEntry({
-      categoryId: catId("cat-food"),
-      amountYen: "2000",
-      title: "",
-    });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.errors.title).toBeTruthy();
-    }
-  });
-
-  it("メモが空文字列の場合、undefined として扱う", () => {
-    const result = validateExpenseItemEntry({
-      categoryId: catId("cat-food"),
-      amountYen: "2000",
-      title: "食料品",
-      memo: "",
-    });
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.memo).toBeUndefined();
-    }
-  });
-
-  it("メモが500文字を超える場合、memo エラーを返す", () => {
-    const result = validateExpenseItemEntry({
-      categoryId: catId("cat-food"),
-      amountYen: "2000",
-      title: "食料品",
-      memo: "a".repeat(501),
-    });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.errors.memo).toBeTruthy();
-    }
-  });
-});
 
 describe("validateExpenseItems", () => {
   const validItem: ExpenseItemEntryInput = {
@@ -162,7 +68,7 @@ describe("validateExpenseItems", () => {
     }
   });
 
-  it("いずれかの項目にバリデーションエラーがある場合、success: false を返す", () => {
+  it("いずれかの項目にバリデーションエラーがある場合、項目ごとの画面用メッセージを返す", () => {
     const result = validateExpenseItems({
       sourceAmount: 5000,
       items: [
@@ -170,10 +76,11 @@ describe("validateExpenseItems", () => {
         { categoryId: catId("cat-daily"), amountYen: "2000", title: "日用品" },
       ],
     });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.reason).toBe("item_errors");
-    }
+    expect(result).toEqual({
+      success: false,
+      reason: "item_errors",
+      itemErrors: [{ categoryId: "カテゴリは必須です" }, {}],
+    });
   });
 
   it("sourceAmount が未指定（undefined）の場合、差額チェックをスキップして success: true", () => {

@@ -8,15 +8,6 @@ const dateTimeFormatter = new Intl.DateTimeFormat("ja-JP", {
   minute: "2-digit",
 });
 
-const dateTimeWithSecondsFormatter = new Intl.DateTimeFormat("ja-JP", {
-  year: "numeric",
-  month: "numeric",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-  second: "2-digit",
-});
-
 // 監査ログなど「日付の絞り込みがJST基準」の画面で表示側もJSTに揃えるためのフォーマッタ。
 const dateTimeWithSecondsJapanFormatter = new Intl.DateTimeFormat("ja-JP", {
   year: "numeric",
@@ -60,14 +51,6 @@ export function formatDateWithYearForDisplay(isoDate: string): string {
  */
 export function formatDateTimeForDisplay(timestamp: number): string {
   return dateTimeFormatter.format(new Date(timestamp));
-}
-
-/**
- * Unix タイムスタンプを秒まで含む日本語の日時表記に変換する。
- * 監査ログのように秒精度が必要な場面で使う。
- */
-export function formatDateTimeWithSecondsForDisplay(timestamp: number): string {
-  return dateTimeWithSecondsFormatter.format(new Date(timestamp));
 }
 
 /**
