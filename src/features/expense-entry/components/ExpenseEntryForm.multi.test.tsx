@@ -13,6 +13,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -33,6 +34,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -51,6 +53,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -106,6 +109,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -132,6 +136,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -161,6 +166,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -190,6 +196,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -221,6 +228,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -250,6 +258,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -279,6 +288,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -327,6 +337,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -357,6 +368,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -377,6 +389,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -404,6 +417,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -432,6 +446,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -465,6 +480,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -490,6 +506,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}

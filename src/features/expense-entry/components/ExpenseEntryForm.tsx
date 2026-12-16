@@ -12,6 +12,7 @@ import { IncomeEntryForm } from "./IncomeEntryForm";
 interface ExpenseEntryFormProps {
   weekStartDate: string;
   weekEndDate: string;
+  todayDate: string;
   categories: Array<{ _id: Id<"categories">; name: string; color: string }>;
   initialPrefill?: ExpenseEntryPrefill;
   onDateChange?: (date: string) => void;
@@ -23,6 +24,7 @@ interface ExpenseEntryFormProps {
 export function ExpenseEntryForm({
   weekStartDate,
   weekEndDate,
+  todayDate,
   categories,
   initialPrefill,
   onDateChange,
@@ -37,6 +39,7 @@ export function ExpenseEntryForm({
   const expense = useExpenseEntryForm({
     weekStartDate,
     weekEndDate,
+    todayDate,
     categories,
     initialPrefill,
     onDateChange,

@@ -69,6 +69,7 @@ function InputPageEntrySection({
   categories,
   initialPrefill,
   prefillApplied,
+  todayDate,
   weekEndDate,
   weekStartDate,
   onDateChange,
@@ -79,6 +80,7 @@ function InputPageEntrySection({
   categories: ActiveCategory[] | undefined;
   initialPrefill: ExpenseEntryPrefill | undefined;
   prefillApplied: boolean;
+  todayDate: string;
   weekEndDate: string;
   weekStartDate: string;
   onDateChange: (date: string) => void;
@@ -101,6 +103,7 @@ function InputPageEntrySection({
       <RecurringDueSection />
       <ExpenseEntryForm
         initialPrefill={prefillApplied ? undefined : initialPrefill}
+        todayDate={todayDate}
         weekStartDate={weekStartDate}
         weekEndDate={weekEndDate}
         categories={categories}
@@ -189,6 +192,7 @@ export function InputPageContent({
           categories={categories}
           initialPrefill={initialPrefill}
           prefillApplied={prefillApplied}
+          todayDate={today}
           weekEndDate={weekEndDate}
           weekStartDate={weekStartDate}
           onDateChange={handleDateChange}
