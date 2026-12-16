@@ -59,7 +59,7 @@ describe("addDays", () => {
   });
 
   it("不正な日付は NaN 形式を返す（防御的ではないことの確認）", () => {
-    expect(addDays("not-a-date", 1)).toMatch(/NaN-NaN-NaN/);
+    expect(addDays("not-a-date", 1)).toBe("NaN-NaN-NaN");
   });
 });
 
