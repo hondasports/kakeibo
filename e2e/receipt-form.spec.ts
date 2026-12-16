@@ -131,7 +131,6 @@ test.describe("支出項目保存フロー（Issue #13 / #181 受け入れ確認
 
   // テスト中に作成した支出項目を Dev DB から削除してゴミを防ぐ
   test.afterEach(async () => {
-    await cleanupTestReceipts();
     await cleanupE2eExpenseEntries();
     await cleanupTestCategories();
   });
@@ -190,14 +189,12 @@ test.describe("支出項目保存フロー（Issue #13 / #181 受け入れ確認
 test.describe("[Issue #1730] 保存直後の取り消し", () => {
   test.beforeEach(async ({ page }) => {
     await gotoAuthenticated(page, "/weeks/current/input");
-    await cleanupTestReceipts({ page });
     await cleanupE2eExpenseEntries({ page });
     await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
   });
 
   test.afterEach(async ({ page }) => {
     await cleanupE2eExpenseEntries({ page });
-    await cleanupTestReceipts({ page });
   });
 
   test("@smoke [Issue #1730] 保存直後に金額欄をクリックしても元に戻すと週間天気の帯が保存前に戻る", async ({
@@ -279,7 +276,6 @@ test.describe("[Issue #17] カテゴリ管理の反映確認（P1 / regression�
   });
 
   test.afterEach(async () => {
-    await cleanupTestReceipts();
     await cleanupE2eExpenseEntries();
     await cleanupTestCategories();
   });
@@ -368,7 +364,6 @@ test.describe("[Issue #14] 保存後のリアルタイム更新確認（P0 / 完
 
   test.beforeEach(async ({ page }) => {
     await gotoAuthenticated(page, "/weeks/current/input");
-    await cleanupTestReceipts({ page });
     await cleanupE2eExpenseEntries({ page });
     await resetTestWeekSession(getCurrentWeekStartDate(), { page });
     await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
@@ -378,7 +373,6 @@ test.describe("[Issue #14] 保存後のリアルタイム更新確認（P0 / 完
 
   // テスト中に作成したレシートを Dev DB から削除してゴミを防ぐ
   test.afterEach(async ({ page }) => {
-    await cleanupTestReceipts({ page });
     await cleanupE2eExpenseEntries({ page });
     await cleanupTestCategories({ page });
   });
@@ -441,7 +435,6 @@ test.describe("[Issue #14] 保存後のリアルタイム更新確認（P0 / 完
 
 test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", () => {
   test.afterEach(async () => {
-    await cleanupTestReceipts();
     await cleanupE2eExpenseEntries();
   });
 
@@ -563,7 +556,6 @@ test.describe("週別支出推移グラフ（Issue #47, #232）", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
   test.afterEach(async ({ page }) => {
-    await cleanupTestReceipts({ page });
     await cleanupE2eExpenseEntries({ page });
     await cleanupTestCategories({ page });
     await resetTestWeekSession(getCurrentWeekStartDate(), { page });
@@ -592,7 +584,6 @@ test.describe("週別支出推移グラフ（Issue #47, #232）", () => {
     // グラフ描画に必要な支出を今週分として保存する
     await gotoAuthenticated(page, "/weeks/current/input");
     await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
-    await cleanupTestReceipts({ page });
     await cleanupE2eExpenseEntries({ page });
     await saveExpense(page, "週別推移用スーパー", "3000", { categoryName: "食費" });
     await saveExpense(page, "週別推移用薬局", "1200", { categoryName: "日用品" });
@@ -650,7 +641,6 @@ test.describe("入力画面リニューアル（Issue #77 受け入れ確認）"
 
   test.afterEach(async ({ page }) => {
     await cleanupE2eExpenseEntries({ page });
-    await cleanupTestReceipts({ page });
   });
 
   // バリデーションと編集導線はviewport非依存のDOM挙動なので下位層テストで担保し、
@@ -769,14 +759,12 @@ function formatMonthDayLabel(isoDate: string): string {
 test.describe("入力画面の週間天気帯（Issue #1769 受け入れ確認）", () => {
   test.beforeEach(async ({ page }) => {
     await gotoAuthenticated(page, "/weeks/current/input");
-    await cleanupTestReceipts({ page });
     await cleanupE2eExpenseEntries({ page });
     await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
   });
 
   test.afterEach(async ({ page }) => {
     await cleanupE2eExpenseEntries({ page });
-    await cleanupTestReceipts({ page });
   });
 
   test("@smoke [Issue #1769] 今日を入力対象に示し、保存でそのマスが埋まり次の編集で目印が外れる", async ({
@@ -899,7 +887,6 @@ test.describe("複数カテゴリ別支出項目入力フロー（Issue #102 受
 
   test.afterEach(async () => {
     await cleanupE2eExpenseEntries();
-    await cleanupTestReceipts();
   });
 
   test("@smoke [Issue #102] 複数カテゴリ別支出がカテゴリ別集計と支出一覧に反映される", async ({

@@ -1,18 +1,16 @@
 import { expect, test } from "@playwright/test";
 import { formatYearLabel, getCurrentYear } from "../lib/domain/common/year";
 import { gotoAuthenticated } from "./helpers/auth";
-import { cleanupE2eExpenseEntries, cleanupTestReceipts } from "./helpers/cleanup";
+import { cleanupE2eExpenseEntries } from "./helpers/cleanup";
 
 test.describe("年次サマリー（Issue #541）", () => {
   test.beforeEach(async ({ page }) => {
     await gotoAuthenticated(page);
     await cleanupE2eExpenseEntries({ page });
-    await cleanupTestReceipts({ page });
   });
 
   test.afterEach(async ({ page }) => {
     await cleanupE2eExpenseEntries({ page });
-    await cleanupTestReceipts({ page });
   });
 
   test("@smoke 年次の12か月一覧は同じ幅の横棒トラックを持ちキーボードで月次へ移れる", async ({
