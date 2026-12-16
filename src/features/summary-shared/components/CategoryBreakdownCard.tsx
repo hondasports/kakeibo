@@ -1,11 +1,11 @@
 import { Box, LinearProgress, Skeleton, Stack, Typography } from "@mui/material";
-import { formatYen } from "../../../../lib/domain/common/currency";
+import { currencyFormatter } from "../../../../lib/domain/common/currency";
 import { designTokens } from "../../../designTokens";
 import { AnimatedCounter } from "../../ui";
 import type { CategorySummary } from "../types/types";
 import { SummarySurfaceFrame, type SummarySurface } from "./SummarySurface";
 
-type CategoryBreakdownContentProps = {
+type CategoryBreakdownCardProps = {
   byCategory: CategorySummary[];
   count: number;
   emptyMessage?: string;
@@ -14,13 +14,35 @@ type CategoryBreakdownContentProps = {
   showPercentage?: boolean;
   title?: string;
   totalAmountYen: number;
-};
-
-type CategoryBreakdownCardProps = CategoryBreakdownContentProps & {
+  animated?: boolean;
   surface?: SummarySurface;
 };
 
-function PanelCategoryBreakdownContent({
+type CategoryBreakdownContentProps = Omit<CategoryBreakdownCardProps, "animated" | "surface"> & {
+  animated: boolean;
+  showAmountHeader: boolean;
+};
+
+function CategorySkeleton({ animated }: { animated: boolean }) {
+  return <Skeleton animation={animated ? "pulse" : false} height={32} variant="text" />;
+}
+
+function CategoryNumber({
+  animated,
+  suffix,
+  value,
+}: {
+  animated: boolean;
+  suffix: string;
+  value: number;
+}) {
+  if (animated) {
+    return <AnimatedCounter value={value} suffix={suffix} />;
+  }
+  return <>{`${currencyFormatter.format(value)}${suffix}`}</>;
+}
+
+function CategoryBreakdownContent({
   byCategory,
   count,
   emptyMessage = "まだ支出がありません",
@@ -29,6 +51,8 @@ function PanelCategoryBreakdownContent({
   showPercentage = false,
   title = "カテゴリ別",
   totalAmountYen,
+  animated,
+  showAmountHeader,
 }: CategoryBreakdownContentProps) {
   return (
     <Stack spacing={2}>
@@ -43,7 +67,7 @@ function PanelCategoryBreakdownContent({
             </Typography>
           )}
         </Stack>
-        {showPercentage && (
+        {showAmountHeader && (
           <Typography color="text.secondary" variant="body2">
             金額 (円)
           </Typography>
@@ -52,108 +76,9 @@ function PanelCategoryBreakdownContent({
 
       {isLoading ? (
         <>
-          <Skeleton variant="text" height={32} />
-          <Skeleton variant="text" height={32} />
-          <Skeleton variant="text" height={32} />
-        </>
-      ) : count === 0 ? (
-        <Typography color="text.secondary" variant="body2">
-          {emptyMessage}
-        </Typography>
-      ) : (
-        <Stack spacing={1.5}>
-          {byCategory.map((cat) => {
-            const percentage =
-              totalAmountYen > 0 ? Math.round((cat.totalAmountYen / totalAmountYen) * 100) : 0;
-
-            return (
-              <Stack key={cat.categoryId} spacing={0.75}>
-                <Stack
-                  direction="row"
-                  sx={{ justifyContent: "space-between", alignItems: "center", gap: 1 }}
-                >
-                  <Stack direction="row" spacing={1} sx={{ alignItems: "center", minWidth: 0 }}>
-                    <Box
-                      sx={{
-                        width: 10,
-                        height: 10,
-                        borderRadius: "50%",
-                        backgroundColor: cat.categoryColor,
-                        flexShrink: 0,
-                      }}
-                    />
-                    <Typography variant="body2">{cat.categoryName}</Typography>
-                    <Typography color="text.secondary" variant="caption">
-                      <AnimatedCounter value={cat.count} suffix="件" />
-                    </Typography>
-                  </Stack>
-                  <Typography sx={{ fontWeight: 700, flexShrink: 0 }} variant="body2">
-                    {showPercentage ? (
-                      <>
-                        <AnimatedCounter value={cat.totalAmountYen} suffix="円" />
-                        {` (${percentage}%)`}
-                      </>
-                    ) : (
-                      <AnimatedCounter value={cat.totalAmountYen} suffix="円" />
-                    )}
-                  </Typography>
-                </Stack>
-                {totalAmountYen > 0 && (
-                  <LinearProgress
-                    aria-label={`${cat.categoryName}の割合`}
-                    value={percentage}
-                    variant="determinate"
-                    sx={{
-                      height: 6,
-                      borderRadius: 999,
-                      backgroundColor: "var(--color-border-track)",
-                      "& .MuiLinearProgress-bar": {
-                        backgroundColor: cat.categoryColor,
-                        borderRadius: 999,
-                      },
-                    }}
-                  />
-                )}
-              </Stack>
-            );
-          })}
-        </Stack>
-      )}
-    </Stack>
-  );
-}
-
-function FlatCategoryBreakdownContent({
-  byCategory,
-  count,
-  emptyMessage = "まだ支出がありません",
-  isLoading,
-  scopeLabel,
-  showPercentage = false,
-  title = "カテゴリ別",
-  totalAmountYen,
-}: CategoryBreakdownContentProps) {
-  return (
-    <Stack spacing={1.5}>
-      {scopeLabel ? (
-        <Stack spacing={0.25} sx={{ minWidth: 0 }}>
-          <Typography component="h2" variant="h6">
-            {title}
-          </Typography>
-          <Typography color="text.secondary" variant="caption">
-            {scopeLabel}
-          </Typography>
-        </Stack>
-      ) : (
-        <Typography component="h2" variant="h6">
-          {title}
-        </Typography>
-      )}
-      {isLoading ? (
-        <>
-          <Skeleton animation={false} height={32} variant="text" />
-          <Skeleton animation={false} height={32} variant="text" />
-          <Skeleton animation={false} height={32} variant="text" />
+          <CategorySkeleton animated={animated} />
+          <CategorySkeleton animated={animated} />
+          <CategorySkeleton animated={animated} />
         </>
       ) : count === 0 ? (
         <Typography color="text.secondary" variant="body2">
@@ -197,7 +122,7 @@ function FlatCategoryBreakdownContent({
                         {category.categoryName}
                       </Typography>
                       <Typography color="text.secondary" sx={{ flexShrink: 0 }} variant="caption">
-                        {category.count}件
+                        <CategoryNumber animated={animated} suffix="件" value={category.count} />
                       </Typography>
                     </Box>
                     <Typography
@@ -211,9 +136,12 @@ function FlatCategoryBreakdownContent({
                       }}
                       variant="body2"
                     >
-                      {showPercentage
-                        ? `${formatYen(category.totalAmountYen)} (${percentage}%)`
-                        : formatYen(category.totalAmountYen)}
+                      <CategoryNumber
+                        animated={animated}
+                        suffix="円"
+                        value={category.totalAmountYen}
+                      />
+                      {showPercentage && ` (${percentage}%)`}
                     </Typography>
                   </Box>
                   {totalAmountYen > 0 && (
@@ -243,14 +171,23 @@ function FlatCategoryBreakdownContent({
   );
 }
 
-export function CategoryBreakdownCard({ surface, ...contentProps }: CategoryBreakdownCardProps) {
+export function CategoryBreakdownCard({
+  surface = "panel",
+  animated,
+  showPercentage = false,
+  ...contentProps
+}: CategoryBreakdownCardProps) {
+  const isAnimated = animated ?? surface !== "flat";
+  const showAmountHeader = showPercentage && surface !== "flat";
+
   return (
     <SummarySurfaceFrame contentSx={{ p: 2.5 }} flatComponent="section" surface={surface}>
-      {surface === "flat" ? (
-        <FlatCategoryBreakdownContent {...contentProps} />
-      ) : (
-        <PanelCategoryBreakdownContent {...contentProps} />
-      )}
+      <CategoryBreakdownContent
+        {...contentProps}
+        animated={isAnimated}
+        showAmountHeader={showAmountHeader}
+        showPercentage={showPercentage}
+      />
     </SummarySurfaceFrame>
   );
 }

@@ -126,6 +126,38 @@ describe("CategoryBreakdownCard", () => {
     expect(findEmotionClassName(content!, "padding:\\s*var\\(--space-md\\) 0 0")).toBeTruthy();
   });
 
+  it("animated propでsurface既定の数字アニメーションを上書きできる", () => {
+    const { rerender } = renderWithProviders(
+      <CategoryBreakdownCard
+        animated
+        byCategory={categories}
+        count={2}
+        isLoading={false}
+        surface="flat"
+        totalAmountYen={2400}
+      />,
+    );
+
+    expect(
+      screen.getByText((_, element) => element?.getAttribute("data-value") === "2件"),
+    ).toBeInTheDocument();
+
+    rerender(
+      <CategoryBreakdownCard
+        animated={false}
+        byCategory={categories}
+        count={2}
+        isLoading={false}
+        totalAmountYen={2400}
+      />,
+    );
+
+    expect(
+      screen.queryByText((_, element) => element?.getAttribute("data-value") === "2件"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("2件")).toBeInTheDocument();
+  });
+
   it("surface=flatでは年次の一覧構造・静止した表示・等幅数字を使う", () => {
     renderWithProviders(
       <CategoryBreakdownCard
