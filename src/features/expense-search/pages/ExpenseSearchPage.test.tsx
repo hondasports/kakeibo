@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExpenseSearchResult } from "../../../../lib/convex/expenseSearch/searchExpenses";
 import { apiMockWith } from "../../../test/apiMock";
-import { expectFocusVisibleOutline } from "../../../test/cssText";
+import { expectFocusVisibleOutline, findEmotionClassName } from "../../../test/cssText";
 import { renderWithDatePickers } from "../../../test/render";
 import { getCurrentWeekStartDate, normalizeWeekStartDate } from "../../week";
 import { ExpenseSearchPage } from "./ExpenseSearchPage";
@@ -111,6 +111,68 @@ describe("ExpenseSearchPage", () => {
       selectorSuffix: ".Mui-focusVisible",
     });
     expect(screen.getByText("条件に合う履歴はありません")).toBeInTheDocument();
+  });
+
+  it("支出・収入の検索結果一覧をPaperで囲わずflatな区切り線で表示する", () => {
+    useQueryMock.mockImplementation((_api: unknown, args: unknown) => {
+      if (_api === "get-user-profile") {
+        return { weeklyStartDay: 3 };
+      }
+      if (args === undefined) {
+        return [];
+      }
+      return {
+        ...emptySearchResult,
+        page: [
+          {
+            _id: "expense-1",
+            date: "2026-08-02",
+            type: "expense" as const,
+            shopName: "対象の店",
+            amountYen: 900,
+            categoryId: "cat-food",
+            categoryName: "食費",
+            categoryColor: "#f97316",
+            recordType: "expenseEntry" as const,
+          },
+          {
+            _id: "income-1",
+            date: "2026-08-05",
+            type: "income" as const,
+            bankName: "対象の銀行",
+            amountYen: 5000,
+            recordType: "expenseEntry" as const,
+          },
+        ],
+        totalCount: 2,
+        expenseCount: 1,
+        incomeCount: 1,
+        totalExpenseYen: 900,
+        totalIncomeYen: 5000,
+      };
+    });
+
+    renderWithDatePickers(
+      <MemoryRouter initialEntries={["/search"]}>
+        <ExpenseSearchPage />
+      </MemoryRouter>,
+    );
+
+    const surfaces = [
+      screen.getByRole("table", { name: "支出の検索結果" }).closest(".weekly-receipt-panel"),
+      screen.getByRole("table", { name: "収入の検索結果" }).closest(".weekly-income-panel"),
+    ];
+    for (const surface of surfaces) {
+      expect(surface).not.toBeNull();
+      expect(surface).not.toHaveClass("paper-panel");
+      expect(surface).not.toHaveClass("MuiPaper-root");
+      expect(
+        findEmotionClassName(surface!, "border-top:\\s*1px solid var\\(--color-border-subtle\\)"),
+      ).toBeTruthy();
+      const content = surface!.firstElementChild;
+      expect(content).not.toBeNull();
+      expect(findEmotionClassName(content!, "padding:\\s*var\\(--space-md\\) 0 0")).toBeTruthy();
+    }
   });
 
   it("検索期間に連動して週次・月次サマリーへリンクする", () => {

@@ -98,6 +98,7 @@ export function MonthlyEntryListCards({
         onDeleteReceipt={recordActions.setDeletingReceipt}
         onEditReceipt={recordActions.setEditingReceipt}
         receipts={visibleReceipts}
+        surface="flat"
       />
 
       <IncomeListCard
@@ -112,6 +113,7 @@ export function MonthlyEntryListCards({
           recordActions.setDeletingReceipt(incomeItemToReceiptItem(income))
         }
         onEditIncome={(income) => recordActions.setEditingReceipt(incomeItemToReceiptItem(income))}
+        surface="flat"
       />
     </>
   );

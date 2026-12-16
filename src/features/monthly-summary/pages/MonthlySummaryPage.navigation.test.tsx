@@ -8,7 +8,7 @@ import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { jaJP } from "@mui/x-date-pickers/locales";
 import "dayjs/locale/ja";
 import { getCurrentMonth } from "../../../../lib/domain/common/month";
-import { collectDocumentCssText } from "../../../test/cssText";
+import { collectDocumentCssText, findEmotionClassName } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { getCurrentWeekStartDate } from "../../week";
 import { MonthlySummaryPage } from "./MonthlySummaryPage";
@@ -41,7 +41,13 @@ describe("MonthlySummaryPage（表示・遷移）", () => {
     expect(screen.getByLabelText("支出")).toHaveTextContent("1,200円");
     expect(screen.getByLabelText("収入")).toHaveTextContent("50,000円");
     expect(screen.getByLabelText("差引")).toHaveTextContent("+48,800円");
+    expect(screen.getByTestId("monthly-summary-metrics")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "支出カテゴリ" })).toBeInTheDocument();
+    expect(screen.getByTestId("monthly-category-breakdown")).toBeInTheDocument();
+    expect(screen.getByText("金額 (円)")).toBeInTheDocument();
+    expect(
+      screen.getByText((_, element) => element?.getAttribute("data-value") === "1,200円"),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText("月次サマリーの支出一覧")).toBeInTheDocument();
     expect(screen.getByLabelText("月次サマリーの収入一覧")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "2026年の年次サマリーを見る" })).toHaveAttribute(
@@ -50,7 +56,7 @@ describe("MonthlySummaryPage（表示・遷移）", () => {
     );
   });
 
-  it("既存情報を囲うPaperの枠と画面内の波紋を抑える", async () => {
+  it("共有サマリー部品をPaperで囲わずflatな区切り線で表示し、画面内の波紋を抑える", async () => {
     const user = userEvent.setup();
     renderWithProviders(
       <MemoryRouter initialEntries={["/months/2026-07"]}>
@@ -60,10 +66,30 @@ describe("MonthlySummaryPage（表示・遷移）", () => {
       </MemoryRouter>,
     );
 
+    const main = document.querySelector(".app-main");
+    expect(main).not.toBeNull();
+    expect(main!.querySelector(".paper-panel")).toBeNull();
+    expect(main!.querySelector(".MuiPaper-root")).toBeNull();
+
+    const surfaces = [
+      main!.querySelector(".monthly-summary-metrics"),
+      screen.getByRole("heading", { name: "支出カテゴリ" }).closest("section"),
+      screen.getByLabelText("月次サマリーの支出一覧").closest(".weekly-receipt-panel"),
+      screen.getByLabelText("月次サマリーの収入一覧").closest(".weekly-income-panel"),
+    ];
+    for (const surface of surfaces) {
+      expect(surface).not.toBeNull();
+      expect(surface).not.toHaveClass("paper-panel");
+      expect(surface).not.toHaveClass("MuiPaper-root");
+      expect(
+        findEmotionClassName(surface!, "border-top:\\s*1px solid var\\(--color-border-subtle\\)"),
+      ).toBeTruthy();
+      const content = surface!.firstElementChild;
+      expect(content).not.toBeNull();
+      expect(findEmotionClassName(content!, "padding:\\s*var\\(--space-md\\) 0 0")).toBeTruthy();
+    }
+
     const css = collectDocumentCssText();
-    expect(css).toMatch(/\.paper-panel\s*\{[^}]*background-color:\s*transparent/i);
-    expect(css).toMatch(/\.paper-panel\s*\{[^}]*border:\s*0/i);
-    expect(css).toMatch(/\.paper-panel\s*>\s*div\s*\{[^}]*padding:\s*0/i);
     expect(css).toMatch(/\.Mui-focusVisible\s*\{[^}]*outline-width:\s*2px/i);
 
     await user.click(screen.getByRole("button", { name: /スーパー.*を編集$/ }));

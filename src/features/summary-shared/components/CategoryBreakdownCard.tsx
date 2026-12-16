@@ -8,9 +8,11 @@ import { SummarySurfaceFrame, type SummarySurface } from "./SummarySurface";
 type CategoryBreakdownCardProps = {
   byCategory: CategorySummary[];
   count: number;
+  dataTestId?: string;
   emptyMessage?: string;
   isLoading: boolean;
   scopeLabel?: string;
+  showAmountHeader?: boolean;
   showPercentage?: boolean;
   title?: string;
   totalAmountYen: number;
@@ -18,7 +20,10 @@ type CategoryBreakdownCardProps = {
   surface?: SummarySurface;
 };
 
-type CategoryBreakdownContentProps = Omit<CategoryBreakdownCardProps, "animated" | "surface"> & {
+type CategoryBreakdownContentProps = Omit<
+  CategoryBreakdownCardProps,
+  "animated" | "dataTestId" | "showAmountHeader" | "surface"
+> & {
   animated: boolean;
   showAmountHeader: boolean;
 };
@@ -174,18 +179,25 @@ function CategoryBreakdownContent({
 export function CategoryBreakdownCard({
   surface = "panel",
   animated,
+  dataTestId,
+  showAmountHeader,
   showPercentage = false,
   ...contentProps
 }: CategoryBreakdownCardProps) {
   const isAnimated = animated ?? surface !== "flat";
-  const showAmountHeader = showPercentage && surface !== "flat";
+  const resolvedShowAmountHeader = showAmountHeader ?? (showPercentage && surface !== "flat");
 
   return (
-    <SummarySurfaceFrame contentSx={{ p: 2.5 }} flatComponent="section" surface={surface}>
+    <SummarySurfaceFrame
+      contentSx={{ p: 2.5 }}
+      dataTestId={dataTestId}
+      flatComponent="section"
+      surface={surface}
+    >
       <CategoryBreakdownContent
         {...contentProps}
         animated={isAnimated}
-        showAmountHeader={showAmountHeader}
+        showAmountHeader={resolvedShowAmountHeader}
         showPercentage={showPercentage}
       />
     </SummarySurfaceFrame>
