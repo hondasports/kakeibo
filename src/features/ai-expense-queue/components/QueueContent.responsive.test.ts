@@ -11,9 +11,9 @@ describe("ai-expense-queue responsive styles", () => {
   const topLevelCss = stripAtRuleBlocks(css);
 
   it("キューコンテナが横方向に内容を切り落とさない", () => {
-    const queue = declarationsOf(topLevelCss, ".ai-expense-queue");
-    expect(queue).not.toMatch(/overflow:\s*hidden/);
-    expect(queue).toMatch(/max-width:\s*100%/);
+    // 切り落としはメディアクエリ・コンテナクエリの中でも禁じる
+    expect(declarationsOf(css, ".ai-expense-queue")).not.toMatch(/overflow:\s*hidden/);
+    expect(declarationsOf(topLevelCss, ".ai-expense-queue")).toMatch(/max-width:\s*100%/);
   });
 
   it("ステータスサマリーが折り返せる", () => {
@@ -26,6 +26,15 @@ describe("ai-expense-queue responsive styles", () => {
     expect(declarationsOf(topLevelCss, ".ai-expense-queue-item-secondary")).toMatch(
       /overflow-wrap:\s*anywhere/,
     );
+  });
+
+  it("SP用のブロックでキューコンテナを切り落とすCSSでは検査が失敗する", () => {
+    const broken = css.replace(
+      "@media not all and (min-width: 900px) {",
+      "@media not all and (min-width: 900px) {\n  .ai-expense-queue {\n    overflow: hidden;\n  }\n",
+    );
+    expect(broken).not.toBe(css);
+    expect(declarationsOf(broken, ".ai-expense-queue")).toMatch(/overflow:\s*hidden/);
   });
 
   it("キューコンテナの max-width を消したCSSでは検査が失敗する（子のChipの max-width を数えない）", () => {

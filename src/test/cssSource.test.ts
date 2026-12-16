@@ -18,6 +18,13 @@ describe("declarationsOf", () => {
     expect(declarationsOf(css, ".row")).toMatch(/color:\s*red/);
   });
 
+  it("ブロックを残したCSSを渡すと、メディアクエリの中の規則も含めて返す", () => {
+    const css =
+      ".queue { min-width: 0; }\n@media (max-width: 320px) { .queue { overflow: hidden; } }";
+    expect(declarationsOf(css, ".queue")).toMatch(/min-width: 0/);
+    expect(declarationsOf(css, ".queue")).toMatch(/overflow: hidden/);
+  });
+
   it("コメントの中の宣言は数えない", () => {
     const css = "/* .queue { max-width: 100%; } */\n.queue { min-width: 0; }";
     expect(declarationsOf(css, ".queue")).not.toMatch(/max-width/);

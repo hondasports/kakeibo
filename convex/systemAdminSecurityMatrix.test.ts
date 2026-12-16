@@ -485,6 +485,10 @@ function rejectionMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+// 管理者でない呼び出し元は、どの入口でもこの文言で拒否する（lib/usecase/systemAdmin/actor.ts）。
+// 再認証の失敗など別の理由で拒否しても通らないよう、文言まで一致させる。
+const SYSTEM_ADMIN_REQUIRED_MESSAGE = "システム管理者権限が必要です";
+
 // 画面の入口判定に使うため、管理者でなければ例外ではなく status: "none" | "revoked" を返す
 const MY_CONTEXT_ENDPOINT = "systemAdmins:getMySystemAdminContext";
 
@@ -525,8 +529,7 @@ describe("system admin の公開入口を管理者でない呼び出し元から
         } catch (error) {
           rejection = rejectionMessage(error);
         }
-        expect(rejection, `${endpoint} resolved for ${caller}`).not.toBeNull();
-        expect(rejection).not.toMatch(/validation/i);
+        expect(rejection, `${endpoint} for ${caller}`).toBe(SYSTEM_ADMIN_REQUIRED_MESSAGE);
         expect(await snapshotAllTables(t), `${endpoint} wrote to the database`).toEqual(before);
       },
     );
