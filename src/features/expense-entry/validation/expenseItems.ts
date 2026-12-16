@@ -1,7 +1,6 @@
 import type { Id } from "../../../../convex/_generated/dataModel";
 import {
   getExpenseItemFieldErrorMessage,
-  validateExpenseItemInput,
   validateExpenseItems as validateExpenseItemsDomain,
   validateExpenseMemo,
   type ExpenseItemErrors,
@@ -39,33 +38,6 @@ function mapExpenseItemErrors(errors: ExpenseItemErrors): ExpenseItemEntryErrors
     }
   }
   return mapped;
-}
-
-export function validateExpenseItemEntry(
-  data: ExpenseItemEntryInput,
-):
-  | { success: true; data: ExpenseItemEntryParsed }
-  | { success: false; errors: ExpenseItemEntryErrors } {
-  const result = validateExpenseItemInput({
-    categoryId: data.categoryId,
-    amountYen: data.amountYen,
-    title: data.title,
-    memo: data.memo,
-  });
-
-  if (result.success) {
-    return {
-      success: true,
-      data: {
-        categoryId: result.data.categoryId as Id<"categories">,
-        amountYen: result.data.amountYen,
-        title: result.data.title,
-        memo: result.data.memo,
-      },
-    };
-  }
-
-  return { success: false, errors: mapExpenseItemErrors(result.errors) };
 }
 
 type ValidateExpenseItemsInput = {

@@ -6,7 +6,7 @@ import type {
 } from "../../../../lib/domain/aiExpenseDrafts/reviewTypes";
 import type { AiExpenseQueueCategory } from "../../../types/aiExpenseQueue";
 import { isDiscountLine } from "../../../../lib/domain/receipt/discountItems";
-import { isLowConfidenceItem } from "../utils/reviewDialogUtils";
+import { hasLowConfidenceItem } from "../../../../lib/domain/aiExpenseDrafts/reviewItems";
 import {
   buildTaxContextFromReviewItem,
   getReviewItemTaxConfirmation,
@@ -69,7 +69,7 @@ function deriveReviewItemCardState({
 }) {
   const discount = isDiscountLine(item.itemName, item.lineType);
   const uncategorized = !item.categoryId;
-  const lowConfidence = isLowConfidenceItem(item);
+  const lowConfidence = hasLowConfidenceItem(item);
   const categoryName = categoryNamesById.get(item.categoryId);
   const taxContext = buildTaxContextFromReviewItem(item);
   const taxVm = toReceiptItemTaxViewModel(item);

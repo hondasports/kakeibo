@@ -143,8 +143,7 @@ test.describe("支出項目保存フロー（Issue #13 / #181 受け入れ確認
     // 2件目を保存
     await saveExpense(page, "ドラッグストア", "1540");
 
-    // Issue #77: InputPage から WeekStatusPanel（直近の入力一覧）が削除されたため、
-    // SummaryPage（週次サマリー）で支出一覧を確認する
+    // 入力画面には保存した支出の一覧が無いため、週次サマリーで支出一覧を確認する
     await page.getByRole("link", { name: "履歴" }).click();
     await expect(page).toHaveURL(/\/weeks\/\d{4}-\d{2}-\d{2}$/, { timeout: 10_000 });
     await expect(page.getByRole("heading", { name: "週次サマリー", level: 1 })).toBeVisible();

@@ -335,7 +335,7 @@ feature（例: `summary-shared`、`receipt-review`）へ分離し、特定の表
 | `ai-expense-queue` | `receipt-review`, `src/types` | レビューダイアログ・受け渡し型 |
 | `weekly-summary`, `monthly-summary`, `yearly-summary`, `dashboard`, `expense-search` | `summary-shared`, `week`, `ui` | 集計表示部品・週ユーティリティ |
 
-`CategoriesPage.tsx` は存在するが、現行ルーターでは `/categories` も `SettingsPage` へ向ける。
+`/categories` は互換のため残したパスで、`SettingsPage` を表示する。
 
 ### 5.2 Convex モジュール分割方針
 
