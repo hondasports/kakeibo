@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { GIT_FIXTURE_OPTIONS } from "./helpers/git-fixture-test-timeout.mjs";
 import {
   classifyChangedFiles,
   classifyPullRequest,
@@ -245,7 +246,7 @@ describe("E2E relevance git and output helpers", () => {
     });
   });
 
-  it("reads a NUL-delimited diff and writes stable GitHub outputs", () => {
+  it("reads a NUL-delimited diff and writes stable GitHub outputs", GIT_FIXTURE_OPTIONS, () => {
     const repository = mkdtempSync(path.join(os.tmpdir(), "e2e-relevance-check-"));
     try {
       execFileSync("git", ["init", "-q"], { cwd: repository });

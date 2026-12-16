@@ -13,6 +13,10 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
+  GIT_FIXTURE_OPTIONS,
+  GIT_FIXTURE_TEST_TIMEOUT_MS,
+} from "./helpers/git-fixture-test-timeout.mjs";
+import {
   judgeIgnoredEntries,
   parseArguments,
   parseLsofCwdPaths,
@@ -95,7 +99,7 @@ describe("judgeIgnoredEntries", () => {
   });
 });
 
-describe("runCleanup", () => {
+describe("runCleanup", GIT_FIXTURE_OPTIONS, () => {
   let root;
   let repo;
   let previewWorktree;
@@ -119,7 +123,7 @@ describe("runCleanup", () => {
     git(repo, "commit", "-q", "-m", "init");
     git(repo, "worktree", "add", "-q", previewWorktree, "-b", "preview");
     writeFileSync(path.join(previewWorktree, ".env.local"), "CONVEX_URL=canonical\n");
-  });
+  }, GIT_FIXTURE_TEST_TIMEOUT_MS);
 
   afterEach(() => {
     rmSync(root, { recursive: true, force: true });
