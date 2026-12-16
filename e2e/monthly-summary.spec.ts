@@ -56,12 +56,12 @@ test.describe("月次サマリー（Issue #87）", () => {
     const currentMonth = "2026-08";
 
     await page.goto("/weeks/current/input");
+    await saveExpense(page, previousExpenseTitle, "500", { date: "2026-08-11" });
     await page
       .getByRole("listbox", { name: "週内の日付候補" })
       .getByRole("option", { name: /8\/12/ })
       .click();
     await saveExpense(page, expenseTitle, "1234");
-    await saveExpense(page, previousExpenseTitle, "500", { date: "2026-08-11" });
 
     await page.getByRole("tab", { name: "収入" }).click();
     await page.getByLabel("金額").fill("77777");
