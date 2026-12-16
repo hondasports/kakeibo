@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
+import { GIT_FIXTURE_OPTIONS } from "../../scripts/helpers/git-fixture-test-timeout.mjs";
 import {
   classifyCommitSubjects,
   collectPullRequestDecisions,
@@ -349,7 +350,7 @@ describe("collectPullRequestDecisions", () => {
   });
 });
 
-describe("git fixture (実際のマージ方式の再現)", () => {
+describe("git fixture (実際のマージ方式の再現)", GIT_FIXTURE_OPTIONS, () => {
   const tmpRoots: string[] = [];
 
   afterEach(() => {

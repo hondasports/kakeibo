@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
+import { GIT_FIXTURE_OPTIONS } from "./helpers/git-fixture-test-timeout.mjs";
 import {
   classifyIncludes,
   runPrepush,
@@ -104,7 +105,7 @@ describe("runPrepush", () => {
     );
   });
 
-  test("削除コミットのGit差分からfeature境界テストを選ぶ", async () => {
+  test("削除コミットのGit差分からfeature境界テストを選ぶ", GIT_FIXTURE_OPTIONS, async () => {
     const cwd = tmpdirFixture();
     const git = (...args) =>
       execFileSync(

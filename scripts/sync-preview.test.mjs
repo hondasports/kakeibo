@@ -12,6 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { GIT_FIXTURE_OPTIONS } from "./helpers/git-fixture-test-timeout.mjs";
 import {
   EXCLUDED_DIRECTORIES,
   isExcludedPath,
@@ -162,7 +163,7 @@ describe("isExcludedPath", () => {
   });
 });
 
-describe("runSyncPreview", () => {
+describe("runSyncPreview", GIT_FIXTURE_OPTIONS, () => {
   it("fast-forwards and keeps untracked, ignored and staged files when nothing overlaps", () => {
     const fixture = createFixture();
     const wt = fixture.previewWorktree;
