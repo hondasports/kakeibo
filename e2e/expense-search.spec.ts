@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { expectVisibleFocusOutline } from "./helpers/accessibility";
 import { gotoAuthenticated } from "./helpers/auth";
 import { cleanupE2eExpenseEntries, cleanupSavedExpenseSearches } from "./helpers/cleanup";
 import { saveExpense } from "./helpers/expenseEntry";
@@ -113,13 +114,7 @@ test.describe("履歴検索（Issue #537 / #637〜#643）", () => {
     await page.keyboard.press("Shift+Tab");
     const submitButton = page.getByRole("button", { name: "絞り込む", exact: true });
     await expect(submitButton).toBeFocused();
-    await expect
-      .poll(() =>
-        submitButton.evaluate((element) =>
-          Number.parseFloat(getComputedStyle(element).outlineWidth),
-        ),
-      )
-      .toBeGreaterThan(0);
+    await expectVisibleFocusOutline(submitButton);
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/search\?q=/, { timeout: 10_000 });
 

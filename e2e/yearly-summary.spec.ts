@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { tabUntilFocused } from "./helpers/accessibility";
 import { formatYearLabel, getCurrentYear } from "../lib/domain/common/year";
 import { gotoAuthenticated } from "./helpers/auth";
 import { cleanupE2eExpenseEntries } from "./helpers/cleanup";
@@ -37,14 +38,7 @@ test.describe("年次サマリー（Issue #541）", () => {
     const augustLink = monthList.getByRole("link", { name: new RegExp(`${currentYear}年8月`) });
     await expect(augustLink).toBeVisible();
 
-    let focusedWithTab = false;
-    for (let index = 0; index < 80; index += 1) {
-      await page.keyboard.press("Tab");
-      focusedWithTab = await augustLink.evaluate((element) => element === document.activeElement);
-      if (focusedWithTab) break;
-    }
-
-    expect(focusedWithTab).toBe(true);
+    await tabUntilFocused(page, augustLink, { label: "8月のリンク", maxPresses: 80 });
     await expect(augustLink).toBeFocused();
     const focusOutline = await augustLink.evaluate((element) => {
       const style = window.getComputedStyle(element);

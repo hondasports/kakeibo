@@ -1,0 +1,82 @@
+import { expect, type Locator, type Page } from "@playwright/test";
+
+/** SP のタップ領域の下限（designTokens.size.buttonMinHeightSp と同じ 44px）。 */
+export const MIN_TAP_TARGET_PX = 44;
+
+/**
+ * 対象にフォーカスが来るまで Tab を押す。押す前にも確かめるので、すでにフォーカスがあれば押さない。
+ * `maxPresses` 回押しても届かなければ失敗する。
+ */
+export async function tabUntilFocused(
+  page: Page,
+  locator: Locator,
+  { label, maxPresses = 20 }: { label: string; maxPresses?: number },
+): Promise<void> {
+  const isFocused = () => locator.evaluate((element) => element === document.activeElement);
+  let reached = await isFocused();
+  for (let pressCount = 0; !reached && pressCount < maxPresses; pressCount += 1) {
+    await page.keyboard.press("Tab");
+    reached = await isFocused();
+  }
+  expect(reached, `${label}へTabキー${maxPresses}回以内に到達できませんでした`).toBe(true);
+}
+
+/**
+ * フォーカスの輪郭が見えている（outline-style が none でなく、太さが0より大きい）ことを確かめる。
+ * `measure: "input-root"` は入力欄の外枠（.MuiInputBase-root）の輪郭を見る。
+ */
+export async function expectVisibleFocusOutline(
+  locator: Locator,
+  { measure = "self" }: { measure?: "self" | "input-root" } = {},
+): Promise<void> {
+  // 見えていれば "visible"、見えていなければ実際の値を返し、失敗時に値が分かるようにする
+  await expect
+    .poll(() =>
+      locator.evaluate((element, measureTarget) => {
+        const target =
+          measureTarget === "input-root" ? element.closest(".MuiInputBase-root") : element;
+        if (!target) return "測る要素がありません";
+        const { outlineStyle, outlineWidth } = getComputedStyle(target);
+        return outlineStyle !== "none" && Number.parseFloat(outlineWidth) > 0
+          ? "visible"
+          : `outline: ${outlineStyle} ${outlineWidth}`;
+      }, measure),
+    )
+    .toBe("visible");
+}
+
+/**
+ * 動きを減らす設定（prefers-reduced-motion: reduce）で、対象の transition が全て 0s になることを確かめる。
+ * 確かめたあとは設定を元（no-preference）に戻す。
+ */
+export async function expectNoTransitionWhenReducedMotion(
+  page: Page,
+  locators: Locator[],
+): Promise<void> {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const locator of locators) {
+    const durations = await locator.evaluate((element) =>
+      getComputedStyle(element)
+        .transitionDuration.split(",")
+        .map((value) => value.trim()),
+    );
+    expect(durations.every((duration) => duration === "0s")).toBe(true);
+  }
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+}
+
+/**
+ * タップ領域の高さ（`width: true` なら幅も）が 44px 以上であることを確かめる。
+ * 描画範囲が取れないときも失敗にする。
+ */
+export async function expectMinTapTarget(
+  locator: Locator,
+  { width = false }: { width?: boolean } = {},
+): Promise<void> {
+  const box = await locator.boundingBox();
+  expect(box, "タップ対象の描画範囲を取得できません").not.toBeNull();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(MIN_TAP_TARGET_PX);
+  if (width) {
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(MIN_TAP_TARGET_PX);
+  }
+}

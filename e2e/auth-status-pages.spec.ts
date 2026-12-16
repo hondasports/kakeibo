@@ -1,4 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import {
+  expectMinTapTarget,
+  expectNoTransitionWhenReducedMotion,
+  expectVisibleFocusOutline,
+  tabUntilFocused,
+} from "./helpers/accessibility";
 import { expectNoHorizontalOverflow } from "./helpers/viewport";
 
 const fixturePath = "/__e2e__/auth-status";
@@ -48,29 +54,11 @@ async function expectActionFocusAndReducedMotion(
   const action = page.getByRole(role, { name: actionName });
   await expect(action).toBeVisible();
 
-  for (let index = 0; index < 20; index += 1) {
-    if (await action.evaluate((element) => element.ownerDocument.activeElement === element)) {
-      break;
-    }
-    await page.keyboard.press("Tab");
-  }
+  await tabUntilFocused(page, action, { label: "action", maxPresses: 20 });
   await expect(action).toBeFocused();
-  const focusOutline = await action.evaluate((element) => {
-    const style = window.getComputedStyle(element);
-    return { style: style.outlineStyle, width: style.outlineWidth };
-  });
-  expect(focusOutline.style).not.toBe("none");
-  expect(focusOutline.width).not.toBe("0px");
+  await expectVisibleFocusOutline(action);
 
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  const transitionDurations = await action.evaluate((element) =>
-    window
-      .getComputedStyle(element)
-      .transitionDuration.split(",")
-      .map((value) => value.trim()),
-  );
-  expect(transitionDurations.every((duration) => duration === "0s")).toBe(true);
-  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expectNoTransitionWhenReducedMotion(page, [action]);
 }
 
 test.describe("認証状態画面", () => {
@@ -89,9 +77,7 @@ test.describe("認証状態画面", () => {
         for (const statusAction of statusCase.actions) {
           const action = page.getByRole(statusAction.role, { name: statusAction.name });
           await expect(action).toBeVisible();
-          const box = await action.boundingBox();
-          expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-          expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+          await expectMinTapTarget(action, { width: true });
         }
         await expectNoHorizontalOverflow(page);
       }
