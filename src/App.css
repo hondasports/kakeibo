@@ -194,7 +194,7 @@
   min-height: 40px;
 }
 
-/* ButtonBase系のフォーカス輪は SettingsLedgerThemeProvider の theme.focusVisible に任せ、
+/* ButtonBase系のフォーカス輪は QuietInteractionThemeProvider の theme.focusVisible に任せ、
    portalされる確認dialogにも効くようにする。Selectはthemeの仕組みを使わないためCSSで示す */
 .settings-ledger .MuiSelect-select:focus-visible {
   outline: 2px solid var(--color-primary-main);
