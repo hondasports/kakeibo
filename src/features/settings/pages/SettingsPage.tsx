@@ -2,6 +2,7 @@ import { Box, Button, Divider, Paper, Stack, Typography } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 import { CategorySettingsPanel } from "../components/CategorySettingsPanel";
 import { GroupDangerZone, GroupSettingsPanel, GroupSettingsProvider } from "../../group-admin";
+import { QuietInteractionThemeProvider } from "../../ui";
 import { WeekDaySettingsPanel } from "../components/WeekDaySettingsPanel";
 import { MonthlyIncomeSettingsPanel } from "../components/MonthlyIncomeSettingsPanel";
 import { RecurringRulesPanel } from "../components/RecurringRulesPanel";
@@ -9,7 +10,6 @@ import { LineLinkSettingsPanel } from "../components/LineLinkSettingsPanel";
 import { MonthlyBudgetSettingsPanel } from "../components/MonthlyBudgetSettingsPanel";
 import { NotificationSettingsPanel } from "../components/NotificationSettingsPanel";
 import { SettingsSectionErrorBoundary } from "../components/SettingsSectionErrorBoundary";
-import { SettingsLedgerThemeProvider } from "../components/SettingsLedgerThemeProvider";
 
 export function SettingsPage() {
   return (
@@ -25,7 +25,7 @@ export function SettingsPage() {
         </Box>
 
         <Paper className="settings-ledger" data-testid="settings-ledger" elevation={0}>
-          <SettingsLedgerThemeProvider>
+          <QuietInteractionThemeProvider>
             <GroupSettingsProvider>
               <Box className="settings-ledger-section">
                 <SettingsSectionErrorBoundary>
@@ -111,7 +111,7 @@ export function SettingsPage() {
                 </SettingsSectionErrorBoundary>
               </Box>
             </GroupSettingsProvider>
-          </SettingsLedgerThemeProvider>
+          </QuietInteractionThemeProvider>
         </Paper>
       </Stack>
     </Box>
