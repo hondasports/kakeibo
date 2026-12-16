@@ -646,6 +646,40 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
   });
 });
 
+test.describe("使い方のSPレイアウト（Issue #1782）", () => {
+  test("@smoke 320px・390pxで使い方が横スクロールせず主要導線のタップ領域を保つ", async ({
+    page,
+  }) => {
+    await gotoAuthenticated(page, "/guide");
+
+    const expectMinHeight = async (locator: Locator) => {
+      await expect(locator).toBeVisible();
+      const box = await locator.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    };
+
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+
+      const guideMain = page.locator(".app-main").first();
+      await expect(page.getByRole("heading", { name: "使い方", level: 1 })).toBeVisible();
+      const flow = page.getByRole("list", { name: "使い方の流れ" });
+      await expect(flow).toBeVisible();
+      await expect(flow.locator(":scope > li").first()).toBeVisible();
+
+      await expectNoHorizontalOverflow(page);
+      await expectNoContentOverflow(flow);
+      await expectLocatorInsideViewport(flow);
+      await expectLocatorLeftInsideViewport(flow);
+
+      for (const name of ["支出・収入を入力する", "今月の月次サマリーを見る", "履歴検索", "設定"]) {
+        await expectMinHeight(guideMain.getByRole("link", { name }));
+      }
+    }
+  });
+});
+
 test.describe("履歴検索のSPレイアウト（Issue #1778）", () => {
   test("@smoke 320px・390pxで横スクロールなく絞り込み操作のタップ領域を保つ", async ({ page }) => {
     await gotoAuthenticated(page, "/search");
