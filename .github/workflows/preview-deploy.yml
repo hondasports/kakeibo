@@ -47,7 +47,9 @@ jobs:
             fail_on_skipped: false
           - name: authenticated
             e2e_command: pnpm run e2e:smoke --project=chromium --grep-invert @public --workers=1
-            timeout: 20
+            # 直近の所要時間が14〜17分で、20分では打ち切られることがあったため30分にする。
+            # 並列化（PR CIのようなshard分割）は別の判断とする。
+            timeout: 30
             system_admin_fixtures: true
             fail_on_skipped: true
     steps:
