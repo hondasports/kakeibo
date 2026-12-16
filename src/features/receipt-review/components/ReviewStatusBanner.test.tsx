@@ -10,6 +10,11 @@ const matchedChecks: ReviewChecks = {
   taxRate: { status: "matched", rows: [] },
 };
 
+/**
+ * 金額がまだ確定していない（amountConfirmed=false）ときの表示を、本番の ReviewDialog.tsx と
+ * 同じ props で描画する。amountTaxResolved は金額・税の判定が未解決でないこと、
+ * receiptIssues はレシート全体の読み取り確認（ここでは無し）。
+ */
 function renderBanner(
   checks: ReviewChecks,
   issues: ReviewGuidanceItem[] = [],
@@ -19,8 +24,13 @@ function renderBanner(
   render(
     <ReviewStatusBanner
       checks={checks}
+      amountTaxResolved
+      amountConfirmed={false}
+      itemCount={3}
       issues={issues}
       unresolvedTaxItemCount={unresolvedTaxItemCount}
+      taxModelActive
+      receiptIssues={[]}
       busy={false}
       onJump={onJump}
     />,
@@ -29,7 +39,9 @@ function renderBanner(
 }
 
 describe("ReviewStatusBanner", () => {
-  it("すべて一致なら成功メッセージを表示する", () => {
+  // 本番では、金額・税率が一致していても必須の確認が商品の行にだけ残ると amountConfirmed=false になり、
+  // 全体の欄には一致だけを伝える（商品の行の確認は各行に出る）。
+  it("すべて一致し全体への確認項目が無ければ成功メッセージを表示する", () => {
     const { banner } = renderBanner(matchedChecks);
     expect(within(banner).getByText("金額は一致しています。")).toBeInTheDocument();
   });
@@ -171,7 +183,7 @@ describe("ReviewStatusBanner", () => {
     expect(onJump).toHaveBeenCalledWith("discount-1");
   });
 
-  it("金額と税率別集計が一致していれば成功メッセージだけを表示する", () => {
+  it("金額と税率別集計が一致し全体への確認項目が無ければ成功メッセージだけを表示する", () => {
     const { banner } = renderBanner(matchedChecks);
     expect(within(banner).queryByText("レシート全体の確認")).not.toBeInTheDocument();
     expect(within(banner).getByText("金額は一致しています。")).toBeInTheDocument();
@@ -256,6 +268,8 @@ describe("ReviewStatusBanner", () => {
     expect(onJump).toHaveBeenCalledWith("item-1");
   });
 
+  // 本番の ReviewDialog は金額確定時に issues・receiptIssues を空で渡す。ここでは渡されても
+  // 一致の表示だけになることを確かめるため、あえて確認項目を渡す。
   it("金額一致時は見出しと商品合計・支払額だけを出し、他の確認案内を出さない", () => {
     render(
       <ReviewStatusBanner
@@ -272,7 +286,9 @@ describe("ReviewStatusBanner", () => {
             reason: "税率別の対象額が読み取れていません",
           },
         }}
+        amountTaxResolved
         amountConfirmed
+        taxModelActive
         itemCount={3}
         issues={[{ id: "amount-x", message: "確認メッセージ", target: "items", required: false }]}
         receiptIssues={[
@@ -313,7 +329,9 @@ describe("ReviewStatusBanner", () => {
           },
           taxRate: matchedChecks.taxRate,
         }}
+        amountTaxResolved
         amountConfirmed
+        taxModelActive
         itemCount={2}
         issues={[]}
         unresolvedTaxItemCount={0}
@@ -337,7 +355,9 @@ describe("ReviewStatusBanner", () => {
           },
           taxRate: matchedChecks.taxRate,
         }}
+        amountTaxResolved
         amountConfirmed
+        taxModelActive
         itemCount={3}
         issues={[]}
         unresolvedTaxItemCount={0}
@@ -360,7 +380,9 @@ describe("ReviewStatusBanner", () => {
           },
           taxRate: matchedChecks.taxRate,
         }}
+        amountTaxResolved
         amountConfirmed
+        taxModelActive
         itemCount={1}
         issues={[]}
         unresolvedTaxItemCount={0}

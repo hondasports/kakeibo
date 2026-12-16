@@ -6,13 +6,45 @@ import { designTokens } from "../../../designTokens";
 import { findEmotionClassName } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { WeeklySummaryPanel } from "./WeeklySummaryPanel";
+import type { WeeklySummaryPanelProps } from "../types/types";
 import { buildWeeklyExpenseChartData } from "../utils/weeklyExpenseChartData";
+
+/**
+ * 本番の SummaryPage.tsx が常に渡す props（選択・一括操作・行の操作・推移の取得状態）。
+ * 各テストは確かめたい値だけを後ろに書いて上書きする。
+ */
+function productionPanelProps(): Partial<WeeklySummaryPanelProps> {
+  return {
+    totalIncomeYen: 0,
+    incomeCount: 0,
+    incomes: [],
+    isLoading: false,
+    fourWeeksStatus: "success",
+    onTrendRetry: vi.fn(),
+    onCopyReceipt: vi.fn(),
+    onDeleteReceipt: vi.fn(),
+    onEditReceipt: vi.fn(),
+    isSelected: () => false,
+    limitMessage: "",
+    previewCategory: null,
+    saving: false,
+    selectedCount: 0,
+    selectionEnabled: true,
+    onBulkChangeCategory: vi.fn(),
+    onBulkDelete: vi.fn(),
+    onClearSelection: vi.fn(),
+    onDeselectVisible: vi.fn(),
+    onSelectVisible: vi.fn(),
+    onToggleSelection: vi.fn(),
+  };
+}
 
 describe("WeeklySummaryPanel", () => {
   it("レシート0件では空状態を表示し、予算情報は表示しない", () => {
     // Given: 今週のレシートがまだ登録されていない
     renderWithProviders(
       <WeeklySummaryPanel
+        {...productionPanelProps()}
         count={0}
         totalAmountYen={0}
         byCategory={[]}
@@ -37,6 +69,7 @@ describe("WeeklySummaryPanel", () => {
   it("支出・収入一覧を枠なしのflat surfaceで表示する", () => {
     const { container } = renderWithProviders(
       <WeeklySummaryPanel
+        {...productionPanelProps()}
         count={0}
         totalAmountYen={0}
         byCategory={[]}
@@ -72,6 +105,7 @@ describe("WeeklySummaryPanel", () => {
 
     renderWithProviders(
       <WeeklySummaryPanel
+        {...productionPanelProps()}
         count={1}
         totalAmountYen={5000}
         byCategory={[]}
@@ -93,6 +127,7 @@ describe("WeeklySummaryPanel", () => {
   it("週別推移がなく前週合計が0円でも前週差を比較データなしで表示する", () => {
     renderWithProviders(
       <WeeklySummaryPanel
+        {...productionPanelProps()}
         count={1}
         totalAmountYen={5000}
         byCategory={[]}
@@ -112,6 +147,7 @@ describe("WeeklySummaryPanel", () => {
     // Given: カテゴリ別に集計済みのレシートがある
     renderWithProviders(
       <WeeklySummaryPanel
+        {...productionPanelProps()}
         count={2}
         totalAmountYen={6280}
         byCategory={[
@@ -197,6 +233,7 @@ describe("WeeklySummaryPanel", () => {
     try {
       renderWithProviders(
         <WeeklySummaryPanel
+          {...productionPanelProps()}
           count={receipts.length}
           totalAmountYen={receipts.reduce((sum, receipt) => sum + receipt.amountYen, 0)}
           byCategory={[]}
@@ -256,6 +293,7 @@ describe("WeeklySummaryPanel", () => {
 
     const { container } = renderWithProviders(
       <WeeklySummaryPanel
+        {...productionPanelProps()}
         count={2}
         totalAmountYen={3000}
         byCategory={[]}
@@ -309,6 +347,7 @@ describe("WeeklySummaryPanel", () => {
 
     const { container } = renderWithProviders(
       <WeeklySummaryPanel
+        {...productionPanelProps()}
         count={2}
         totalAmountYen={3000}
         byCategory={[]}
@@ -333,6 +372,7 @@ describe("WeeklySummaryPanel", () => {
     const user = userEvent.setup();
     renderWithProviders(
       <WeeklySummaryPanel
+        {...productionPanelProps()}
         count={1}
         totalAmountYen={1000}
         byCategory={[]}
@@ -389,6 +429,7 @@ describe("WeeklySummaryPanel", () => {
             {weekStartDate === "2026-06-15" ? "次の週へ" : "前の週へ戻る"}
           </button>
           <WeeklySummaryPanel
+            {...productionPanelProps()}
             count={receipts.length}
             totalAmountYen={receipts.reduce((sum, item) => sum + item.amountYen, 0)}
             byCategory={[]}
@@ -430,6 +471,7 @@ describe("WeeklySummaryPanel", () => {
     });
     renderWithProviders(
       <WeeklySummaryPanel
+        {...productionPanelProps()}
         count={0}
         totalAmountYen={0}
         byCategory={[]}
@@ -449,6 +491,7 @@ describe("WeeklySummaryPanel", () => {
   it("weeklyExpenseTrendが空のときプレースホルダーが表示される", () => {
     renderWithProviders(
       <WeeklySummaryPanel
+        {...productionPanelProps()}
         count={0}
         totalAmountYen={0}
         byCategory={[]}
@@ -474,6 +517,7 @@ describe("WeeklySummaryPanel", () => {
   it("weeklyExpenseTrendがnullのときグラフセクションを表示しない", () => {
     renderWithProviders(
       <WeeklySummaryPanel
+        {...productionPanelProps()}
         count={0}
         totalAmountYen={0}
         byCategory={[]}
@@ -487,15 +531,17 @@ describe("WeeklySummaryPanel", () => {
     expect(screen.queryByRole("heading", { name: "週別支出推移" })).not.toBeInTheDocument();
   });
 
-  it("weeklyExpenseTrendがundefinedのときSkeletonつきでグラフセクションを表示する", () => {
+  it("4週分の推移を取得中はSkeletonつきでグラフセクションを表示する", () => {
     renderWithProviders(
       <WeeklySummaryPanel
+        {...productionPanelProps()}
         count={0}
         totalAmountYen={0}
         byCategory={[]}
         prevWeekTotalAmountYen={null}
         receipts={[]}
         weekStartDate="2024-01-08"
+        fourWeeksStatus="pending"
         weeklyExpenseTrend={undefined}
       />,
     );
@@ -508,6 +554,7 @@ describe("WeeklySummaryPanel", () => {
   it("支出と収入の種別が判別できる", () => {
     renderWithProviders(
       <WeeklySummaryPanel
+        {...productionPanelProps()}
         count={1}
         totalAmountYen={4280}
         totalIncomeYen={300000}
