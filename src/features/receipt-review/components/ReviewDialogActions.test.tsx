@@ -2,12 +2,18 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi } from "vitest";
 import { ReviewDialogActions } from "./ReviewDialogActions";
+// 本番の ReviewDialog.tsx は件数・状態をすべて渡す。ここでは確認事項の無い状態を基準にする。
 const props = {
   reviewError: "",
   busy: false,
+  unavailable: false,
   requiredCount: 0,
+  checkMismatchCount: 0,
   recommendationCount: 0,
+  unresolvedTaxItemCount: 0,
+  basisConflictItemCount: 0,
   totalOnly: false,
+  amountConfirmed: false,
   onClose: vi.fn(),
   onSubmit: vi.fn(),
   onReviewRequired: vi.fn(),
@@ -46,6 +52,11 @@ describe("ReviewDialogActions", () => {
     expect(screen.queryByText("確認結果：計算した金額が一致しています。")).not.toBeInTheDocument();
     expect(screen.queryByText("金額を確認済み")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "この内容で保存" })).toBeEnabled();
+  });
+  it("下書きの読み込み中・カテゴリ未取得で保存できないときは、保存を押せず閉じるは押せる", () => {
+    render(<ReviewDialogActions {...props} unavailable />);
+    expect(screen.getByRole("button", { name: "この内容で保存" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "閉じる" })).toBeEnabled();
   });
   it("金額が一致していても処理中は処理中の文言を出す", () => {
     render(<ReviewDialogActions {...props} amountConfirmed busy />);

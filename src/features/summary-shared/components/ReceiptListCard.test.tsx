@@ -18,10 +18,13 @@ const receipts: ReceiptItem[] = Array.from({ length: 7 }, (_, index) => ({
   recordType: "expenseEntry",
 }));
 
+// 本番の呼び出し元（WeeklySummaryPanel・MonthlySummarySectionParts・ExpenseSearchHistoryLists）と同じく surface="flat" で描画する。
 describe("ReceiptListCard", () => {
   it("初期表示を5件に制限し残件数を示して全件展開する", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<ReceiptListCard count={7} isLoading={false} receipts={receipts} />);
+    renderWithProviders(
+      <ReceiptListCard surface="flat" count={7} isLoading={false} receipts={receipts} />,
+    );
 
     expect(screen.getAllByTestId("receipt-row")).toHaveLength(5);
     const showMore = screen.getByRole("button", { name: "さらに2件を見る" });
@@ -39,6 +42,7 @@ describe("ReceiptListCard", () => {
   it("maxVisibleGroupsを指定すると初期表示件数を変えられる", () => {
     renderWithProviders(
       <ReceiptListCard
+        surface="flat"
         count={7}
         isLoading={false}
         maxVisibleGroups={Number.POSITIVE_INFINITY}
@@ -52,7 +56,12 @@ describe("ReceiptListCard", () => {
 
   it("focusTargetがなければ行をフォーカス対象にしない", () => {
     renderWithProviders(
-      <ReceiptListCard count={1} isLoading={false} receipts={receipts.slice(0, 1)} />,
+      <ReceiptListCard
+        surface="flat"
+        count={1}
+        isLoading={false}
+        receipts={receipts.slice(0, 1)}
+      />,
     );
 
     const row = screen.getByTestId("receipt-row");
@@ -61,7 +70,7 @@ describe("ReceiptListCard", () => {
   });
 
   it("読込中は既存データの全件展開ボタンを表示しない", () => {
-    renderWithProviders(<ReceiptListCard count={7} isLoading receipts={receipts} />);
+    renderWithProviders(<ReceiptListCard surface="flat" count={7} isLoading receipts={receipts} />);
 
     expect(screen.queryByRole("button", { name: "さらに2件を見る" })).not.toBeInTheDocument();
   });
@@ -70,6 +79,7 @@ describe("ReceiptListCard", () => {
     renderWithProviders(
       <MemoryRouter>
         <ReceiptListCard
+          surface="flat"
           count={1}
           dateFormat="yearMonthDay"
           isLoading={false}
@@ -94,6 +104,7 @@ describe("ReceiptListCard", () => {
   it("PC一覧用の列見出しを提供する", () => {
     renderWithProviders(
       <ReceiptListCard
+        surface="flat"
         count={1}
         isLoading={false}
         onDeleteReceipt={vi.fn()}
@@ -111,7 +122,9 @@ describe("ReceiptListCard", () => {
 
   it("編集・削除を渡さないときは「操作」の見出しと列を出さない", () => {
     const item = { ...receipts[0], itemName: "牛乳", receiptTotalAmountYen: 1200 };
-    renderWithProviders(<ReceiptListCard count={1} isLoading={false} receipts={[item]} />);
+    renderWithProviders(
+      <ReceiptListCard surface="flat" count={1} isLoading={false} receipts={[item]} />,
+    );
 
     const table = screen.getByRole("table");
     const headers = within(table)
@@ -131,6 +144,7 @@ describe("ReceiptListCard", () => {
     const item = { ...receipts[0], itemName: "牛乳", receiptTotalAmountYen: 1200 };
     renderWithProviders(
       <ReceiptListCard
+        surface="flat"
         count={1}
         isLoading={false}
         onDeleteReceipt={vi.fn()}
@@ -155,6 +169,7 @@ describe("ReceiptListCard", () => {
       const item = { ...receipts[0], itemName: "牛乳", receiptTotalAmountYen: 1200 };
       renderWithProviders(
         <ReceiptListCard
+          surface="flat"
           count={1}
           isLoading={false}
           receipts={[item]}
@@ -195,7 +210,9 @@ describe("ReceiptListCard", () => {
       },
     ];
 
-    renderWithProviders(<ReceiptListCard count={2} isLoading={false} receipts={groupedReceipts} />);
+    renderWithProviders(
+      <ReceiptListCard surface="flat" count={2} isLoading={false} receipts={groupedReceipts} />,
+    );
 
     expect(screen.getByText("支出一覧（1件）")).toBeInTheDocument();
     expect(screen.getByText("スーパー北浜")).toBeInTheDocument();
@@ -223,6 +240,7 @@ describe("ReceiptListCard", () => {
     const onToggleSelection = vi.fn();
     renderWithProviders(
       <ReceiptListCard
+        surface="flat"
         count={1}
         isLoading={false}
         receipts={[item]}
@@ -257,7 +275,13 @@ describe("ReceiptListCard", () => {
         registrationMode: "totalOnly" as const,
       };
       renderWithProviders(
-        <ReceiptListCard count={1} isLoading={false} receipts={[item]} selectionEnabled />,
+        <ReceiptListCard
+          surface="flat"
+          count={1}
+          isLoading={false}
+          receipts={[item]}
+          selectionEnabled
+        />,
       );
       const identity = screen.getByText("長い店舗名").closest(".receipt-row-identity");
       expect(identity).toContainElement(screen.getByText("合計だけで保存"));
@@ -277,6 +301,7 @@ describe("ReceiptListCard", () => {
     };
     renderWithProviders(
       <ReceiptListCard
+        surface="flat"
         count={1}
         isLoading={false}
         receipts={[item]}
@@ -301,13 +326,17 @@ describe("ReceiptListCard", () => {
 
   it("店名と同じ品名でも金額が異なれば明細行に表示する", () => {
     const item = { ...receipts[0], itemName: "店舗1", receiptTotalAmountYen: 1200 };
-    renderWithProviders(<ReceiptListCard count={1} isLoading={false} receipts={[item]} />);
+    renderWithProviders(
+      <ReceiptListCard surface="flat" count={1} isLoading={false} receipts={[item]} />,
+    );
     expect(screen.getByTestId("item-expandable-content")).toHaveTextContent("店舗1");
   });
 
   it("単一明細でも金額が異なれば親行と明細行を表示する", () => {
     const item = { ...receipts[0], itemName: "牛乳", receiptTotalAmountYen: 1200 };
-    renderWithProviders(<ReceiptListCard count={1} isLoading={false} receipts={[item]} />);
+    renderWithProviders(
+      <ReceiptListCard surface="flat" count={1} isLoading={false} receipts={[item]} />,
+    );
     expect(screen.getByTestId("receipt-group")).toBeInTheDocument();
     expect(screen.getByText("1,200円")).toBeInTheDocument();
     expect(screen.getByText("1,000円")).toBeInTheDocument();
@@ -316,7 +345,12 @@ describe("ReceiptListCard", () => {
 
   it("内訳のない単一支出は従来どおりカテゴリー付きで1行表示する", () => {
     renderWithProviders(
-      <ReceiptListCard count={1} isLoading={false} receipts={receipts.slice(0, 1)} />,
+      <ReceiptListCard
+        surface="flat"
+        count={1}
+        isLoading={false}
+        receipts={receipts.slice(0, 1)}
+      />,
     );
 
     expect(screen.getAllByTestId("receipt-row")).toHaveLength(1);
@@ -331,13 +365,19 @@ describe("ReceiptListCard", () => {
     const onBulkChangeCategory = vi.fn();
 
     const { rerender } = renderWithProviders(
-      <ReceiptListCard count={1} isLoading={false} receipts={receipts.slice(0, 1)} />,
+      <ReceiptListCard
+        surface="flat"
+        count={1}
+        isLoading={false}
+        receipts={receipts.slice(0, 1)}
+      />,
     );
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "カテゴリを変更" })).not.toBeInTheDocument();
 
     rerender(
       <ReceiptListCard
+        surface="flat"
         count={1}
         isLoading={false}
         receipts={receipts.slice(0, 1)}
@@ -357,7 +397,9 @@ describe("ReceiptListCard", () => {
 
   it("同じ日付では後から取得した支出を先に表示する", () => {
     const sameDayReceipts = receipts.map((receipt) => ({ ...receipt, date: "2026-06-21" }));
-    renderWithProviders(<ReceiptListCard count={7} isLoading={false} receipts={sameDayReceipts} />);
+    renderWithProviders(
+      <ReceiptListCard surface="flat" count={7} isLoading={false} receipts={sameDayReceipts} />,
+    );
 
     expect(screen.getByText("店舗7")).toBeInTheDocument();
     expect(screen.getByText("店舗3")).toBeInTheDocument();
@@ -368,6 +410,7 @@ describe("ReceiptListCard", () => {
   it("dateFormatを指定した一覧だけ年つき列幅のクラスを付ける", () => {
     const { unmount } = renderWithProviders(
       <ReceiptListCard
+        surface="flat"
         count={1}
         dateFormat="yearMonthDay"
         isLoading={false}
@@ -378,12 +421,18 @@ describe("ReceiptListCard", () => {
     unmount();
 
     renderWithProviders(
-      <ReceiptListCard count={1} isLoading={false} receipts={receipts.slice(0, 1)} />,
+      <ReceiptListCard
+        surface="flat"
+        count={1}
+        isLoading={false}
+        receipts={receipts.slice(0, 1)}
+      />,
     );
     expect(screen.getByRole("table")).not.toHaveClass("receipt-list--with-year");
   });
 
-  it("既定ではPaperのpanel構造を維持する", () => {
+  // 本番の呼び出し元（週次・月次・履歴検索）はすべて surface="flat" を渡す。ここでは既定値の互換だけを確かめる。
+  it("surfaceを渡さない既定ではPaperのpanel構造を維持する", () => {
     const { container } = renderWithProviders(
       <ReceiptListCard count={1} isLoading={false} receipts={receipts.slice(0, 1)} />,
     );
