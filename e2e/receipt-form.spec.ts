@@ -1,4 +1,5 @@
 import { test, expect, type Locator } from "@playwright/test";
+import { expectMinTapTarget } from "./helpers/accessibility";
 import { barClasses } from "@mui/x-charts/BarChart";
 import { chartsTooltipClasses } from "@mui/x-charts/ChartsTooltip";
 import { gotoAuthenticated } from "./helpers/auth";
@@ -461,13 +462,12 @@ test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", (
     await expect(targetDayButton).toBeEnabled();
     await expect(targetDayButton).toContainText(/件/);
     await expect(targetDayButton).toContainText(/円/);
-    const [bandBounds, metricsBounds, targetDayButtonBounds] = await Promise.all([
+    const [bandBounds, metricsBounds] = await Promise.all([
       band.boundingBox(),
       page.getByTestId("weekly-summary-metrics").boundingBox(),
-      targetDayButton.boundingBox(),
     ]);
     expect(bandBounds?.y ?? 0).toBeLessThan(metricsBounds?.y ?? 0);
-    expect(targetDayButtonBounds?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await expectMinTapTarget(targetDayButton);
 
     const analysisGrid = page.locator(".weekly-summary-analysis-grid");
     const chartPanel = analysisGrid.locator(".weekly-trend-panel").first();
@@ -499,8 +499,7 @@ test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", (
       await expect(band).toBeVisible();
       await expect(targetDayButton).toContainText(/件/);
       await expect(targetDayButton).not.toContainText(/円/);
-      const mobileTargetDayButtonBounds = await targetDayButton.boundingBox();
-      expect(mobileTargetDayButtonBounds?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await expectMinTapTarget(targetDayButton);
 
       const mobileChartBounds = await chartPanel.boundingBox();
       const mobileCategoryBounds = await categoryPanel.boundingBox();
@@ -516,8 +515,7 @@ test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", (
       name: new RegExp(`${shopName}.*のその他の操作`),
     });
     for (const button of [editButton, moreButton]) {
-      const bounds = await button.boundingBox();
-      expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await expectMinTapTarget(button);
     }
     await expect(receiptRow.getByRole("button", { name: "もっと見る", exact: true })).toBeVisible();
   });

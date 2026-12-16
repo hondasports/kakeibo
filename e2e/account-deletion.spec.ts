@@ -1,52 +1,22 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
+import {
+  expectMinTapTarget,
+  expectNoTransitionWhenReducedMotion,
+  expectVisibleFocusOutline,
+  tabUntilFocused,
+} from "./helpers/accessibility";
 import { getCurrentClerkTokenIdentifier, gotoAuthenticated } from "./helpers/auth";
 import { cleanupGroupMembershipsByUser } from "./helpers/cleanup";
 import { seedGroupMemberForUser } from "./helpers/seed";
 import { expandDangerZone } from "./helpers/ui";
 import { expectNoHorizontalOverflow } from "./helpers/viewport";
 
-async function expectVisibleFocusRing(locator: Locator, target: "input-root" | "self") {
-  const outline = await locator.evaluate((element, measureTarget) => {
-    const focusTarget =
-      measureTarget === "input-root" ? element.closest(".MuiInputBase-root") : element;
-    if (!focusTarget) return { style: "none", width: 0 };
-    const style = getComputedStyle(focusTarget);
-    return { style: style.outlineStyle, width: Number.parseFloat(style.outlineWidth) };
-  }, target);
-  expect(outline.width).toBeGreaterThan(0);
-  expect(outline.style).not.toBe("none");
-}
-
 async function expectTapTargetInsideViewport(locator: Locator, viewportWidth: number) {
+  await expectMinTapTarget(locator, { width: true });
   const box = await locator.boundingBox();
   if (!box) throw new Error("タップ対象の描画範囲を取得できません");
-  expect(box.height).toBeGreaterThanOrEqual(44);
-  expect(box.width).toBeGreaterThanOrEqual(44);
   expect(box.x).toBeGreaterThanOrEqual(-1);
   expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth + 1);
-}
-
-async function expectZeroTransitionDurations(locator: Locator) {
-  const transitionDurations = await locator.evaluate((element) =>
-    window
-      .getComputedStyle(element)
-      .transitionDuration.split(",")
-      .map((value) => value.trim()),
-  );
-  expect(transitionDurations.every((duration) => duration === "0s")).toBe(true);
-}
-
-async function tabToTarget(page: Page, locator: Locator, targetName: string, maxPresses = 60) {
-  let reached = false;
-  for (let pressCount = 0; pressCount < maxPresses; pressCount += 1) {
-    reached = await locator.evaluate((element) => element === document.activeElement);
-    if (reached) break;
-    await page.keyboard.press("Tab");
-  }
-  if (!reached) {
-    reached = await locator.evaluate((element) => element === document.activeElement);
-  }
-  expect(reached, `${targetName}へTabキー${maxPresses}回以内に到達できませんでした`).toBe(true);
 }
 
 test("@smoke @group-access 唯一ownerは退会をブロックされ、owner譲渡後に退会確認へ進める", async ({
@@ -105,25 +75,22 @@ test("@smoke @group-access 唯一ownerは退会をブロックされ、owner譲�
     await expect(button).toBeDisabled();
 
     // 実ブラウザでだけ確認できるキーボードフォーカス・44pxのタップ領域・reduced motion時のtransitionを確かめる（#1786）。
-    await tabToTarget(page, confirmationInput, "確認用入力");
+    await tabUntilFocused(page, confirmationInput, { label: "確認用入力", maxPresses: 60 });
     await expect(confirmationInput).toBeFocused();
-    await expectVisibleFocusRing(confirmationInput, "input-root");
+    await expectVisibleFocusOutline(confirmationInput, { measure: "input-root" });
     await page.keyboard.insertText("削");
     await expect(button).toBeDisabled();
     await page.keyboard.insertText("除");
     await page.keyboard.press("Tab");
     await expect(emailInput).toBeFocused();
-    await expectVisibleFocusRing(emailInput, "input-root");
+    await expectVisibleFocusOutline(emailInput, { measure: "input-root" });
     await page.keyboard.type(accountEmail);
     await expect(button).toBeEnabled();
     await page.keyboard.press("Tab");
     await expect(button).toBeFocused();
-    await expectVisibleFocusRing(button, "self");
+    await expectVisibleFocusOutline(button);
 
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await expectZeroTransitionDurations(button);
-    await expectZeroTransitionDurations(confirmationInput);
-    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await expectNoTransitionWhenReducedMotion(page, [button, confirmationInput]);
 
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
@@ -170,11 +137,9 @@ test("@smoke 退会要求がない状況画面は文字で区別し、キーボ�
   await page.setViewportSize({ width: 1280, height: 800 });
   await expectNoHorizontalOverflow(page);
 
-  await tabToTarget(page, backButton, "設定に戻る");
+  await tabUntilFocused(page, backButton, { label: "設定に戻る", maxPresses: 60 });
   await expect(backButton).toBeFocused();
-  await expectVisibleFocusRing(backButton, "self");
+  await expectVisibleFocusOutline(backButton);
 
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await expectZeroTransitionDurations(backButton);
-  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expectNoTransitionWhenReducedMotion(page, [backButton]);
 });

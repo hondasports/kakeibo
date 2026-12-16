@@ -1,4 +1,5 @@
 import { test, expect, type Locator } from "@playwright/test";
+import { expectMinTapTarget } from "./helpers/accessibility";
 import { bypassClerkBotDetection, gotoAuthenticated } from "./helpers/auth";
 import { cleanupTestCategories } from "./helpers/cleanup";
 import { DEFAULT_CATEGORY_OPTIONS } from "./helpers/categoryOptions";
@@ -97,10 +98,7 @@ async function expectCategoryTouchTargets(row: Locator, categoryName: string) {
   ]) {
     const button = row.getByRole("button", { name });
     await expect(button).toBeVisible();
-    const box = await button.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box?.width).toBeGreaterThanOrEqual(44);
-    expect(box?.height).toBeGreaterThanOrEqual(44);
+    await expectMinTapTarget(button, { width: true });
   }
 }
 
@@ -265,8 +263,7 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
       dayList.locator('[aria-selected="true"]'),
       saveButton,
     ]) {
-      const touchTargetBox = await touchTarget.boundingBox();
-      expect(touchTargetBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await expectMinTapTarget(touchTarget);
     }
 
     await waitForStableBounds(queueSection, shopNameInput, saveButton, bottomNavigation);
@@ -470,12 +467,7 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
       for (let index = 0; index < monthlyWeekRowCount; index += 1) {
         await expect(monthlyWeekRows.nth(index).getByRole("listitem")).toHaveCount(7);
       }
-      const monthlyDayBox = await monthlyBand
-        .locator(".monthly-week-band-day")
-        .first()
-        .boundingBox();
-      expect(monthlyDayBox).not.toBeNull();
-      expect(monthlyDayBox?.height).toBeGreaterThanOrEqual(44);
+      await expectMinTapTarget(monthlyBand.locator(".monthly-week-band-day").first());
       await expectNoContentOverflow(monthlyBand);
       await expectLocatorInsideViewport(monthlyBand);
       await expectLocatorLeftInsideViewport(monthlyBand);
@@ -654,9 +646,7 @@ test.describe("使い方のSPレイアウト（Issue #1782）", () => {
 
     const expectMinHeight = async (locator: Locator) => {
       await expect(locator).toBeVisible();
-      const box = await locator.boundingBox();
-      expect(box).not.toBeNull();
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await expectMinTapTarget(locator);
     };
 
     for (const width of [390, 320]) {
@@ -686,9 +676,7 @@ test.describe("履歴検索のSPレイアウト（Issue #1778）", () => {
 
     const expectMinHeight = async (locator: Locator) => {
       await expect(locator).toBeVisible();
-      const box = await locator.boundingBox();
-      expect(box).not.toBeNull();
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await expectMinTapTarget(locator);
     };
 
     for (const width of [390, 320]) {

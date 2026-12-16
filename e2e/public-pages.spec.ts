@@ -1,4 +1,10 @@
 import { test, expect } from "@playwright/test";
+import {
+  expectMinTapTarget,
+  expectNoTransitionWhenReducedMotion,
+  expectVisibleFocusOutline,
+  tabUntilFocused,
+} from "./helpers/accessibility";
 import { bypassClerkBotDetection } from "./helpers/auth";
 import { expectNoHorizontalOverflow } from "./helpers/viewport";
 
@@ -84,12 +90,7 @@ test.describe("公開・異常系ページ", () => {
       .getByRole("navigation", { name: "目次" })
       .getByRole("link", { name: "AI解析・自動分類機能" });
 
-    for (let index = 0; index < 30; index += 1) {
-      if (await link.evaluate((element) => element.ownerDocument.activeElement === element)) {
-        break;
-      }
-      await page.keyboard.press("Tab");
-    }
+    await tabUntilFocused(page, link, { label: "link", maxPresses: 30 });
     await expect(link).toBeFocused();
 
     await page.keyboard.press("Enter");
@@ -117,15 +118,11 @@ test.describe("公開・異常系ページ", () => {
 
       for (const width of [390, 320]) {
         await page.setViewportSize({ width, height: 844 });
-        const box = await tocLink.boundingBox();
-        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-        expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+        await expectMinTapTarget(tocLink, { width: true });
 
         const footerLinks = await page.locator("footer a").all();
         for (const footerLink of footerLinks) {
-          const footerBox = await footerLink.boundingBox();
-          expect(footerBox?.height ?? 0).toBeGreaterThanOrEqual(44);
-          expect(footerBox?.width ?? 0).toBeGreaterThanOrEqual(44);
+          await expectMinTapTarget(footerLink, { width: true });
         }
         await expectNoHorizontalOverflow(page);
       }
@@ -138,29 +135,11 @@ test.describe("公開・異常系ページ", () => {
       await expect(page.locator("main .MuiPaper-root")).toHaveCount(0);
       await expect(page.locator("main .MuiTouchRipple-root")).toHaveCount(0);
 
-      for (let index = 0; index < 30; index += 1) {
-        if (await tocLink.evaluate((element) => element.ownerDocument.activeElement === element)) {
-          break;
-        }
-        await page.keyboard.press("Tab");
-      }
+      await tabUntilFocused(page, tocLink, { label: "tocLink", maxPresses: 30 });
       await expect(tocLink).toBeFocused();
-      const focusOutline = await tocLink.evaluate((element) => {
-        const style = window.getComputedStyle(element);
-        return { style: style.outlineStyle, width: style.outlineWidth };
-      });
-      expect(focusOutline.style).not.toBe("none");
-      expect(focusOutline.width).not.toBe("0px");
+      await expectVisibleFocusOutline(tocLink);
 
-      await page.emulateMedia({ reducedMotion: "reduce" });
-      const transitionDurations = await tocLink.evaluate((element) =>
-        window
-          .getComputedStyle(element)
-          .transitionDuration.split(",")
-          .map((value) => value.trim()),
-      );
-      expect(transitionDurations.every((duration) => duration === "0s")).toBe(true);
-      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await expectNoTransitionWhenReducedMotion(page, [tocLink]);
     }
   });
 
@@ -198,9 +177,7 @@ test.describe("公開・異常系ページ", () => {
       await page.setViewportSize({ width, height: 844 });
       for (const link of footerLinks) {
         await expect(link).toBeVisible();
-        const box = await link.boundingBox();
-        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-        expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+        await expectMinTapTarget(link, { width: true });
       }
       await expectNoHorizontalOverflow(page);
     }
@@ -209,31 +186,11 @@ test.describe("公開・異常系ページ", () => {
     await expectNoHorizontalOverflow(page);
 
     const privacyLink = footerLinks[0];
-    for (let index = 0; index < 20; index += 1) {
-      if (
-        await privacyLink.evaluate((element) => element.ownerDocument.activeElement === element)
-      ) {
-        break;
-      }
-      await page.keyboard.press("Tab");
-    }
+    await tabUntilFocused(page, privacyLink, { label: "privacyLink", maxPresses: 20 });
     await expect(privacyLink).toBeFocused();
-    const focusOutline = await privacyLink.evaluate((element) => {
-      const style = window.getComputedStyle(element);
-      return { style: style.outlineStyle, width: style.outlineWidth };
-    });
-    expect(focusOutline.style).not.toBe("none");
-    expect(focusOutline.width).not.toBe("0px");
+    await expectVisibleFocusOutline(privacyLink);
 
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    const transitionDurations = await privacyLink.evaluate((element) =>
-      window
-        .getComputedStyle(element)
-        .transitionDuration.split(",")
-        .map((value) => value.trim()),
-    );
-    expect(transitionDurations.every((duration) => duration === "0s")).toBe(true);
-    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await expectNoTransitionWhenReducedMotion(page, [privacyLink]);
   });
 
   test("@public 未ログインで存在しないURLに404を表示し、主ボタンを1つに絞る (#253/#266/#1792)", async ({
@@ -329,37 +286,18 @@ test.describe("公開・異常系ページ", () => {
 
       for (const width of [390, 320]) {
         await page.setViewportSize({ width, height: 844 });
-        const box = await action.boundingBox();
-        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+        await expectMinTapTarget(action);
         await expectNoHorizontalOverflow(page);
       }
 
       await page.setViewportSize({ width: 1280, height: 800 });
       await expectNoHorizontalOverflow(page);
 
-      for (let index = 0; index < 20; index += 1) {
-        if (await action.evaluate((element) => element.ownerDocument.activeElement === element)) {
-          break;
-        }
-        await page.keyboard.press("Tab");
-      }
+      await tabUntilFocused(page, action, { label: "action", maxPresses: 20 });
       await expect(action).toBeFocused();
-      const focusOutline = await action.evaluate((element) => {
-        const style = window.getComputedStyle(element);
-        return { style: style.outlineStyle, width: style.outlineWidth };
-      });
-      expect(focusOutline.style).not.toBe("none");
-      expect(focusOutline.width).not.toBe("0px");
+      await expectVisibleFocusOutline(action);
 
-      await page.emulateMedia({ reducedMotion: "reduce" });
-      const transitionDurations = await action.evaluate((element) =>
-        window
-          .getComputedStyle(element)
-          .transitionDuration.split(",")
-          .map((value) => value.trim()),
-      );
-      expect(transitionDurations.every((duration) => duration === "0s")).toBe(true);
-      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await expectNoTransitionWhenReducedMotion(page, [action]);
     }
   });
 });
