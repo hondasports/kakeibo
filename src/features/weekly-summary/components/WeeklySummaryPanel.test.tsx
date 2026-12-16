@@ -251,6 +251,59 @@ describe("WeeklySummaryPanel", () => {
     expect(groupHeader).toHaveClass("receipt-row--focus-target");
   });
 
+  it("同じレシートの明細が別日でも後ろの明細の日からグループ見出しへ移る", async () => {
+    const user = userEvent.setup();
+    const receipts = [
+      {
+        _id: "entry-detail-1",
+        date: "2026-06-15",
+        amountYen: 1000,
+        categoryId: "food",
+        categoryName: "食費",
+        categoryColor: "#AAB7C4",
+        itemName: "牛乳",
+        receiptGroupId: "receipt-group-1",
+        receiptShopName: "スーパー北浜",
+        receiptTotalAmountYen: 3000,
+        recordType: "expenseEntry" as const,
+      },
+      {
+        _id: "entry-detail-2",
+        date: "2026-06-16",
+        amountYen: 2000,
+        categoryId: "food",
+        categoryName: "食費",
+        categoryColor: "#AAB7C4",
+        itemName: "パン",
+        receiptGroupId: "receipt-group-1",
+        receiptShopName: "スーパー北浜",
+        receiptTotalAmountYen: 3000,
+        recordType: "expenseEntry" as const,
+      },
+    ];
+
+    const { container } = renderWithProviders(
+      <WeeklySummaryPanel
+        count={2}
+        totalAmountYen={3000}
+        byCategory={[]}
+        prevWeekTotalAmountYen={null}
+        receipts={receipts}
+        weekStartDate="2026-06-15"
+        weeklyExpenseTrend={null}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "6月16日（火）の支出1件、合計2,000円へ移動" }),
+    );
+
+    const groupHeader = container.querySelector(".receipt-group-header");
+    expect(groupHeader).not.toBeNull();
+    await waitFor(() => expect(groupHeader).toHaveFocus());
+    expect(groupHeader).toHaveClass("receipt-row--focus-target");
+  });
+
   it("週次サマリー内のMUI操作で既定の波紋を出さない", async () => {
     const user = userEvent.setup();
     renderWithProviders(

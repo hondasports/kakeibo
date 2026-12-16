@@ -13,6 +13,10 @@ export function getCurrentWeekStartDate(now: Date | number = new Date()): string
   return calculateWeekStartDate(getTodayDateStringInJapan(now), DEFAULT_WEEK_START_DAY);
 }
 
+export function getWeekStartDateForDate(dateStr: string): string {
+  return calculateWeekStartDate(dateStr, DEFAULT_WEEK_START_DAY);
+}
+
 export { getCurrentMonth } from "../../lib/domain/common/month";
 
 export function addWeeks(weekStartDate: string, weeks: number): string {
