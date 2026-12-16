@@ -109,6 +109,7 @@ describe("MonthlyMetricsPanel", () => {
   it("surface=flatではPaperを使わず、上罫線とフラットな余白にする", () => {
     const { container } = renderWithProviders(
       <MonthlyMetricsPanel
+        dataTestId="metrics-flat"
         isLoading={false}
         netAmountYen={0}
         surface="flat"
@@ -122,6 +123,7 @@ describe("MonthlyMetricsPanel", () => {
     expect(root).not.toHaveClass("paper-panel");
     expect(root).not.toHaveClass("MuiPaper-root");
     expect(root).toHaveClass("monthly-summary-metrics");
+    expect(root).toHaveAttribute("data-testid", "metrics-flat");
     expect(
       findEmotionClassName(root!, "border-top:\\s*1px solid var\\(--color-border-subtle\\)"),
     ).toBeTruthy();

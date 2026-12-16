@@ -45,6 +45,7 @@ export function MonthlyMetricsPanel({
   showBudget = false,
   totalAmountYen,
   totalIncomeYen,
+  dataTestId,
   surface,
 }: {
   isLoading: boolean;
@@ -55,12 +56,14 @@ export function MonthlyMetricsPanel({
   showBudget?: boolean;
   totalAmountYen: number;
   totalIncomeYen: number;
+  dataTestId?: string;
   surface?: SummarySurface;
 }) {
   return (
     <SummarySurfaceFrame
       className="monthly-summary-metrics"
       contentSx={{ p: { xs: 2, sm: 2.5 } }}
+      dataTestId={dataTestId}
       surface={surface}
     >
       {scopeLabel && (

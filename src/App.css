@@ -168,24 +168,6 @@
   border: 1px solid var(--color-border-subtle);
 }
 
-.expense-search-page .paper-panel {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.expense-search-page .weekly-receipt-panel,
-.expense-search-page .weekly-income-panel {
-  border-top: 1px solid var(--color-border-subtle);
-}
-
-.expense-search-page .weekly-receipt-panel > div,
-.expense-search-page .weekly-income-panel > div {
-  padding-left: 0;
-  padding-right: 0;
-}
-
 .expense-search-page .receipt-row-date {
   font-variant-numeric: tabular-nums;
 }

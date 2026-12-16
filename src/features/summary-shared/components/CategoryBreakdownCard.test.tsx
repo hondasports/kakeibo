@@ -126,6 +126,24 @@ describe("CategoryBreakdownCard", () => {
     expect(findEmotionClassName(content!, "padding:\\s*var\\(--space-md\\) 0 0")).toBeTruthy();
   });
 
+  it("showAmountHeaderとdataTestIdをsurface=flatでも明示指定できる", () => {
+    const { container } = renderWithProviders(
+      <CategoryBreakdownCard
+        byCategory={categories}
+        count={2}
+        dataTestId="category-breakdown-flat"
+        isLoading={false}
+        showAmountHeader
+        showPercentage
+        surface="flat"
+        totalAmountYen={2400}
+      />,
+    );
+
+    expect(container.firstElementChild).toHaveAttribute("data-testid", "category-breakdown-flat");
+    expect(screen.getByText("金額 (円)")).toBeInTheDocument();
+  });
+
   it("animated propでsurface既定の数字アニメーションを上書きできる", () => {
     const { rerender } = renderWithProviders(
       <CategoryBreakdownCard

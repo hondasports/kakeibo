@@ -21,6 +21,7 @@ export function SummarySurfaceFrame({
   className,
   contentClassName,
   contentSx,
+  dataTestId,
   flatComponent,
   surface = "panel",
 }: {
@@ -28,6 +29,7 @@ export function SummarySurfaceFrame({
   className?: string;
   contentClassName?: string;
   contentSx: SxProps<Theme>;
+  dataTestId?: string;
   flatComponent?: ElementType;
   surface?: SummarySurface;
 }) {
@@ -39,14 +41,23 @@ export function SummarySurfaceFrame({
 
   if (surface === "flat") {
     return (
-      <Box className={className} component={flatComponent ?? "div"} sx={flatSurfaceSx}>
+      <Box
+        className={className}
+        component={flatComponent ?? "div"}
+        data-testid={dataTestId}
+        sx={flatSurfaceSx}
+      >
         {content}
       </Box>
     );
   }
 
   return (
-    <Paper className={`paper-panel${className ? ` ${className}` : ""}`} elevation={0}>
+    <Paper
+      className={`paper-panel${className ? ` ${className}` : ""}`}
+      data-testid={dataTestId}
+      elevation={0}
+    >
       {content}
     </Paper>
   );

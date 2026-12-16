@@ -111,6 +111,7 @@ function ExpenseResultsList({
       onDeselectVisible={selection.deselectVisible}
       onSelectVisible={selection.selectVisible}
       onToggleSelection={saving ? undefined : selection.toggleReceipt}
+      surface="flat"
       weekSummaryPath={weekSummaryPath}
     />
   );
@@ -139,6 +140,7 @@ function IncomeResultsList({
       preserveOrder
       onDeleteIncome={onDeleteIncome}
       onEditIncome={onEditIncome}
+      surface="flat"
       weekSummaryPath={weekSummaryPath}
     />
   );

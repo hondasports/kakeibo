@@ -305,27 +305,17 @@ describe("ReceiptListCard responsive styles", () => {
     expect(mobile).not.toMatch(/receipt-row-action-label/);
   });
 
-  it("履歴検索では共有一覧のPaper枠と内側の左右余白を履歴検索側だけで外す", () => {
+  it("履歴検索では共有一覧の枠や余白をCSSで上書きしない", () => {
     const rules = cssRules(topLevelCss);
-    const paperRule = rules.find((rule) => rule.selector === ".expense-search-page .paper-panel");
-    const panelRule = rules.find(
-      (rule) =>
-        rule.selector.includes(".expense-search-page .weekly-receipt-panel") &&
-        rule.selector.includes(".expense-search-page .weekly-income-panel") &&
-        !rule.selector.includes("> div"),
-    );
-    const innerRule = rules.find(
-      (rule) =>
-        rule.selector.includes(".expense-search-page .weekly-receipt-panel > div") &&
-        rule.selector.includes(".expense-search-page .weekly-income-panel > div"),
-    );
 
-    expect(paperRule?.declarations).toMatch(/border:\s*0/);
-    expect(paperRule?.declarations).toMatch(/background:\s*transparent/);
-    expect(paperRule?.declarations).toMatch(/box-shadow:\s*none/);
-    expect(panelRule?.declarations).toMatch(/border-top:\s*1px solid/);
-    expect(innerRule?.declarations).toMatch(/padding-left:\s*0/);
-    expect(innerRule?.declarations).toMatch(/padding-right:\s*0/);
+    expect(rules.some((rule) => rule.selector === ".expense-search-page .paper-panel")).toBe(false);
+    expect(
+      rules.some(
+        (rule) =>
+          rule.selector.includes(".expense-search-page .weekly-receipt-panel") ||
+          rule.selector.includes(".expense-search-page .weekly-income-panel"),
+      ),
+    ).toBe(false);
   });
 
   it("履歴検索の一覧の日付だけ等幅数字にする（週次・月次の日付には効かせない）", () => {

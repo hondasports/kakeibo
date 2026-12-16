@@ -27,17 +27,6 @@ import {
   MonthlySaveMessageSnackbar,
 } from "./MonthlySummarySectionParts";
 
-const monthlySummaryPageSx = {
-  "& .paper-panel": {
-    backgroundColor: "transparent",
-    border: 0,
-    boxShadow: "none",
-  },
-  "& .paper-panel > div": {
-    padding: 0,
-  },
-} as const;
-
 function MonthlySummarySection({
   isCurrentMonth,
   month,
@@ -81,22 +70,28 @@ function MonthlySummarySection({
       )}
 
       <MonthlyMetricsPanel
+        dataTestId="monthly-summary-metrics"
         isLoading={isSummaryLoading}
         monthlyBudgetYen={myGroup?.monthlyBudgetYen ?? undefined}
         netAmountYen={summary.netAmountYen}
         scopeLabel={selectedDate ? "集計範囲：月全体" : undefined}
         showBudget={isCurrentMonth}
+        surface="flat"
         totalAmountYen={summary.totalAmountYen}
         totalIncomeYen={summary.totalIncomeYen}
       />
 
       <CategoryBreakdownCard
+        animated
         byCategory={summary.byCategory}
         count={summary.count}
+        dataTestId="monthly-category-breakdown"
         emptyMessage="この月の支出はまだありません"
         isLoading={isSummaryLoading}
         scopeLabel={selectedDate ? "集計範囲：月全体" : undefined}
+        showAmountHeader
         showPercentage
+        surface="flat"
         title="支出カテゴリ"
         totalAmountYen={summary.totalAmountYen}
       />
@@ -168,7 +163,7 @@ export function MonthlySummaryPage() {
 
   return (
     <QuietInteractionThemeProvider>
-      <Box className="app-main" sx={monthlySummaryPageSx}>
+      <Box className="app-main">
         <Stack spacing={3}>
           <HistoryNavigation
             monthlyPath={monthlyHistoryPath}

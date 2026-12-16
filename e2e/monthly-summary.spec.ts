@@ -4,17 +4,21 @@ import { cleanupE2eExpenseEntries, cleanupTestReceipts } from "./helpers/cleanup
 import { saveExpense } from "./helpers/expenseEntry";
 import { expectNoContentOverflow, expectNoOverlapWithin } from "./helpers/viewport";
 
-async function expectUnframedPanel(panel: Locator) {
-  const style = await panel.evaluate((element) => {
+async function expectFlatSurface(surface: Locator) {
+  const style = await surface.evaluate((element) => {
     const computedStyle = window.getComputedStyle(element);
     return {
       backgroundColor: computedStyle.backgroundColor,
+      borderTopLeftRadius: computedStyle.borderTopLeftRadius,
+      borderTopRightRadius: computedStyle.borderTopRightRadius,
       borderTopWidth: computedStyle.borderTopWidth,
       boxShadow: computedStyle.boxShadow,
     };
   });
   expect(style.backgroundColor).toBe("rgba(0, 0, 0, 0)");
-  expect(style.borderTopWidth).toBe("0px");
+  expect(style.borderTopLeftRadius).toBe("0px");
+  expect(style.borderTopRightRadius).toBe("0px");
+  expect(style.borderTopWidth).toBe("1px");
   expect(style.boxShadow).toBe("none");
 }
 
@@ -117,14 +121,8 @@ test.describe("月次サマリー（Issue #87）", () => {
     expect(previousCountBox).not.toBeNull();
     expect(Math.round(todayCountBox!.y)).toBe(Math.round(previousCountBox!.y));
 
-    await expectUnframedPanel(page.locator(".monthly-summary-metrics"));
-    await expectUnframedPanel(
-      page
-        .locator(".paper-panel", {
-          has: page.getByRole("heading", { name: "支出カテゴリ" }),
-        })
-        .first(),
-    );
+    await expectFlatSurface(page.getByTestId("monthly-summary-metrics"));
+    await expectFlatSurface(page.getByTestId("monthly-category-breakdown"));
 
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
