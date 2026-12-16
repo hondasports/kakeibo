@@ -128,7 +128,7 @@ describe("GuidePage", () => {
     }
 
     for (const copy of [
-      "/welcome",
+      "グループを作ると「今日の1件」の画面が開きます",
       "金額を入れて種類を選び",
       "支出は金額とカテゴリ",
       "今日は「今日」",
@@ -145,6 +145,12 @@ describe("GuidePage", () => {
     for (const { copy } of screenCopySources) {
       expectVisibleCopy(copy);
     }
+  });
+
+  it("ガイドの本文にURLのパスを表示しない", () => {
+    const { container } = renderGuide();
+
+    expect(container.textContent ?? "").not.toMatch(/\/[A-Za-z][A-Za-z0-9/_-]*/);
   });
 
   it("古い操作の説明や画面にないボタン名を表示しない", () => {
