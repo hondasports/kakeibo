@@ -2,20 +2,21 @@ import { describe, expect, it } from "vitest";
 import { designTokens, rootCssVariables } from "./designTokens";
 import { theme } from "./theme";
 
-describe("designTokens", () => {
-  it("defines the calm workbench palette and spacing scale", () => {
-    expect(designTokens.color.brand.sparrow).toBe("#8B5E3C");
-    expect(designTokens.color.primary.main).toBe("#8B5E3C");
-    expect(designTokens.color.surface.canvas).toBe("#FBF8F2");
-    expect(designTokens.space.md).toBe("16px");
-    expect(designTokens.radius.md).toBe("8px");
-  });
+// 値そのものは designTokens.ts が正本。ここでは値を書き写さず、CSS 変数と theme への導出だけを確かめる。
+function hexToChannels(hex: string) {
+  return [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16)).join(" ");
+}
 
+describe("designTokens", () => {
   it("exposes shared CSS variables for app layout styles", () => {
     expect(rootCssVariables["--color-surface-canvas"]).toBe(designTokens.color.surface.canvas);
     expect(rootCssVariables["--color-brand-coral"]).toBe(designTokens.color.brand.coral);
-    expect(rootCssVariables["--color-surface-canvas-rgb"]).toBe("251 248 242");
-    expect(rootCssVariables["--color-surface-panel-rgb"]).toBe("255 253 248");
+    expect(rootCssVariables["--color-surface-canvas-rgb"]).toBe(
+      hexToChannels(designTokens.color.surface.canvas),
+    );
+    expect(rootCssVariables["--color-surface-panel-rgb"]).toBe(
+      hexToChannels(designTokens.color.surface.panel),
+    );
     expect(rootCssVariables["--color-border-subtle"]).toBe(designTokens.color.border.subtle);
     expect(rootCssVariables["--space-lg"]).toBe(designTokens.space.lg);
     expect(rootCssVariables["--layout-content-max-width"]).toBe(
@@ -33,17 +34,14 @@ describe("typography tokens", () => {
 });
 
 describe("motion tokens", () => {
-  it("keeps the durations and easing the existing animations already use", () => {
-    expect(designTokens.motion.duration).toEqual({ short: 150, medium: 300, long: 500 });
-    expect(designTokens.motion.easing.standard).toEqual([0.25, 0.1, 0.25, 1]);
-    expect(designTokens.motion.spring.press).toEqual({ stiffness: 400, damping: 17 });
-  });
-
   it("exposes durations and easing as CSS variables in CSS units", () => {
-    expect(rootCssVariables["--motion-duration-short"]).toBe("150ms");
-    expect(rootCssVariables["--motion-duration-medium"]).toBe("300ms");
-    expect(rootCssVariables["--motion-duration-long"]).toBe("500ms");
-    expect(rootCssVariables["--motion-easing-standard"]).toBe("cubic-bezier(0.25, 0.1, 0.25, 1)");
+    const { duration, easing } = designTokens.motion;
+    expect(rootCssVariables["--motion-duration-short"]).toBe(`${duration.short}ms`);
+    expect(rootCssVariables["--motion-duration-medium"]).toBe(`${duration.medium}ms`);
+    expect(rootCssVariables["--motion-duration-long"]).toBe(`${duration.long}ms`);
+    expect(rootCssVariables["--motion-easing-standard"]).toBe(
+      `cubic-bezier(${easing.standard.join(", ")})`,
+    );
   });
 });
 
@@ -52,6 +50,6 @@ describe("theme", () => {
     expect(theme.palette.primary.main).toBe(designTokens.color.primary.main);
     expect(theme.palette.background.default).toBe(designTokens.color.surface.canvas);
     expect(theme.palette.divider).toBe(designTokens.color.border.subtle);
-    expect(theme.shape.borderRadius).toBe(8);
+    expect(`${theme.shape.borderRadius}px`).toBe(designTokens.radius.md);
   });
 });
