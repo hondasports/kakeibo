@@ -37,6 +37,12 @@ describe("addDays", () => {
     expect(addDays("2024-01-08", 6)).toBe("2024-01-14");
   });
 
+  it("1000年未満の年も4桁へ0埋めする", () => {
+    expect(addDays("0100-06-01", -2)).toBe("0100-05-30");
+    expect(addDays("0100-12-31", 1)).toBe("0101-01-01");
+    expect(addDays("0999-01-01", -1)).toBe("0998-12-31");
+  });
+
   it("西半球のタイムゾーンでも週末日を正しく返す", () => {
     const previousTimeZone = process.env.TZ;
     process.env.TZ = "America/Los_Angeles";
@@ -85,6 +91,10 @@ describe("getMonthEndDate", () => {
     expect(getMonthEndDate("2025-01-01")).toBe("2025-01-31");
   });
 
+  it("1000年未満の4桁入力では4桁の年を保つ", () => {
+    expect(getMonthEndDate("0100-06-01")).toBe("0100-06-30");
+  });
+
   it("不正なフォーマットは NaN を含む", () => {
     expect(getMonthEndDate("not-a-date")).toMatch(/NaN/);
   });
@@ -126,5 +136,10 @@ describe("getTodayDateStringInJapan", () => {
   it("UTC 深夜でも日本日付を返す", () => {
     const result = getTodayDateStringInJapan(new Date("2026-08-07T15:00:00Z"));
     expect(result).toBe("2026-08-08");
+  });
+
+  it("1000年未満の日付も4桁の年で返す", () => {
+    const result = getTodayDateStringInJapan(new Date("0100-06-15T00:00:00Z"));
+    expect(result).toBe("0100-06-15");
   });
 });
