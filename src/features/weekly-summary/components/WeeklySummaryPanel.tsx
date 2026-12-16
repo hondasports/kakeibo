@@ -189,6 +189,7 @@ export function WeeklySummaryPanel({
           onDeselectVisible={onDeselectVisible}
           onSelectVisible={onSelectVisible}
           onToggleSelection={onToggleSelection}
+          surface="flat"
         />
 
         <IncomeListCard
@@ -198,6 +199,7 @@ export function WeeklySummaryPanel({
           isLoading={isLoading}
           onDeleteIncome={mapIncomeHandler(onDeleteReceipt)}
           onEditIncome={mapIncomeHandler(onEditReceipt)}
+          surface="flat"
         />
       </Stack>
     </QuietInteractionThemeProvider>

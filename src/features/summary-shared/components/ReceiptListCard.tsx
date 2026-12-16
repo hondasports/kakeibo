@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import { Alert, Box, Button, Paper, Stack, Typography } from "@mui/material";
+import { Alert, Button, Stack, Typography } from "@mui/material";
 import type { CategoryPreview } from "./ReceiptRow";
 import type { ReceiptDateFormat, ReceiptItem } from "../types/types";
 import { ReceiptBulkActions } from "./ReceiptBulkActions";
 import { ReceiptListTable } from "./ReceiptListTable";
+import { SummarySurfaceFrame, type SummarySurface } from "./SummarySurface";
 import {
   buildOrderedReceiptGroups,
   collectVisibleSelectableItems,
@@ -49,6 +50,7 @@ type ReceiptListCardProps = {
   onBulkChangeCategory?: () => void;
   onBulkDelete?: () => void;
   weekSummaryPath?: (date: string) => string;
+  surface?: SummarySurface;
 };
 
 /** 表示するreceipt groupと選択状態を入力順設定から導出する。 */
@@ -200,6 +202,7 @@ export function ReceiptListCard({
   onBulkDelete,
   weekSummaryPath,
   preserveOrder,
+  surface,
 }: ReceiptListCardProps) {
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
@@ -238,61 +241,64 @@ export function ReceiptListCard({
   }, [focusTarget, isFocusTargetVisible, isLoading]);
 
   return (
-    <Paper className="paper-panel weekly-receipt-panel" elevation={0}>
-      <Box className="receipt-list-card-content" sx={{ p: 2.5 }}>
-        <Stack spacing={2}>
-          <Typography component="h2" variant="h6">
-            {heading ?? `支出一覧（${visibleState.orderedReceiptGroups.length}件）`}
-          </Typography>
-          <ReceiptSelectionControls
-            count={count}
-            isLoading={isLoading}
-            limitMessage={limitMessage}
-            onBulkChangeCategory={onBulkChangeCategory}
-            onBulkDelete={onBulkDelete}
-            onClearSelection={onClearSelection}
-            onSelectVisible={onSelectVisible}
-            saving={saving}
-            selectedCount={selectedCount}
-            selectionEnabled={selectionEnabled}
-            visibleItems={visibleState.visibleItems}
-          />
-          <ReceiptListTable
-            listId={listId}
-            listAriaLabel={listAriaLabel}
-            selectionEnabled={selectionEnabled}
-            hasRowActions={hasRowActions}
-            dateFormat={dateFormat}
-            isLoading={isLoading}
-            count={count}
-            emptyMessage={emptyMessage}
-            visibleReceiptGroups={visibleState.visibleReceiptGroups}
-            visibleItems={visibleState.visibleItems}
-            allVisibleSelected={visibleState.allVisibleSelected}
-            someVisibleSelected={visibleState.someVisibleSelected}
-            saving={saving}
-            previewCategory={previewCategory}
-            isSelected={isSelected}
-            onToggleSelection={onToggleSelection}
-            onSelectVisible={onSelectVisible}
-            onDeselectVisible={onDeselectVisible}
-            onCopyReceipt={onCopyReceipt}
-            onDeleteReceipt={onDeleteReceipt}
-            onEditReceipt={onEditReceipt}
-            weekSummaryPath={weekSummaryPath}
-            focusTargetKey={focusTarget?.key}
-            focusTargetRef={focusTargetElementRef}
-          />
-          <ReceiptListExpandButton
-            count={count}
-            expanded={expanded}
-            isLoading={isLoading}
-            listId={listId}
-            remainingCount={visibleState.remainingCount}
-            setExpanded={setExpanded}
-          />
-        </Stack>
-      </Box>
-    </Paper>
+    <SummarySurfaceFrame
+      className="weekly-receipt-panel"
+      contentClassName="receipt-list-card-content"
+      contentSx={{ p: 2.5 }}
+      surface={surface}
+    >
+      <Stack spacing={2}>
+        <Typography component="h2" variant="h6">
+          {heading ?? `支出一覧（${visibleState.orderedReceiptGroups.length}件）`}
+        </Typography>
+        <ReceiptSelectionControls
+          count={count}
+          isLoading={isLoading}
+          limitMessage={limitMessage}
+          onBulkChangeCategory={onBulkChangeCategory}
+          onBulkDelete={onBulkDelete}
+          onClearSelection={onClearSelection}
+          onSelectVisible={onSelectVisible}
+          saving={saving}
+          selectedCount={selectedCount}
+          selectionEnabled={selectionEnabled}
+          visibleItems={visibleState.visibleItems}
+        />
+        <ReceiptListTable
+          listId={listId}
+          listAriaLabel={listAriaLabel}
+          selectionEnabled={selectionEnabled}
+          hasRowActions={hasRowActions}
+          dateFormat={dateFormat}
+          isLoading={isLoading}
+          count={count}
+          emptyMessage={emptyMessage}
+          visibleReceiptGroups={visibleState.visibleReceiptGroups}
+          visibleItems={visibleState.visibleItems}
+          allVisibleSelected={visibleState.allVisibleSelected}
+          someVisibleSelected={visibleState.someVisibleSelected}
+          saving={saving}
+          previewCategory={previewCategory}
+          isSelected={isSelected}
+          onToggleSelection={onToggleSelection}
+          onSelectVisible={onSelectVisible}
+          onDeselectVisible={onDeselectVisible}
+          onCopyReceipt={onCopyReceipt}
+          onDeleteReceipt={onDeleteReceipt}
+          onEditReceipt={onEditReceipt}
+          weekSummaryPath={weekSummaryPath}
+          focusTargetKey={focusTarget?.key}
+          focusTargetRef={focusTargetElementRef}
+        />
+        <ReceiptListExpandButton
+          count={count}
+          expanded={expanded}
+          isLoading={isLoading}
+          listId={listId}
+          remainingCount={visibleState.remainingCount}
+          setExpanded={setExpanded}
+        />
+      </Stack>
+    </SummarySurfaceFrame>
   );
 }
