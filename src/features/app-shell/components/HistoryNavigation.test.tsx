@@ -1,13 +1,20 @@
 import { screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   collectDocumentCssText,
+  collectEmotionDeclarations,
   findEmotionClassName,
   mediaMinWidthRule,
 } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { HistoryNavigation } from "./HistoryNavigation";
+
+const { useReducedMotionMock } = vi.hoisted(() => ({ useReducedMotionMock: vi.fn() }));
+
+vi.mock("framer-motion", () => ({
+  useReducedMotion: () => useReducedMotionMock(),
+}));
 
 const paths = {
   weekly: "/weeks/2026-06-15",
@@ -28,6 +35,10 @@ function renderNavigation(initialEntry: string, overrides: Partial<typeof paths>
 }
 
 describe("HistoryNavigation", () => {
+  beforeEach(() => {
+    useReducedMotionMock.mockReturnValue(false);
+  });
+
   it("履歴メニュー内に週次・月次・履歴検索の3リンクを表示し、週次を選択する", () => {
     renderNavigation(paths.weekly);
 
@@ -52,19 +63,30 @@ describe("HistoryNavigation", () => {
       "href",
       paths.search,
     );
-    expect(within(navigation).getByRole("link", { name: "週次サマリー" })).toHaveAttribute(
-      "aria-current",
-      "page",
+    const weeklyLink = within(navigation).getByRole("link", { name: "週次サマリー" });
+    const monthlyLink = within(navigation).getByRole("link", { name: "月次サマリー" });
+
+    expect(weeklyLink).toHaveAttribute("aria-current", "page");
+    expect(weeklyLink).not.toHaveClass("MuiButton-contained");
+    expect(weeklyLink).not.toHaveClass("MuiButton-outlined");
+    expect(weeklyLink).toHaveStyle("font-weight: 800");
+    expect(weeklyLink.querySelector(".app-history-nav-current-indicator")).not.toBeNull();
+    expect(monthlyLink).not.toHaveAttribute("aria-current");
+    expect(monthlyLink).not.toHaveClass("MuiButton-contained");
+    expect(monthlyLink).not.toHaveClass("MuiButton-outlined");
+    expect(monthlyLink.querySelector(".app-history-nav-current-indicator")).toBeNull();
+  });
+
+  it("prefers-reduced-motion のとき選択状態の切り替えアニメーションを止める", () => {
+    useReducedMotionMock.mockReturnValue(true);
+
+    renderNavigation(paths.weekly);
+
+    const weeklyLink = within(screen.getByRole("navigation", { name: "履歴メニュー" })).getByRole(
+      "link",
+      { name: "週次サマリー" },
     );
-    expect(within(navigation).getByRole("link", { name: "週次サマリー" })).toHaveClass(
-      "MuiButton-contained",
-    );
-    expect(within(navigation).getByRole("link", { name: "月次サマリー" })).not.toHaveAttribute(
-      "aria-current",
-    );
-    expect(within(navigation).getByRole("link", { name: "月次サマリー" })).toHaveClass(
-      "MuiButton-outlined",
-    );
+    expect(collectEmotionDeclarations(weeklyLink)).toMatch(/transition:\s*none/);
   });
 
   it("SP幅でも切替を1行3等分に並べ、PCでは従来のflex rowに戻す", () => {

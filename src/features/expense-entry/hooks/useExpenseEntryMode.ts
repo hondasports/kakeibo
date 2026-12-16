@@ -15,6 +15,7 @@ export type { ExpenseItemState };
 
 type UseExpenseEntryModeArgs = {
   weekStartDate: string;
+  todayDate: string;
   categories: EntryCategory[];
   initialPrefill?: ExpenseEntryPrefill;
 };
@@ -111,10 +112,11 @@ function createResetAfterSave({
 /** 支出入力のヘッダー・明細行・複数明細モードを束ねる。 */
 export function useExpenseEntryMode({
   weekStartDate,
+  todayDate,
   categories,
   initialPrefill,
 }: UseExpenseEntryModeArgs) {
-  const base = useExpenseEntryBaseFields({ weekStartDate, initialPrefill });
+  const base = useExpenseEntryBaseFields({ weekStartDate, todayDate, initialPrefill });
   const itemState = useExpenseEntryItemsState({ categories, initialPrefill });
   const { items, itemErrors, setItems, setItemErrors } = itemState;
   const [isMultiModeState, setIsMultiModeState] = useState(false);

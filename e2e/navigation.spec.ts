@@ -53,6 +53,7 @@ test.describe("ナビゲーション（Issue #49）", () => {
 
     const bottomNav = page.getByRole("navigation", { name: "ボトムナビゲーション" });
     await expect(bottomNav).toBeVisible();
+    await expect(bottomNav).toHaveCSS("box-shadow", "none");
 
     for (const label of ["入力", "履歴", "使い方", "設定"]) {
       const item = bottomNav.getByRole("link", { name: label, exact: true });
@@ -75,10 +76,58 @@ test.describe("ナビゲーション（Issue #49）", () => {
     }
 
     const selectedItem = bottomNav.getByRole("link", { name: "ホーム", exact: true });
-    const selectedBackground = await selectedItem.evaluate(
-      (element) => getComputedStyle(element).backgroundColor,
-    );
-    expect(selectedBackground).not.toBe("rgba(0, 0, 0, 0)");
+    await expect(selectedItem).toHaveAttribute("aria-current", "page");
+    await expect(selectedItem.locator(".app-bottom-nav-current-indicator")).toBeVisible();
+
+    const selectedStyles = await selectedItem.evaluate((element) => {
+      const labelElement = element.querySelector(".MuiBottomNavigationAction-label");
+      const indicator = element.querySelector(".app-bottom-nav-current-indicator");
+      return {
+        fontWeight: labelElement ? getComputedStyle(labelElement).fontWeight : "0",
+        indicatorHeight: indicator?.getBoundingClientRect().height ?? 0,
+        indicatorWidth: indicator?.getBoundingClientRect().width ?? 0,
+      };
+    });
+    expect(Number.parseInt(selectedStyles.fontWeight, 10)).toBeGreaterThanOrEqual(800);
+    expect(selectedStyles.indicatorWidth).toBeGreaterThan(0);
+    expect(selectedStyles.indicatorHeight).toBeGreaterThanOrEqual(3);
+
+    const navMetrics = await bottomNav.evaluate((element) => {
+      const inner = element.querySelector(".MuiBottomNavigation-root");
+      const tokenValue = getComputedStyle(document.documentElement)
+        .getPropertyValue("--size-bottom-nav-height")
+        .trim();
+      return {
+        innerHeight: inner?.getBoundingClientRect().height ?? 0,
+        outerHeight: element.getBoundingClientRect().height,
+        safeAreaPadding: Number.parseFloat(getComputedStyle(element).paddingBottom),
+        tokenHeight: Number.parseFloat(tokenValue),
+      };
+    });
+    expect(Math.abs(navMetrics.innerHeight - navMetrics.tokenHeight)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(navMetrics.outerHeight - navMetrics.safeAreaPadding - navMetrics.tokenHeight),
+    ).toBeLessThanOrEqual(1);
+
+    const navLinks = await bottomNav.getByRole("link").all();
+    expect(navLinks).toHaveLength(5);
+    for (const link of navLinks) {
+      const box = await link.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+
+    await selectedItem.evaluate((element) => element.focus());
+    await expect(selectedItem).toBeFocused();
+    await page.keyboard.press("Tab");
+    const keyboardFocusedItem = bottomNav.getByRole("link", { name: "入力", exact: true });
+    await expect(keyboardFocusedItem).toBeFocused();
+    await expect
+      .poll(() =>
+        keyboardFocusedItem.evaluate((element) =>
+          Number.parseFloat(getComputedStyle(element).outlineWidth),
+        ),
+      )
+      .toBeGreaterThan(0);
   });
 
   test("@smoke @navigation [Issue #1738] /exportではSPヘッダーとナビ、PCドロワーが設定配下になる", async ({
@@ -108,10 +157,8 @@ test.describe("ナビゲーション（Issue #49）", () => {
     const bottomNav = page.getByRole("navigation", { name: "ボトムナビゲーション" });
     const settingsItem = bottomNav.getByRole("link", { name: "設定", exact: true });
     await expect(settingsItem).toHaveClass(/Mui-selected/);
-    const selectedBackground = await settingsItem.evaluate(
-      (element) => getComputedStyle(element).backgroundColor,
-    );
-    expect(selectedBackground).not.toBe("rgba(0, 0, 0, 0)");
+    await expect(settingsItem).toHaveAttribute("aria-current", "page");
+    await expect(settingsItem.locator(".app-bottom-nav-current-indicator")).toBeVisible();
 
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/export");
@@ -119,10 +166,13 @@ test.describe("ナビゲーション（Issue #49）", () => {
       .getByLabel("サイドメニュー")
       .getByRole("link", { name: "設定", exact: true });
     await expect(drawerSettingsItem).toHaveClass(/Mui-selected/);
-    const drawerSelectedBackground = await drawerSettingsItem.evaluate(
-      (element) => getComputedStyle(element).backgroundColor,
-    );
-    expect(drawerSelectedBackground).not.toBe("rgba(0, 0, 0, 0)");
+    await expect(drawerSettingsItem).toHaveAttribute("aria-current", "page");
+    await expect(drawerSettingsItem.locator(".app-nav-current-marker")).toBeVisible();
+    const drawerSelectedFontWeight = await drawerSettingsItem.evaluate((element) => {
+      const label = element.querySelector(".MuiListItemText-primary");
+      return label ? getComputedStyle(label).fontWeight : "0";
+    });
+    expect(Number.parseInt(drawerSelectedFontWeight, 10)).toBeGreaterThanOrEqual(800);
   });
 
   test("@smoke @navigation 320px幅で全ナビ画面のヘッダー画面名が検索欄と重ならず省略されない", async ({
@@ -208,6 +258,7 @@ test.describe("ナビゲーション（Issue #49）", () => {
 
     // Drawerが表示されることを確認
     await expect(page.getByLabel("サイドメニュー")).toBeVisible();
+    await expect(page.locator(".MuiDrawer-paper")).toHaveCSS("box-shadow", "none");
   });
 
   test("@smoke @navigation シナリオN-3: DrawerのすべてのリンクからURL遷移できる", async ({
@@ -218,8 +269,32 @@ test.describe("ナビゲーション（Issue #49）", () => {
 
     // Drawer内のリンクをクリックして遷移を確認（Drawer に限定）
     const drawer = page.getByLabel("サイドメニュー");
-    await drawer.getByRole("link", { name: "入力", exact: true }).click();
+    const homeLink = drawer.getByRole("link", { name: "ホーム", exact: true });
+    await expect(homeLink).toHaveAttribute("aria-current", "page");
+    await expect(homeLink.locator(".app-nav-current-marker")).toBeVisible();
+    const homeFontWeight = await homeLink.evaluate((element) => {
+      const label = element.querySelector(".MuiListItemText-primary");
+      return label ? getComputedStyle(label).fontWeight : "0";
+    });
+    expect(Number.parseInt(homeFontWeight, 10)).toBeGreaterThanOrEqual(800);
+
+    await homeLink.evaluate((element) => element.focus());
+    await expect(homeLink).toBeFocused();
+    await page.keyboard.press("Tab");
+    const keyboardFocusedInputLink = drawer.getByRole("link", { name: "入力", exact: true });
+    await expect(keyboardFocusedInputLink).toBeFocused();
+    await expect
+      .poll(() =>
+        keyboardFocusedInputLink.evaluate((element) =>
+          Number.parseFloat(getComputedStyle(element).outlineWidth),
+        ),
+      )
+      .toBeGreaterThan(0);
+
+    await keyboardFocusedInputLink.click();
     await expect(page).toHaveURL("/weeks/current/input");
+    await expect(keyboardFocusedInputLink).toHaveAttribute("aria-current", "page");
+    await expect(homeLink).not.toHaveAttribute("aria-current");
 
     await drawer.getByRole("link", { name: "設定", exact: true }).click();
     await expect(page).toHaveURL("/settings");
@@ -264,6 +339,13 @@ test.describe("ナビゲーション（Issue #49）", () => {
 
     const historyMenu = page.getByRole("navigation", { name: "履歴メニュー" });
     await expect(historyMenu).toBeVisible();
+    const weeklyLink = historyMenu.getByRole("link", { name: "週次サマリー" });
+    await expect(weeklyLink).toHaveAttribute("aria-current", "page");
+    await expect(weeklyLink.locator(".app-history-nav-current-indicator")).toBeVisible();
+    const weeklyFontWeight = await weeklyLink.evaluate(
+      (element) => getComputedStyle(element).fontWeight,
+    );
+    expect(Number.parseInt(weeklyFontWeight, 10)).toBeGreaterThanOrEqual(800);
 
     for (const viewport of [
       { width: 390, height: 844 },
@@ -370,8 +452,16 @@ test.describe("ナビゲーション（Issue #49）", () => {
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
       .toBe(true);
     const searchLink = historyMenu.getByRole("link", { name: "履歴検索" });
-    await searchLink.focus();
+    const monthlyLink = historyMenu.getByRole("link", { name: "月次サマリー" });
+    await monthlyLink.evaluate((element) => element.focus());
+    await expect(monthlyLink).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(searchLink).toBeFocused();
+    await expect
+      .poll(() =>
+        searchLink.evaluate((element) => Number.parseFloat(getComputedStyle(element).outlineWidth)),
+      )
+      .toBeGreaterThan(0);
     await searchLink.press("Enter");
     await expect(page).toHaveURL(`/search?q=${encodeURIComponent("店")}&from=${currentMonth}-01`);
   });

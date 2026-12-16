@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { Box, Chip, Stack, Typography } from "@mui/material";
 import { formatDateForDisplay, formatDateWithYearForDisplay } from "../../../utils/date";
 import { ReceiptRow, ReceiptRowDate, type CategoryPreview } from "./ReceiptRow";
@@ -15,6 +16,8 @@ export function ReceiptGroupRow({
   isSelected,
   onToggleSelection,
   weekSummaryPath,
+  focusTargetKey,
+  focusTargetRef,
 }: {
   group: ReceiptGroup;
   dateFormat?: ReceiptDateFormat;
@@ -26,12 +29,15 @@ export function ReceiptGroupRow({
   isSelected?: (receipt: ReceiptItem) => boolean;
   onToggleSelection?: (receipt: ReceiptItem, checked: boolean) => void;
   weekSummaryPath?: (date: string) => string;
+  focusTargetKey?: string | null;
+  focusTargetRef?: Ref<HTMLDivElement>;
 }) {
   const formatDate =
     dateFormat === "yearMonthDay" ? formatDateWithYearForDisplay : formatDateForDisplay;
   const singleItem = group.items[0];
   const hasBreakdown =
     group.items.length > 1 || group.items.some((item) => item.itemName !== undefined);
+  const isFocusTarget = focusTargetKey === group.id;
 
   if (
     singleItem &&
@@ -50,6 +56,7 @@ export function ReceiptGroupRow({
         selectionEnabled={selectionEnabled}
         onToggleSelection={onToggleSelection}
         weekSummaryPath={weekSummaryPath}
+        focusTargetRef={isFocusTarget ? focusTargetRef : undefined}
       />
     );
   }
@@ -61,7 +68,12 @@ export function ReceiptGroupRow({
       data-testid="receipt-group"
       role="rowgroup"
     >
-      <Box className="receipt-row receipt-group-header" role="row">
+      <Box
+        className={`receipt-row receipt-group-header${isFocusTarget ? " receipt-row--focus-target" : ""}`}
+        ref={isFocusTarget ? focusTargetRef : undefined}
+        role="row"
+        tabIndex={isFocusTarget ? -1 : undefined}
+      >
         {selectionEnabled && <Box aria-hidden className="receipt-row-select" role="cell" />}
         <Typography className="receipt-row-date" color="text.secondary" role="cell" variant="body2">
           <ReceiptRowDate

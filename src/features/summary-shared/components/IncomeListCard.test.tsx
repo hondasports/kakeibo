@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { findEmotionClassName } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import type { IncomeItem } from "../types/types";
 import { IncomeListCard } from "./IncomeListCard";
@@ -119,5 +120,37 @@ describe("IncomeListCard", () => {
 
     expect(screen.getByText("まだ収入がありません")).toBeInTheDocument();
     expect(screen.queryByText("カテゴリ")).not.toBeInTheDocument();
+  });
+
+  it("既定ではPaperのpanel構造を維持する", () => {
+    const { container } = renderWithProviders(
+      <IncomeListCard count={1} isLoading={false} incomes={incomes.slice(0, 1)} />,
+    );
+
+    const root = container.firstElementChild;
+    expect(root).toHaveClass("paper-panel");
+    expect(root).toHaveClass("MuiPaper-root");
+    expect(root).toHaveClass("weekly-income-panel");
+    expect(root?.tagName).toBe("DIV");
+    expect(root?.childElementCount).toBe(1);
+    expect(root?.firstElementChild).toHaveClass("income-list-card-content");
+  });
+
+  it("surface=flatではPaperを使わず、上罫線とフラットな余白にする", () => {
+    const { container } = renderWithProviders(
+      <IncomeListCard count={1} isLoading={false} incomes={incomes.slice(0, 1)} surface="flat" />,
+    );
+
+    const root = container.firstElementChild;
+    expect(root).not.toBeNull();
+    expect(root).not.toHaveClass("paper-panel");
+    expect(root).not.toHaveClass("MuiPaper-root");
+    expect(root).toHaveClass("weekly-income-panel");
+    expect(
+      findEmotionClassName(root!, "border-top:\\s*1px solid var\\(--color-border-subtle\\)"),
+    ).toBeTruthy();
+    const content = root!.firstElementChild;
+    expect(content).toHaveClass("income-list-card-content");
+    expect(findEmotionClassName(content!, "padding:\\s*var\\(--space-md\\) 0 0")).toBeTruthy();
   });
 });

@@ -1,6 +1,8 @@
 import DeleteIcon from "@mui/icons-material/Delete";
 import { Box, IconButton, Stack, TextField, Typography } from "@mui/material";
 import { currencyFormatter } from "../../../../lib/domain/common/currency";
+import { designTokens } from "../../../designTokens";
+import { focusVisibleOutlineSx } from "../../ui";
 import { extractAmountDigits } from "../../../utils/currency";
 import { CategoryGrid } from "./CategoryGrid";
 import type {
@@ -45,11 +47,16 @@ export function ExpenseItemRow({
           {canRemove && (
             <IconButton
               aria-label={`項目${index + 1}を削除`}
+              disableRipple
               size="small"
               color="error"
               onClick={onRemove}
               disabled={disabled}
-              sx={{ minWidth: { xs: 44, md: "auto" }, minHeight: { xs: 44, md: "auto" } }}
+              sx={{
+                ...focusVisibleOutlineSx,
+                minWidth: { xs: designTokens.size.buttonMinHeightSp, md: "auto" },
+                minHeight: { xs: designTokens.size.buttonMinHeightSp, md: "auto" },
+              }}
             >
               <DeleteIcon fontSize="small" />
             </IconButton>

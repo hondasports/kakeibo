@@ -19,6 +19,9 @@ describe("PrivacyPolicyPage", () => {
 
     expect(screen.getByRole("heading", { name: "プライバシーポリシー" })).toBeInTheDocument();
     expect(screen.getByText(/制定日:/)).toBeInTheDocument();
+    expect(
+      getComputedStyle(screen.getByText(/ユーザーの個人情報を適切に取り扱うため/)).fontSize,
+    ).toBe("16px");
   });
 
   it("目次から各節へのアンカーリンクを辿れる", () => {
@@ -28,6 +31,14 @@ describe("PrivacyPolicyPage", () => {
     const link = within(toc).getByRole("link", { name: "お問い合わせ先" });
     expect(link).toHaveAttribute("href", "#お問い合わせ先");
     expect(document.getElementById("お問い合わせ先")).not.toBeNull();
+
+    const links = within(toc).getAllByRole("link");
+    expect(links.length).toBeGreaterThan(1);
+    for (const tocLink of links) {
+      const href = tocLink.getAttribute("href");
+      expect(href).not.toBeNull();
+      expect(document.getElementById(decodeURIComponent(href!.slice(1)))).not.toBeNull();
+    }
   });
 
   it("運営者情報を表示する", () => {

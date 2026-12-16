@@ -1,5 +1,6 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { findEmotionClassName } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { MonthlyMetricsPanel } from "./MonthlyMetricsPanel";
 
@@ -84,5 +85,50 @@ describe("MonthlyMetricsPanel", () => {
     );
 
     expect(screen.queryByLabelText("月予算")).not.toBeInTheDocument();
+  });
+
+  it("既定ではPaperのpanel構造を維持する", () => {
+    const { container } = renderWithProviders(
+      <MonthlyMetricsPanel
+        isLoading={false}
+        netAmountYen={0}
+        totalAmountYen={0}
+        totalIncomeYen={0}
+      />,
+    );
+
+    const root = container.firstElementChild;
+    expect(root).toHaveClass("paper-panel");
+    expect(root).toHaveClass("MuiPaper-root");
+    expect(root).toHaveClass("monthly-summary-metrics");
+    expect(root?.tagName).toBe("DIV");
+    expect(root?.childElementCount).toBe(1);
+    expect(root?.firstElementChild?.tagName).toBe("DIV");
+  });
+
+  it("surface=flatではPaperを使わず、上罫線とフラットな余白にする", () => {
+    const { container } = renderWithProviders(
+      <MonthlyMetricsPanel
+        dataTestId="metrics-flat"
+        isLoading={false}
+        netAmountYen={0}
+        surface="flat"
+        totalAmountYen={0}
+        totalIncomeYen={0}
+      />,
+    );
+
+    const root = container.firstElementChild;
+    expect(root).not.toBeNull();
+    expect(root).not.toHaveClass("paper-panel");
+    expect(root).not.toHaveClass("MuiPaper-root");
+    expect(root).toHaveClass("monthly-summary-metrics");
+    expect(root).toHaveAttribute("data-testid", "metrics-flat");
+    expect(
+      findEmotionClassName(root!, "border-top:\\s*1px solid var\\(--color-border-subtle\\)"),
+    ).toBeTruthy();
+    const content = root!.firstElementChild;
+    expect(content).not.toBeNull();
+    expect(findEmotionClassName(content!, "padding:\\s*var\\(--space-md\\) 0 0")).toBeTruthy();
   });
 });

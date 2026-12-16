@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { Box, Checkbox, Skeleton, Typography } from "@mui/material";
 import { ReceiptGroupRow } from "./ReceiptGroupRow";
 import type { CategoryPreview } from "./ReceiptRow";
@@ -27,6 +28,8 @@ type ReceiptListTableProps = {
   onDeleteReceipt?: (receipt: ReceiptItem) => void;
   onEditReceipt?: (receipt: ReceiptItem) => void;
   weekSummaryPath?: (date: string) => string;
+  focusTargetKey?: string | null;
+  focusTargetRef?: Ref<HTMLDivElement>;
 };
 
 export function ReceiptListTable({
@@ -52,6 +55,8 @@ export function ReceiptListTable({
   onDeleteReceipt,
   onEditReceipt,
   weekSummaryPath,
+  focusTargetKey,
+  focusTargetRef,
 }: ReceiptListTableProps) {
   return (
     <Box
@@ -112,6 +117,8 @@ export function ReceiptListTable({
               selectionEnabled={selectionEnabled}
               onToggleSelection={onToggleSelection}
               weekSummaryPath={weekSummaryPath}
+              focusTargetKey={focusTargetKey}
+              focusTargetRef={focusTargetRef}
             />
           ))}
         </>

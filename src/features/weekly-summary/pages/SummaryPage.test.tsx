@@ -1,8 +1,9 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../test/render";
+import { DEFAULT_TEST_VIEWPORT_WIDTH, stubViewportWidth } from "../../../test/viewport";
 import { apiMockWith } from "../../../test/apiMock";
 import { SummaryPage } from "./SummaryPage";
 
@@ -78,6 +79,7 @@ describe("SummaryPage", () => {
   }
 
   beforeEach(() => {
+    stubViewportWidth(DEFAULT_TEST_VIEWPORT_WIDTH);
     useParamsMock.mockReturnValue({ weekStartDate: "2026-06-15" });
     useQueryMock.mockReset();
     useQueryMock.mockReturnValue(summaryResult);
@@ -100,6 +102,10 @@ describe("SummaryPage", () => {
     useMutationMock.mockClear();
     mutationMock.mockReset().mockResolvedValue(undefined);
     navigateMock.mockReset();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it("前週差を表示し、カテゴリと支出一覧は表示週の明細に限定する", () => {
@@ -162,6 +168,68 @@ describe("SummaryPage", () => {
     expect(screen.queryByRole("heading", { name: "週次振り返り" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "セッションを完了" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("振り返りメモ")).not.toBeInTheDocument();
+  });
+
+  it("週間天気の帯からその日の最初の支出行へキーボードで移る", async () => {
+    const user = userEvent.setup();
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+
+    try {
+      renderSummaryPage();
+
+      const band = screen.getByRole("list", { name: "今週の記録" });
+      expect(within(band).getByText("2件")).toBeInTheDocument();
+      expect(within(band).getByText("300円")).toBeInTheDocument();
+
+      const dayButton = screen.getByRole("button", {
+        name: "6月15日（月）の支出2件、合計300円へ移動",
+      });
+      dayButton.focus();
+      await user.keyboard("{Enter}");
+
+      const firstDayRow = screen
+        .getAllByTestId("receipt-row")
+        .find((row) => row.textContent?.includes("コンビニ南"));
+      expect(firstDayRow).toBeDefined();
+      await waitFor(() => expect(firstDayRow).toHaveFocus());
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "center" });
+    } finally {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    }
+  });
+
+  it("prefers-reduced-motionのときは支出行へのスクロールをアニメーションしない", async () => {
+    const user = userEvent.setup();
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockImplementation((query: string) => ({
+        matches: query === "(prefers-reduced-motion: reduce)",
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(() => false),
+      })),
+    );
+
+    try {
+      renderSummaryPage();
+      await user.click(
+        screen.getByRole("button", { name: "6月15日（月）の支出2件、合計300円へ移動" }),
+      );
+
+      await waitFor(() =>
+        expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "auto", block: "center" }),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    }
   });
 
   it("表示中の週の履歴メニューから月次・年次サマリーへ進める", () => {

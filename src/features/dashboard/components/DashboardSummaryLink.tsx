@@ -1,4 +1,3 @@
-import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { Link } from "react-router-dom";
 import { Button } from "@mui/material";
 
@@ -10,11 +9,20 @@ export function DashboardSummaryLink({ weekStartDate }: DashboardSummaryLinkProp
   return (
     <Button
       component={Link}
-      endIcon={<ChevronRightIcon />}
-      fullWidth
-      sx={{ minHeight: 44 }}
+      disableRipple
+      sx={{
+        justifyContent: "flex-start",
+        minHeight: 44,
+        px: { xs: 0, sm: 1 },
+        width: { xs: "100%", sm: "auto" },
+        "&:focus-visible": {
+          outline: "2px solid",
+          outlineColor: "primary.main",
+          outlineOffset: "2px",
+        },
+      }}
       to={`/weeks/${weekStartDate}`}
-      variant="outlined"
+      variant="text"
     >
       今週のサマリーを見る
     </Button>

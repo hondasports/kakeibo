@@ -1,5 +1,5 @@
 import { test, expect, type Locator } from "@playwright/test";
-import { gotoAuthenticated } from "./helpers/auth";
+import { bypassClerkBotDetection, gotoAuthenticated } from "./helpers/auth";
 import { cleanupTestCategories } from "./helpers/cleanup";
 import { DEFAULT_CATEGORY_OPTIONS } from "./helpers/categoryOptions";
 import {
@@ -104,6 +104,28 @@ async function expectCategoryTouchTargets(row: Locator, categoryName: string) {
   }
 }
 
+async function expectLedgerActionHeights(ledger: Locator, minimumHeight: number) {
+  const tooSmall = await ledger.locator(".MuiButton-root, .MuiIconButton-root").evaluateAll(
+    (elements, minimum) =>
+      elements
+        .filter((element) => {
+          const style = window.getComputedStyle(element);
+          return element.getClientRects().length > 0 && style.visibility !== "hidden";
+        })
+        .map((element) => {
+          const rect = element.getBoundingClientRect();
+          return {
+            height: rect.height,
+            label:
+              element.getAttribute("aria-label") ?? element.textContent?.trim() ?? "(labelなし)",
+          };
+        })
+        .filter(({ height }) => height + 0.5 < minimum),
+    minimumHeight,
+  );
+  expect(tooSmall).toEqual([]);
+}
+
 async function expectSameHeight(locator: Locator, reference: Locator) {
   await expect
     .poll(
@@ -118,6 +140,30 @@ async function expectSameHeight(locator: Locator, reference: Locator) {
     )
     .toBeLessThanOrEqual(1);
 }
+
+test.describe("システム招待受け入れのSPレイアウト（Issue #1785）", () => {
+  test("@public @smoke 390px・320pxで横スクロールなくロゴと初回の流れを表示する", async ({
+    page,
+  }) => {
+    await bypassClerkBotDetection(page);
+
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/invitations/accept");
+
+      await expect(
+        page.getByRole("heading", { name: "Suzumemoへのご招待", level: 1 }),
+      ).toBeVisible();
+      await expect(page.getByRole("img", { name: "Suzumemo スズメモ" })).toBeVisible();
+      await expect(page.getByRole("list", { name: "はじめての流れ" })).toBeVisible();
+      await expect(page.getByText("1. サインイン")).toHaveAttribute("aria-current", "step");
+      await expect(page.getByText(/招待リンクが見つかりませんでした/)).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      await expectLocatorInsideViewport(page.locator(".auth-panel"));
+      await expectLocatorLeftInsideViewport(page.locator(".auth-panel"));
+    }
+  });
+});
 
 /**
  * レスポンシブ表示 E2E テスト（Issue #20「MVPレスポンシブ確認」の受け入れ確認）
@@ -141,8 +187,20 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
       await expect(page.getByRole("heading", { name: "グループ", level: 2 })).toBeVisible();
       await expect(page.getByRole("heading", { name: "カテゴリ", level: 2 })).toBeVisible();
       await expect(page.getByRole("heading", { name: "週の設定", level: 2 })).toBeVisible();
+      const ledger = page.getByTestId("settings-ledger");
+      const weekdayPreview = page.getByTestId("weekday-order-preview");
+      await expect(weekdayPreview).toBeVisible();
+      await expect(weekdayPreview.getByRole("listitem")).toHaveCount(7);
+
+      await ledger.getByRole("button", { name: "管理する" }).click();
+      await expect(page.getByTestId("group-info-section")).toBeVisible();
+      await ledger.getByRole("button", { name: "カテゴリを追加", exact: true }).click();
+      await expect(page.getByRole("textbox", { name: "新しいカテゴリ名" })).toBeVisible();
+
       await expectNoHorizontalOverflow(page);
-      await expectLocatorInsideViewport(page.getByTestId("settings-ledger"));
+      await expectNoContentOverflow(weekdayPreview);
+      await expectLocatorInsideViewport(ledger);
+      await expectLedgerActionHeights(ledger, viewport.width < 900 ? 44 : 40);
     }
   });
 
@@ -152,10 +210,8 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
     await gotoAuthenticated(page);
     await page.setViewportSize(MOBILE_VIEWPORT);
 
-    await page
-      .getByRole("navigation", { name: "ボトムナビゲーション" })
-      .getByRole("link", { name: "入力" })
-      .click();
+    const bottomNavigation = page.getByRole("navigation", { name: "ボトムナビゲーション" });
+    await bottomNavigation.getByRole("link", { name: "入力" }).click();
     await expect(page).toHaveURL("/weeks/current/input");
 
     await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
@@ -171,15 +227,52 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
     const shopNameInput = page.getByLabel("店舗名 / 支払先");
     const amountInput = page.getByLabel("合計金額");
     const categoryList = page.getByRole("listbox", { name: "カテゴリ候補" });
-    const saveButton = page.getByRole("button", { name: "保存して次へ" });
+    const memoInput = page.getByLabel("メモ");
+    const dayList = page.getByRole("listbox", { name: "週内の日付候補" });
+    const saveButton = page.getByRole("button", { name: "保存する" });
+    const band = page.getByRole("list", { name: "今週の記録" });
+    await expect(band).toBeVisible();
+    await expect(band.getByRole("listitem")).toHaveCount(7);
+    await expect(band.getByRole("listitem").filter({ hasText: "入力" })).toHaveCount(1);
     await expect(shopNameInput).toBeVisible();
     await expect(amountInput).toBeVisible();
     await expect(categoryList).toBeVisible();
+    await expect(memoInput).toBeVisible();
+    await expect(dayList).toBeVisible();
     await expect(saveButton).toBeVisible();
 
-    await waitForStableBounds(queueSection, shopNameInput, saveButton);
+    const [amountRect, categoryRect, shopNameRect, memoRect, dayRect] = await Promise.all([
+      amountInput.boundingBox(),
+      categoryList.boundingBox(),
+      shopNameInput.boundingBox(),
+      memoInput.boundingBox(),
+      dayList.boundingBox(),
+    ]);
+    if (!amountRect || !categoryRect || !shopNameRect || !memoRect || !dayRect) {
+      throw new Error("入力欄の位置を取得できませんでした");
+    }
+    expect(amountRect.y).toBeLessThan(categoryRect.y);
+    expect(categoryRect.y).toBeLessThan(shopNameRect.y);
+    expect(shopNameRect.y).toBeLessThan(memoRect.y);
+    expect(memoRect.y).toBeLessThan(dayRect.y);
+
+    for (const touchTarget of [
+      page.getByRole("button", { name: "前の週へ" }),
+      page.getByRole("button", { name: "次の週へ" }),
+      addReceiptButton,
+      cameraButton,
+      categoryList.getByRole("option").first(),
+      dayList.locator('[aria-selected="true"]'),
+      saveButton,
+    ]) {
+      const touchTargetBox = await touchTarget.boundingBox();
+      expect(touchTargetBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+
+    await waitForStableBounds(queueSection, shopNameInput, saveButton, bottomNavigation);
 
     await expectNoHorizontalOverflow(page);
+    await expectLocatorInsideViewport(band);
     await expectLocatorInsideViewport(queueSection);
     await expectLocatorInsideViewport(addReceiptButton);
     await expectLocatorInsideViewport(cameraButton);
@@ -188,6 +281,10 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
     await expectLocatorInsideViewport(categoryList);
     await expectLocatorInsideViewport(saveButton);
     await expectLocatorLeftInsideViewport(saveButton);
+    expectRectsDoNotOverlap(
+      await getElementRect(saveButton),
+      await getElementRect(bottomNavigation),
+    );
 
     await page.getByRole("tab", { name: "収入" }).click();
     await expect(page.getByLabel("金額")).toBeVisible();
@@ -364,6 +461,26 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
       await expectLocatorInsideViewport(monthNavigator);
       await expectLocatorLeftInsideViewport(monthNavigator);
 
+      const monthlyBand = page.getByRole("region", { name: "2026年7月の週ごとの支出" });
+      await expect(monthlyBand).toBeVisible();
+      const monthlyWeekRows = monthlyBand.getByRole("list", { name: /の週$/ });
+      await expect(monthlyWeekRows.first()).toBeVisible();
+      const monthlyWeekRowCount = await monthlyWeekRows.count();
+      expect(monthlyWeekRowCount).toBeGreaterThanOrEqual(5);
+      for (let index = 0; index < monthlyWeekRowCount; index += 1) {
+        await expect(monthlyWeekRows.nth(index).getByRole("listitem")).toHaveCount(7);
+      }
+      const monthlyDayBox = await monthlyBand
+        .locator(".monthly-week-band-day")
+        .first()
+        .boundingBox();
+      expect(monthlyDayBox).not.toBeNull();
+      expect(monthlyDayBox?.height).toBeGreaterThanOrEqual(44);
+      await expectNoContentOverflow(monthlyBand);
+      await expectLocatorInsideViewport(monthlyBand);
+      await expectLocatorLeftInsideViewport(monthlyBand);
+      await expectNoHorizontalOverflow(page);
+
       await page.goto("/years/2025");
       await expect(page.getByRole("heading", { name: "年次サマリー", level: 1 })).toBeVisible({
         timeout: 15_000,
@@ -387,6 +504,14 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
       await expectNoContentOverflow(yearPickerInput);
       await expectLocatorInsideViewport(yearNavigator);
       await expectLocatorLeftInsideViewport(yearNavigator);
+
+      const monthList = page.getByRole("list", { name: "月ごとの支出一覧" });
+      await expect(monthList).toBeVisible();
+      await expect(monthList.getByRole("listitem")).toHaveCount(12);
+      await expectNoContentOverflow(monthList);
+      await expectLocatorInsideViewport(monthList);
+      await expectLocatorLeftInsideViewport(monthList);
+      await expectNoHorizontalOverflow(page);
     }
   });
 
@@ -415,6 +540,11 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
         }
         await expect(page.getByRole("button", { name: "サイドバーを閉じる" })).toBeVisible();
       }
+
+      const band = page.getByRole("list", { name: "今週の記録" });
+      await expect(band).toBeVisible();
+      await expect(band.getByRole("listitem")).toHaveCount(7);
+      await expectLocatorInsideViewport(band);
 
       const dayOptions = page.getByRole("listbox", { name: "週内の日付候補" }).getByRole("option");
       await expect(dayOptions.first()).toBeVisible();
@@ -513,6 +643,76 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
     await expect(failedRegion).toBeVisible();
     await expect(clearButton).toBeVisible();
     await expect(registerButton).toBeVisible();
+  });
+});
+
+test.describe("使い方のSPレイアウト（Issue #1782）", () => {
+  test("@smoke 320px・390pxで使い方が横スクロールせず主要導線のタップ領域を保つ", async ({
+    page,
+  }) => {
+    await gotoAuthenticated(page, "/guide");
+
+    const expectMinHeight = async (locator: Locator) => {
+      await expect(locator).toBeVisible();
+      const box = await locator.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    };
+
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+
+      const guideMain = page.locator(".app-main").first();
+      await expect(page.getByRole("heading", { name: "使い方", level: 1 })).toBeVisible();
+      const flow = page.getByRole("list", { name: "使い方の流れ" });
+      await expect(flow).toBeVisible();
+      await expect(flow.locator(":scope > li").first()).toBeVisible();
+
+      await expectNoHorizontalOverflow(page);
+      await expectNoContentOverflow(flow);
+      await expectLocatorInsideViewport(flow);
+      await expectLocatorLeftInsideViewport(flow);
+
+      for (const name of ["支出・収入を入力する", "今月の月次サマリーを見る", "履歴検索", "設定"]) {
+        await expectMinHeight(guideMain.getByRole("link", { name }));
+      }
+    }
+  });
+});
+
+test.describe("履歴検索のSPレイアウト（Issue #1778）", () => {
+  test("@smoke 320px・390pxで横スクロールなく絞り込み操作のタップ領域を保つ", async ({ page }) => {
+    await gotoAuthenticated(page, "/search");
+
+    const expectMinHeight = async (locator: Locator) => {
+      await expect(locator).toBeVisible();
+      const box = await locator.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    };
+
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(page.getByRole("heading", { name: "履歴検索", level: 1 })).toBeVisible({
+        timeout: 15_000,
+      });
+      await expectNoHorizontalOverflow(page);
+
+      const filterToggle = page.getByRole("button", { name: /絞り込み条件を/ });
+      await expectMinHeight(filterToggle);
+      if ((await filterToggle.getAttribute("aria-expanded")) === "false") {
+        await filterToggle.click();
+      }
+      await expect(filterToggle).toHaveAttribute("aria-expanded", "true");
+
+      const sortGroup = page.getByRole("group", { name: "並び順" });
+      await expect(sortGroup).toBeVisible();
+      await expectMinHeight(sortGroup.getByRole("button", { name: "日付が新しい順" }));
+      await expectMinHeight(sortGroup.getByRole("button", { name: "日付が古い順" }));
+      await expectMinHeight(sortGroup.getByRole("button", { name: "金額が大きい順" }));
+      await expectMinHeight(page.getByRole("button", { name: "期間を指定しない" }));
+      await expectNoHorizontalOverflow(page);
+    }
   });
 });
 

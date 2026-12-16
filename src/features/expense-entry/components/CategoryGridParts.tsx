@@ -1,6 +1,7 @@
 import { Box, Typography } from "@mui/material";
 import { useRef, type KeyboardEvent } from "react";
 import { getListboxTargetIndex } from "../../../utils/listboxNavigation";
+import { designTokens } from "../../../designTokens";
 import type { ExpenseEntryCategory } from "../types/types";
 
 /** カテゴリgrid内で矢印キー移動とEnter/Space選択を処理する。 */
@@ -78,9 +79,14 @@ export function CategoryGridOption({
         borderRadius: 1,
         bgcolor: isSelected ? "primary.main" : "background.paper",
         color: isSelected ? "primary.contrastText" : "text.primary",
+        fontWeight: isSelected ? 700 : 500,
+        minHeight: compact
+          ? { xs: designTokens.size.buttonMinHeightSp, md: designTokens.size.inputMinHeight }
+          : designTokens.size.buttonMinHeightSp,
         px: 1,
-        py: compact ? 0.75 : 1,
+        py: compact ? 0.75 : 1.25,
         textAlign: "center",
+        ...(compact && { display: "flex", flexDirection: "column", justifyContent: "center" }),
         cursor: "pointer",
         "&:focus-visible": {
           outline: "2px solid",

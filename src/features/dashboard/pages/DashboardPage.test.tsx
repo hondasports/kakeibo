@@ -1,12 +1,15 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_TEST_VIEWPORT_WIDTH, stubViewportWidth } from "../../../test/viewport";
 import { DashboardPage } from "./DashboardPage";
 
-const useQueryMock = vi.fn();
-const retrySessionMock = vi.fn();
+const { retrySessionMock, todayInJapanState, useQueryMock } = vi.hoisted(() => ({
+  retrySessionMock: vi.fn(),
+  todayInJapanState: { value: "2026-06-17" },
+  useQueryMock: vi.fn(),
+}));
 
 vi.mock("convex/react", () => ({
   useQuery: (...args: unknown[]) => useQueryMock(...args),
@@ -16,24 +19,73 @@ vi.mock("../hooks/useWeekSession", () => ({
   useWeekSession: vi.fn(),
 }));
 
+vi.mock("../../../../lib/domain/common/date", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../../lib/domain/common/date")>();
+  return {
+    ...actual,
+    getTodayDateStringInJapan: () => todayInJapanState.value,
+  };
+});
+
+// 帯の入れ替えの動きは jsdom では進まないため、即時に切り替える設定で中身だけを確かめる。
+// 動きの有無は WeekWeatherBand.test.tsx で確かめている
+vi.mock("framer-motion", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("framer-motion")>();
+  return { ...actual, useReducedMotion: () => true };
+});
+
 vi.mock("../../ui", () => ({
   AnimatedCounter: ({ suffix, value }: { suffix?: string; value: number }) => (
-    <span>{`${value.toLocaleString("ja-JP")}${suffix ?? ""}`}</span>
+    <span data-value={`${value.toLocaleString("ja-JP")}${suffix ?? ""}`}>
+      {`${value.toLocaleString("ja-JP")}${suffix ?? ""}`}
+    </span>
   ),
   SuzumemoLoadingState: () => <div data-testid="loading">loading</div>,
-}));
-
-vi.mock("../components/WeekComparisonChart", () => ({
-  WeekComparisonChart: () => <div data-testid="week-comparison-chart" />,
 }));
 
 import { useWeekSession } from "../hooks/useWeekSession";
 
 const useWeekSessionMock = vi.mocked(useWeekSession);
 
+function mockWeekSummary(summaryOverrides: Record<string, unknown> = {}) {
+  useQueryMock.mockImplementation((...args: unknown[]) => {
+    const queryArgs = args[1] as { month?: string; weekStartDate?: string } | undefined;
+    if (queryArgs?.weekStartDate) {
+      return {
+        byCategory: [],
+        count: 3,
+        prevWeekTotalAmountYen: 2000,
+        receipts: [
+          { date: "2026-06-15", amountYen: 1200 },
+          { date: "2026-06-15", amountYen: 500 },
+          { date: "2026-06-17", amountYen: 800 },
+        ],
+        totalAmountYen: 2500,
+        totalIncomeYen: 5000,
+        ...summaryOverrides,
+      };
+    }
+    if (queryArgs?.month) {
+      return { totalAmountYen: 40_000 };
+    }
+    return { monthlyBudgetYen: 100_000 };
+  });
+}
+
+function getDayCell(dateLabel: string) {
+  const list = screen.getByRole("list", { name: "今週の記録" });
+  const cell = within(list)
+    .getAllByRole("listitem")
+    .find((item) => item.textContent?.includes(dateLabel));
+  if (!cell) throw new Error(`cell not found: ${dateLabel}`);
+  return cell;
+}
+
 describe("DashboardPage", () => {
   beforeEach(() => {
     stubViewportWidth(DEFAULT_TEST_VIEWPORT_WIDTH);
+    todayInJapanState.value = "2026-06-17";
+    retrySessionMock.mockReset();
     useQueryMock.mockReset();
     useWeekSessionMock.mockReturnValue({
       isLoading: false,
@@ -96,21 +148,95 @@ describe("DashboardPage", () => {
     expect(retrySessionMock).toHaveBeenCalledOnce();
   });
 
-  it("サマリー取得後に主要セクションを表示する", () => {
-    useQueryMock.mockImplementation((...args: unknown[]) => {
-      const queryArgs = args[1] as { month?: string; weekStartDate?: string } | undefined;
-      if (queryArgs?.weekStartDate) {
-        return {
-          byCategory: [],
-          count: 3,
-          prevWeekTotalAmountYen: 7000,
-          totalAmountYen: 6280,
-        };
-      }
-      if (queryArgs?.month) {
-        return { totalAmountYen: 40_000 };
-      }
-      return { monthlyBudgetYen: 100_000 };
+  it("今週7日の帯を主役として上部に表示し、PCでは日ごとの件数と合計を出す", () => {
+    mockWeekSummary();
+
+    render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>,
+    );
+
+    const band = screen.getByRole("list", { name: "今週の記録" });
+    const items = within(band).getAllByRole("listitem");
+    expect(items).toHaveLength(7);
+    expect(items[0]).toHaveTextContent("月");
+    expect(items[6]).toHaveTextContent("日");
+    expect(getDayCell("6/15")).toHaveTextContent("2件");
+    expect(getDayCell("6/15")).toHaveTextContent("1,700円");
+    expect(getDayCell("6/17")).toHaveAttribute("aria-current", "date");
+    expect(getDayCell("6/17")).toHaveTextContent("今日");
+    expect(getDayCell("6/16")).toHaveTextContent("—");
+    expect(getDayCell("6/16")).toHaveTextContent("記録なし");
+
+    const heading = screen.getByRole("heading", { name: "今週のダッシュボード" });
+    const inputLink = screen.getByRole("link", { name: "支出・収入を入力する" });
+    expect(heading.compareDocumentPosition(band) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(band.compareDocumentPosition(inputLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("画面を開いたままJSTの日付が変わると、今日のマスが新しい日付へ移る", async () => {
+    mockWeekSummary();
+
+    render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>,
+    );
+
+    expect(getDayCell("6/17")).toHaveAttribute("aria-current", "date");
+
+    todayInJapanState.value = "2026-06-18";
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+
+    expect(getDayCell("6/18")).toHaveAttribute("aria-current", "date");
+    expect(getDayCell("6/18")).toHaveTextContent("今日");
+    expect(getDayCell("6/17")).not.toHaveAttribute("aria-current");
+    expect(getDayCell("6/17")).not.toHaveTextContent("今日");
+  });
+
+  it("JSTで週をまたぐと週セッションを取り直す", async () => {
+    mockWeekSummary();
+
+    render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>,
+    );
+
+    expect(retrySessionMock).not.toHaveBeenCalled();
+
+    todayInJapanState.value = "2026-06-22";
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+
+    expect(retrySessionMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("週の開始曜日に合わせて帯を組み、日ごとの件数と合計に収入を含めない", () => {
+    useWeekSessionMock.mockReturnValue({
+      isLoading: false,
+      retrySession: retrySessionMock,
+      sessionError: "",
+      setWeekSession: vi.fn(),
+      weekSession: {
+        status: "draft",
+        weekEndDate: "2026-06-20",
+        weekStartDate: "2026-06-14",
+      },
+    });
+    mockWeekSummary({
+      count: 2,
+      incomes: [{ date: "2026-06-14", amountYen: 5000 }],
+      receipts: [
+        { date: "2026-06-14", amountYen: 700 },
+        { date: "2026-06-17", amountYen: 800 },
+      ],
+      totalAmountYen: 1500,
+      totalIncomeYen: 5000,
     });
 
     render(
@@ -119,84 +245,102 @@ describe("DashboardPage", () => {
       </MemoryRouter>,
     );
 
+    const band = screen.getByRole("list", { name: "今週の記録" });
+    const items = within(band).getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("日");
+    expect(items[0]).toHaveTextContent("6/14");
+    expect(items[6]).toHaveTextContent("土");
+    expect(items[6]).toHaveTextContent("6/20");
+    expect(getDayCell("6/14")).toHaveTextContent("1件");
+    expect(getDayCell("6/14")).toHaveTextContent("700円");
+    expect(getDayCell("6/14")).not.toHaveTextContent("2件");
+    expect(getDayCell("6/14")).not.toHaveTextContent("5,700円");
+  });
+
+  it("コンパクト表示では帯に件数だけを出し、主ボタンと集計導線を保つ", () => {
+    stubViewportWidth(390);
+    mockWeekSummary();
+
+    render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>,
+    );
+
+    const todayCell = getDayCell("6/17");
+    expect(todayCell).toHaveTextContent("1件");
+    expect(todayCell).not.toHaveTextContent("800円");
+    expect(screen.getAllByRole("link", { name: "支出・収入を入力する" })).toHaveLength(1);
+    expect(screen.getByText(/集計期間：6\/15（月）〜6\/21（日）/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "今週のサマリーを見る" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "今月の月次サマリーを見る" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "今年の年次サマリーを見る" })).toBeInTheDocument();
+  });
+
+  it("支出のない週でも帯を表示し、空の日は記録なしと分かる", () => {
+    mockWeekSummary({
+      count: 0,
+      prevWeekTotalAmountYen: null,
+      receipts: [],
+      totalAmountYen: 0,
+      totalIncomeYen: 0,
+    });
+
+    render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>,
+    );
+
+    const band = screen.getByRole("list", { name: "今週の記録" });
+    const items = within(band).getAllByRole("listitem");
+    expect(items).toHaveLength(7);
+    for (const item of items) {
+      expect(item).toHaveTextContent("記録なし");
+    }
+  });
+
+  it("サマリー取得後に主要セクションを表示する", () => {
+    mockWeekSummary();
+
+    render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>,
+    );
+
     expect(screen.getByRole("heading", { name: "今週のダッシュボード" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "今週の記録" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "支出カテゴリ" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "今週の入力" })).toBeInTheDocument();
     expect(screen.getByTestId("week-comparison-chart")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "支出・収入を入力する" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "今月の月次サマリーを見る ›" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "今週のサマリーを見る" })).toHaveAttribute(
       "href",
-      expect.stringMatching(/^\/months\/\d{4}-\d{2}$/),
+      "/weeks/2026-06-15",
     );
-    expect(screen.getAllByRole("link", { name: /^今月の月次サマリーを見る/ })).toHaveLength(1);
-    expect(
-      screen.queryByRole("link", { name: "今月の月次サマリーを見る" }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "今月の月次サマリーを見る" })).toHaveAttribute(
+      "href",
+      "/months/2026-06",
+    );
+    expect(screen.getAllByRole("link", { name: "今月の月次サマリーを見る" })).toHaveLength(1);
     expect(screen.getByLabelText("月予算の状況")).toHaveTextContent(
       "月予算の残りは 60,000円 です（40% 使用）",
     );
-    expect(screen.getByRole("link", { name: "今年の年次サマリーを見る ›" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "今年の年次サマリーを見る" })).toHaveAttribute(
       "href",
-      expect.stringMatching(/^\/years\/\d{4}$/),
+      "/years/2026",
     );
-  });
-
-  it("コンパクト表示では期間行と月次リンクを表示する", () => {
-    stubViewportWidth(390);
-    useQueryMock.mockReturnValue({
-      byCategory: [
-        {
-          categoryId: "food",
-          categoryName: "食費",
-          categoryColor: "#123456",
-          count: 1,
-          totalAmountYen: 1200,
-        },
-      ],
-      count: 1,
-      prevWeekTotalAmountYen: 1000,
-      totalAmountYen: 1200,
-      totalIncomeYen: 2000,
-    });
-
-    render(
-      <MemoryRouter>
-        <DashboardPage />
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByRole("heading", { name: "今週のダッシュボード" })).toBeInTheDocument();
-    expect(screen.getByText(/集計期間：6\/15（月）〜6\/21（日）/)).toBeInTheDocument();
-    const inputPanel = screen
-      .getByRole("link", { name: "支出・収入を入力する" })
-      .closest(".dashboard-input-panel--compact");
-    const categoryHeading = screen.getByRole("heading", { name: "支出カテゴリ" });
-    const comparisonChart = screen.getByTestId("week-comparison-chart");
-    expect(inputPanel).not.toBeNull();
+    const inputPanel = document.querySelector(".dashboard-input-panel");
     const summaryPanel = document.querySelector(".dashboard-summary-panel");
-    expect(summaryPanel).not.toBeNull();
-    expect(summaryPanel!.textContent).toContain("入力済み");
-    expect(summaryPanel!.textContent).toContain("1件");
-    expect(inputPanel!.textContent).not.toContain("件入力済み");
-    expect(
-      inputPanel!.compareDocumentPosition(categoryHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    // 入力導線は比較グラフより前（サマリー行の直下）に置く
-    expect(
-      inputPanel!.compareDocumentPosition(comparisonChart) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(screen.getByRole("link", { name: /^今月の月次サマリーを見る/ })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^今年の年次サマリーを見る/ })).toBeInTheDocument();
+    expect(inputPanel?.closest(".MuiPaper-root")).toBeNull();
+    expect(inputPanel?.querySelector(".MuiPaper-root")).toBeNull();
+    expect(summaryPanel?.closest(".MuiPaper-root")).toBeNull();
+    expect(summaryPanel?.querySelector(".MuiPaper-root")).toBeNull();
   });
 
   it("完了済みの週では週次サマリーへの重複導線を表示しない", () => {
     stubViewportWidth(390);
-    useQueryMock.mockReturnValue({
-      byCategory: [],
-      count: 3,
-      prevWeekTotalAmountYen: 7000,
-      totalAmountYen: 6280,
-    });
+    mockWeekSummary();
     useWeekSessionMock.mockReturnValue({
       isLoading: false,
       retrySession: retrySessionMock,
@@ -215,10 +359,11 @@ describe("DashboardPage", () => {
       </MemoryRouter>,
     );
 
-    // 主ボタンだけが週次サマリー導線になり、下部の同名リンクは出ない
+    // 主ボタンだけが週次サマリー導線になり、補助リンクは出ない
     expect(screen.getAllByRole("link", { name: "今週のサマリーを見る" })).toHaveLength(1);
-    expect(screen.getByRole("link", { name: /^今月の月次サマリーを見る/ })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^今年の年次サマリーを見る/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "支出・収入を入力する" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "今月の月次サマリーを見る" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "今年の年次サマリーを見る" })).toBeInTheDocument();
   });
 
   it("サマリー取得に失敗しても見出しを残してセクション内エラーと再試行を表示する", async () => {
@@ -239,12 +384,7 @@ describe("DashboardPage", () => {
     const retryButton = screen.getByRole("button", { name: "再試行" });
 
     useQueryMock.mockReset();
-    useQueryMock.mockReturnValue({
-      byCategory: [],
-      count: 0,
-      prevWeekTotalAmountYen: null,
-      totalAmountYen: 0,
-    });
+    mockWeekSummary({ count: 0, prevWeekTotalAmountYen: null, receipts: [], totalAmountYen: 0 });
     await user.click(retryButton);
 
     expect(screen.queryByText("今週のサマリーを読み込めませんでした。")).not.toBeInTheDocument();
@@ -261,7 +401,6 @@ describe("DashboardPage", () => {
     );
 
     expect(screen.getByRole("heading", { name: "今週のダッシュボード" })).toBeInTheDocument();
-    expect(screen.getByTestId("week-comparison-chart")).toBeInTheDocument();
     expect(screen.queryByTestId("loading")).not.toBeInTheDocument();
     expect(document.querySelectorAll(".MuiSkeleton-root").length).toBeGreaterThan(0);
   });

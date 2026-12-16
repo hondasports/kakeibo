@@ -1,6 +1,9 @@
-import { screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { useState } from "react";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import { designTokens } from "../../../designTokens";
+import { findEmotionClassName } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { WeeklySummaryPanel } from "./WeeklySummaryPanel";
 import { buildWeeklyExpenseChartData } from "../utils/weeklyExpenseChartData";
@@ -29,6 +32,30 @@ describe("WeeklySummaryPanel", () => {
     expect(screen.queryByText("予算")).not.toBeInTheDocument();
     expect(screen.getAllByText("まだ支出がありません")).toHaveLength(2);
     expect(screen.getByText("まだ収入がありません")).toBeInTheDocument();
+  });
+
+  it("支出・収入一覧を枠なしのflat surfaceで表示する", () => {
+    const { container } = renderWithProviders(
+      <WeeklySummaryPanel
+        count={0}
+        totalAmountYen={0}
+        byCategory={[]}
+        prevWeekTotalAmountYen={null}
+        receipts={[]}
+        weekStartDate="2024-01-08"
+        weeklyExpenseTrend={null}
+      />,
+    );
+
+    for (const className of ["weekly-receipt-panel", "weekly-income-panel"]) {
+      const panel = container.querySelector(`.${className}`);
+      expect(panel).not.toBeNull();
+      expect(panel).not.toHaveClass("paper-panel");
+      expect(panel).not.toHaveClass("MuiPaper-root");
+      expect(
+        findEmotionClassName(panel!, "border-top:\\s*1px solid var\\(--color-border-subtle\\)"),
+      ).toBeTruthy();
+    }
   });
 
   it("週別推移の前週が0円なら前週差を比較データなしで表示する", () => {
@@ -147,6 +174,248 @@ describe("WeeklySummaryPanel", () => {
     expect(screen.getByText("ドラッグストア南")).toBeInTheDocument();
     expect(screen.getAllByText("食費")).toHaveLength(2);
     expect(screen.getAllByText("日用品")).toHaveLength(2);
+  });
+
+  it("折りたたまれている日の支出へ移るときは一覧を展開してフォーカスする", async () => {
+    const user = userEvent.setup();
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const receipts = Array.from({ length: 6 }, (_, index) => {
+      const day = 15 + index;
+      return {
+        _id: `entry-${day}`,
+        date: `2026-06-${day}`,
+        shopName: `店舗${day}`,
+        amountYen: 1000 + index,
+        categoryId: "food",
+        categoryName: "食費",
+        categoryColor: "#AAB7C4",
+        recordType: "expenseEntry" as const,
+      };
+    });
+
+    try {
+      renderWithProviders(
+        <WeeklySummaryPanel
+          count={receipts.length}
+          totalAmountYen={receipts.reduce((sum, receipt) => sum + receipt.amountYen, 0)}
+          byCategory={[]}
+          prevWeekTotalAmountYen={null}
+          receipts={receipts}
+          weekStartDate="2026-06-15"
+          weeklyExpenseTrend={null}
+        />,
+      );
+
+      expect(screen.getAllByTestId("receipt-row")).toHaveLength(5);
+      await user.click(
+        screen.getByRole("button", { name: "6月15日（月）の支出1件、合計1,000円へ移動" }),
+      );
+
+      const targetRow = screen
+        .getAllByTestId("receipt-row")
+        .find((row) => row.textContent?.includes("店舗15"));
+      expect(screen.getAllByTestId("receipt-row")).toHaveLength(6);
+      expect(targetRow).toBeDefined();
+      await waitFor(() => expect(targetRow).toHaveFocus());
+    } finally {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    }
+  });
+
+  it("複数明細のレシートへ移るときはグループ見出し行へフォーカスする", async () => {
+    const user = userEvent.setup();
+    const receipts = [
+      {
+        _id: "entry-detail-1",
+        date: "2026-06-15",
+        amountYen: 1000,
+        categoryId: "food",
+        categoryName: "食費",
+        categoryColor: "#AAB7C4",
+        itemName: "牛乳",
+        receiptGroupId: "receipt-group-1",
+        receiptShopName: "スーパー北浜",
+        receiptTotalAmountYen: 3000,
+        recordType: "expenseEntry" as const,
+      },
+      {
+        _id: "entry-detail-2",
+        date: "2026-06-15",
+        amountYen: 2000,
+        categoryId: "food",
+        categoryName: "食費",
+        categoryColor: "#AAB7C4",
+        itemName: "パン",
+        receiptGroupId: "receipt-group-1",
+        receiptShopName: "スーパー北浜",
+        receiptTotalAmountYen: 3000,
+        recordType: "expenseEntry" as const,
+      },
+    ];
+
+    const { container } = renderWithProviders(
+      <WeeklySummaryPanel
+        count={2}
+        totalAmountYen={3000}
+        byCategory={[]}
+        prevWeekTotalAmountYen={null}
+        receipts={receipts}
+        weekStartDate="2026-06-15"
+        weeklyExpenseTrend={null}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "6月15日（月）の支出2件、合計3,000円へ移動" }),
+    );
+
+    const groupHeader = container.querySelector(".receipt-group-header");
+    expect(groupHeader).not.toBeNull();
+    await waitFor(() => expect(groupHeader).toHaveFocus());
+    expect(groupHeader).toHaveClass("receipt-row--focus-target");
+  });
+
+  it("同じレシートの明細が別日でも後ろの明細の日からグループ見出しへ移る", async () => {
+    const user = userEvent.setup();
+    const receipts = [
+      {
+        _id: "entry-detail-1",
+        date: "2026-06-15",
+        amountYen: 1000,
+        categoryId: "food",
+        categoryName: "食費",
+        categoryColor: "#AAB7C4",
+        itemName: "牛乳",
+        receiptGroupId: "receipt-group-1",
+        receiptShopName: "スーパー北浜",
+        receiptTotalAmountYen: 3000,
+        recordType: "expenseEntry" as const,
+      },
+      {
+        _id: "entry-detail-2",
+        date: "2026-06-16",
+        amountYen: 2000,
+        categoryId: "food",
+        categoryName: "食費",
+        categoryColor: "#AAB7C4",
+        itemName: "パン",
+        receiptGroupId: "receipt-group-1",
+        receiptShopName: "スーパー北浜",
+        receiptTotalAmountYen: 3000,
+        recordType: "expenseEntry" as const,
+      },
+    ];
+
+    const { container } = renderWithProviders(
+      <WeeklySummaryPanel
+        count={2}
+        totalAmountYen={3000}
+        byCategory={[]}
+        prevWeekTotalAmountYen={null}
+        receipts={receipts}
+        weekStartDate="2026-06-15"
+        weeklyExpenseTrend={null}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "6月16日（火）の支出1件、合計2,000円へ移動" }),
+    );
+
+    const groupHeader = container.querySelector(".receipt-group-header");
+    expect(groupHeader).not.toBeNull();
+    await waitFor(() => expect(groupHeader).toHaveFocus());
+    expect(groupHeader).toHaveClass("receipt-row--focus-target");
+  });
+
+  it("週次サマリー内のMUI操作で既定の波紋を出さない", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <WeeklySummaryPanel
+        count={1}
+        totalAmountYen={1000}
+        byCategory={[]}
+        prevWeekTotalAmountYen={null}
+        receipts={[
+          {
+            _id: "entry-ripple-1",
+            date: "2026-06-15",
+            amountYen: 1000,
+            categoryId: "food",
+            categoryName: "食費",
+            categoryColor: "#AAB7C4",
+            shopName: "スーパー北浜",
+            recordType: "expenseEntry",
+          },
+        ]}
+        weekStartDate="2026-06-15"
+        weeklyExpenseTrend={null}
+        onEditReceipt={vi.fn()}
+      />,
+    );
+
+    const editButton = screen.getByRole("button", { name: "スーパー北浜（6/15）を編集" });
+    await user.click(editButton);
+
+    expect(editButton.querySelector(".MuiTouchRipple-root")).toBeNull();
+  });
+
+  it("週を移動して戻っても以前のジャンプで自動フォーカスしない", async () => {
+    const user = userEvent.setup();
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const receipt = {
+      _id: "entry-jump-1",
+      date: "2026-06-15",
+      amountYen: 1000,
+      categoryId: "food",
+      categoryName: "食費",
+      categoryColor: "#AAB7C4",
+      receiptShopName: "スーパー北浜",
+      recordType: "expenseEntry" as const,
+    };
+    function WeekMoveHarness() {
+      const [weekStartDate, setWeekStartDate] = useState("2026-06-15");
+      const receipts = weekStartDate === "2026-06-15" ? [receipt] : [];
+      return (
+        <>
+          <button
+            onClick={() =>
+              setWeekStartDate(weekStartDate === "2026-06-15" ? "2026-06-22" : "2026-06-15")
+            }
+            type="button"
+          >
+            {weekStartDate === "2026-06-15" ? "次の週へ" : "前の週へ戻る"}
+          </button>
+          <WeeklySummaryPanel
+            count={receipts.length}
+            totalAmountYen={receipts.reduce((sum, item) => sum + item.amountYen, 0)}
+            byCategory={[]}
+            prevWeekTotalAmountYen={null}
+            receipts={receipts}
+            weekStartDate={weekStartDate}
+            weeklyExpenseTrend={null}
+          />
+        </>
+      );
+    }
+
+    try {
+      renderWithProviders(<WeekMoveHarness />);
+      await user.click(
+        screen.getByRole("button", { name: "6月15日（月）の支出1件、合計1,000円へ移動" }),
+      );
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
+
+      await user.click(screen.getByRole("button", { name: "次の週へ" }));
+      await user.click(screen.getByRole("button", { name: "前の週へ戻る" }));
+
+      expect(screen.getAllByTestId("receipt-row")).toHaveLength(1);
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    } finally {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    }
   });
 
   it("weeklyExpenseTrendがデータを含むときグラフが表示される", () => {

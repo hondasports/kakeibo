@@ -2,6 +2,7 @@ import "./ExpenseEntryFormTestMocks";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { expectFocusVisibleOutline } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { ExpenseEntryForm } from "./ExpenseEntryForm";
 import { createExpenseEntriesMock, categories } from "./ExpenseEntryFormTestMocks";
@@ -12,6 +13,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -28,10 +30,30 @@ describe("ExpenseEntryForm（multi）", () => {
       expect(screen.getByRole("button", { name: "項目を追加" })).toBeInTheDocument();
     });
 
+    it("複数項目モードの項目追加・内訳終了ボタンはfocus-visibleの輪郭を持つ", async () => {
+      const user = userEvent.setup();
+      renderWithProviders(
+        <ExpenseEntryForm
+          todayDate="2026-06-02"
+          weekStartDate="2026-06-02"
+          weekEndDate="2026-06-08"
+          categories={categories}
+        />,
+      );
+
+      await user.type(screen.getByLabelText("店舗名 / 支払先"), "スーパー北浜");
+      await user.type(screen.getByLabelText("合計金額"), "5000");
+      await user.click(screen.getByRole("button", { name: "カテゴリ別の内訳を追加" }));
+
+      expectFocusVisibleOutline(screen.getByRole("button", { name: "項目を追加" }));
+      expectFocusVisibleOutline(screen.getByRole("button", { name: "内訳をやめる" }));
+    });
+
     it("複数支出項目を入力して保存できる", async () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -63,7 +85,7 @@ describe("ExpenseEntryForm（multi）", () => {
       // 差額0円を確認して保存
       expect(screen.getByLabelText("差額")).toBeInTheDocument();
       expect(screen.getByText("配分完了")).toBeInTheDocument();
-      await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+      await user.click(screen.getByRole("button", { name: "保存する" }));
 
       await waitFor(() => {
         expect(createExpenseEntriesMock).toHaveBeenCalledWith(
@@ -87,6 +109,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -104,7 +127,7 @@ describe("ExpenseEntryForm（multi）", () => {
       await user.click(within(item1).getByRole("option", { name: /食費/ }));
 
       // 差額がマイナスのため保存ボタンが無効
-      const saveButton = screen.getByRole("button", { name: "保存して次へ" });
+      const saveButton = screen.getByRole("button", { name: "保存する" });
       expect(saveButton).toBeDisabled();
       expect(screen.getByText(/超過/)).toBeInTheDocument();
     });
@@ -113,6 +136,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -130,7 +154,7 @@ describe("ExpenseEntryForm（multi）", () => {
       await user.click(within(item1).getByRole("option", { name: /食費/ }));
 
       // 差額500円プラス → 確認ダイアログ
-      await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+      await user.click(screen.getByRole("button", { name: "保存する" }));
 
       const dialog = await screen.findByRole("dialog");
       expect(dialog).toBeInTheDocument();
@@ -142,6 +166,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -158,7 +183,7 @@ describe("ExpenseEntryForm（multi）", () => {
       await user.type(within(item1).getByLabelText("金額"), "3000");
       await user.click(within(item1).getByRole("option", { name: /食費/ }));
 
-      await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+      await user.click(screen.getByRole("button", { name: "保存する" }));
       await screen.findByRole("dialog");
       await user.click(screen.getByRole("button", { name: "このまま保存" }));
 
@@ -171,6 +196,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -202,6 +228,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -218,7 +245,7 @@ describe("ExpenseEntryForm（multi）", () => {
       await user.type(within(item1).getByLabelText("金額"), "2000");
       await user.click(within(item1).getByRole("option", { name: /食費/ }));
 
-      await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+      await user.click(screen.getByRole("button", { name: "保存する" }));
 
       await waitFor(() => {
         // 複数項目モードが解除され、通常フォームに戻る
@@ -231,6 +258,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -260,6 +288,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -308,6 +337,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -338,6 +368,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -358,6 +389,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -385,6 +417,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -402,7 +435,7 @@ describe("ExpenseEntryForm（multi）", () => {
 
       const item0 = screen.getByTestId("expense-item-0");
       await user.type(within(item0).getByLabelText("金額"), "3000");
-      await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+      await user.click(screen.getByRole("button", { name: "保存する" }));
 
       expect(await screen.findByText("メモは 500 文字以内です")).toBeInTheDocument();
       expect(createExpenseEntriesMock).not.toHaveBeenCalled();
@@ -413,6 +446,7 @@ describe("ExpenseEntryForm（multi）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -430,11 +464,11 @@ describe("ExpenseEntryForm（multi）", () => {
       await user.type(within(item1).getByLabelText("内容"), "日用品");
       await user.type(within(item1).getByLabelText("金額"), "2000");
 
-      await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+      await user.click(screen.getByRole("button", { name: "保存する" }));
 
       // 送信が始まると保存ボタンがローディング（disabled）になる
       await waitFor(() => {
-        expect(screen.getByRole("button", { name: "保存して次へ" })).toBeDisabled();
+        expect(screen.getByRole("button", { name: "保存する" })).toBeDisabled();
       });
       expect(screen.getByRole("button", { name: "内訳をやめる" })).toBeDisabled();
       expect(screen.getByRole("button", { name: "項目を追加" })).toBeDisabled();
@@ -442,10 +476,11 @@ describe("ExpenseEntryForm（multi）", () => {
       expect(screen.getByRole("button", { name: "項目2を削除" })).toBeDisabled();
     });
 
-    it("複数支出項目モードで保存に成功すると、単一モードへ戻り「店舗名 / 支払先」にフォーカスが戻る", async () => {
+    it("複数支出項目モードで保存に成功すると、単一モードへ戻っても「店舗名 / 支払先」へフォーカスを移さない", async () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -458,19 +493,20 @@ describe("ExpenseEntryForm（multi）", () => {
 
       const item0 = screen.getByTestId("expense-item-0");
       await user.type(within(item0).getByLabelText("金額"), "3000");
-      await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+      await user.click(screen.getByRole("button", { name: "保存する" }));
 
       await waitFor(() => {
         const shopNameInput = screen.getByLabelText("店舗名 / 支払先");
         expect(shopNameInput).toHaveValue("");
-        expect(shopNameInput).toHaveFocus();
+        expect(shopNameInput).not.toHaveFocus();
       });
     });
 
-    it("差額確認ダイアログから「このまま保存」で保存に成功すると、「店舗名 / 支払先」にフォーカスが戻る", async () => {
+    it("差額確認ダイアログから「このまま保存」で保存に成功しても、「店舗名 / 支払先」へフォーカスを移さない", async () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -483,14 +519,14 @@ describe("ExpenseEntryForm（multi）", () => {
 
       const item0 = screen.getByTestId("expense-item-0");
       await user.type(within(item0).getByLabelText("金額"), "3000");
-      await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+      await user.click(screen.getByRole("button", { name: "保存する" }));
 
       await user.click(await screen.findByRole("button", { name: "このまま保存" }));
 
       await waitFor(() => {
         const shopNameInput = screen.getByLabelText("店舗名 / 支払先");
         expect(shopNameInput).toHaveValue("");
-        expect(shopNameInput).toHaveFocus();
+        expect(shopNameInput).not.toHaveFocus();
       });
     });
   });

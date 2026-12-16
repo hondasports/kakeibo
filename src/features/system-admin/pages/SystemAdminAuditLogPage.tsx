@@ -3,7 +3,11 @@ import { AuditLogDetailDialog } from "../components/AuditLogDetailDialog";
 import { AuditLogFilters } from "../components/AuditLogFilters";
 import { AuditLogList } from "../components/AuditLogList";
 import { formatAction, useSystemAdminAuditLog } from "../hooks/useSystemAdminAuditLog";
-import { SystemAdminErrorState, SystemAdminPageFrame } from "./SystemAdminPageFrame";
+import {
+  SystemAdminErrorState,
+  SystemAdminPageFrame,
+  SystemAdminSection,
+} from "./SystemAdminPageFrame";
 
 export function SystemAdminAuditLogPage() {
   return (
@@ -83,19 +87,21 @@ function SystemAdminAuditLogPageContent() {
         onTargetChange={setTarget}
         onToDateChange={setToDate}
       />
-      <SystemAdminErrorBoundary
-        key={JSON.stringify(applied)}
-        label="AuditLogList"
-        renderError={(retry) => <SystemAdminErrorState onRetry={retry} />}
-      >
-        <AuditLogList
-          formatAction={formatAction}
-          hasFilter={hasFilter}
-          logs={logs}
-          onLoadMore={(cursor) => setCursor(cursor)}
-          onSelect={(item) => setSelected(item)}
-        />
-      </SystemAdminErrorBoundary>
+      <SystemAdminSection title="監査ログ一覧">
+        <SystemAdminErrorBoundary
+          key={JSON.stringify(applied)}
+          label="AuditLogList"
+          renderError={(retry) => <SystemAdminErrorState onRetry={retry} />}
+        >
+          <AuditLogList
+            formatAction={formatAction}
+            hasFilter={hasFilter}
+            logs={logs}
+            onLoadMore={(cursor) => setCursor(cursor)}
+            onSelect={(item) => setSelected(item)}
+          />
+        </SystemAdminErrorBoundary>
+      </SystemAdminSection>
       <AuditLogDetailDialog
         formatAction={formatAction}
         onClose={() => setSelected(null)}

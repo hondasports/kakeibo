@@ -24,7 +24,7 @@ export function InputPage() {
   } = useInputPageWeek();
 
   const categories = useQuery(api.categories.queries.listActive);
-  const weekSummary = useQuery(api.receipts.summaries.getWeekSummary, {
+  const weekSummary = useQuery(api.receipts.summaries.getWeekSummaryWithCategories, {
     weekStartDate,
   });
   const { initialPrefill, prefillApplied } = useInputPagePrefill({

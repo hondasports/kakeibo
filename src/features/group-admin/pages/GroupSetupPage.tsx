@@ -15,6 +15,7 @@ import {
 } from "@mui/material";
 import GroupAddIcon from "@mui/icons-material/GroupAdd";
 import { MAX_GROUP_NAME_LENGTH } from "../../../../lib/domain/groups/groupName";
+import { FirstRunSteps } from "../../first-run";
 import { useGroupMembership } from "../hooks/useGroupMembership";
 
 function getErrorMessage(error: unknown, fallback: string) {
@@ -44,7 +45,7 @@ export function GroupSetupPage() {
     setNameError("");
     try {
       await createGroup({ name });
-      navigate("/", { replace: true });
+      navigate("/welcome", { replace: true });
     } catch (caughtError) {
       setError(getErrorMessage(caughtError, "グループを作成できませんでした。"));
     } finally {
@@ -56,16 +57,17 @@ export function GroupSetupPage() {
     <Box className="auth-screen">
       <Paper className="auth-panel paper-panel" elevation={0}>
         <Stack spacing={3}>
+          <FirstRunSteps current={2} />
           <Box>
-            <Typography component="h1" variant="h4">
+            <Typography component="h1" sx={{ fontWeight: 700 }} variant="h4">
               グループを作成
             </Typography>
             <Typography color="text.secondary">家計データはグループ単位で共有されます。</Typography>
           </Box>
 
-          <Alert severity="info" variant="outlined">
+          <Typography color="text.secondary" variant="body2">
             招待された方は、招待リンクからログインし、招待先と表示するグループを確認して参加できます。
-          </Alert>
+          </Typography>
 
           {error ? (
             <Alert severity="error" variant="outlined">

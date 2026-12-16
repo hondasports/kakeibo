@@ -1,40 +1,116 @@
 import type { GroupInvitationPreview } from "../../../../lib/domain/groups/groupInvitation";
 import type { FormEvent } from "react";
+import { useReducedMotion } from "framer-motion";
 import {
   Box,
   Button,
   Checkbox,
   CircularProgress,
+  Divider,
   FormControlLabel,
   Stack,
   TextField,
   Typography,
 } from "@mui/material";
+import { designTokens } from "../../../designTokens";
 import { firstNameFieldNames, lastNameFieldNames } from "../lib/groupInvitationClerk";
+
+const focusVisibleOutline = {
+  outline: "2px solid",
+  outlineColor: "primary.main",
+  outlineOffset: "2px",
+} as const;
+
+const reducedMotionControlSx = {
+  "@media (prefers-reduced-motion: reduce)": {
+    transition: "none",
+  },
+} as const;
+
+const actionButtonSx = {
+  width: "100%",
+  minHeight: {
+    xs: designTokens.size.buttonMinHeightSp,
+    md: designTokens.size.buttonMinHeight,
+  },
+  "&:focus-visible": focusVisibleOutline,
+  "&.Mui-focusVisible": focusVisibleOutline,
+  ...reducedMotionControlSx,
+} as const;
+
+const checkboxSx = {
+  width: designTokens.size.buttonMinHeightSp,
+  height: designTokens.size.buttonMinHeightSp,
+  "&:has(input:focus-visible)": focusVisibleOutline,
+  "&.Mui-focusVisible": focusVisibleOutline,
+  ...reducedMotionControlSx,
+} as const;
+
+const textFieldInputSx = {
+  minHeight: {
+    xs: designTokens.size.buttonMinHeightSp,
+    md: designTokens.size.inputMinHeight,
+  },
+  "& .MuiInputBase-input": {
+    minHeight: {
+      xs: designTokens.size.buttonMinHeightSp,
+      md: designTokens.size.inputMinHeight,
+    },
+    boxSizing: "border-box",
+    py: 0,
+  },
+} as const;
+
+export function GroupInvitationAcceptBrand() {
+  return (
+    <Box
+      alt="Suzumemo スズメモ"
+      component="img"
+      src="/suzumemo-logo-lockup.svg"
+      sx={{ display: "block", height: "auto", mx: "auto", width: "min(220px, 72vw)" }}
+    />
+  );
+}
+
+export function GroupInvitationProgress({ label, message }: { label: string; message: string }) {
+  const shouldReduceMotion = useReducedMotion() ?? false;
+  return (
+    <Stack spacing={1} role="status" sx={{ alignItems: "flex-start" }}>
+      {shouldReduceMotion ? null : <CircularProgress aria-label={label} size={28} />}
+      <Typography color="text.secondary" variant="body2">
+        {message}
+      </Typography>
+    </Stack>
+  );
+}
 
 /** 招待確認画面の見出しと説明を表示する。 */
 export function GroupInvitationAcceptHeader({
   needsAccountSwitch,
   needsProfileDetails,
+  missingToken = false,
 }: {
   needsAccountSwitch: boolean;
   needsProfileDetails: boolean;
+  missingToken?: boolean;
 }) {
   return (
     <Box>
-      <Typography component="h1" variant="h5">
+      <Typography component="h1" sx={{ fontWeight: 700 }} variant="h4">
         {needsAccountSwitch
           ? "招待先のアカウントで続ける"
           : needsProfileDetails
             ? "招待を完了する"
             : "グループ招待の確認"}
       </Typography>
-      <Typography color="text.secondary" variant="body2">
-        {needsAccountSwitch
-          ? "招待先のアカウントで続けるには、現在のアカウントからサインアウトしてください。"
-          : needsProfileDetails
-            ? "認証を完了するため、名前を入力してください。参加は認証後に確認できます。"
-            : "招待先と表示するグループを確認してから、参加してください。"}
+      <Typography color="text.secondary" sx={{ mt: 0.75 }} variant="body2">
+        {missingToken
+          ? "招待リンクを確認できませんでした。招待メールのリンクを開き直してください。"
+          : needsAccountSwitch
+            ? "招待先のアカウントで続けるには、現在のアカウントからサインアウトしてください。"
+            : needsProfileDetails
+              ? "認証を完了するため、名前を入力してください。参加は認証後に確認できます。"
+              : "招待先と表示するグループを確認してから、参加してください。"}
       </Typography>
     </Box>
   );
@@ -42,14 +118,45 @@ export function GroupInvitationAcceptHeader({
 
 /** 招待内容の読み込み中状態を表示する。 */
 export function GroupInvitationPreviewLoading() {
+  return <GroupInvitationProgress label="招待内容を確認中" message="招待内容を確認しています。" />;
+}
+
+export function GroupInvitationAccountSwitchAction({
+  isCompletingInvitation,
+  onAccountSwitch,
+}: {
+  isCompletingInvitation: boolean;
+  onAccountSwitch: () => void;
+}) {
   return (
-    <Stack spacing={1} sx={{ alignItems: "center" }}>
-      <CircularProgress aria-label="招待内容を確認中" size={28} />
-      <Typography color="text.secondary" variant="body2">
-        招待内容を確認しています。
-      </Typography>
-    </Stack>
+    <Button
+      disabled={isCompletingInvitation}
+      disableRipple
+      onClick={onAccountSwitch}
+      size="large"
+      sx={actionButtonSx}
+      variant="contained"
+    >
+      アカウントを切り替える
+    </Button>
   );
+}
+
+function getSwitchDescription(
+  invitation: GroupInvitationPreview,
+  needsGroupSwitch: boolean,
+): string {
+  if (needsGroupSwitch) {
+    const action = invitation.isExistingMember ? "このグループを表示すると" : "参加後は";
+    return `${action}、表示するグループが「${invitation.activeGroupName ?? "現在のグループ"}」から招待先に切り替わります。`;
+  }
+  if (invitation.activeGroupId && invitation.isExistingMember) {
+    return "表示するグループの切り替えはありません。すでにこのグループを表示しています。";
+  }
+  if (invitation.isExistingMember) {
+    return "表示するグループの切り替えはありません。このグループの家計簿を表示します。";
+  }
+  return "表示するグループの切り替えはありません。参加後は、このグループの家計簿を表示します。";
 }
 
 /** 招待先グループの説明と参加操作を表示する。 */
@@ -68,43 +175,80 @@ export function GroupInvitationDetails({
   onSwitchActiveGroupChange: (value: boolean) => void;
   onAcceptInvitation: () => void;
 }) {
+  const sharingDescription = invitation.isExistingMember
+    ? "このグループでは、メンバーと家計データを共同利用できます。"
+    : "参加すると、このグループのメンバーと家計データを共同利用できます。";
+  const switchDescription = getSwitchDescription(invitation, needsGroupSwitch);
+  const membershipDescription = invitation.isExistingMember
+    ? "この操作で、既存のグループ所属はそのまま残ります。"
+    : "参加しても、既存のグループ所属はそのまま残ります。";
+
   return (
-    <Stack spacing={2} sx={{ width: "100%" }}>
-      <Typography component="h2" variant="h6">
-        {invitation.groupName}
-      </Typography>
-      <Typography color="text.secondary" variant="body2">
-        {invitation.invitedByName
-          ? `${invitation.invitedByName}さんからの招待`
-          : "グループからの招待"}
-        {invitation.recipientEmail ? `（宛先: ${invitation.recipientEmail}）` : ""}
-      </Typography>
-      <Typography variant="body2">
-        {invitation.isExistingMember
-          ? "このグループにはすでに参加しています。"
-          : "参加すると、このグループのメンバーと家計データを共同利用できます。"}
-      </Typography>
-      <Typography variant="body2">
-        {needsGroupSwitch
-          ? `参加後は、表示するグループが「${invitation.activeGroupName ?? "現在のグループ"}」から招待先に切り替わります。現在のグループからは退会しません。`
-          : "参加後は、このグループの家計簿を表示します。"}
-      </Typography>
+    <Stack spacing={2.5} sx={{ minWidth: 0, width: "100%" }}>
+      <Box sx={{ minWidth: 0 }}>
+        <Typography component="h2" sx={{ fontWeight: 700, overflowWrap: "anywhere" }} variant="h5">
+          {invitation.groupName}
+        </Typography>
+        <Typography
+          color="text.secondary"
+          sx={{ mt: 0.75, overflowWrap: "anywhere" }}
+          variant="body2"
+        >
+          {invitation.invitedByName
+            ? `${invitation.invitedByName}さんからの招待`
+            : "グループからの招待"}
+          {invitation.recipientEmail ? `（宛先: ${invitation.recipientEmail}）` : ""}
+        </Typography>
+      </Box>
+      <Divider />
+      <Box
+        aria-labelledby="group-invitation-sharing-heading"
+        component="section"
+        sx={{ minWidth: 0 }}
+      >
+        <Stack spacing={1.25}>
+          <Typography
+            component="h3"
+            id="group-invitation-sharing-heading"
+            sx={{ fontWeight: 700 }}
+            variant="h6"
+          >
+            このグループで共有されること
+          </Typography>
+          {invitation.isExistingMember ? (
+            <Typography sx={{ fontWeight: 700 }} variant="body2">
+              このグループにはすでに参加しています。
+            </Typography>
+          ) : null}
+          <Typography variant="body2">{sharingDescription}</Typography>
+          <Typography variant="body2">
+            {switchDescription}
+            {membershipDescription}
+          </Typography>
+        </Stack>
+      </Box>
+      <Divider />
       {needsGroupSwitch ? (
         <FormControlLabel
           control={
             <Checkbox
               checked={switchActiveGroup}
               disabled={isCompletingInvitation}
+              disableRipple
               onChange={(event) => onSwitchActiveGroupChange(event.target.checked)}
+              sx={checkboxSx}
             />
           }
           label="表示するグループの切り替えに同意する"
+          sx={{ alignItems: "flex-start", m: 0 }}
         />
       ) : null}
       <Button
         disabled={isCompletingInvitation || (needsGroupSwitch && !switchActiveGroup)}
+        disableRipple
         onClick={onAcceptInvitation}
         size="large"
+        sx={actionButtonSx}
         variant="contained"
       >
         {invitation.isExistingMember ? "このグループを表示する" : "招待を受け入れて参加する"}
@@ -147,6 +291,7 @@ export function GroupInvitationProfileForm({
           label="名"
           onChange={(event) => onFirstNameChange(event.target.value)}
           required={missingProfileFields.some((field) => firstNameFieldNames.has(field))}
+          slotProps={{ input: { sx: textFieldInputSx } }}
           value={firstName}
         />
         <TextField
@@ -158,9 +303,17 @@ export function GroupInvitationProfileForm({
           label="姓"
           onChange={(event) => onLastNameChange(event.target.value)}
           required={missingProfileFields.some((field) => lastNameFieldNames.has(field))}
+          slotProps={{ input: { sx: textFieldInputSx } }}
           value={lastName}
         />
-        <Button disabled={isCompletingInvitation} size="large" type="submit" variant="contained">
+        <Button
+          disabled={isCompletingInvitation}
+          disableRipple
+          size="large"
+          sx={actionButtonSx}
+          type="submit"
+          variant="contained"
+        >
           招待を完了する
         </Button>
       </Stack>

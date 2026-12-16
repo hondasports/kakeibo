@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
+import { findEmotionClassName } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import type { ReceiptItem } from "../types/types";
 import { ReceiptListCard } from "./ReceiptListCard";
@@ -47,6 +48,16 @@ describe("ReceiptListCard", () => {
 
     expect(screen.getAllByTestId("receipt-row")).toHaveLength(7);
     expect(screen.queryByRole("button", { name: /さらに/ })).not.toBeInTheDocument();
+  });
+
+  it("focusTargetがなければ行をフォーカス対象にしない", () => {
+    renderWithProviders(
+      <ReceiptListCard count={1} isLoading={false} receipts={receipts.slice(0, 1)} />,
+    );
+
+    const row = screen.getByTestId("receipt-row");
+    expect(row).not.toHaveClass("receipt-row--focus-target");
+    expect(row).not.toHaveAttribute("tabindex");
   });
 
   it("読込中は既存データの全件展開ボタンを表示しない", () => {
@@ -370,5 +381,42 @@ describe("ReceiptListCard", () => {
       <ReceiptListCard count={1} isLoading={false} receipts={receipts.slice(0, 1)} />,
     );
     expect(screen.getByRole("table")).not.toHaveClass("receipt-list--with-year");
+  });
+
+  it("既定ではPaperのpanel構造を維持する", () => {
+    const { container } = renderWithProviders(
+      <ReceiptListCard count={1} isLoading={false} receipts={receipts.slice(0, 1)} />,
+    );
+
+    const root = container.firstElementChild;
+    expect(root).toHaveClass("paper-panel");
+    expect(root).toHaveClass("MuiPaper-root");
+    expect(root).toHaveClass("weekly-receipt-panel");
+    expect(root?.tagName).toBe("DIV");
+    expect(root?.childElementCount).toBe(1);
+    expect(root?.firstElementChild).toHaveClass("receipt-list-card-content");
+  });
+
+  it("surface=flatではPaperを使わず、上罫線とフラットな余白にする", () => {
+    const { container } = renderWithProviders(
+      <ReceiptListCard
+        count={1}
+        isLoading={false}
+        receipts={receipts.slice(0, 1)}
+        surface="flat"
+      />,
+    );
+
+    const root = container.firstElementChild;
+    expect(root).not.toBeNull();
+    expect(root).not.toHaveClass("paper-panel");
+    expect(root).not.toHaveClass("MuiPaper-root");
+    expect(root).toHaveClass("weekly-receipt-panel");
+    expect(
+      findEmotionClassName(root!, "border-top:\\s*1px solid var\\(--color-border-subtle\\)"),
+    ).toBeTruthy();
+    const content = root!.firstElementChild;
+    expect(content).toHaveClass("receipt-list-card-content");
+    expect(findEmotionClassName(content!, "padding:\\s*var\\(--space-md\\) 0 0")).toBeTruthy();
   });
 });

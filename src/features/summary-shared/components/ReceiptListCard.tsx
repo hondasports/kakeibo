@@ -1,16 +1,24 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import { Alert, Box, Button, Paper, Stack, Typography } from "@mui/material";
+import { Alert, Button, Stack, Typography } from "@mui/material";
 import type { CategoryPreview } from "./ReceiptRow";
 import type { ReceiptDateFormat, ReceiptItem } from "../types/types";
 import { ReceiptBulkActions } from "./ReceiptBulkActions";
 import { ReceiptListTable } from "./ReceiptListTable";
+import { SummarySurfaceFrame, type SummarySurface } from "./SummarySurface";
 import {
   buildOrderedReceiptGroups,
   collectVisibleSelectableItems,
   resolveVisibleReceiptGroups,
   resolveVisibleSelectionState,
 } from "./receiptListModel";
+
+/** 週次サマリーの日付ジャンプでスクロール・フォーカスを移す対象。 */
+export type ReceiptListFocusTarget = {
+  key: string;
+  requestId: number;
+  scrollBehavior: ScrollBehavior;
+};
 
 /** 支出一覧のグループ表示・選択操作・折りたたみを組み立てる。 */
 type ReceiptListCardProps = {
@@ -21,6 +29,8 @@ type ReceiptListCardProps = {
   isLoading: boolean;
   listAriaLabel?: string;
   maxVisibleGroups?: number;
+  /** 指定したときだけ、対象グループを展開してスクロール・フォーカスを移す */
+  focusTarget?: ReceiptListFocusTarget | null;
   /** true のとき入力順をそのまま表示する。検索結果のようにサーバー側で並び順が決まっている場合に使う */
   preserveOrder?: boolean;
   receipts: ReceiptItem[];
@@ -40,6 +50,7 @@ type ReceiptListCardProps = {
   onBulkChangeCategory?: () => void;
   onBulkDelete?: () => void;
   weekSummaryPath?: (date: string) => string;
+  surface?: SummarySurface;
 };
 
 /** 表示するreceipt groupと選択状態を入力順設定から導出する。 */
@@ -172,6 +183,7 @@ export function ReceiptListCard({
   isLoading,
   listAriaLabel = "週次サマリーの支出一覧",
   maxVisibleGroups = 5,
+  focusTarget = null,
   receipts,
   onDeleteReceipt,
   onCopyReceipt,
@@ -190,6 +202,7 @@ export function ReceiptListCard({
   onBulkDelete,
   weekSummaryPath,
   preserveOrder,
+  surface,
 }: ReceiptListCardProps) {
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
@@ -202,61 +215,90 @@ export function ReceiptListCard({
     preserveOrder,
     receipts,
   });
+  const focusTargetElementRef = useRef<HTMLDivElement | null>(null);
+  const completedFocusRequestIdRef = useRef<number | null>(null);
+  const isFocusTargetVisible = focusTarget
+    ? visibleState.visibleReceiptGroups.some((group) => group.id === focusTarget.key)
+    : false;
+  const [evaluatedFocusExpansionRequestId, setEvaluatedFocusExpansionRequestId] = useState<
+    number | null
+  >(null);
+  if (focusTarget && !isLoading && evaluatedFocusExpansionRequestId !== focusTarget.requestId) {
+    setEvaluatedFocusExpansionRequestId(focusTarget.requestId);
+    if (!isFocusTargetVisible) {
+      setExpanded(true);
+    }
+  }
+
+  useEffect(() => {
+    if (!focusTarget || completedFocusRequestIdRef.current === focusTarget.requestId) return;
+    if (isLoading || !isFocusTargetVisible) return;
+    const target = focusTargetElementRef.current;
+    if (!target) return;
+    completedFocusRequestIdRef.current = focusTarget.requestId;
+    target.scrollIntoView?.({ behavior: focusTarget.scrollBehavior, block: "center" });
+    target.focus({ preventScroll: true });
+  }, [focusTarget, isFocusTargetVisible, isLoading]);
 
   return (
-    <Paper className="paper-panel weekly-receipt-panel" elevation={0}>
-      <Box sx={{ p: 2.5 }}>
-        <Stack spacing={2}>
-          <Typography component="h2" variant="h6">
-            {heading ?? `支出一覧（${visibleState.orderedReceiptGroups.length}件）`}
-          </Typography>
-          <ReceiptSelectionControls
-            count={count}
-            isLoading={isLoading}
-            limitMessage={limitMessage}
-            onBulkChangeCategory={onBulkChangeCategory}
-            onBulkDelete={onBulkDelete}
-            onClearSelection={onClearSelection}
-            onSelectVisible={onSelectVisible}
-            saving={saving}
-            selectedCount={selectedCount}
-            selectionEnabled={selectionEnabled}
-            visibleItems={visibleState.visibleItems}
-          />
-          <ReceiptListTable
-            listId={listId}
-            listAriaLabel={listAriaLabel}
-            selectionEnabled={selectionEnabled}
-            hasRowActions={hasRowActions}
-            dateFormat={dateFormat}
-            isLoading={isLoading}
-            count={count}
-            emptyMessage={emptyMessage}
-            visibleReceiptGroups={visibleState.visibleReceiptGroups}
-            visibleItems={visibleState.visibleItems}
-            allVisibleSelected={visibleState.allVisibleSelected}
-            someVisibleSelected={visibleState.someVisibleSelected}
-            saving={saving}
-            previewCategory={previewCategory}
-            isSelected={isSelected}
-            onToggleSelection={onToggleSelection}
-            onSelectVisible={onSelectVisible}
-            onDeselectVisible={onDeselectVisible}
-            onCopyReceipt={onCopyReceipt}
-            onDeleteReceipt={onDeleteReceipt}
-            onEditReceipt={onEditReceipt}
-            weekSummaryPath={weekSummaryPath}
-          />
-          <ReceiptListExpandButton
-            count={count}
-            expanded={expanded}
-            isLoading={isLoading}
-            listId={listId}
-            remainingCount={visibleState.remainingCount}
-            setExpanded={setExpanded}
-          />
-        </Stack>
-      </Box>
-    </Paper>
+    <SummarySurfaceFrame
+      className="weekly-receipt-panel"
+      contentClassName="receipt-list-card-content"
+      contentSx={{ p: 2.5 }}
+      surface={surface}
+    >
+      <Stack spacing={2}>
+        <Typography component="h2" variant="h6">
+          {heading ?? `支出一覧（${visibleState.orderedReceiptGroups.length}件）`}
+        </Typography>
+        <ReceiptSelectionControls
+          count={count}
+          isLoading={isLoading}
+          limitMessage={limitMessage}
+          onBulkChangeCategory={onBulkChangeCategory}
+          onBulkDelete={onBulkDelete}
+          onClearSelection={onClearSelection}
+          onSelectVisible={onSelectVisible}
+          saving={saving}
+          selectedCount={selectedCount}
+          selectionEnabled={selectionEnabled}
+          visibleItems={visibleState.visibleItems}
+        />
+        <ReceiptListTable
+          listId={listId}
+          listAriaLabel={listAriaLabel}
+          selectionEnabled={selectionEnabled}
+          hasRowActions={hasRowActions}
+          dateFormat={dateFormat}
+          isLoading={isLoading}
+          count={count}
+          emptyMessage={emptyMessage}
+          visibleReceiptGroups={visibleState.visibleReceiptGroups}
+          visibleItems={visibleState.visibleItems}
+          allVisibleSelected={visibleState.allVisibleSelected}
+          someVisibleSelected={visibleState.someVisibleSelected}
+          saving={saving}
+          previewCategory={previewCategory}
+          isSelected={isSelected}
+          onToggleSelection={onToggleSelection}
+          onSelectVisible={onSelectVisible}
+          onDeselectVisible={onDeselectVisible}
+          onCopyReceipt={onCopyReceipt}
+          onDeleteReceipt={onDeleteReceipt}
+          onEditReceipt={onEditReceipt}
+          weekSummaryPath={weekSummaryPath}
+          focusTargetKey={focusTarget?.key}
+          focusTargetRef={focusTargetElementRef}
+        />
+        <ReceiptListExpandButton
+          count={count}
+          expanded={expanded}
+          isLoading={isLoading}
+          listId={listId}
+          remainingCount={visibleState.remainingCount}
+          setExpanded={setExpanded}
+        />
+      </Stack>
+    </SummarySurfaceFrame>
   );
 }

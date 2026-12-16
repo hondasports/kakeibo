@@ -1,4 +1,4 @@
-import { act, screen } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "./test/render";
@@ -131,6 +131,10 @@ describe("App authentication states", () => {
     expect(screen.getByAltText("Suzumemo スズメモ")).toBeInTheDocument();
     expect(screen.getByText("小さな支出と日々のメモを、軽く残せます。")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Googleでログイン" })).toBeEnabled();
+    expect(screen.getByText("1. サインイン")).toHaveAttribute("aria-current", "step");
+    expect(screen.getByRole("list", { name: "はじめての流れ" })).toHaveTextContent(
+      "1. サインイン2. グループを作る3. 最初の1件",
+    );
     expect(screen.getByText("© 2026 Tatsuya Miyamoto")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "プライバシーポリシー" })).toHaveAttribute(
       "href",
@@ -154,14 +158,18 @@ describe("App authentication states", () => {
     ).toBeInTheDocument();
   });
 
-  it("Googleログインの開始に失敗したらユーザー向けの文言を表示する", async () => {
+  it("Googleログインの開始に失敗したら本番ではユーザー向けの文言だけを表示する", async () => {
     // 本番想定（DEV=false）ではClerkの生エラーを見せず案内文を出す
     vi.stubEnv("DEV", false);
     useAuthMock.mockReturnValue({ isLoaded: true, isSignedIn: false });
     useConvexAuthMock.mockReturnValue({ isLoading: false, isAuthenticated: false });
     useSignInMock.mockReturnValue({
       isLoaded: true,
-      signIn: { authenticateWithRedirect: vi.fn().mockRejectedValue(new Error("network")) },
+      signIn: {
+        authenticateWithRedirect: vi.fn().mockRejectedValue({
+          errors: [{ longMessage: "Raw clerk sign-in error" }],
+        }),
+      },
     });
     const user = userEvent.setup();
     renderWithProviders(<App />);
@@ -171,6 +179,26 @@ describe("App authentication states", () => {
         "Googleログインを開始できませんでした。通信状況を確認して、もう一度お試しください。",
       ),
     ).toBeInTheDocument();
+    expect(screen.queryByText("Raw clerk sign-in error")).not.toBeInTheDocument();
+    vi.unstubAllEnvs();
+  });
+
+  it("Googleログインの開始に失敗したら開発環境ではClerkの生エラーを表示する", async () => {
+    vi.stubEnv("DEV", true);
+    useAuthMock.mockReturnValue({ isLoaded: true, isSignedIn: false });
+    useConvexAuthMock.mockReturnValue({ isLoading: false, isAuthenticated: false });
+    useSignInMock.mockReturnValue({
+      isLoaded: true,
+      signIn: {
+        authenticateWithRedirect: vi.fn().mockRejectedValue({
+          errors: [{ longMessage: "Raw clerk sign-in error" }],
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<App />);
+    await user.click(screen.getByRole("button", { name: "Googleでログイン" }));
+    expect(await screen.findByText("Raw clerk sign-in error")).toBeInTheDocument();
     vi.unstubAllEnvs();
   });
 
@@ -183,38 +211,65 @@ describe("App authentication states", () => {
     renderWithProviders(<App />);
 
     // Then: データ同期用のローディング表示になる
-    expect(screen.getByRole("status", { name: "Convex認証状態を確認中" })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "データ同期を確認中" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "データ同期を確認中", level: 2 }),
+    ).toBeInTheDocument();
     expect(screen.getByText("データ同期の認証状態を確認しています。")).toBeInTheDocument();
   });
 
-  it("Clerkログイン済みでもConvex未認証なら設定エラーを表示する", () => {
+  it("Clerkログイン済みでもConvex未認証ならデータ同期失敗を状態画面で表示する", () => {
     // Given: Clerkログインは完了したがConvex認証が成立していない
     useAuthMock.mockReturnValue({ isLoaded: true, isSignedIn: true });
     useConvexAuthMock.mockReturnValue({ isLoading: false, isAuthenticated: false });
 
     // When: アプリを表示する
-    renderWithProviders(<App />);
+    const { container } = renderWithProviders(<App />);
 
-    // Then: データ同期失敗の案内と再試行導線が表示される（開発者向け文言は出さない）
-    expect(screen.getByText(/データ同期の準備に失敗しました/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "再読み込み" })).toBeInTheDocument();
+    // Then: 状態ラベル・見出し・説明と2つの再試行導線が表示される（開発者向け文言は出さない）
+    const main = container.querySelector("main");
+    expect(main).not.toBeNull();
+    expect(main).toContainElement(screen.getByRole("alert"));
+    const statusPage = within(main as HTMLElement);
+    expect(statusPage.getByText("失敗")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "ログアウトしてログインし直す" }),
+      statusPage.getByRole("heading", { name: "データ同期の準備に失敗しました", level: 1 }),
     ).toBeInTheDocument();
+    expect(
+      statusPage.getByText(
+        "ログインは完了しています。時間をおいて再読み込みするか、一度ログアウトしてログインし直してください。",
+      ),
+    ).toBeInTheDocument();
+    expect(statusPage.getByRole("button", { name: "再読み込み" })).toBeInTheDocument();
+    expect(
+      statusPage.getByRole("button", { name: "ログアウトしてログインし直す" }),
+    ).toBeInTheDocument();
+    expect(main?.querySelectorAll(".MuiButton-root")).toHaveLength(2);
+    expect(container.querySelector(".MuiPaper-root")).toBeNull();
+    expect(container.querySelector(".paper-panel")).toBeNull();
     expect(screen.queryByText(/CLERK_JWT_ISSUER_DOMAIN/)).not.toBeInTheDocument();
   });
 
-  it("OAuth callback pathではClerkのリダイレクト完了画面を表示する", () => {
+  it("OAuth callback pathではClerkのリダイレクト完了画面を状態画面で表示する", () => {
     // Given: Clerk OAuth callback URLで表示している
     window.history.pushState({}, "", "/sso-callback");
 
     // When: アプリを表示する
-    renderWithProviders(<App />);
+    const { container } = renderWithProviders(<App />);
 
-    // Then: callback専用画面が表示される
-    expect(screen.getByRole("heading", { name: "Googleログインを処理中" })).toBeInTheDocument();
+    // Then: 待ち状態であることが状態ラベルと見出しで分かり、操作はまだ出ない
+    expect(screen.getByText("処理中")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Googleログインを処理中", level: 1 }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("status", { name: "Googleログイン処理中" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Suzumemo スズメモ" })).toBeInTheDocument();
     expect(screen.getByText("OAuth callback mock")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "ログイン画面に戻る" })).not.toBeInTheDocument();
+    expect(container.querySelector("main .MuiButton-root")).toBeNull();
+    expect(container.querySelector(".MuiPaper-root")).toBeNull();
+    expect(container.querySelector(".paper-panel")).toBeNull();
+    expect(container.querySelector(".MuiAlert-root")).toBeNull();
   });
 
   it("Convex未認証画面ではログアウトしてログインし直せる", async () => {
@@ -229,9 +284,10 @@ describe("App authentication states", () => {
       .setup()
       .click(screen.getByRole("button", { name: "ログアウトしてログインし直す" }));
     expect(signOut).toHaveBeenCalledWith({ redirectUrl: "/" });
+    expect(screen.getByRole("button", { name: "ログアウトしています" })).toBeDisabled();
   });
 
-  it("アカウント初期化に失敗したらエラーと再試行導線を表示する", async () => {
+  it("アカウント初期化に失敗したら失敗状態と1つの再試行導線を状態画面で表示する", async () => {
     const retryInitialization = vi.fn();
     useInitializeUserMock.mockReturnValue({
       isInitializing: false,
@@ -241,24 +297,49 @@ describe("App authentication states", () => {
     useAuthMock.mockReturnValue({ isLoaded: true, isSignedIn: true });
     useConvexAuthMock.mockReturnValue({ isLoading: false, isAuthenticated: true });
 
-    renderWithProviders(<App />);
+    const { container } = renderWithProviders(<App />);
 
-    expect(screen.getByText(/アカウントの初期化に失敗しました/)).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: "もう一度試す" }));
+    const main = container.querySelector("main");
+    expect(main).not.toBeNull();
+    expect(main).toContainElement(screen.getByRole("alert"));
+    const statusPage = within(main as HTMLElement);
+    expect(statusPage.getByText("失敗")).toBeInTheDocument();
+    expect(
+      statusPage.getByRole("heading", { name: "アカウントの初期化に失敗しました", level: 1 }),
+    ).toBeInTheDocument();
+    expect(
+      statusPage.getByText("通信状況を確認して、もう一度お試しください。"),
+    ).toBeInTheDocument();
+    expect(main?.querySelectorAll(".MuiButton-root")).toHaveLength(1);
+    expect(container.querySelector(".MuiPaper-root")).toBeNull();
+    expect(container.querySelector(".paper-panel")).toBeNull();
+
+    await userEvent.setup().click(statusPage.getByRole("button", { name: "もう一度試す" }));
     expect(retryInitialization).toHaveBeenCalled();
   });
 
-  it("OAuth callbackの処理が長引くとログイン画面へ戻る導線を表示する", () => {
+  it("OAuth callbackの処理が長引くとログイン画面へ戻る導線を文字で表示する", () => {
     vi.useFakeTimers();
     window.history.pushState({}, "", "/sso-callback");
 
-    renderWithProviders(<App />);
+    const { container } = renderWithProviders(<App />);
     act(() => {
-      vi.advanceTimersByTime(20000);
+      vi.advanceTimersByTime(19999);
+    });
+    expect(screen.queryByRole("link", { name: "ログイン画面に戻る" })).not.toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(1);
     });
 
-    expect(screen.getByText(/ログイン処理に時間がかかっています/)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "ログイン処理に時間がかかっています。この画面が進まない場合は、ログイン画面からもう一度お試しください。",
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "ログイン画面に戻る" })).toHaveAttribute("href", "/");
+    expect(container.querySelectorAll("main .MuiButton-root")).toHaveLength(1);
+    expect(container.querySelector(".MuiAlert-root")).toBeNull();
     vi.useRealTimers();
   });
 

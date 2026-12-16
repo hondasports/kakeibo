@@ -1,0 +1,291 @@
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { Box, Typography } from "@mui/material";
+import { designTokens } from "../../../designTokens";
+import { formatYen } from "../../../../lib/domain/common/currency";
+import { focusVisibleInnerOutlineSx } from "../../ui";
+import type { WeekBandDay } from "../lib/weekBand";
+
+const visuallyHiddenSx = {
+  position: "absolute",
+  width: "1px",
+  height: "1px",
+  padding: 0,
+  margin: "-1px",
+  overflow: "hidden",
+  clip: "rect(0, 0, 0, 0)",
+  whiteSpace: "nowrap",
+  border: 0,
+} as const;
+
+const fillTransition = {
+  duration: designTokens.motion.duration.medium / 1000,
+  ease: designTokens.motion.easing.standard,
+};
+
+const cellPaddingSx = {
+  px: 0.5,
+  py: { xs: 1, md: 1.5 },
+  textAlign: "center",
+} as const;
+
+type WeekWeatherBandProps = {
+  days: readonly WeekBandDay[];
+  inputDate?: string | null;
+  /** 保存した日。次の操作で呼び出し側が null に戻すまで目印を付ける */
+  markedDate?: string | null;
+  /** PC幅では各マスに合計まで出す。スマホ幅は件数だけ */
+  showTotals: boolean;
+  /** 指定したときだけ、日のマスを支出の有無に応じて選択できるbuttonにする */
+  onDaySelect?: (day: WeekBandDay) => void;
+};
+
+function formatDayActionLabel(day: WeekBandDay): string {
+  const [month, date] = day.dateLabel.split("/").map(Number);
+  const descriptors = [day.weekdayLabel, day.isToday ? "今日" : null].filter(Boolean).join("・");
+  const dateLabel = `${month}月${date}日（${descriptors}）`;
+  if (day.expenseCount > 0) {
+    return `${dateLabel}の支出${day.expenseCount}件、合計${formatYen(day.expenseTotalYen)}へ移動`;
+  }
+  return `${dateLabel}は支出がありません`;
+}
+
+/** マスの中身（件数・合計、または空）。 */
+function DayRecord({ day, showTotals }: { day: WeekBandDay; showTotals: boolean }) {
+  if (day.expenseCount === 0) {
+    return (
+      <>
+        <Box aria-hidden component="span" sx={{ display: "block" }}>
+          —
+        </Box>
+        <Box component="span" sx={visuallyHiddenSx}>
+          記録なし
+        </Box>
+      </>
+    );
+  }
+  return (
+    <>
+      <Box className="week-band-count" component="span" sx={{ display: "block", fontWeight: 700 }}>
+        {day.expenseCount}件
+      </Box>
+      {showTotals ? (
+        <Box component="span" sx={{ display: "block", typography: "caption" }}>
+          {formatYen(day.expenseTotalYen)}
+        </Box>
+      ) : null}
+    </>
+  );
+}
+
+/** 件数が変わったときだけ中身を入れ替えて動かす。動きを減らす設定では即時に切り替える。 */
+function AnimatedDayRecord({ day, showTotals }: { day: WeekBandDay; showTotals: boolean }) {
+  const shouldReduceMotion = useReducedMotion();
+  if (shouldReduceMotion) {
+    return (
+      <Box component="span" data-band-motion="none" sx={{ display: "block" }}>
+        <DayRecord day={day} showTotals={showTotals} />
+      </Box>
+    );
+  }
+  return (
+    <AnimatePresence initial={false} mode="wait">
+      <motion.span
+        animate={{ opacity: 1, y: 0 }}
+        data-band-motion="fill"
+        exit={{ opacity: 0, y: -4 }}
+        initial={{ opacity: 0, y: 6 }}
+        key={`${day.expenseCount}-${day.expenseTotalYen}`}
+        style={{ display: "block" }}
+        transition={fillTransition}
+      >
+        <DayRecord day={day} showTotals={showTotals} />
+      </motion.span>
+    </AnimatePresence>
+  );
+}
+
+/** 帯の1日分のマス。 */
+function WeekWeatherBandCell({
+  day,
+  isInputTarget,
+  isMarked,
+  showTotals,
+  onDaySelect,
+}: {
+  day: WeekBandDay;
+  isInputTarget: boolean;
+  isMarked: boolean;
+  showTotals: boolean;
+  onDaySelect?: (day: WeekBandDay) => void;
+}) {
+  const textColor = day.isToday
+    ? "primary.contrastText"
+    : isInputTarget || !day.isFuture
+      ? "text.primary"
+      : "text.disabled";
+  const content = (
+    <>
+      <Typography
+        component="span"
+        sx={{ display: "block", fontWeight: 700, typography: { xs: "body2", md: "body1" } }}
+      >
+        {day.weekdayLabel}
+      </Typography>
+      <Typography
+        component="span"
+        sx={{
+          color: day.isToday ? "inherit" : "text.secondary",
+          display: "block",
+          mb: 0.75,
+          typography: "caption",
+        }}
+      >
+        {day.dateLabel}
+        {day.isToday ? (
+          <Box component="span" sx={{ display: "block", fontWeight: 700 }}>
+            今日
+          </Box>
+        ) : null}
+        {isInputTarget ? (
+          <Box component="span" sx={{ display: "block", fontWeight: 700 }}>
+            入力
+          </Box>
+        ) : null}
+      </Typography>
+      <Box
+        component="span"
+        sx={{
+          display: "block",
+          fontVariantNumeric: "tabular-nums",
+          typography: { xs: "caption", md: "body2" },
+          minHeight: showTotals ? "2.5em" : "1.25em",
+        }}
+      >
+        <AnimatedDayRecord day={day} showTotals={showTotals} />
+      </Box>
+      {isMarked ? (
+        <Box
+          component="span"
+          sx={{
+            display: "block",
+            mt: 0.5,
+            typography: "caption",
+            fontWeight: 700,
+          }}
+        >
+          ✓ 保存
+        </Box>
+      ) : null}
+    </>
+  );
+
+  return (
+    <Box
+      aria-current={!onDaySelect && day.isToday ? "date" : undefined}
+      component="li"
+      data-input-target={isInputTarget ? "true" : undefined}
+      sx={{
+        bgcolor: day.isToday ? "primary.main" : "transparent",
+        borderRight: "1px solid",
+        borderColor: "divider",
+        boxShadow: isInputTarget ? `inset 0 -4px 0 0 ${designTokens.color.secondary.main}` : "none",
+        color: textColor,
+        height: "100%",
+        listStyle: "none",
+        minWidth: 0,
+        outline: isMarked ? "2px solid" : "none",
+        outlineColor: "secondary.main",
+        outlineOffset: "-4px",
+        "&:last-of-type": { borderRight: 0 },
+      }}
+    >
+      {onDaySelect ? (
+        <Box
+          aria-current={day.isToday ? "date" : undefined}
+          aria-label={formatDayActionLabel(day)}
+          component="button"
+          data-date={day.isoDate}
+          disabled={day.expenseCount === 0}
+          onClick={() => onDaySelect(day)}
+          sx={[
+            {
+              ...cellPaddingSx,
+              appearance: "none",
+              bgcolor: "transparent",
+              border: 0,
+              color: "inherit",
+              cursor: day.expenseCount === 0 ? "not-allowed" : "pointer",
+              display: "block",
+              font: "inherit",
+              height: "100%",
+              margin: 0,
+              minHeight: 44,
+              width: "100%",
+              "&:disabled": { cursor: "not-allowed" },
+              "&:not(:disabled) .week-band-count": {
+                textDecoration: "underline",
+                textUnderlineOffset: "3px",
+              },
+            },
+            focusVisibleInnerOutlineSx,
+            day.isToday
+              ? {
+                  "&:focus-visible": { outlineColor: "primary.contrastText" },
+                  "&.Mui-focusVisible": { outlineColor: "primary.contrastText" },
+                }
+              : {},
+          ]}
+          type="button"
+        >
+          {content}
+        </Box>
+      ) : (
+        <Box component="span" sx={{ ...cellPaddingSx, display: "block", height: "100%" }}>
+          {content}
+        </Box>
+      )}
+    </Box>
+  );
+}
+
+/**
+ * 週間天気の帯。今週7日を1本の帯で見せ、今日を主色で強調する。
+ * 並び順は渡された days の順（週の開始曜日は呼び出し側の週範囲で決まる）。
+ */
+export function WeekWeatherBand({
+  days,
+  inputDate = null,
+  markedDate = null,
+  showTotals,
+  onDaySelect,
+}: WeekWeatherBandProps) {
+  return (
+    <Box
+      aria-label="今週の記録"
+      component="ol"
+      role="list"
+      sx={{
+        bgcolor: "background.paper",
+        border: "1px solid",
+        borderColor: "divider",
+        borderRadius: 1,
+        display: "grid",
+        gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))`,
+        m: 0,
+        overflow: "hidden",
+        p: 0,
+      }}
+    >
+      {days.map((day) => (
+        <WeekWeatherBandCell
+          day={day}
+          isInputTarget={inputDate === day.isoDate}
+          isMarked={markedDate === day.isoDate}
+          key={day.isoDate}
+          showTotals={showTotals}
+          onDaySelect={onDaySelect}
+        />
+      ))}
+    </Box>
+  );
+}

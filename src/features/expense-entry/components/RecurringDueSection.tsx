@@ -11,6 +11,7 @@ import {
   isRuleDue,
   latestOccurrenceDate,
 } from "../../../../lib/domain/recurringRules/recurringRule";
+import { focusVisibleOutlineSx } from "../../ui";
 import { WEEKDAY_LABELS } from "../../../utils/date";
 
 export function recurringRuleScheduleLabel(rule: Doc<"recurringEntryRules">): string {
@@ -77,11 +78,13 @@ export function RecurringDueSection() {
               key={rule._id}
               secondaryAction={
                 <Button
+                  disableRipple
                   disabled={registeringId === rule._id}
                   onClick={() =>
                     handleRegister(rule._id, `${ENTRY_KIND_LABELS[rule.kind]}「${rule.title}」`)
                   }
                   size="small"
+                  sx={focusVisibleOutlineSx}
                   variant="contained"
                 >
                   {occurrence}分を登録

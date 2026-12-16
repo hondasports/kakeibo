@@ -1,6 +1,7 @@
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { Button, CircularProgress } from "@mui/material";
 import type { ButtonProps } from "@mui/material";
+import { designTokens } from "../../../designTokens";
 
 /**
  * AnimatedButton コンポーネントのプロパティ
@@ -33,13 +34,15 @@ export function AnimatedButton({
   fullWidth = false,
   ...buttonProps
 }: AnimatedButtonProps) {
+  const shouldReduceMotion = useReducedMotion();
+  const animatePress = !disabled && !loading && !shouldReduceMotion;
   return (
     <motion.div
       tabIndex={-1}
-      whileTap={!disabled && !loading ? "tap" : undefined}
-      whileHover={!disabled && !loading ? "hover" : undefined}
+      whileTap={animatePress ? "tap" : undefined}
+      whileHover={animatePress ? "hover" : undefined}
       variants={buttonVariants}
-      transition={{ type: "spring", stiffness: 400, damping: 17 }}
+      transition={{ type: "spring", ...designTokens.motion.spring.press }}
       style={{ width: fullWidth ? "100%" : "auto" }}
     >
       <Button

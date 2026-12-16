@@ -7,6 +7,7 @@ import { CategoryBreakdownCard } from "../../summary-shared/components/CategoryB
 import { receiptItemToEntryPrefill } from "../../summary-shared/lib/receiptToEntryPrefill";
 import { HistoryNavigation } from "../../app-shell";
 import { SummarySectionErrorBoundary } from "../../summary-shared/components/SummarySectionErrorBoundary";
+import { focusVisibleOutlineSx, QuietInteractionThemeProvider } from "../../ui";
 import { getCurrentWeekStartDate } from "../../week";
 import { MonthlySpendingCalendar } from "../components/MonthlySpendingCalendar";
 import { MonthNavigator } from "../components/MonthNavigator";
@@ -30,10 +31,12 @@ function MonthlySummarySection({
   isCurrentMonth,
   month,
   onRetry,
+  weeklyStartDay,
 }: {
   isCurrentMonth: boolean;
   month: string;
   onRetry: () => void;
+  weeklyStartDay?: number;
 }) {
   const navigate = useNavigate();
   const summaryData = useMonthlySummaryData(month);
@@ -56,6 +59,7 @@ function MonthlySummarySection({
         month={month}
         onDateSelect={handleDateSelect}
         selectedDate={selectedDate}
+        weeklyStartDay={weeklyStartDay}
       />
 
       {recordActions.deleteError && (
@@ -66,22 +70,28 @@ function MonthlySummarySection({
       )}
 
       <MonthlyMetricsPanel
+        dataTestId="monthly-summary-metrics"
         isLoading={isSummaryLoading}
         monthlyBudgetYen={myGroup?.monthlyBudgetYen ?? undefined}
         netAmountYen={summary.netAmountYen}
         scopeLabel={selectedDate ? "集計範囲：月全体" : undefined}
         showBudget={isCurrentMonth}
+        surface="flat"
         totalAmountYen={summary.totalAmountYen}
         totalIncomeYen={summary.totalIncomeYen}
       />
 
       <CategoryBreakdownCard
+        animated
         byCategory={summary.byCategory}
         count={summary.count}
+        dataTestId="monthly-category-breakdown"
         emptyMessage="この月の支出はまだありません"
         isLoading={isSummaryLoading}
         scopeLabel={selectedDate ? "集計範囲：月全体" : undefined}
+        showAmountHeader
         showPercentage
+        surface="flat"
         title="支出カテゴリ"
         totalAmountYen={summary.totalAmountYen}
       />
@@ -152,54 +162,62 @@ export function MonthlySummaryPage() {
   };
 
   return (
-    <Box className="app-main">
-      <Stack spacing={3}>
-        <HistoryNavigation
-          monthlyPath={monthlyHistoryPath}
-          searchPath="/search"
-          weeklyPath={`/weeks/${getCurrentWeekStartDate(weeklyStartDay)}`}
-        />
-        <Stack className="summary-header" direction="row">
-          <Box
-            alt=""
-            className="summary-header-icon"
-            component="img"
-            height={32}
-            src="/suzumemo-app-icon.svg"
-            width={32}
+    <QuietInteractionThemeProvider>
+      <Box className="app-main">
+        <Stack spacing={3}>
+          <HistoryNavigation
+            monthlyPath={monthlyHistoryPath}
+            searchPath="/search"
+            weeklyPath={`/weeks/${getCurrentWeekStartDate(weeklyStartDay)}`}
           />
-          <Typography component="h1" variant="h4">
-            月次サマリー
-          </Typography>
-        </Stack>
+          <Stack className="summary-header" direction="row">
+            <Box
+              alt=""
+              className="summary-header-icon"
+              component="img"
+              height={32}
+              src="/suzumemo-app-icon.svg"
+              width={32}
+            />
+            <Typography component="h1" variant="h4">
+              月次サマリー
+            </Typography>
+          </Stack>
 
-        <MonthNavigator
-          currentMonth={currentMonth}
-          month={month}
-          onCurrentMonth={() => navigateToMonth(currentMonth)}
-          onMonthChange={navigateToMonth}
-          onNextMonth={() => navigateToMonth(addMonths(month, 1))}
-          onPreviousMonth={() => navigateToMonth(addMonths(month, -1))}
-        />
-
-        <Button
-          component={Link}
-          sx={{ alignSelf: { xs: "stretch", sm: "flex-start" }, minHeight: 44 }}
-          to={`/years/${month.slice(0, 4)}`}
-          variant="outlined"
-        >
-          {formatYearLabel(month.slice(0, 4))}の年次サマリーを見る
-        </Button>
-
-        <SummarySectionErrorBoundary message="月次サマリーを読み込めませんでした。">
-          <MonthlySummarySection
-            isCurrentMonth={month === currentMonth}
-            key={sectionRetryKey}
+          <MonthNavigator
+            currentMonth={currentMonth}
             month={month}
-            onRetry={() => setSectionRetryKey((key) => key + 1)}
+            onCurrentMonth={() => navigateToMonth(currentMonth)}
+            onMonthChange={navigateToMonth}
+            onNextMonth={() => navigateToMonth(addMonths(month, 1))}
+            onPreviousMonth={() => navigateToMonth(addMonths(month, -1))}
           />
-        </SummarySectionErrorBoundary>
-      </Stack>
-    </Box>
+
+          <Button
+            component={Link}
+            disableRipple
+            sx={{
+              ...focusVisibleOutlineSx,
+              alignSelf: { xs: "stretch", sm: "flex-start" },
+              minHeight: 44,
+            }}
+            to={`/years/${month.slice(0, 4)}`}
+            variant="outlined"
+          >
+            {formatYearLabel(month.slice(0, 4))}の年次サマリーを見る
+          </Button>
+
+          <SummarySectionErrorBoundary message="月次サマリーを読み込めませんでした。">
+            <MonthlySummarySection
+              isCurrentMonth={month === currentMonth}
+              key={sectionRetryKey}
+              month={month}
+              onRetry={() => setSectionRetryKey((key) => key + 1)}
+              weeklyStartDay={weeklyStartDay}
+            />
+          </SummarySectionErrorBoundary>
+        </Stack>
+      </Box>
+    </QuietInteractionThemeProvider>
   );
 }

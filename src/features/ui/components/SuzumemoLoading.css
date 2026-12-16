@@ -14,8 +14,13 @@
   min-height: 100dvh;
   overflow: auto;
   padding: var(--space-xl);
-  background: color-mix(in srgb, var(--color-brand-paper) 82%, transparent);
-  backdrop-filter: blur(6px);
+  background:
+    linear-gradient(
+      180deg,
+      rgb(var(--color-surface-canvas-rgb) / 0.95),
+      rgb(var(--color-surface-panel-rgb) / 0.98)
+    ),
+    var(--color-surface-canvas);
 }
 
 .suzumemo-loading-state--page {

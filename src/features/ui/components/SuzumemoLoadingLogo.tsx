@@ -21,7 +21,12 @@ const subtitleSlices = [
 
 export function SuzumemoLoadingLogo() {
   return (
-    <Box aria-hidden="true" className="suzumemo-loading-stage" data-testid="suzumemo-loading-logo">
+    <Box
+      aria-label="Suzumemo スズメモ"
+      className="suzumemo-loading-stage"
+      data-testid="suzumemo-loading-logo"
+      role="img"
+    >
       {wordmarkSlices.map(([left, right], index) => (
         <img
           key={`wordmark-${left}`}

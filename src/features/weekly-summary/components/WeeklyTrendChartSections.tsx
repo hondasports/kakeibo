@@ -36,8 +36,12 @@ export type WeeklyChartRenderConfig = {
 /** チャート読み込み中のpanelを表示する。 */
 export function WeeklyTrendChartLoading({ chartHeight }: { chartHeight: number }) {
   return (
-    <Paper className="paper-panel" data-testid="weekly-expense-trend-loading" elevation={0}>
-      <Box sx={{ p: 2.5 }}>
+    <Paper
+      className="paper-panel weekly-trend-panel"
+      data-testid="weekly-expense-trend-loading"
+      elevation={0}
+    >
+      <Box className="weekly-trend-panel-content" sx={{ p: 2.5 }}>
         <Typography component="h2" sx={{ mb: 1.5 }} variant="h6">
           週別支出推移
         </Typography>
@@ -50,8 +54,12 @@ export function WeeklyTrendChartLoading({ chartHeight }: { chartHeight: number }
 /** 週別支出がない状態のpanelを表示する。 */
 export function WeeklyTrendChartEmpty() {
   return (
-    <Paper className="paper-panel" data-testid="weekly-expense-trend-empty" elevation={0}>
-      <Box sx={{ p: 2.5 }}>
+    <Paper
+      className="paper-panel weekly-trend-panel"
+      data-testid="weekly-expense-trend-empty"
+      elevation={0}
+    >
+      <Box className="weekly-trend-panel-content" sx={{ p: 2.5 }}>
         <Typography component="h2" sx={{ mb: 1.5 }} variant="h6">
           週別支出推移
         </Typography>

@@ -10,6 +10,7 @@ import {
   formatYenCompact,
 } from "../../../../lib/domain/common/currency";
 import { valueAxisEndMargin } from "../../../utils/chartAxisLayout";
+import { focusVisibleOutlineSx } from "../../ui";
 
 type HistoryChartCategory = ReturnType<typeof buildHistoryCategoryBreakdown>[number];
 
@@ -41,7 +42,7 @@ export function HistoryCategoryBarChart({
       aria-label="カテゴリ別支出グラフ"
       data-chart-height={config.chartHeight}
       role="img"
-      sx={{ minWidth: 0, width: "100%" }}
+      sx={{ fontVariantNumeric: "tabular-nums", minWidth: 0, width: "100%" }}
     >
       <BarChart
         borderRadius={6}
@@ -102,12 +103,25 @@ function SelectableHistoryCategoryRow({
   return (
     <Button
       aria-label={`カテゴリ「${category.categoryName}」で絞り込む。${amountText}`}
+      disableRipple
       onClick={() => onCategorySelect(category.categoryId)}
-      sx={{ justifyContent: "space-between", minHeight: 44, textTransform: "none" }}
+      sx={{
+        justifyContent: "space-between",
+        minHeight: 44,
+        textAlign: "left",
+        textTransform: "none",
+        ...focusVisibleOutlineSx,
+      }}
       variant="text"
     >
-      <Typography variant="body2">{category.categoryName}</Typography>
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ minWidth: 0, overflowWrap: "anywhere" }} variant="body2">
+        {category.categoryName}
+      </Typography>
+      <Typography
+        color="text.secondary"
+        sx={{ flexShrink: 0, fontVariantNumeric: "tabular-nums", ml: 1, whiteSpace: "nowrap" }}
+        variant="body2"
+      >
         {amountText}
       </Typography>
     </Button>
@@ -132,8 +146,14 @@ function StaticHistoryCategoryRow({
         minHeight: 44,
       }}
     >
-      <Typography variant="body2">{category.categoryName}</Typography>
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ minWidth: 0, overflowWrap: "anywhere" }} variant="body2">
+        {category.categoryName}
+      </Typography>
+      <Typography
+        color="text.secondary"
+        sx={{ flexShrink: 0, fontVariantNumeric: "tabular-nums", ml: 1, whiteSpace: "nowrap" }}
+        variant="body2"
+      >
         {amountText}
       </Typography>
     </Stack>

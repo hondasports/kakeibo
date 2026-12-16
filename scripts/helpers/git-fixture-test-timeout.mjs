@@ -1,0 +1,2 @@
+export const GIT_FIXTURE_TEST_TIMEOUT_MS = 30_000;
+export const GIT_FIXTURE_OPTIONS = { timeout: GIT_FIXTURE_TEST_TIMEOUT_MS };

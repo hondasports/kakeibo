@@ -42,7 +42,7 @@ indexion digest query "<English verb + noun>"                          # 関数�
 
 ### 環境
 
-- Claude CodeはMCPに `indexion` を登録していないので、CLIを使う。Codex・Devinは `.codex/config.toml`・`.devin/mcp_config.json` のMCP経由でも使える。
+- MCP経由で `indexion` を使えるかは実行環境による（`docs/agent-runtimes.md`）。使えなければCLIを使う。
 - digestは「Worktree作成時セットアップ」（`docs/development-process.md`）で構築される。`.indexion/digest` が無ければ `indexion digest build .` を実行する。古い場合は検索時に自動で更新される。
 - 解析対象は `.indexionignore` で絞る。`.indexion/` はworktreeごとに独立しており、git管理外。
 - `command -v indexion` が失敗する場合は、indexionの節を飛ばして `rg` / Read で調べ、調査結果に「indexion未導入のためrgベースで調査」と記録する。

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiMockWith } from "../../../test/apiMock";
+import { expectFocusVisibleOutline } from "../../../test/cssText";
 import { EMPTY_EXPENSE_SEARCH_FORM } from "../lib/searchParams";
 import { SavedExpenseSearches } from "./SavedExpenseSearches";
 
@@ -140,6 +141,7 @@ describe("SavedExpenseSearches", () => {
     renderComponent();
     const savedList = screen.getByRole("list", { name: "保存した検索" });
     const item = within(savedList).getByRole("button", { name: /^先月の食費(?!を)/ });
+    expectFocusVisibleOutline(item);
     expect(item).toHaveTextContent("支出、カテゴリ: 食費、2026-10-01〜2026-10-31");
     expect(savedList).not.toHaveTextContent("categoryId=");
     await user.click(item);
@@ -161,7 +163,9 @@ describe("SavedExpenseSearches", () => {
   it("削除ボタンは名前を含むaria-labelを持ち、押すと削除mutationを呼ぶ", async () => {
     const user = userEvent.setup();
     renderComponent();
-    await user.click(screen.getByRole("button", { name: "先月の食費を保存した検索から削除" }));
+    const deleteButton = screen.getByRole("button", { name: "先月の食費を保存した検索から削除" });
+    expectFocusVisibleOutline(deleteButton);
+    await user.click(deleteButton);
     expect(deleteMock).toHaveBeenCalledWith({ savedExpenseSearchId: "s1" });
   });
 

@@ -1,6 +1,10 @@
-import { List, Paper, Typography } from "@mui/material";
 import type { GroupDetail, GroupDetailMember } from "../hooks/useSystemAdminGroupDetail";
 import type { GroupRole } from "../../../../lib/domain/groups/role";
+import {
+  SystemAdminEmptyState,
+  SystemAdminLedgerList,
+  SystemAdminSection,
+} from "../pages/SystemAdminPageFrame";
 import {
   GroupMembersTruncatedAlert,
   OwnerTransferSourceSelectionAlert,
@@ -41,12 +45,9 @@ export function GroupMembersSection(props: GroupMembersSectionProps) {
     onCancelRoleOperation,
   } = props;
   return (
-    <Paper sx={{ p: 2 }} variant="outlined">
-      <Typography component="h3" variant="h6">
-        所属メンバー
-      </Typography>
+    <SystemAdminSection title="所属メンバー">
       {detail.members.length ? (
-        <List>
+        <SystemAdminLedgerList label="所属メンバー一覧">
           {detail.members.map((member) => (
             <SystemAdminGroupMemberListItem
               key={member.userId}
@@ -61,11 +62,9 @@ export function GroupMembersSection(props: GroupMembersSectionProps) {
               onSelectRoleSource={onSelectRoleSource}
             />
           ))}
-        </List>
+        </SystemAdminLedgerList>
       ) : (
-        <Typography color="text.secondary" sx={{ mt: 1 }}>
-          所属メンバーはいません。
-        </Typography>
+        <SystemAdminEmptyState message="所属メンバーはいません。" />
       )}
       <GroupMembersTruncatedAlert detail={detail} />
       <OwnerTransferSourceSelectionAlert
@@ -75,6 +74,6 @@ export function GroupMembersSection(props: GroupMembersSectionProps) {
         stale={stale}
         onCancelRoleOperation={onCancelRoleOperation}
       />
-    </Paper>
+    </SystemAdminSection>
   );
 }

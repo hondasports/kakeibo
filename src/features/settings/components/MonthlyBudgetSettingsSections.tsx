@@ -71,7 +71,7 @@ export function MonthlyBudgetOwnerForm({
       <Button
         disabled={inputError || !dirty || isSaving}
         onClick={onSave}
-        sx={{ minHeight: 44, minWidth: 96 }}
+        sx={{ minWidth: 96 }}
         variant="contained"
       >
         {isSaving ? <CircularProgress size={20} /> : "保存"}
@@ -132,7 +132,7 @@ export function MonthlyBudgetFeedbackSnackbar({
 }) {
   return (
     <Snackbar autoHideDuration={4000} onClose={onClose} open={feedback !== null}>
-      <Alert onClose={onClose} severity={feedback?.severity} variant="filled">
+      <Alert onClose={onClose} severity={feedback?.severity} variant="outlined">
         {feedback?.message}
       </Alert>
     </Snackbar>

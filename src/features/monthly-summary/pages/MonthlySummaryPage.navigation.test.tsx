@@ -8,6 +8,7 @@ import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { jaJP } from "@mui/x-date-pickers/locales";
 import "dayjs/locale/ja";
 import { getCurrentMonth } from "../../../../lib/domain/common/month";
+import { collectDocumentCssText, findEmotionClassName } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { getCurrentWeekStartDate } from "../../week";
 import { MonthlySummaryPage } from "./MonthlySummaryPage";
@@ -40,7 +41,13 @@ describe("MonthlySummaryPage（表示・遷移）", () => {
     expect(screen.getByLabelText("支出")).toHaveTextContent("1,200円");
     expect(screen.getByLabelText("収入")).toHaveTextContent("50,000円");
     expect(screen.getByLabelText("差引")).toHaveTextContent("+48,800円");
+    expect(screen.getByTestId("monthly-summary-metrics")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "支出カテゴリ" })).toBeInTheDocument();
+    expect(screen.getByTestId("monthly-category-breakdown")).toBeInTheDocument();
+    expect(screen.getByText("金額 (円)")).toBeInTheDocument();
+    expect(
+      screen.getByText((_, element) => element?.getAttribute("data-value") === "1,200円"),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText("月次サマリーの支出一覧")).toBeInTheDocument();
     expect(screen.getByLabelText("月次サマリーの収入一覧")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "2026年の年次サマリーを見る" })).toHaveAttribute(
@@ -48,6 +55,69 @@ describe("MonthlySummaryPage（表示・遷移）", () => {
       "/years/2026",
     );
   });
+
+  it("共有サマリー部品をPaperで囲わずflatな区切り線で表示し、画面内の波紋を抑える", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <MemoryRouter initialEntries={["/months/2026-07"]}>
+        <LocalizationProvider dateAdapter={AdapterDayjs}>
+          <MonthlySummaryPage />
+        </LocalizationProvider>
+      </MemoryRouter>,
+    );
+
+    const main = document.querySelector(".app-main");
+    expect(main).not.toBeNull();
+    expect(main!.querySelector(".paper-panel")).toBeNull();
+    expect(main!.querySelector(".MuiPaper-root")).toBeNull();
+
+    const surfaces = [
+      main!.querySelector(".monthly-summary-metrics"),
+      screen.getByRole("heading", { name: "支出カテゴリ" }).closest("section"),
+      screen.getByLabelText("月次サマリーの支出一覧").closest(".weekly-receipt-panel"),
+      screen.getByLabelText("月次サマリーの収入一覧").closest(".weekly-income-panel"),
+    ];
+    for (const surface of surfaces) {
+      expect(surface).not.toBeNull();
+      expect(surface).not.toHaveClass("paper-panel");
+      expect(surface).not.toHaveClass("MuiPaper-root");
+      expect(
+        findEmotionClassName(surface!, "border-top:\\s*1px solid var\\(--color-border-subtle\\)"),
+      ).toBeTruthy();
+      const content = surface!.firstElementChild;
+      expect(content).not.toBeNull();
+      expect(findEmotionClassName(content!, "padding:\\s*var\\(--space-md\\) 0 0")).toBeTruthy();
+    }
+
+    const css = collectDocumentCssText();
+    expect(css).toMatch(/\.Mui-focusVisible\s*\{[^}]*outline-width:\s*2px/i);
+
+    await user.click(screen.getByRole("button", { name: /スーパー.*を編集$/ }));
+    expect(document.querySelector(".MuiTouchRipple-root")).toBeNull();
+
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "キャンセル" }));
+    expect(document.querySelector(".MuiTouchRipple-root")).toBeNull();
+  });
+
+  it("ユーザー設定の週開始曜日で週の行を並べる", () => {
+    renderWithProviders(
+      <MemoryRouter initialEntries={["/months/2026-07"]}>
+        <LocalizationProvider dateAdapter={AdapterDayjs}>
+          <MonthlySummaryPage />
+        </LocalizationProvider>
+      </MemoryRouter>,
+    );
+
+    const firstWeekRow = screen.getByRole("list", {
+      name: "2026年7月1日から2026年7月7日の週",
+    });
+    const items = within(firstWeekRow).getAllByRole("listitem");
+    expect(items).toHaveLength(7);
+    expect(items[0]).toHaveTextContent("水");
+    expect(items[0]).toHaveTextContent("7/1");
+  });
+
   it("データがない月は支出・収入の空状態を表示する", () => {
     useQueryMock.mockImplementation((_query: unknown, args: unknown) => {
       if (args && typeof args === "object" && "month" in args) {

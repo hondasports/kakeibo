@@ -1,31 +1,36 @@
 import { useState } from "react";
-import { getTodayDateStringInJapan } from "../../../../lib/domain/common/date";
 import { getWeekEndDate } from "../../week";
 import type { ExpenseEntryPrefill } from "../types/prefill";
+
+function isDateWithinWeek(weekStartDate: string, date: string): boolean {
+  const weekEndDate = getWeekEndDate(weekStartDate);
+  return weekStartDate <= date && date <= weekEndDate;
+}
 
 /**
  * 日付の初期値を返す。表示週に今日（JST）が含まれれば今日、含まれなければ週初日
  * （docs/ui-ux-design.md §6.1）。
  */
-export function resolveEntryDefaultDate(weekStartDate: string, todayDate?: string): string {
-  const today = todayDate ?? getTodayDateStringInJapan();
-  const weekEndDate = getWeekEndDate(weekStartDate);
-  return weekStartDate <= today && today <= weekEndDate ? today : weekStartDate;
+export function resolveEntryDefaultDate(weekStartDate: string, todayDate: string): string {
+  return isDateWithinWeek(weekStartDate, todayDate) ? todayDate : weekStartDate;
 }
 
 /** 支出入力のヘッダー項目とエラー状態を管理する。 */
 export function useExpenseEntryBaseFields({
   weekStartDate,
+  todayDate,
   initialPrefill,
 }: {
   weekStartDate: string;
+  todayDate: string;
   initialPrefill?: ExpenseEntryPrefill;
 }) {
   const [shopName, setShopNameState] = useState(initialPrefill?.title ?? "");
   const [sourceAmount, setSourceAmountState] = useState(
     initialPrefill ? String(initialPrefill.amountYen) : "",
   );
-  const [date, setDate] = useState(() => resolveEntryDefaultDate(weekStartDate));
+  const [date, setDateState] = useState(() => resolveEntryDefaultDate(weekStartDate, todayDate));
+  const [hasManualDateSelection, setHasManualDateSelection] = useState(false);
   const [shopNameError, setShopNameError] = useState("");
   const [sourceAmountError, setSourceAmountError] = useState("");
   // 支出全体のメモは明細（items）とは別のフォーム状態として持つ。
@@ -35,9 +40,17 @@ export function useExpenseEntryBaseFields({
 
   // BUG#1: weekStartDate が変わったら date をリセット（WeekNavigator 週移動時のstale防止）
   const [prevWeekStartDate, setPrevWeekStartDate] = useState(weekStartDate);
+  const [prevTodayDate, setPrevTodayDate] = useState(todayDate);
   if (prevWeekStartDate !== weekStartDate) {
     setPrevWeekStartDate(weekStartDate);
-    setDate(resolveEntryDefaultDate(weekStartDate));
+    setPrevTodayDate(todayDate);
+    setHasManualDateSelection(false);
+    setDateState(resolveEntryDefaultDate(weekStartDate, todayDate));
+  } else if (prevTodayDate !== todayDate) {
+    setPrevTodayDate(todayDate);
+    if (!hasManualDateSelection && isDateWithinWeek(weekStartDate, todayDate)) {
+      setDateState(todayDate);
+    }
   }
 
   return {
@@ -51,7 +64,10 @@ export function useExpenseEntryBaseFields({
     setShopNameState,
     setSourceAmountState,
     setMemoState,
-    setDate,
+    setDate: (nextDate: string) => {
+      setHasManualDateSelection(true);
+      setDateState(nextDate);
+    },
     setShopNameError,
     setSourceAmountError,
     setMemoError,

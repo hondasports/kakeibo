@@ -2,6 +2,7 @@ import { Box, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { useRef, type KeyboardEvent } from "react";
 import { getListboxTargetIndex } from "../../../utils/listboxNavigation";
+import { designTokens } from "../../../designTokens";
 import { generateWeekDays } from "../../week";
 
 // 列数の正本。sx の gridTemplateColumns とキーボード移動の両方が参照するため App.css には書かない
@@ -49,13 +50,22 @@ function WeekDayOption({
       tabIndex={index === tabbableIndex ? 0 : -1}
       sx={{
         border: "1px solid",
-        borderColor: isSelected ? "primary.main" : "divider",
+        borderColor: isSelected ? "secondary.main" : "divider",
         borderRadius: 1,
-        bgcolor: isSelected ? "primary.main" : "background.paper",
-        color: isSelected ? "primary.contrastText" : "text.primary",
+        bgcolor: isSelected ? "secondary.light" : "background.paper",
+        boxShadow: isSelected ? "inset 0 -3px 0 0 currentColor" : "none",
+        color: isSelected ? "secondary.dark" : "text.primary",
+        fontWeight: isSelected ? 700 : 400,
+        minHeight: {
+          xs: designTokens.size.buttonMinHeightSp,
+          md: designTokens.size.buttonMinHeight,
+        },
         px: 1,
         py: 1,
         textAlign: "center",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "center",
         cursor: "pointer",
         "&:focus-visible": {
           outline: "2px solid",

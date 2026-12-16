@@ -10,31 +10,32 @@ license: Apache-2.0
 
 ## A. ローカル preview の同期
 
-`preview` をcheckoutしているworktree（clone元のこともあれば、`docs/development-process.md` の初回手順で作った `kakeibo-worktrees/preview` のこともある）は、未追跡・未コミットのファイルを持つことが多く、preflightはFAILする。fast-forwardだけの同期は編集に当たらないため、次の条件を満たせばpreflightのPASSなしで行ってよい（`skills/workspace-preflight` の「例外」）。
+`preview` をcheckoutしているworktree（clone元のこともあれば、`docs/development-process.md` の初回手順で作った `kakeibo-worktrees/preview` のこともある）は、未追跡・未コミットのファイルを持つことが多く、preflightはFAILする。fast-forwardだけの同期は編集に当たらないため、`node scripts/sync-preview.mjs` が `PASS` を返す範囲ならpreflightのPASSなしで行ってよい（`skills/workspace-preflight` の「例外」）。
 
-1. `git worktree list --porcelain` で `branch refs/heads/preview` のworktreeを特定し、そこで作業する。進行中のmerge・rebase・cherry-pickが無いことを確認する。
-2. 保護する状態を記録する: `git status --porcelain --ignored` に出る未追跡・未コミット・ignoredの各pathのmodeとSHA-256（`node_modules` 等の生成物は除いてよい）。未コミットのpathは、indexの内容（`git ls-files -s -- <path>` のmodeとblob）も記録する。`HEAD` と、statusの分類（`??`・`!!` 等）は同期で変わりうるので保護対象に入れない。
-3. `git fetch origin preview` の後、`git merge-base --is-ancestor preview origin/preview` で一直線に進めることを確かめる。`git diff --name-only preview origin/preview` のpathが、2で記録したpathと重なれば止める。
-4. `git merge --ff-only --no-overwrite-ignore origin/preview` だけを実行する。reset・stash・削除・上書きで場所を空けない。
-5. 2で記録した各pathのmodeとSHA-256、未コミットのpathのindexの内容が変わっていないこと、`HEAD` が `origin/preview` と同じSHAになったこと、`git rev-list --left-right --count preview...origin/preview` が `0 0` であることを確認する。
+```
+node scripts/sync-preview.mjs --dry-run   # 同期せず判定だけ（fetchはする）
+node scripts/sync-preview.mjs             # 同期する。worktreeを明示するなら --worktree <path>
+```
 
-3で条件を満たさなければ同期せずに止める。4の後に5の照合が合わなければ、それ以上の操作（reset等での復元を含む）をせず、観測した差分を報告する（`AGENTS.md` の「開発ループ」の停止理由）。
+- 出力は `SYNC_PREVIEW status: PASS|STOP` と理由。終了コードは PASS=0・STOP=1。判定条件の詳細はscriptを正本とする。
+- 守ること: 未追跡・未コミット・ignoredのファイルを変えない。`git merge --ff-only --no-overwrite-ignore origin/preview` 以外で `preview` を動かさない（reset・stash・削除・上書きで場所を空けない）。
+- `STOP` は同期せずに止まった状態。理由を報告する。同期後の照合が合わず `STOP` になったときは、reset等での復元を含めそれ以上の操作をせず、出力された差分を報告する（`AGENTS.md` の「開発ループ」の停止理由）。
 
 ## B. 昇格PR
 
 ### 作る前
 
 - `preview` にあって `main` に無い変更がテストだけなど、利用者に見える変化が無いものだけなら、そのための昇格PRを自分から提案・作成しない。報告に「`main` に未反映（次の昇格で入る）」と書き、次に別の変更を昇格するときに一緒に入れる。ユーザーが昇格を明示的に依頼したときはこの限りではなく、昇格PRを作る（マージを本番反映の承認として扱うのは下の「監視とマージ」のとおり）。
-- `gh pr list --base main --head preview --state open` で既存の昇格PRを探す。あれば新しく作らず、それを続ける。
-- `git fetch origin preview main` の後、`git rev-list --left-right --count origin/main...origin/preview` と `git diff --stat origin/main...origin/preview` で取り込む範囲を確かめる。
-- 取り込むPRの番号は `git log --first-parent origin/main..origin/preview` から拾う。
+- `node scripts/promote-preview.mjs` を実行する。既存の昇格PR（base `main`・head `preview`・open）があれば番号とURLを出して終わる。あれば新しく作らず、それを続ける。
+- 無ければ、取り込む範囲（件数・diffstat・`--first-parent` のPR番号とタイトル）、利用者に見える変化が無いときの警告、本文の雛形を出力する。
 
 ### PRの形
 
 - base `main`、head `preview`。branchを新しく作らない。
 - タイトルは `release: <取り込む変更の要約> を main に反映`。
-- 本文は「概要」「変更内容」「リスク・確認事項」「検証」。概要に作成時のbase・head SHAと関連PR・Issue、リスクにschema・認可・環境設定の変更有無と未検証の項目を書く。
+- 本文は雛形の見出し（概要・変更内容・リスク・確認事項・検証）のとおり。雛形の `（記入）` を埋めてから `--body-file` で渡す（未検証の項目、関連Issue、`preview-deploy.yml` の同じSHAの結果）。
 - baseが `preview` ではないため、更新履歴ブロック（`docs/development-process.md` の「PR本文の更新履歴ブロック」）は書かない。原稿は取り込む元PRの本文が正本。
+- 作成は `node scripts/promote-preview.mjs --create --title "release: ..." --body-file <埋めた本文>`（本文に `（記入）` が残っていれば作らない）。`--create` を付けたときだけ作り、マージはしない。
 
 ### 監視とマージ
 

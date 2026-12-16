@@ -103,7 +103,7 @@ function E2eInputWorkbenchPage() {
               <Stack spacing={2} sx={{ maxWidth: "100%", minWidth: 0 }}>
                 <TextField autoComplete="off" label="店舗名 / 支払先" name="shopName" />
                 <Button type="submit" variant="contained">
-                  保存して次へ
+                  保存する
                 </Button>
               </Stack>
             </form>

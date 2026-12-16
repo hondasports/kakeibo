@@ -137,6 +137,26 @@ describe("WeekDaySelector", () => {
     expect(options[2]).toHaveAttribute("aria-selected", "true");
   });
 
+  it("選択中は色だけでなく太字と下線で示す", () => {
+    const listbox = renderSelector();
+    const selected = within(listbox).getAllByRole("option")[0];
+
+    expect(findEmotionClassName(selected, "font-weight:\\s*700")).toBeTruthy();
+    expect(findEmotionClassName(selected, "box-shadow:\\s*inset")).toBeTruthy();
+  });
+
+  it("日付のタップ領域はSPで44px・PCで40pxを確保する", () => {
+    const listbox = renderSelector();
+    const selected = within(listbox).getAllByRole("option")[0];
+
+    const className = findEmotionClassName(selected, "min-height");
+    expect(className).toBeTruthy();
+
+    const css = collectDocumentCssText();
+    expect(css).toMatch(mediaMinWidthRule(className!, "0px", "min-height:\\s*44px"));
+    expect(css).toMatch(mediaMinWidthRule(className!, "900px", "min-height:\\s*40px"));
+  });
+
   it("グリッド列数はsxのgridTemplateColumnsで900px境界に切り替わる", () => {
     const listbox = renderSelector();
 

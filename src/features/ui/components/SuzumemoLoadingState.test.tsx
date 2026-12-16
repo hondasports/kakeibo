@@ -6,10 +6,11 @@ import { SuzumemoLoadingLogo } from "./SuzumemoLoadingLogo";
 import { SuzumemoLoadingState } from "./SuzumemoLoadingState";
 
 describe("SuzumemoLoadingState", () => {
-  it("アニメーション本体を単独で再利用できる", () => {
+  it("アニメーション本体を単独で再利用でき、ロゴ名をアクセシブルに伝える", () => {
     renderWithProviders(<SuzumemoLoadingLogo />);
 
     expect(screen.getByTestId("suzumemo-loading-logo")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Suzumemo スズメモ" })).toBeInTheDocument();
     expect(screen.getAllByTestId("suzumemo-loading-leaf")).toHaveLength(2);
   });
 
@@ -21,10 +22,13 @@ describe("SuzumemoLoadingState", () => {
     expect(screen.getByRole("status", { name: "データを読み込み中" })).toHaveClass(
       "suzumemo-loading-state--page",
     );
+    expect(
+      screen.getByRole("heading", { name: "データを読み込み中", level: 2 }),
+    ).toBeInTheDocument();
     expect(screen.getByText("準備しています。")).toBeInTheDocument();
   });
 
-  it("全画面待機状態を半透明オーバーレイで表示する", () => {
+  it("全画面待機状態を全画面オーバーレイで表示する", () => {
     renderWithProviders(
       <SuzumemoLoadingState label="認証中" message="確認しています。" variant="fullscreen" />,
     );

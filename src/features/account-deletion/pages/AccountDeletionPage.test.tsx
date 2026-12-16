@@ -4,6 +4,7 @@ import { ConvexError } from "convex/values";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../test/render";
 import { apiMockWith } from "../../../test/apiMock";
+import { collectDocumentCssText } from "../../../test/cssText";
 import { AccountDeletionPage } from "./AccountDeletionPage";
 
 const {
@@ -105,6 +106,41 @@ describe("AccountDeletionPage", () => {
     expect(screen.getByRole("status")).toBeInTheDocument();
   });
 
+  it("取り消せない操作を文字の強弱で示し、警告帯や枠付きPaperに頼らない", () => {
+    useQueryMock.mockReturnValue(previewWith({}));
+    const { container } = renderWithProviders(<AccountDeletionPage />);
+
+    const heading = screen.getByRole("heading", { level: 1, name: "アカウントを削除します" });
+    expect(getComputedStyle(heading).fontWeight).toBe("700");
+    expect(Number.parseFloat(getComputedStyle(heading).fontSize)).toBeGreaterThanOrEqual(28);
+    const irreversible = screen.getByText("この操作は取り消せません。");
+    expect(getComputedStyle(irreversible).fontWeight).toBe("700");
+    expect(screen.getByText(/サポート（hondasports@gmail.com）/)).toBeInTheDocument();
+    expect(container.querySelector(".MuiPaper-root")).toBeNull();
+    expect(container.querySelector(".MuiAlert-root")).toBeNull();
+    expect(container.querySelector(".MuiTouchRipple-root")).toBeNull();
+  });
+
+  it("確認入力のgrid列は狭い幅でも内容の最小幅で広がらない", () => {
+    useQueryMock.mockReturnValue(previewWith({}));
+    renderWithProviders(<AccountDeletionPage />);
+
+    const input = screen.getByRole("textbox", { name: "確認用入力" });
+    const textField = input.closest(".MuiTextField-root");
+    const formGrid = textField?.parentElement;
+    const gridClassName = Array.from(formGrid?.classList ?? []).find((name) =>
+      name.startsWith("css-"),
+    );
+    expect(gridClassName).toBeTruthy();
+
+    const escapedClassName = gridClassName!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const gridRule = new RegExp(`\\.${escapedClassName}\\s*\\{[^}]*`);
+    const css = collectDocumentCssText();
+    expect(css).toMatch(
+      new RegExp(`${gridRule.source}grid-template-columns\\s*:\\s*minmax\\(0,\\s*1fr\\)`),
+    );
+  });
+
   it("唯一ownerのブロックグループを表示し、設定画面への導線でそのグループを開く", async () => {
     const user = userEvent.setup();
     useQueryMock.mockReturnValue(
@@ -121,11 +157,13 @@ describe("AccountDeletionPage", () => {
       }),
     );
 
-    renderWithProviders(<AccountDeletionPage />);
+    const { container } = renderWithProviders(<AccountDeletionPage />);
 
     expect(screen.getByRole("heading", { name: "アカウントを削除できません" })).toBeInTheDocument();
     expect(screen.getByText("宮本家")).toBeInTheDocument();
     expect(screen.getByText("唯一のオーナーです・メンバー 2人")).toBeInTheDocument();
+    expect(screen.getByText(/サポート（hondasports@gmail.com）/)).toBeInTheDocument();
+    expect(container.querySelector(".MuiPaper-root")).toBeNull();
     await user.click(screen.getByRole("button", { name: "グループ設定を開く" }));
     expect(setActiveGroup).toHaveBeenCalledWith({ groupId: "group-blocked" });
     expect(navigate).toHaveBeenCalledWith("/settings");
@@ -137,12 +175,13 @@ describe("AccountDeletionPage", () => {
       previewWith({ canDelete: false, errorCode: "GROUP_MEMBERSHIP_INVARIANT" }),
     );
 
-    renderWithProviders(<AccountDeletionPage />);
+    const { container } = renderWithProviders(<AccountDeletionPage />);
 
     expect(screen.getByRole("heading", { name: "アカウントを削除できません" })).toBeInTheDocument();
     expect(
       screen.getByText(/サポート（hondasports@gmail.com）へお問い合わせください/),
     ).toBeInTheDocument();
+    expect(container.querySelector(".MuiPaper-root")).toBeNull();
     expect(screen.queryByRole("button", { name: "アカウントを削除する" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "設定に戻る" }));
@@ -161,8 +200,11 @@ describe("AccountDeletionPage", () => {
     renderWithProviders(<AccountDeletionPage />);
 
     expect(screen.getByRole("heading", { name: "アカウントを削除します" })).toBeInTheDocument();
-    expect(screen.getByText("・実家")).toBeInTheDocument();
-    expect(screen.getByText("・自分だけ")).toBeInTheDocument();
+    expect(screen.getByText("実家")).toBeInTheDocument();
+    expect(screen.getByText("自分だけ")).toBeInTheDocument();
+    for (const list of screen.getAllByRole("list")) {
+      expect(list).toHaveAttribute("role", "list");
+    }
     expect(
       screen.getByText(
         /本人確認の画面は英語で表示され、登録メールアドレスに届くコードの入力を求められる場合があります/,

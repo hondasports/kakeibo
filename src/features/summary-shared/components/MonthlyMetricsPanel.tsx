@@ -1,6 +1,7 @@
-import { Box, LinearProgress, Paper, Skeleton, Stack, Typography } from "@mui/material";
+import { Box, LinearProgress, Skeleton, Stack, Typography } from "@mui/material";
 import { formatSignedYen, formatYen } from "../../../../lib/domain/common/currency";
 import { monthlyBudgetProgress } from "../../../../lib/domain/groups/monthlyBudget";
+import { SummarySurfaceFrame, type SummarySurface } from "./SummarySurface";
 
 function Metric({
   label,
@@ -44,6 +45,8 @@ export function MonthlyMetricsPanel({
   showBudget = false,
   totalAmountYen,
   totalIncomeYen,
+  dataTestId,
+  surface,
 }: {
   isLoading: boolean;
   monthlyBudgetYen?: number;
@@ -53,56 +56,61 @@ export function MonthlyMetricsPanel({
   showBudget?: boolean;
   totalAmountYen: number;
   totalIncomeYen: number;
+  dataTestId?: string;
+  surface?: SummarySurface;
 }) {
   return (
-    <Paper className="paper-panel monthly-summary-metrics" elevation={0}>
-      <Box sx={{ p: { xs: 2, sm: 2.5 } }}>
-        {scopeLabel && (
-          <Typography
-            color="text.secondary"
-            sx={{ display: "block", mb: 1, textAlign: "center" }}
-            variant="caption"
-          >
-            {scopeLabel}
-          </Typography>
-        )}
-        {isLoading ? (
-          <Box sx={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
-            {[0, 1, 2].map((key) => (
-              <Skeleton
-                data-testid="monthly-metric-skeleton"
-                key={key}
-                height={58}
-                sx={{ mx: { xs: 0.5, sm: 1 } }}
-                variant="rounded"
-              />
-            ))}
-          </Box>
-        ) : (
-          <Box
-            sx={{
-              display: "grid",
-              gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-              "& > [data-metric] + [data-metric]": {
-                borderLeft: "1px solid",
-                borderColor: "divider",
-              },
-            }}
-          >
-            <Metric label="支出" value={formatYen(totalAmountYen)} />
-            <Metric label="収入" tone="good" value={formatYen(totalIncomeYen)} />
-            <Metric
-              label="差引"
-              tone={netAmountYen < 0 ? "warning" : "good"}
-              value={formatSignedYen(netAmountYen)}
+    <SummarySurfaceFrame
+      className="monthly-summary-metrics"
+      contentSx={{ p: { xs: 2, sm: 2.5 } }}
+      dataTestId={dataTestId}
+      surface={surface}
+    >
+      {scopeLabel && (
+        <Typography
+          color="text.secondary"
+          sx={{ display: "block", mb: 1, textAlign: "center" }}
+          variant="caption"
+        >
+          {scopeLabel}
+        </Typography>
+      )}
+      {isLoading ? (
+        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
+          {[0, 1, 2].map((key) => (
+            <Skeleton
+              data-testid="monthly-metric-skeleton"
+              key={key}
+              height={58}
+              sx={{ mx: { xs: 0.5, sm: 1 } }}
+              variant="rounded"
             />
-          </Box>
-        )}
-        {!isLoading && showBudget && monthlyBudgetYen !== undefined && (
-          <MonthlyBudgetStrip budgetYen={monthlyBudgetYen} spentYen={totalAmountYen} />
-        )}
-      </Box>
-    </Paper>
+          ))}
+        </Box>
+      ) : (
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+            "& > [data-metric] + [data-metric]": {
+              borderLeft: "1px solid",
+              borderColor: "divider",
+            },
+          }}
+        >
+          <Metric label="支出" value={formatYen(totalAmountYen)} />
+          <Metric label="収入" tone="good" value={formatYen(totalIncomeYen)} />
+          <Metric
+            label="差引"
+            tone={netAmountYen < 0 ? "warning" : "good"}
+            value={formatSignedYen(netAmountYen)}
+          />
+        </Box>
+      )}
+      {!isLoading && showBudget && monthlyBudgetYen !== undefined && (
+        <MonthlyBudgetStrip budgetYen={monthlyBudgetYen} spentYen={totalAmountYen} />
+      )}
+    </SummarySurfaceFrame>
   );
 }
 

@@ -23,13 +23,14 @@ const categories: ExpenseEntryCategory[] = [
   { _id: "cat-7" as Id<"categories">, name: "その他", color: "#B7B7A6" },
 ];
 
-function renderGrid(initialCategoryId?: string) {
+function renderGrid(initialCategoryId?: string, compact = false) {
   function Harness() {
     const [categoryId, setCategoryId] = useState(initialCategoryId);
     return (
       <CategoryGrid
         ariaLabel="カテゴリ候補"
         categories={categories}
+        compact={compact}
         selectedCategoryId={categoryId}
         onSelect={setCategoryId}
       />
@@ -149,6 +150,26 @@ describe("CategoryGrid", () => {
     options[1].focus();
     await user.keyboard("{Enter}");
     expect(options[1]).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("選択中は太字で示し、候補の高さは44px以上にする", () => {
+    const listbox = renderGrid("cat-1");
+    const selected = within(listbox).getAllByRole("option")[0];
+
+    expect(findEmotionClassName(selected, "font-weight:\\s*700")).toBeTruthy();
+    expect(findEmotionClassName(selected, "min-height:\\s*44px")).toBeTruthy();
+  });
+
+  it("コンパクト候補も900px未満では44px以上の高さにする", () => {
+    const listbox = renderGrid(undefined, true);
+    const option = within(listbox).getAllByRole("option")[0];
+
+    const className = findEmotionClassName(option, "min-height");
+    expect(className).toBeTruthy();
+
+    const css = collectDocumentCssText();
+    expect(css).toMatch(mediaMinWidthRule(className!, "0px", "min-height:\\s*44px"));
+    expect(css).toMatch(mediaMinWidthRule(className!, "900px", "min-height:\\s*36px"));
   });
 
   it("グリッド列数はsxのgridTemplateColumnsで900px境界に切り替わる", () => {

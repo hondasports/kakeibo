@@ -20,6 +20,7 @@ export function ExpenseMemoField({ memo, memoError, onMemoChange }: ExpenseMemoF
       minRows={2}
       multiline
       onChange={(event) => onMemoChange(event.target.value)}
+      size="small"
       value={memo}
       slotProps={{ htmlInput: { "aria-label": "メモ" } }}
     />

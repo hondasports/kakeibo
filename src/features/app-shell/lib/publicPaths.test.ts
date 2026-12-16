@@ -42,6 +42,7 @@ describe("publicPaths", () => {
     expect(isAuthenticatedAppPath("/settings")).toBe(true);
     expect(isAuthenticatedAppPath("/admin/users")).toBe(true);
     expect(isAuthenticatedAppPath("/group/setup")).toBe(true);
+    expect(isAuthenticatedAppPath("/welcome")).toBe(true);
     expect(isAuthenticatedAppPath("/__e2e__/ai-expense-queue")).toBe(true);
     expect(isAuthenticatedAppPath("/unknown-page")).toBe(false);
     expect(isAuthenticatedAppPath(GROUP_INVITATION_ACCEPT_PATH)).toBe(false);
@@ -58,5 +59,6 @@ describe("publicPaths", () => {
     expect(shouldUseRouterBeforeAuth("/weeks/current/input")).toBe(false);
     expect(shouldUseRouterBeforeAuth("/settings")).toBe(false);
     expect(shouldUseRouterBeforeAuth("/group/setup")).toBe(false);
+    expect(shouldUseRouterBeforeAuth("/welcome")).toBe(false);
   });
 });

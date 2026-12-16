@@ -1,6 +1,48 @@
-import { Alert, Box, Button, CircularProgress, Paper, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, LinearProgress, Paper, Stack, Typography } from "@mui/material";
+import { useReducedMotion } from "framer-motion";
+import { FirstRunSteps } from "../../first-run";
 import { GroupInvitationProfileForm } from "../components/GroupInvitationAcceptSections";
 import { useServiceInvitationAccept } from "../hooks/useServiceInvitationAccept";
+
+const focusVisibleSx = {
+  "&.Mui-focusVisible, &:focus-visible": {
+    outline: "2px solid",
+    outlineColor: "primary.main",
+    outlineOffset: "2px",
+  },
+} as const;
+
+function ServiceInvitationBrand() {
+  return (
+    <Box
+      alt="Suzumemo スズメモ"
+      component="img"
+      src="/suzumemo-logo-lockup.svg"
+      sx={{ display: "block", height: "auto", mx: "auto", width: "min(220px, 72vw)" }}
+    />
+  );
+}
+
+function ServiceInvitationProcessing({
+  isCompletingInvitation,
+}: {
+  isCompletingInvitation: boolean;
+}) {
+  const shouldReduceMotion = useReducedMotion() ?? false;
+
+  if (!isCompletingInvitation) {
+    return null;
+  }
+
+  return (
+    <Box aria-atomic="true" role="status" sx={{ width: "100%" }}>
+      <Typography sx={{ fontWeight: 700 }} variant="body2">
+        招待を処理しています。しばらくお待ちください。
+      </Typography>
+      {!shouldReduceMotion ? <LinearProgress aria-label="招待を処理中" sx={{ mt: 1 }} /> : null}
+    </Box>
+  );
+}
 
 /** 管理者から招待された人が、招待メールのリンクから登録する画面。登録後は /group/setup へ進む。 */
 export function ServiceInvitationAcceptPage() {
@@ -22,17 +64,24 @@ export function ServiceInvitationAcceptPage() {
   return (
     <Box className="auth-screen">
       <Paper className="auth-panel paper-panel" elevation={0}>
-        <Stack spacing={2.5} sx={{ alignItems: "center", textAlign: "center" }}>
-          {accept.isCompletingInvitation ? <CircularProgress aria-label="招待を処理中" /> : null}
+        <Stack spacing={3} sx={{ alignItems: "center", textAlign: "center" }}>
+          <ServiceInvitationBrand />
           <Box>
-            <Typography component="h1" variant="h5">
+            <Typography component="h1" sx={{ fontWeight: 700 }} variant="h4">
               {heading}
             </Typography>
-            <Typography color="text.secondary" variant="body2">
+            <Typography color="text.secondary" sx={{ mt: 0.75 }} variant="body2">
               {description}
             </Typography>
           </Box>
+          <Box>
+            <Typography color="text.secondary" component="p" sx={{ mb: 0.5 }} variant="caption">
+              はじめての方は、次の3つで記録を始められます
+            </Typography>
+            <FirstRunSteps current={1} />
+          </Box>
           <Box id="clerk-captcha" sx={{ minHeight: 1 }} />
+          <ServiceInvitationProcessing isCompletingInvitation={accept.isCompletingInvitation} />
           {!accept.hasTicket ? (
             <Alert severity="error" sx={{ width: "100%" }} variant="outlined">
               招待リンクが見つかりませんでした。招待メールのリンクを開き直してください。
@@ -41,8 +90,10 @@ export function ServiceInvitationAcceptPage() {
           {accept.needsAccountSwitch ? (
             <Button
               disabled={accept.isCompletingInvitation}
+              disableRipple
               onClick={accept.handleAccountSwitch}
               size="large"
+              sx={{ width: { xs: "100%", sm: "auto" }, ...focusVisibleSx }}
               variant="contained"
             >
               アカウントを切り替える

@@ -14,6 +14,10 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
+  GIT_FIXTURE_OPTIONS,
+  GIT_FIXTURE_TEST_TIMEOUT_MS,
+} from "./helpers/git-fixture-test-timeout.mjs";
+import {
   evaluateWorkspaceState,
   findSetupGaps,
   isDocumentationOnlyPath,
@@ -176,7 +180,7 @@ describe("findSetupGaps", () => {
 });
 
 // 実際のgitリポジトリとworktreeで、hookがどの編集を止めるかを確かめる。
-describe("runHookPreflight and the setup check on real worktrees", () => {
+describe("runHookPreflight and the setup check on real worktrees", GIT_FIXTURE_OPTIONS, () => {
   const gitEnv = Object.fromEntries(
     Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
   );
@@ -215,7 +219,7 @@ describe("runHookPreflight and the setup check on real worktrees", () => {
     mkdirSync(path.join(task, ".husky", "_"), { recursive: true });
     writeFileSync(path.join(task, ".husky", "_", "pre-push"), "");
     mkdirSync(path.join(task, "node_modules"));
-  });
+  }, GIT_FIXTURE_TEST_TIMEOUT_MS);
 
   afterAll(() => {
     rmSync(root, { recursive: true, force: true });

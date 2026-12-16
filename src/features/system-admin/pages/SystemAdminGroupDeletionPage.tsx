@@ -1,5 +1,5 @@
 import { Alert, FormControl, InputLabel, MenuItem, Select, Typography } from "@mui/material";
-import { SystemAdminPageFrame } from "./SystemAdminPageFrame";
+import { SystemAdminPageFrame, SystemAdminSection } from "./SystemAdminPageFrame";
 import { GroupDeletionJobList } from "../components/GroupDeletionJobList";
 import { GroupDeletionResumeDialog } from "../components/GroupDeletionResumeDialog";
 import { useSystemAdminGroupDeletion } from "../hooks/useSystemAdminGroupDeletion";
@@ -58,11 +58,13 @@ export function SystemAdminGroupDeletionPage() {
         <Typography role="status">削除ジョブを読み込んでいます…</Typography>
       ) : null}
       {list ? (
-        <GroupDeletionJobList
-          list={list}
-          onLoadMore={() => setCursor(list.continueCursor)}
-          onSelectJob={setSelectedJobId}
-        />
+        <SystemAdminSection title="削除ジョブ一覧">
+          <GroupDeletionJobList
+            list={list}
+            onLoadMore={() => setCursor(list.continueCursor)}
+            onSelectJob={setSelectedJobId}
+          />
+        </SystemAdminSection>
       ) : null}
       <GroupDeletionResumeDialog
         environment={environment}

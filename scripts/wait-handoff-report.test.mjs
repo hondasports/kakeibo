@@ -35,9 +35,13 @@ describe("isReportReady", () => {
 });
 
 describe("isWaitingApproval", () => {
-  it("detects the Devin CLI permission prompt", () => {
-    expect(isWaitingApproval("...\n❭ Allow once\n")).toBe(true);
-    expect(isWaitingApproval("running tests\n")).toBe(false);
+  it("detects the approval prompt text passed by the caller", () => {
+    expect(isWaitingApproval("...\nAllow this command? [y/N]\n", "Allow this command?")).toBe(true);
+    expect(isWaitingApproval("running tests\n", "Allow this command?")).toBe(false);
+  });
+
+  it("never reports approval without a pattern", () => {
+    expect(isWaitingApproval("Allow this command?", "")).toBe(false);
   });
 });
 
@@ -45,8 +49,31 @@ describe("parseArguments", () => {
   it("defaults the timeout by whether approval prompts can be observed", () => {
     expect(parseArguments(["--report", "/tmp/r.md", "--round", "0"]).timeoutMinutes).toBe(30);
     expect(
-      parseArguments(["--report", "/tmp/r.md", "--round", "1", "--surface", "s:1"]).timeoutMinutes,
+      parseArguments([
+        "--report",
+        "/tmp/r.md",
+        "--round",
+        "1",
+        "--surface",
+        "s:1",
+        "--approval-pattern",
+        "Allow?",
+      ]).timeoutMinutes,
     ).toBe(360);
+  });
+
+  it("requires the screen and the approval text together", () => {
+    const base = ["--report", "/tmp/r.md", "--round", "0"];
+    expect(() => parseArguments([...base, "--surface", "s:1"])).toThrow();
+    expect(() => parseArguments([...base, "--approval-pattern", "Allow?"])).toThrow();
+  });
+
+  it("accepts a positive integer pid and rejects anything else", () => {
+    const base = ["--report", "/tmp/r.md", "--round", "0"];
+    expect(parseArguments([...base, "--pid", "4242"]).pid).toBe(4242);
+    expect(parseArguments(base).pid).toBeNull();
+    expect(() => parseArguments([...base, "--pid", "0"])).toThrow();
+    expect(() => parseArguments([...base, "--pid", "abc"])).toThrow();
   });
 
   it("rejects a relative report path and a missing round", () => {
@@ -103,7 +130,14 @@ describe("waitForReport", () => {
 
     await expect(
       waitForReport(
-        { report: missing, round: 0, surface: "s:1", timeoutMinutes: 360, intervalSeconds: 30 },
+        {
+          report: missing,
+          round: 0,
+          surface: "s:1",
+          approvalPattern: "Allow?",
+          timeoutMinutes: 360,
+          intervalSeconds: 30,
+        },
         {
           ...clock,
           screen: () => {
@@ -123,8 +157,15 @@ describe("waitForReport", () => {
 
     await expect(
       waitForReport(
-        { report: missing, round: 0, surface: "s:1", timeoutMinutes: 360, intervalSeconds: 30 },
-        { ...fakeClock(), screen: () => "❭ Allow" },
+        {
+          report: missing,
+          round: 0,
+          surface: "s:1",
+          approvalPattern: "Allow?",
+          timeoutMinutes: 360,
+          intervalSeconds: 30,
+        },
+        { ...fakeClock(), screen: () => "Allow? (y/n)" },
       ),
     ).resolves.toBe(2);
     await expect(
@@ -133,5 +174,134 @@ describe("waitForReport", () => {
         fakeClock(),
       ),
     ).resolves.toBe(1);
+  });
+  it("returns 3 when the worker given by --pid has exited without a final report", async () => {
+    const logs = vi.spyOn(console, "log").mockImplementation(() => {});
+    dir = mkdtempSync(path.join(os.tmpdir(), "handoff-wait-"));
+    const report = path.join(dir, "report.md");
+    writeFileSync(report, "round: 0\n作業中\n");
+    const alive = [];
+
+    await expect(
+      waitForReport(
+        { report, round: 0, surface: "", pid: 4242, timeoutMinutes: 30, intervalSeconds: 30 },
+        { ...fakeClock(), isAlive: (pid) => (alive.push(pid), false) },
+      ),
+    ).resolves.toBe(3);
+    expect(alive).toContain(4242);
+    expect(logs.mock.calls.flat()).toContain("WORKER_EXITED");
+  });
+
+  it("reads the worker pid from the pid file next to the report and shows its exit code and log", async () => {
+    const logs = vi.spyOn(console, "log").mockImplementation(() => {});
+    dir = mkdtempSync(path.join(os.tmpdir(), "handoff-wait-"));
+    const report = path.join(dir, "report.md");
+    writeFileSync(path.join(dir, "pid"), "777\n");
+    writeFileSync(path.join(dir, "exit"), "0\n");
+    writeFileSync(path.join(dir, "log"), "Agent error: Connection error\n");
+    const checked = [];
+
+    await expect(
+      waitForReport(
+        { report, round: 0, surface: "", pid: null, timeoutMinutes: 30, intervalSeconds: 30 },
+        { ...fakeClock(), isAlive: (pid) => (checked.push(pid), false) },
+      ),
+    ).resolves.toBe(3);
+    expect(checked).toEqual([777]);
+    const printed = logs.mock.calls.flat().join("\n");
+    expect(printed).toContain("exit: 0");
+    expect(printed).toContain("Agent error: Connection error");
+  });
+
+  it("keeps waiting while the worker is alive and returns 0 when the report lands just before it exits", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    dir = mkdtempSync(path.join(os.tmpdir(), "handoff-wait-"));
+    const report = path.join(dir, "report.md");
+    let checks = 0;
+    const isAlive = () => {
+      checks += 1;
+      if (checks < 3) return true;
+      // 報告を書いた直後に終わる委譲先: 終了を見た時点で報告がそろっていれば完了とする
+      writeFileSync(report, "round: 0\n変更\nSTATUS: DONE\n");
+      return false;
+    };
+
+    await expect(
+      waitForReport(
+        { report, round: 0, surface: "", pid: 4242, timeoutMinutes: 30, intervalSeconds: 30 },
+        { ...fakeClock(), isAlive },
+      ),
+    ).resolves.toBe(0);
+    expect(checks).toBe(3);
+  });
+
+  it("does not report a worker exit when no pid is known", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    dir = mkdtempSync(path.join(os.tmpdir(), "handoff-wait-"));
+
+    await expect(
+      waitForReport(
+        {
+          report: path.join(dir, "report.md"),
+          round: 0,
+          surface: "",
+          pid: null,
+          timeoutMinutes: 1,
+          intervalSeconds: 30,
+        },
+        { ...fakeClock(), isAlive: () => false },
+      ),
+    ).resolves.toBe(1);
+  });
+
+  it("returns 3 when the launcher recorded an exit code without ever starting the worker", async () => {
+    const logs = vi.spyOn(console, "log").mockImplementation(() => {});
+    dir = mkdtempSync(path.join(os.tmpdir(), "handoff-wait-"));
+    writeFileSync(path.join(dir, "exit"), "127\n");
+    writeFileSync(path.join(dir, "log"), "run-worker: 起動できなかった: spawn codex ENOENT\n");
+
+    await expect(
+      waitForReport(
+        {
+          report: path.join(dir, "report.md"),
+          round: 0,
+          surface: "",
+          pid: null,
+          timeoutMinutes: 30,
+          intervalSeconds: 30,
+        },
+        { ...fakeClock(), isAlive: () => true },
+      ),
+    ).resolves.toBe(3);
+    const printed = logs.mock.calls.flat().join("\n");
+    expect(printed).toContain("WORKER_EXITED");
+    expect(printed).toContain("exit: 127");
+    expect(printed).toContain("ENOENT");
+  });
+
+  it("does not attach exit code and log recorded for a different pid", async () => {
+    const logs = vi.spyOn(console, "log").mockImplementation(() => {});
+    dir = mkdtempSync(path.join(os.tmpdir(), "handoff-wait-"));
+    writeFileSync(path.join(dir, "pid"), "111\n");
+    writeFileSync(path.join(dir, "exit"), "8\n");
+    writeFileSync(path.join(dir, "log"), "前回の失敗\n");
+
+    await expect(
+      waitForReport(
+        {
+          report: path.join(dir, "report.md"),
+          round: 0,
+          surface: "",
+          pid: 222,
+          timeoutMinutes: 30,
+          intervalSeconds: 30,
+        },
+        { ...fakeClock(), isAlive: () => false },
+      ),
+    ).resolves.toBe(3);
+    const printed = logs.mock.calls.flat().join("\n");
+    expect(printed).toContain("pid: 222");
+    expect(printed).not.toContain("exit: 8");
+    expect(printed).not.toContain("前回の失敗");
   });
 });

@@ -1,7 +1,9 @@
 import { LineChart } from "@mui/x-charts/LineChart";
 import { Box, Skeleton, Stack, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
+import { useReducedMotion } from "framer-motion";
 import { formatYenAxisTick } from "../../../../lib/domain/common/currency";
 import { designTokens } from "../../../designTokens";
+import { focusVisibleOutlineSx } from "../../ui";
 import {
   buildYearlyChartAriaLabel,
   buildYearlyLineSeries,
@@ -32,6 +34,26 @@ export function YearlyTrendModeToggle({
   mode: YearlyChartMode;
   onModeChange: (mode: YearlyChartMode) => void;
 }) {
+  const shouldReduceMotion = useReducedMotion() ?? false;
+  const stateTransition = shouldReduceMotion
+    ? "none"
+    : `color ${designTokens.motion.duration.short}ms var(--motion-easing-standard), background-color ${designTokens.motion.duration.short}ms var(--motion-easing-standard)`;
+  const toggleButtonSx = (selected: boolean) => ({
+    ...focusVisibleOutlineSx,
+    backgroundColor: "transparent",
+    borderRadius: designTokens.radius.sm,
+    boxShadow: selected ? "inset 0 -3px 0 0 currentColor" : "none",
+    color: selected ? "primary.dark" : "text.secondary",
+    fontWeight: selected ? 700 : 500,
+    minHeight: designTokens.size.buttonMinHeightSp,
+    transition: stateTransition,
+    "&.Mui-selected": {
+      backgroundColor: "transparent",
+      "&:hover": { backgroundColor: "var(--color-surface-sunken)" },
+    },
+    "&:hover": { backgroundColor: "var(--color-surface-sunken)" },
+  });
+
   return (
     <ToggleButtonGroup
       aria-label="年次グラフの表示切替"
@@ -44,12 +66,16 @@ export function YearlyTrendModeToggle({
       size="small"
       value={mode}
     >
-      <ToggleButton aria-label="収支の折れ線グラフ" sx={{ minHeight: 44 }} value="balance">
+      <ToggleButton
+        aria-label="収支の折れ線グラフ"
+        sx={toggleButtonSx(mode === "balance")}
+        value="balance"
+      >
         収支推移
       </ToggleButton>
       <ToggleButton
         aria-label="カテゴリ別の積み上げ面グラフ"
-        sx={{ minHeight: 44 }}
+        sx={toggleButtonSx(mode === "category")}
         value="category"
       >
         カテゴリ別
@@ -105,7 +131,11 @@ export function YearlyTrendLineChart({
       aria-label={resolveYearlyChartAriaLabel(config, mode)}
       data-chart-height={config.chartHeight}
       role="img"
-      sx={{ minWidth: 0, width: "100%" }}
+      sx={{
+        minWidth: 0,
+        width: "100%",
+        "& text": { fontVariantNumeric: "tabular-nums" },
+      }}
     >
       <LineChart
         dataset={config.dataset}
@@ -156,6 +186,7 @@ export function YearlyTrendChartBody({
   if (isLoading) {
     return (
       <Skeleton
+        animation={false}
         data-testid="yearly-trend-chart-loading"
         height={config.chartHeight}
         variant="rectangular"

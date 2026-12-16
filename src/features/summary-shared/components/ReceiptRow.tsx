@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { Box, Link, Typography } from "@mui/material";
 import { formatYen } from "../../../../lib/domain/common/currency";
@@ -60,6 +61,7 @@ export function ReceiptRow({
   previewCategory = null,
   onToggleSelection,
   weekSummaryPath,
+  focusTargetRef,
 }: {
   receipt: ReceiptItem;
   dateFormat?: ReceiptDateFormat;
@@ -75,6 +77,8 @@ export function ReceiptRow({
   onToggleSelection?: (receipt: ReceiptItem, checked: boolean) => void;
   /** 指定すると、親行の日付をその記録が属する週次サマリーへのリンクにする */
   weekSummaryPath?: (date: string) => string;
+  /** 週次サマリーの日付ジャンプでフォーカスを移す行にだけ渡す */
+  focusTargetRef?: Ref<HTMLDivElement>;
 }) {
   const view = resolveReceiptRowView({
     receipt,
@@ -87,10 +91,12 @@ export function ReceiptRow({
 
   return (
     <Box
-      className={`receipt-row${isDetail ? " receipt-row--detail" : ""}`}
+      className={`receipt-row${isDetail ? " receipt-row--detail" : ""}${focusTargetRef ? " receipt-row--focus-target" : ""}`}
       data-testid="receipt-row"
       key={receipt._id}
+      ref={focusTargetRef}
       role="row"
+      tabIndex={focusTargetRef ? -1 : undefined}
     >
       {selectionEnabled && (
         <ReceiptRowSelectionCell

@@ -9,7 +9,12 @@ import { createIncomeEntryMock } from "./ExpenseEntryFormTestMocks";
 describe("ExpenseEntryForm（カテゴリ0件）", () => {
   it("支出タブを無効化し収入タブを既定表示にする", () => {
     renderWithProviders(
-      <ExpenseEntryForm categories={[]} weekEndDate="2026-06-08" weekStartDate="2026-06-02" />,
+      <ExpenseEntryForm
+        categories={[]}
+        todayDate="2026-06-02"
+        weekEndDate="2026-06-08"
+        weekStartDate="2026-06-02"
+      />,
     );
 
     expect(screen.getByRole("tab", { name: "支出" })).toBeDisabled();
@@ -23,12 +28,17 @@ describe("ExpenseEntryForm（カテゴリ0件）", () => {
   it("カテゴリ0件でも収入を保存できる", async () => {
     const user = userEvent.setup();
     renderWithProviders(
-      <ExpenseEntryForm categories={[]} weekEndDate="2026-06-08" weekStartDate="2026-06-02" />,
+      <ExpenseEntryForm
+        categories={[]}
+        todayDate="2026-06-02"
+        weekEndDate="2026-06-08"
+        weekStartDate="2026-06-02"
+      />,
     );
 
     await user.type(screen.getByLabelText("金額"), "50000");
     await user.type(screen.getByLabelText("収入の内容・メモ"), "給与");
-    await user.click(screen.getByRole("button", { name: "保存して次へ" }));
+    await user.click(screen.getByRole("button", { name: "保存する" }));
 
     await waitFor(() =>
       expect(createIncomeEntryMock).toHaveBeenCalledWith({

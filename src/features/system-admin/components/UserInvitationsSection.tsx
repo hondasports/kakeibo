@@ -1,7 +1,14 @@
-import { Alert, List, ListItem, Paper, Typography } from "@mui/material";
+import { Alert, Box, Typography } from "@mui/material";
 import type { UserDetail } from "../hooks/useSystemAdminUserDetail";
 import { displayLabel, invitationStatusLabels } from "../lib/displayLabels";
 import { DETAIL_LIST_LIMIT } from "../../../../lib/domain/systemAdmin/searchQuery";
+import {
+  SystemAdminEmptyState,
+  SystemAdminLedgerList,
+  SystemAdminLedgerRow,
+  SystemAdminLedgerRowHeading,
+  SystemAdminSection,
+} from "../pages/SystemAdminPageFrame";
 
 type UserInvitationsSectionProps = {
   invitations: UserDetail["invitations"];
@@ -13,29 +20,31 @@ export function UserInvitationsSection({
   invitationsTruncated,
 }: UserInvitationsSectionProps) {
   return (
-    <Paper sx={{ p: 2 }} variant="outlined">
-      <Typography component="h3" variant="h6">
-        招待状態
-      </Typography>
+    <SystemAdminSection title="招待状態">
       {invitations.length ? (
-        <List>
+        <SystemAdminLedgerList label="招待状態の一覧">
           {invitations.map((invitation) => (
-            <ListItem key={invitation.groupId}>
-              {invitation.groupName}（{invitation.groupId}） /{" "}
-              {displayLabel(invitationStatusLabels, invitation.status)}
-            </ListItem>
+            <SystemAdminLedgerRow key={invitation.groupId}>
+              <SystemAdminLedgerRowHeading>
+                <Box component="span" sx={{ overflowWrap: "anywhere" }}>
+                  {invitation.groupName}
+                </Box>
+              </SystemAdminLedgerRowHeading>
+              <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }} variant="body2">
+                groupId: {invitation.groupId} /{" "}
+                {displayLabel(invitationStatusLabels, invitation.status)}
+              </Typography>
+            </SystemAdminLedgerRow>
           ))}
-        </List>
+        </SystemAdminLedgerList>
       ) : (
-        <Typography color="text.secondary" sx={{ mt: 1 }}>
-          招待情報はありません。
-        </Typography>
+        <SystemAdminEmptyState message="招待情報はありません。" />
       )}
       {invitationsTruncated ? (
-        <Alert severity="warning">
+        <Alert severity="warning" sx={{ mt: 1 }}>
           招待情報は上限{DETAIL_LIST_LIMIT}件まで表示しています（{invitations.length}件を表示）。
         </Alert>
       ) : null}
-    </Paper>
+    </SystemAdminSection>
   );
 }

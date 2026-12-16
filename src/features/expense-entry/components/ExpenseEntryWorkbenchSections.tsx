@@ -1,6 +1,7 @@
-import type { Ref } from "react";
 import CloseIcon from "@mui/icons-material/Close";
 import { Alert, Button, IconButton, Snackbar, Stack } from "@mui/material";
+import { designTokens } from "../../../designTokens";
+import { focusVisibleOutlineSx } from "../../ui";
 import { ConfirmDifferenceDialog } from "./ConfirmDifferenceDialog";
 import { EntryFavoritesDialog } from "./EntryFavoritesDialog";
 import { ExitMultiModeDialog } from "./ExitMultiModeDialog";
@@ -21,19 +22,21 @@ export function ExpenseEntryFavoriteActions({ favorites }: { favorites: Favorite
   return (
     <Stack direction="row" spacing={1}>
       <Button
+        disableRipple
         onClick={favorites.openFavorites}
         size="small"
-        sx={{ minHeight: 44 }}
+        sx={{ minHeight: designTokens.size.buttonMinHeightSp, ...focusVisibleOutlineSx }}
         type="button"
         variant="outlined"
       >
         お気に入りから入力
       </Button>
       <Button
+        disableRipple
         disabled={!favorites.canSaveFavorite}
         onClick={() => void favorites.handleSaveFavorite()}
         size="small"
-        sx={{ minHeight: 44 }}
+        sx={{ minHeight: designTokens.size.buttonMinHeightSp, ...focusVisibleOutlineSx }}
         type="button"
         variant="text"
       >
@@ -57,12 +60,10 @@ export function ExpenseEntryFavoriteMessage({ favorites }: { favorites: Favorite
 export function ExpenseEntryInputFields({
   favorites,
   props,
-  shopNameInputRef,
   sourceAmountNum,
 }: {
   favorites: Favorites;
   props: ExpenseEntryWorkbenchProps;
-  shopNameInputRef?: Ref<HTMLInputElement>;
   sourceAmountNum: number;
 }) {
   const {
@@ -104,13 +105,6 @@ export function ExpenseEntryInputFields({
         </Alert>
       )}
 
-      <WeekDaySelector
-        selectedDate={date}
-        weekEndDate={weekEndDate}
-        weekStartDate={weekStartDate}
-        onSelectDate={setDate}
-      />
-
       {isMultiMode ? (
         <SourceSummary shopName={shopName} sourceAmount={sourceAmountNum} />
       ) : (
@@ -122,7 +116,6 @@ export function ExpenseEntryInputFields({
           memoError={memoError}
           shopName={shopName}
           shopNameError={shopNameError}
-          shopNameInputRef={shopNameInputRef}
           sourceAmount={sourceAmount}
           sourceAmountError={sourceAmountError}
           onCategoryChange={(categoryId) => handleItemChange(0, "categoryId", categoryId)}
@@ -148,6 +141,13 @@ export function ExpenseEntryInputFields({
       )}
 
       {isMultiMode && <ExpenseMemoField memo={memo} memoError={memoError} onMemoChange={setMemo} />}
+
+      <WeekDaySelector
+        selectedDate={date}
+        weekEndDate={weekEndDate}
+        weekStartDate={weekStartDate}
+        onSelectDate={setDate}
+      />
 
       {!isMultiMode && <ExpenseEntryFavoriteActions favorites={favorites} />}
       <ExpenseEntryFavoriteMessage favorites={favorites} />
@@ -221,10 +221,11 @@ export function ExpenseEntrySuccessSnackbar({ props }: { props: ExpenseEntryWork
             {undo && (
               <Button
                 color="inherit"
+                disableRipple
                 disabled={undo.status !== "idle"}
                 onClick={() => void props.handleUndoSavedExpense()}
                 size="small"
-                sx={{ minHeight: 44 }}
+                sx={{ minHeight: designTokens.size.buttonMinHeightSp, ...focusVisibleOutlineSx }}
                 type="button"
               >
                 元に戻す
@@ -233,9 +234,14 @@ export function ExpenseEntrySuccessSnackbar({ props }: { props: ExpenseEntryWork
             <IconButton
               aria-label="閉じる"
               color="inherit"
+              disableRipple
               onClick={props.handleSnackbarClose}
               size="small"
-              sx={{ minHeight: 44, minWidth: 44 }}
+              sx={{
+                ...focusVisibleOutlineSx,
+                minHeight: designTokens.size.buttonMinHeightSp,
+                minWidth: designTokens.size.buttonMinHeightSp,
+              }}
             >
               <CloseIcon fontSize="small" />
             </IconButton>

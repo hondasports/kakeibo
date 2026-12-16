@@ -1,5 +1,6 @@
 import { Button, Stack, Typography } from "@mui/material";
-import { AnimatedButton } from "../../ui";
+import { designTokens } from "../../../designTokens";
+import { AnimatedButton, focusVisibleOutlineSx } from "../../ui";
 import { stickyBottomBarSx } from "./stickyBottomBarSx";
 
 interface ExpenseFormActionsProps {
@@ -31,23 +32,26 @@ export function ExpenseFormActions({
     >
       {!isMultiMode && (
         <Button
+          disableRipple
           variant="text"
           size="small"
           onClick={onEnterMultiMode}
           aria-label="カテゴリ別の内訳を追加"
-          sx={{ minHeight: 44 }}
+          sx={{ minHeight: designTokens.size.buttonMinHeightSp, ...focusVisibleOutlineSx }}
         >
           カテゴリ別の内訳を追加
         </Button>
       )}
       <AnimatedButton
+        disableRipple
         type="submit"
         variant="contained"
         aria-describedby={isUndoInProgress ? "expense-save-blocked-reason" : undefined}
         disabled={isSaveUnavailable || isOverExceeded}
         loading={isSaveUnavailable}
+        sx={focusVisibleOutlineSx}
       >
-        保存して次へ
+        保存する
       </AnimatedButton>
       {isUndoInProgress && (
         <Typography

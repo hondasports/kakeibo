@@ -1,62 +1,87 @@
 import type { ReactNode } from "react";
-import { Box, Button, Paper, Stack, Typography } from "@mui/material";
-import { alpha } from "@mui/material/styles";
+import { Box, Button, Link as MuiLink, Stack, Typography } from "@mui/material";
 import { designTokens } from "../../../designTokens";
 import { SiteCreditsFooter } from "./SiteCreditsFooter";
 
 type PublicStatusLinkAction = {
   label: string;
   href: string;
-  variant?: "contained" | "outlined";
 };
 
 type PublicStatusButtonAction = {
   label: string;
   onClick: () => void;
-  variant?: "contained" | "outlined";
+  color?: "primary" | "error";
+  disabled?: boolean;
 };
 
 type PublicStatusAction = PublicStatusLinkAction | PublicStatusButtonAction;
 
 type PublicStatusLabelTone = "neutral" | "error";
 
-type PublicStatusHeaderBrand = {
-  alt: string;
-  src: string;
-  width?: number | string;
-  /** lockup: ロゴ一体型 / panel: 角丸パネル内アイコン / plain: アイコンのみ */
-  variant?: "plain" | "panel" | "lockup";
-  /** plain のとき Suzumemo ワードマークを併記する */
-  showWordmark?: boolean;
+type PublicStatusSupportingLink = {
+  label: string;
+  href: string;
 };
 
-type PublicStatusPageProps = {
+type PublicStatusPageBaseProps = {
+  component?: "main" | "div";
   label: string;
   labelTone?: PublicStatusLabelTone;
   title: string;
   description: string;
-  headerBrand: PublicStatusHeaderBrand;
-  primaryAction: PublicStatusAction;
-  secondaryActions?: PublicStatusAction[];
+  brandVisual?: ReactNode;
   role?: string;
   children?: ReactNode;
 };
+
+type PublicStatusPageActionProps =
+  | {
+      primaryAction?: PublicStatusAction | undefined;
+      secondaryAction?: PublicStatusButtonAction | undefined;
+      supportingLink?: never;
+    }
+  | {
+      primaryAction?: PublicStatusAction | undefined;
+      secondaryAction?: never;
+      supportingLink?: PublicStatusSupportingLink;
+    };
+
+type PublicStatusPageProps = PublicStatusPageBaseProps & PublicStatusPageActionProps;
+
+const focusVisibleSx = {
+  outline: `2px solid ${designTokens.color.primary.main}`,
+  outlineOffset: "2px",
+} as const;
+
+const reducedMotionSx = {
+  "@media (prefers-reduced-motion: reduce)": {
+    transition: "none",
+  },
+} as const;
 
 function isLinkAction(action: PublicStatusAction): action is PublicStatusLinkAction {
   return "href" in action;
 }
 
-function renderAction(action: PublicStatusAction, variant: "contained" | "outlined") {
-  const resolvedVariant = action.variant ?? variant;
+function renderPrimaryAction(action: PublicStatusAction) {
+  const sx = {
+    minHeight: 44,
+    px: 3,
+    width: { xs: "100%", sm: "auto" },
+    "&:focus-visible": focusVisibleSx,
+    ...reducedMotionSx,
+  };
 
   if (isLinkAction(action)) {
     return (
       <Button
         component="a"
+        disableRipple
         href={action.href}
-        key={action.label}
-        variant={resolvedVariant}
-        sx={{ minWidth: { xs: "100%", sm: "auto" } }}
+        size="large"
+        sx={sx}
+        variant="contained"
       >
         {action.label}
       </Button>
@@ -65,205 +90,176 @@ function renderAction(action: PublicStatusAction, variant: "contained" | "outlin
 
   return (
     <Button
-      key={action.label}
+      color={action.color ?? "primary"}
+      disableRipple
+      disabled={action.disabled}
       onClick={action.onClick}
-      variant={resolvedVariant}
-      sx={{ minWidth: { xs: "100%", sm: "auto" } }}
+      size="large"
+      sx={sx}
+      variant="contained"
     >
       {action.label}
     </Button>
   );
 }
 
-function StatusBadge({ label, tone }: { label: string; tone: PublicStatusLabelTone }) {
-  const isError = tone === "error";
+function renderSecondaryAction(action: PublicStatusButtonAction) {
+  return (
+    <Button
+      disableRipple
+      disabled={action.disabled}
+      onClick={action.onClick}
+      sx={{
+        color: "text.secondary",
+        fontWeight: 500,
+        minHeight: 44,
+        px: 1,
+        textAlign: "center",
+        textDecoration: "underline",
+        textUnderlineOffset: "0.18em",
+        "&:focus-visible": focusVisibleSx,
+        ...reducedMotionSx,
+      }}
+      variant="text"
+    >
+      {action.label}
+    </Button>
+  );
+}
 
+function StatusLabel({ label, tone }: { label: string; tone: PublicStatusLabelTone }) {
+  return (
+    <Typography
+      component="p"
+      sx={{
+        color: tone === "error" ? designTokens.color.error.main : designTokens.color.text.secondary,
+        fontWeight: 700,
+      }}
+      variant="caption"
+    >
+      {label}
+    </Typography>
+  );
+}
+
+function StatusBrand() {
   return (
     <Box
+      alt="Suzumemo スズメモ"
+      component="img"
+      src="/suzumemo-logo-lockup.svg"
       sx={{
-        alignItems: "center",
-        bgcolor: isError
-          ? alpha(designTokens.color.error.main, 0.12)
-          : designTokens.color.surface.sunken,
-        borderRadius: designTokens.radius.pill,
-        color: isError ? designTokens.color.error.main : designTokens.color.text.secondary,
-        display: "inline-flex",
-        gap: designTokens.space.xs,
-        px: designTokens.space.sm,
-        py: designTokens.space["2xs"],
+        display: "block",
+        height: "auto",
+        width: "min(180px, 60vw)",
       }}
-    >
-      <Box
-        aria-hidden
-        sx={{
-          bgcolor: isError ? designTokens.color.error.main : designTokens.color.brand.leaf,
-          borderRadius: "50%",
-          flexShrink: 0,
-          height: 8,
-          width: 8,
-        }}
-      />
-      <Typography
-        component="span"
-        sx={{
-          fontSize: designTokens.typography.caption.fontSize,
-          fontWeight: designTokens.typography.caption.fontWeight,
-          lineHeight: designTokens.typography.caption.lineHeight,
-        }}
-      >
-        {label}
-      </Typography>
-    </Box>
+    />
   );
 }
 
 function AccentBars() {
-  return (
-    <Stack spacing={0.75} sx={{ alignItems: "center", py: 0.5, width: "100%" }}>
-      <Box
-        sx={{
-          bgcolor: designTokens.color.brand.sparrow,
-          borderRadius: designTokens.radius.pill,
-          height: 4,
-          width: 120,
-        }}
-      />
-      <Box
-        sx={{
-          bgcolor: designTokens.color.brand.leaf,
-          borderRadius: designTokens.radius.pill,
-          height: 4,
-          width: 80,
-        }}
-      />
-      <Box
-        sx={{
-          bgcolor: designTokens.color.brand.mist,
-          borderRadius: designTokens.radius.pill,
-          height: 4,
-          width: 48,
-        }}
-      />
-    </Stack>
-  );
-}
+  const bars = [
+    { color: designTokens.color.brand.sparrow, width: 56 },
+    { color: designTokens.color.brand.leaf, width: 36 },
+    { color: designTokens.color.brand.mist, width: 24 },
+  ];
 
-function HeaderBrand({ headerBrand }: { headerBrand: PublicStatusHeaderBrand }) {
-  const { alt, src, width = 64, variant = "plain", showWordmark = false } = headerBrand;
-  const image = (
+  return (
     <Box
-      alt={alt}
-      component="img"
-      src={src}
+      aria-hidden
       sx={{
-        display: "block",
-        height: "auto",
-        width,
+        display: "flex",
+        gap: designTokens.space.xs,
+        justifyContent: "center",
+        py: 0.5,
       }}
-    />
-  );
-
-  if (variant === "lockup") {
-    return image;
-  }
-
-  if (variant === "panel") {
-    return (
-      <Box
-        sx={{
-          alignItems: "center",
-          bgcolor: designTokens.color.surface.sunken,
-          borderRadius: designTokens.radius.brandMark,
-          display: "inline-flex",
-          justifyContent: "center",
-          p: designTokens.space.sm,
-        }}
-      >
-        {image}
-      </Box>
-    );
-  }
-
-  return (
-    <Stack spacing={0.5} sx={{ alignItems: "center" }}>
-      {image}
-      {showWordmark ? (
-        <Stack spacing={0} sx={{ alignItems: "center" }}>
-          <Typography component="p" sx={{ fontWeight: 700 }} variant="body1">
-            Suzumemo
-          </Typography>
-          <Typography color="text.secondary" variant="caption">
-            スズメモ
-          </Typography>
-        </Stack>
-      ) : null}
-    </Stack>
+    >
+      {bars.map((bar) => (
+        <Box
+          key={bar.color}
+          sx={{
+            bgcolor: bar.color,
+            borderRadius: designTokens.radius.pill,
+            height: 4,
+            width: bar.width,
+          }}
+        />
+      ))}
+    </Box>
   );
 }
 
 export function PublicStatusPage({
+  component = "main",
   label,
   labelTone = "neutral",
   title,
   description,
-  headerBrand,
   primaryAction,
-  secondaryActions = [],
+  secondaryAction,
+  supportingLink,
+  brandVisual,
   role,
   children,
 }: PublicStatusPageProps) {
   return (
-    <Box className="auth-screen public-status-screen" component="main" role={role}>
+    <Box className="auth-screen public-status-screen" component={component}>
       <Stack
-        spacing={2.5}
+        spacing={{ xs: 3, sm: 4 }}
         sx={{
           alignItems: "center",
-          mx: designTokens.layout.shellInsetMd,
           textAlign: "center",
-          width: "min(100%, 600px)",
+          width: "min(100%, 560px)",
         }}
       >
-        <HeaderBrand headerBrand={headerBrand} />
+        {brandVisual ?? <StatusBrand />}
 
-        <Paper
-          className="paper-panel"
-          elevation={0}
-          sx={{
-            borderRadius: designTokens.radius.lg,
-            boxShadow: designTokens.shadow.panel,
-            px: { xs: designTokens.space.lg, sm: designTokens.space.xl },
-            py: { xs: designTokens.space.lg, sm: "calc(var(--space-xl) + var(--space-xs))" },
-            width: "100%",
-          }}
-        >
-          <Stack spacing={2.5} sx={{ alignItems: "center", textAlign: "center" }}>
-            <StatusBadge label={label} tone={labelTone} />
-
-            <Stack spacing={1.25} sx={{ width: "100%" }}>
-              <Typography component="h1" variant="h5">
-                {title}
-              </Typography>
-              <Typography color="text.secondary" variant="body2">
-                {description}
-              </Typography>
-            </Stack>
-
-            <AccentBars />
-
-            <Stack
-              direction={{ xs: "column", sm: "row" }}
-              spacing={1.5}
-              sx={{ flexWrap: "wrap", justifyContent: "center", width: "100%" }}
-            >
-              {renderAction(primaryAction, "contained")}
-              {secondaryActions.map((action) => renderAction(action, "outlined"))}
-            </Stack>
-
-            {children}
+        <Stack role={role} spacing={2.5} sx={{ alignItems: "center", width: "100%" }}>
+          <Stack spacing={1.25} sx={{ width: "100%" }}>
+            <StatusLabel label={label} tone={labelTone} />
+            <Typography component="h1" variant="h4">
+              {title}
+            </Typography>
+            <Typography color="text.secondary" variant="body1">
+              {description}
+            </Typography>
           </Stack>
-        </Paper>
 
-        <SiteCreditsFooter />
+          {children}
+
+          <AccentBars />
+
+          {primaryAction || secondaryAction || supportingLink ? (
+            <Stack spacing={0.75} sx={{ alignItems: "center", width: "100%" }}>
+              {primaryAction ? renderPrimaryAction(primaryAction) : null}
+              {secondaryAction ? renderSecondaryAction(secondaryAction) : null}
+              {supportingLink ? (
+                <MuiLink
+                  href={supportingLink.href}
+                  sx={{
+                    alignItems: "center",
+                    borderRadius: designTokens.radius.sm,
+                    color: "text.secondary",
+                    display: "inline-flex",
+                    fontWeight: 500,
+                    justifyContent: "center",
+                    minHeight: 44,
+                    px: 1,
+                    textUnderlineOffset: "0.18em",
+                    "&:focus-visible": focusVisibleSx,
+                    ...reducedMotionSx,
+                  }}
+                  underline="always"
+                  variant="body2"
+                >
+                  {supportingLink.label}
+                </MuiLink>
+              ) : null}
+            </Stack>
+          ) : null}
+        </Stack>
+
+        <SiteCreditsFooter variant="ja" />
       </Stack>
     </Box>
   );

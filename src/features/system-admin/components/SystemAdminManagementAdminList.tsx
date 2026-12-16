@@ -1,15 +1,21 @@
 import {
+  Box,
   Button,
   Chip,
   FormControl,
   InputLabel,
   MenuItem,
-  Paper,
   Select,
   Stack,
   Typography,
 } from "@mui/material";
-import { SystemAdminEmptyState } from "../pages/SystemAdminPageFrame";
+import {
+  SystemAdminEmptyState,
+  SystemAdminLedgerList,
+  SystemAdminLedgerRow,
+  SystemAdminLedgerRowHeading,
+  SystemAdminSection,
+} from "../pages/SystemAdminPageFrame";
 import type { SystemAdminListItem } from "../types";
 import type { useSystemAdminManagement, StatusFilter } from "../hooks/useSystemAdminManagement";
 import { formatDateTimeForDisplay } from "../../../utils/date";
@@ -26,8 +32,8 @@ type SystemAdminManagementAdminListProps = {
   onLoadMore: (cursor: string) => void;
 };
 
-/** 管理者状態filterの見出しと選択欄を表示する。 */
-function AdminListHeader({
+/** 管理者状態filterの選択欄を表示する。 */
+function AdminStatusFilterSelect({
   onStatusFilterChange,
   statusFilter,
 }: {
@@ -35,27 +41,18 @@ function AdminListHeader({
   statusFilter: StatusFilter;
 }) {
   return (
-    <Stack
-      direction={{ xs: "column", sm: "row" }}
-      spacing={2}
-      sx={{ alignItems: { sm: "center" } }}
-    >
-      <Typography component="h3" variant="h5">
-        管理者一覧
-      </Typography>
-      <FormControl size="small" sx={{ minWidth: 150 }}>
-        <InputLabel id="system-admin-status-label">状態</InputLabel>
-        <Select
-          label="状態"
-          labelId="system-admin-status-label"
-          value={statusFilter}
-          onChange={(event) => onStatusFilterChange(event.target.value as StatusFilter)}
-        >
-          <MenuItem value="active">有効</MenuItem>
-          <MenuItem value="revoked">剥奪済み</MenuItem>
-        </Select>
-      </FormControl>
-    </Stack>
+    <FormControl size="small" sx={{ minWidth: 150 }}>
+      <InputLabel id="system-admin-status-label">状態</InputLabel>
+      <Select
+        label="状態"
+        labelId="system-admin-status-label"
+        value={statusFilter}
+        onChange={(event) => onStatusFilterChange(event.target.value as StatusFilter)}
+      >
+        <MenuItem value="active">有効</MenuItem>
+        <MenuItem value="revoked">剥奪済み</MenuItem>
+      </Select>
+    </FormControl>
   );
 }
 
@@ -101,11 +98,11 @@ function AdminActionButton({
       size="small"
       variant="outlined"
     >
-      剥奪
+      管理者権限を剥奪
     </Button>
   ) : (
     <Button onClick={() => onAction(admin, "regrant")} size="small" variant="outlined">
-      再付与
+      管理者権限を再付与
     </Button>
   );
 }
@@ -136,8 +133,8 @@ function AdminRevokeRestrictionNote({
   );
 }
 
-/** 管理者1件の状態・操作・補足を表示する。 */
-function AdminListItemCard({
+/** 管理者1件の状態・操作・補足を台帳行で表示する。 */
+function AdminListItemRow({
   admin,
   hasAnotherActiveAdmin,
   onAction,
@@ -149,14 +146,14 @@ function AdminListItemCard({
   self: boolean;
 }) {
   return (
-    <Paper sx={{ p: 2 }} variant="outlined">
+    <SystemAdminLedgerRow>
       <Stack
         direction={{ xs: "column", sm: "row" }}
         spacing={1}
         sx={{ justifyContent: "space-between" }}
       >
         <BoxText item={admin} />
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexShrink: 0 }}>
           <Chip
             color={admin.status === "active" ? "success" : "default"}
             label={displayLabel(systemAdminStatusLabels, admin.status)}
@@ -175,7 +172,7 @@ function AdminListItemCard({
         hasAnotherActiveAdmin={hasAnotherActiveAdmin}
         self={self}
       />
-    </Paper>
+    </SystemAdminLedgerRow>
   );
 }
 
@@ -192,25 +189,29 @@ function AdminListItems({
   onLoadMore: (cursor: string) => void;
 }) {
   return (
-    <Stack spacing={1}>
-      {list.page.map((item) => {
-        const admin = item as SystemAdminListItem & { isSelf?: boolean };
-        const self = Boolean(admin.isSelf) || isSelf(admin);
-        const hasAnotherActiveAdmin = list.hasAnotherActiveAdmin ?? false;
-        return (
-          <AdminListItemCard
-            admin={admin}
-            hasAnotherActiveAdmin={hasAnotherActiveAdmin}
-            key={admin.id}
-            onAction={onAction}
-            self={self}
-          />
-        );
-      })}
+    <>
+      <SystemAdminLedgerList label="管理者一覧">
+        {list.page.map((item) => {
+          const admin = item as SystemAdminListItem & { isSelf?: boolean };
+          const self = Boolean(admin.isSelf) || isSelf(admin);
+          const hasAnotherActiveAdmin = list.hasAnotherActiveAdmin ?? false;
+          return (
+            <AdminListItemRow
+              admin={admin}
+              hasAnotherActiveAdmin={hasAnotherActiveAdmin}
+              key={admin.id}
+              onAction={onAction}
+              self={self}
+            />
+          );
+        })}
+      </SystemAdminLedgerList>
       {!list.isDone ? (
-        <Button onClick={() => onLoadMore(list.continueCursor)}>次のページ</Button>
+        <Box sx={{ mt: 1 }}>
+          <Button onClick={() => onLoadMore(list.continueCursor)}>次のページ</Button>
+        </Box>
       ) : null}
-    </Stack>
+    </>
   );
 }
 
@@ -223,13 +224,20 @@ export function SystemAdminManagementAdminList({
   onLoadMore,
 }: SystemAdminManagementAdminListProps) {
   return (
-    <>
-      <AdminListHeader onStatusFilterChange={onStatusFilterChange} statusFilter={statusFilter} />
-      <AdminListState list={list} statusFilter={statusFilter} />
-      {list && list.page.length > 0 ? (
-        <AdminListItems isSelf={isSelf} list={list} onAction={onAction} onLoadMore={onLoadMore} />
-      ) : null}
-    </>
+    <SystemAdminSection title="管理者一覧">
+      <Stack spacing={2}>
+        <Box>
+          <AdminStatusFilterSelect
+            onStatusFilterChange={onStatusFilterChange}
+            statusFilter={statusFilter}
+          />
+        </Box>
+        <AdminListState list={list} statusFilter={statusFilter} />
+        {list && list.page.length > 0 ? (
+          <AdminListItems isSelf={isSelf} list={list} onAction={onAction} onLoadMore={onLoadMore} />
+        ) : null}
+      </Stack>
+    </SystemAdminSection>
   );
 }
 
@@ -238,9 +246,7 @@ const statusLabel: Record<StatusFilter, string> = { active: "有効", revoked: "
 function BoxText({ item }: { item: SystemAdminListItem }) {
   return (
     <Stack spacing={0.25}>
-      <Typography component="h4" variant="h6">
-        {item.displayName}
-      </Typography>
+      <SystemAdminLedgerRowHeading>{item.displayName}</SystemAdminLedgerRowHeading>
       <Typography color="text.secondary" variant="body2">
         {item.email ?? "メールアドレス未登録"}
       </Typography>

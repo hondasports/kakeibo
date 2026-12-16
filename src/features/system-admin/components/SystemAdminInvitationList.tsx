@@ -1,9 +1,9 @@
 import {
   Alert,
+  Box,
   Button,
   Chip,
   MenuItem,
-  Paper,
   Skeleton,
   Stack,
   TextField,
@@ -22,6 +22,13 @@ import {
   invitationOriginLabels,
   invitationStatusLabels,
 } from "../lib/displayLabels";
+import {
+  SystemAdminEmptyState,
+  SystemAdminLedgerList,
+  SystemAdminLedgerRow,
+  SystemAdminLedgerRowHeading,
+  SystemAdminSection,
+} from "../pages/SystemAdminPageFrame";
 
 type Props = {
   items: ServiceInvitationItem[];
@@ -65,12 +72,14 @@ function InvitationRow({
 }) {
   const emailStatus = invitation.emailStatus;
   return (
-    <Paper component="li" sx={{ listStyle: "none", p: 2 }} variant="outlined">
+    <SystemAdminLedgerRow>
       <Stack spacing={1}>
         <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap", gap: 1 }}>
-          <Typography sx={{ fontWeight: 700, wordBreak: "break-all" }}>
-            {invitation.email}
-          </Typography>
+          <SystemAdminLedgerRowHeading>
+            <Box component="span" sx={{ wordBreak: "break-all" }}>
+              {invitation.email}
+            </Box>
+          </SystemAdminLedgerRowHeading>
           <Chip
             color={invitation.status === "pending" ? "primary" : "default"}
             label={`招待: ${displayLabel(invitationStatusLabels, invitation.status)}`}
@@ -119,13 +128,13 @@ function InvitationRow({
                 size="small"
                 variant="outlined"
               >
-                取り消す
+                招待を取り消す
               </Button>
             ) : null}
           </Stack>
         ) : null}
       </Stack>
-    </Paper>
+    </SystemAdminLedgerRow>
   );
 }
 
@@ -151,88 +160,85 @@ export function SystemAdminInvitationList({
   const hasNext = to < totalCount;
 
   return (
-    <Stack spacing={2}>
-      <Typography component="h3" variant="h6">
-        招待の一覧
-      </Typography>
-      <Stack
-        component="form"
-        direction={{ xs: "column", md: "row" }}
-        onSubmit={(event) => {
-          event.preventDefault();
-          onSearch();
-        }}
-        spacing={2}
-      >
-        <TextField
-          label="状態"
-          onChange={(event) => onStatusFilterChange(event.target.value as InvitationStatusFilter)}
-          select
-          sx={{ minWidth: 200 }}
-          value={statusFilter}
+    <SystemAdminSection title="招待の一覧">
+      <Stack spacing={2}>
+        <Stack
+          component="form"
+          direction={{ xs: "column", md: "row" }}
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSearch();
+          }}
+          spacing={2}
         >
-          <MenuItem value="all">すべて（取消済みを除く）</MenuItem>
-          {SERVICE_INVITATION_STATUSES.map((status) => (
-            <MenuItem key={status} value={status}>
-              {displayLabel(invitationStatusLabels, status)}
-            </MenuItem>
-          ))}
-        </TextField>
-        <TextField
-          fullWidth
-          label="メールアドレスで検索"
-          onChange={(event) => onQueryChange(event.target.value)}
-          value={queryInput}
-        />
-        <Button type="submit" variant="outlined">
-          検索
-        </Button>
+          <TextField
+            label="状態"
+            onChange={(event) => onStatusFilterChange(event.target.value as InvitationStatusFilter)}
+            select
+            sx={{ minWidth: 200 }}
+            value={statusFilter}
+          >
+            <MenuItem value="all">すべて（取消済みを除く）</MenuItem>
+            {SERVICE_INVITATION_STATUSES.map((status) => (
+              <MenuItem key={status} value={status}>
+                {displayLabel(invitationStatusLabels, status)}
+              </MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            fullWidth
+            label="メールアドレスで検索"
+            onChange={(event) => onQueryChange(event.target.value)}
+            value={queryInput}
+          />
+          <Button type="submit" variant="outlined">
+            検索
+          </Button>
+        </Stack>
+        {error ? (
+          <Alert
+            action={<Button onClick={onRetry}>再試行</Button>}
+            severity="error"
+            variant="outlined"
+          >
+            {error}
+          </Alert>
+        ) : null}
+        {loading ? (
+          <Stack aria-label="招待を読み込み中" spacing={1}>
+            <Skeleton height={72} variant="rounded" />
+            <Skeleton height={72} variant="rounded" />
+          </Stack>
+        ) : null}
+        {!loading && !error && items.length === 0 ? (
+          <SystemAdminEmptyState message="条件に合う招待はありません。" />
+        ) : null}
+        {!loading && items.length > 0 ? (
+          <SystemAdminLedgerList label="招待の一覧">
+            {items.map((invitation) => (
+              <InvitationRow
+                invitation={invitation}
+                key={invitation.id}
+                onResend={onResend}
+                onRevoke={onRevoke}
+              />
+            ))}
+          </SystemAdminLedgerList>
+        ) : null}
+        {totalCount > 0 ? (
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+            <Button disabled={loading || page === 0} onClick={() => onPageChange(page - 1)}>
+              前へ
+            </Button>
+            <Typography aria-live="polite" color="text.secondary" variant="body2">
+              {totalCount}件中 {from}〜{to}件
+            </Typography>
+            <Button disabled={loading || !hasNext} onClick={() => onPageChange(page + 1)}>
+              次へ
+            </Button>
+          </Stack>
+        ) : null}
       </Stack>
-      {error ? (
-        <Alert
-          action={<Button onClick={onRetry}>再試行</Button>}
-          severity="error"
-          variant="outlined"
-        >
-          {error}
-        </Alert>
-      ) : null}
-      {loading ? (
-        <Stack aria-label="招待を読み込み中" spacing={1}>
-          <Skeleton height={72} variant="rounded" />
-          <Skeleton height={72} variant="rounded" />
-        </Stack>
-      ) : null}
-      {!loading && !error && items.length === 0 ? (
-        <Paper sx={{ p: 4, textAlign: "center" }} variant="outlined">
-          <Typography color="text.secondary">条件に合う招待はありません。</Typography>
-        </Paper>
-      ) : null}
-      {!loading && items.length > 0 ? (
-        <Stack component="ul" spacing={1} sx={{ m: 0, p: 0 }}>
-          {items.map((invitation) => (
-            <InvitationRow
-              invitation={invitation}
-              key={invitation.id}
-              onResend={onResend}
-              onRevoke={onRevoke}
-            />
-          ))}
-        </Stack>
-      ) : null}
-      {totalCount > 0 ? (
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-          <Button disabled={loading || page === 0} onClick={() => onPageChange(page - 1)}>
-            前へ
-          </Button>
-          <Typography aria-live="polite" color="text.secondary" variant="body2">
-            {totalCount}件中 {from}〜{to}件
-          </Typography>
-          <Button disabled={loading || !hasNext} onClick={() => onPageChange(page + 1)}>
-            次へ
-          </Button>
-        </Stack>
-      ) : null}
-    </Stack>
+    </SystemAdminSection>
   );
 }

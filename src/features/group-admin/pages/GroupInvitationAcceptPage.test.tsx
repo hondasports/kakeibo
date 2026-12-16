@@ -1,7 +1,9 @@
 import { getFunctionName } from "convex/server";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { expectFocusVisibleOutline } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { GroupInvitationAcceptPage } from "./GroupInvitationAcceptPage";
 
@@ -20,6 +22,7 @@ const {
   useSearchParamsMock,
   useSignInMock,
   useSignUpMock,
+  useReducedMotionMock,
 } = vi.hoisted(() => ({
   previewInvitationMock: vi.fn(),
   acceptGroupInvitationMock: vi.fn(),
@@ -35,6 +38,7 @@ const {
   useSearchParamsMock: vi.fn(),
   useSignInMock: vi.fn(),
   useSignUpMock: vi.fn(),
+  useReducedMotionMock: vi.fn(),
 }));
 
 vi.mock("@clerk/react", () => ({
@@ -61,6 +65,11 @@ vi.mock("react-router-dom", async (importOriginal) => {
   };
 });
 
+vi.mock("framer-motion", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("framer-motion")>();
+  return { ...actual, useReducedMotion: () => useReducedMotionMock() };
+});
+
 function renderPage(initialEntry = "/group/invitations/accept?token=invite-token") {
   return renderWithProviders(
     <MemoryRouter initialEntries={[initialEntry]}>
@@ -69,6 +78,16 @@ function renderPage(initialEntry = "/group/invitations/accept?token=invite-token
       </Routes>
     </MemoryRouter>,
   );
+}
+
+function expectSuzumemoLogo() {
+  const logo = screen.getByRole("img", { name: "Suzumemo スズメモ" });
+  expect(logo).toHaveAttribute("src", "/suzumemo-logo-lockup.svg");
+  return logo;
+}
+
+function expectDocumentOrder(earlier: Element, later: Element) {
+  expect(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 }
 
 describe("GroupInvitationAcceptPage", () => {
@@ -96,6 +115,8 @@ describe("GroupInvitationAcceptPage", () => {
     useSearchParamsMock.mockReset();
     useSignInMock.mockReset();
     useSignUpMock.mockReset();
+    useReducedMotionMock.mockReset();
+    useReducedMotionMock.mockReturnValue(false);
     acceptGroupInvitationMock.mockResolvedValue("group-001");
     signInSsoMock.mockResolvedValue({ error: null });
     signUpFinalizeMock.mockResolvedValue({ error: null });
@@ -126,12 +147,15 @@ describe("GroupInvitationAcceptPage", () => {
     });
   });
 
-  it("token がなければエラーを表示する", () => {
+  it("token がなければロゴを先頭に表示してエラーを伝える", () => {
     useSearchParamsMock.mockImplementation(() => [new URLSearchParams("")]);
 
     renderPage("/group/invitations/accept");
 
-    expect(screen.getByText("招待トークンが見つかりませんでした。")).toBeInTheDocument();
+    const logo = expectSuzumemoLogo();
+    const error = screen.getByText("招待トークンが見つかりませんでした。");
+    expect(error).toBeInTheDocument();
+    expectDocumentOrder(logo, error);
   });
 
   function authenticateToken() {
@@ -140,16 +164,30 @@ describe("GroupInvitationAcceptPage", () => {
     useSearchParamsMock.mockImplementation(() => [new URLSearchParams("token=invite-token")]);
   }
 
-  it("URLを開いても受諾せず、招待先を確認してクリックした場合だけ参加する", async () => {
+  it("URLを開いても受諾せず、招待先と共有内容を確認してクリックした場合だけ参加する", async () => {
     const navigateMock = vi.fn();
     useNavigateMock.mockReturnValue(navigateMock);
     authenticateToken();
     renderPage();
 
-    await screen.findByText("招待先の家計");
+    const logo = expectSuzumemoLogo();
+    const groupName = await screen.findByRole("heading", { name: "招待先の家計" });
+    const sharingDescription = screen.getByText(/家計データを共同利用/);
+    const switchDescription = screen.getByText(/既存のグループ所属はそのまま残ります/);
+    const acceptButton = screen.getByRole("button", { name: "招待を受け入れて参加する" });
+
+    expectDocumentOrder(logo, groupName);
+    expectDocumentOrder(groupName, sharingDescription);
+    expectDocumentOrder(sharingDescription, switchDescription);
+    expectDocumentOrder(switchDescription, acceptButton);
+    expect(
+      screen.getAllByRole("button", {
+        name: /^(招待を受け入れて参加する|このグループを表示する)$/,
+      }),
+    ).toHaveLength(1);
     expect(acceptGroupInvitationMock).not.toHaveBeenCalled();
     expect(navigateMock).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "招待を受け入れて参加する" }));
+    fireEvent.click(acceptButton);
     await waitFor(() => {
       expect(acceptGroupInvitationMock).toHaveBeenCalledWith({
         token: "invite-token",
@@ -177,8 +215,14 @@ describe("GroupInvitationAcceptPage", () => {
     expect(button).toBeDisabled();
     fireEvent.click(button);
     expect(acceptGroupInvitationMock).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("checkbox", { name: "表示するグループの切り替えに同意する" }));
-    fireEvent.click(button);
+    const consent = screen.getByRole("checkbox", { name: "表示するグループの切り替えに同意する" });
+    const user = userEvent.setup();
+    consent.focus();
+    await user.keyboard(" ");
+    expect(consent).toBeChecked();
+    await waitFor(() => expect(button).toBeEnabled());
+    button.focus();
+    await user.keyboard("{Enter}");
     await waitFor(() =>
       expect(acceptGroupInvitationMock).toHaveBeenCalledWith({
         token: "invite-token",
@@ -186,6 +230,41 @@ describe("GroupInvitationAcceptPage", () => {
         expectedActiveGroupId: "group-current",
       }),
     );
+  });
+
+  it("参加の主操作は波紋を出さずfocus-visibleの輪郭を持つ", async () => {
+    authenticateToken();
+    renderPage();
+    const button = await screen.findByRole("button", { name: "招待を受け入れて参加する" });
+
+    expectFocusVisibleOutline(button);
+    const user = userEvent.setup();
+    await user.click(button);
+    expect(document.querySelector(".MuiTouchRipple-root")).toBeNull();
+  });
+
+  it("切替同意チェックボックスは波紋を出さずfocus-visibleの輪郭を持つ", async () => {
+    authenticateToken();
+    previewInvitationMock.mockResolvedValue({
+      groupId: "group-001",
+      groupName: "招待先の家計",
+      activeGroupId: "group-current",
+      activeGroupName: "現在の家計",
+      isExistingMember: false,
+      invitedByName: null,
+      recipientEmail: "recipient@example.test",
+    });
+    renderPage();
+    const checkbox = await screen.findByRole("checkbox", {
+      name: "表示するグループの切り替えに同意する",
+    });
+    const checkboxRoot = checkbox.closest(".MuiCheckbox-root");
+    if (!checkboxRoot) throw new Error("checkbox root not found");
+
+    expectFocusVisibleOutline(checkboxRoot, { selectorSuffix: ":has(input:focus-visible)" });
+    const user = userEvent.setup();
+    await user.click(checkbox);
+    expect(document.querySelector(".MuiTouchRipple-root")).toBeNull();
   });
 
   it("受諾中の二重送信を防ぐ", async () => {
@@ -236,10 +315,11 @@ describe("GroupInvitationAcceptPage", () => {
     await waitFor(() => expect(acceptGroupInvitationMock).toHaveBeenCalledTimes(2));
   });
 
-  it("無効な招待やメール不一致では確認エラーを表示し、受諾操作を提供しない", async () => {
+  it("無効な招待やメール不一致ではロゴと確認エラーを表示し、受諾操作を提供しない", async () => {
     authenticateToken();
     previewInvitationMock.mockRejectedValue(new Error("invitation not available"));
     renderPage();
+    expectSuzumemoLogo();
     expect(await screen.findByText(/招待内容を確認できませんでした/)).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "招待を受け入れて参加する" }),
@@ -306,6 +386,7 @@ describe("GroupInvitationAcceptPage", () => {
       expect(signUpFinalizeMock).not.toHaveBeenCalled();
       expect(screen.getByRole("heading", { name: "招待を完了する" })).toBeInTheDocument();
     });
+    expectSuzumemoLogo();
   });
 
   it("名前入力後に必要な項目だけ更新して finalize する", async () => {
@@ -450,6 +531,7 @@ describe("GroupInvitationAcceptPage", () => {
       "/group/invitations/accept?token=invite-token&__clerk_ticket=ticket-001&__clerk_status=sign_up",
     );
 
+    expectSuzumemoLogo();
     expect(
       screen.getByText(
         "招待先のアカウントで続けるには、現在のアカウントからサインアウトしてください。",
@@ -483,7 +565,9 @@ describe("GroupInvitationAcceptPage", () => {
     renderPage();
 
     const button = screen.getByRole("button", { name: "アカウントを切り替える" });
+    expectFocusVisibleOutline(button);
     fireEvent.click(button);
+    expect(document.querySelector(".MuiTouchRipple-root")).toBeNull();
     expect(button).toBeDisabled();
     expect(screen.getByRole("progressbar", { name: "招待を処理中" })).toBeInTheDocument();
     fireEvent.click(button);
@@ -493,15 +577,38 @@ describe("GroupInvitationAcceptPage", () => {
     });
   });
 
-  it("preview取得中は読み込み中であることが分かる", async () => {
+  it("preview取得中はロゴと読み込み中であることが分かる", async () => {
     authenticateToken();
     previewInvitationMock.mockImplementation(() => new Promise(() => {}));
     renderPage();
 
+    expectSuzumemoLogo();
     expect(
       await screen.findByRole("progressbar", { name: "招待内容を確認中" }),
     ).toBeInTheDocument();
     expect(screen.getByText("招待内容を確認しています。")).toBeInTheDocument();
+  });
+
+  it("prefers-reduced-motionでは読込中の進捗アニメーションを出さず文言で示す", async () => {
+    useReducedMotionMock.mockReturnValue(true);
+    authenticateToken();
+    previewInvitationMock.mockImplementation(() => new Promise(() => {}));
+    renderPage();
+
+    expect(await screen.findByText("招待内容を確認しています。")).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar", { name: "招待内容を確認中" })).not.toBeInTheDocument();
+  });
+
+  it("prefers-reduced-motionでは処理中の進捗アニメーションを出さず文言で示す", async () => {
+    useReducedMotionMock.mockReturnValue(true);
+    authenticateToken();
+    acceptGroupInvitationMock.mockImplementation(() => new Promise(() => {}));
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "招待を受け入れて参加する" }));
+
+    expect(await screen.findByText("招待を処理しています。")).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar", { name: "招待を処理中" })).not.toBeInTheDocument();
   });
 
   it("招待元と宛先メールアドレスを確認画面に表示する", async () => {
@@ -546,6 +653,31 @@ describe("GroupInvitationAcceptPage", () => {
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith("/", { replace: true }));
   });
 
+  it("参加済みで別グループ利用中なら表示操作に合わせて切替と所属維持を説明する", async () => {
+    authenticateToken();
+    previewInvitationMock.mockResolvedValue({
+      groupId: "group-001",
+      groupName: "招待先の家計",
+      activeGroupId: "group-current",
+      activeGroupName: "現在の家計",
+      isExistingMember: true,
+      invitedByName: null,
+      recipientEmail: "recipient@example.test",
+    });
+    renderPage();
+
+    await screen.findByText("このグループにはすでに参加しています。");
+    expect(
+      screen.getByText(
+        /このグループを表示すると、表示するグループが「現在の家計」から招待先に切り替わります/,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/この操作で、既存のグループ所属はそのまま残ります/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/参加後は、表示するグループが/)).not.toBeInTheDocument();
+  });
+
   it("必須の名前が空なら項目ごとにエラーを表示し、保存しない", async () => {
     useSignUpMock.mockReturnValue({
       signUp: {
@@ -565,7 +697,11 @@ describe("GroupInvitationAcceptPage", () => {
     renderPage();
 
     await screen.findByRole("heading", { name: "招待を完了する" });
-    fireEvent.submit(screen.getByRole("button", { name: "招待を完了する" }).closest("form")!);
+    const submitButton = screen.getByRole("button", { name: "招待を完了する" });
+    expectFocusVisibleOutline(submitButton);
+    fireEvent.mouseDown(submitButton);
+    expect(document.querySelector(".MuiTouchRipple-root")).toBeNull();
+    fireEvent.submit(submitButton.closest("form")!);
 
     expect(await screen.findByText("名を入力してください。")).toBeInTheDocument();
     expect(await screen.findByText("姓を入力してください。")).toBeInTheDocument();

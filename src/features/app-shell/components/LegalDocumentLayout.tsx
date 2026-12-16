@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Children, isValidElement, useEffect } from "react";
 import { Box, Link as MuiLink, Stack, Typography } from "@mui/material";
+import { designTokens } from "../../../designTokens";
 import { SiteCreditsFooter } from "./SiteCreditsFooter";
 
 type LegalDocumentLayoutProps = {
@@ -15,6 +16,17 @@ type LegalSectionEntry = {
   id: string;
   title: string;
 };
+
+const focusVisibleSx = {
+  outline: `2px solid ${designTokens.color.primary.main}`,
+  outlineOffset: "2px",
+} as const;
+
+const reducedMotionSx = {
+  "@media (prefers-reduced-motion: reduce)": {
+    transition: "none",
+  },
+} as const;
 
 function collectSections(children: ReactNode): LegalSectionEntry[] {
   const sections: LegalSectionEntry[] = [];
@@ -51,9 +63,13 @@ export function LegalDocumentLayout({
     lastRevisedDate && lastRevisedDate !== effectiveDate ? `／最終改定日: ${lastRevisedDate}` : "";
 
   return (
-    <Box className="auth-screen" component="main" sx={{ alignContent: "start", py: 4 }}>
-      <Box className="app-main" sx={{ maxWidth: 720 }}>
-        <Stack spacing={3}>
+    <Box
+      className="auth-screen"
+      component="main"
+      sx={{ alignContent: "start", py: { xs: 3, sm: 4 } }}
+    >
+      <Box className="app-main" sx={{ maxWidth: 640 }}>
+        <Stack spacing={{ xs: 3, sm: 4 }}>
           <Box
             alt="Suzumemo スズメモ"
             component="img"
@@ -61,7 +77,7 @@ export function LegalDocumentLayout({
             sx={{ display: "block", height: "auto", width: "min(180px, 60vw)" }}
           />
 
-          <Box>
+          <Box sx={{ borderBottom: `1px solid ${designTokens.color.border.subtle}`, pb: 2 }}>
             <Typography component="h1" variant="h4">
               {title}
             </Typography>
@@ -73,30 +89,80 @@ export function LegalDocumentLayout({
 
           {sections.length > 0 ? (
             <Box component="nav" aria-label="目次">
-              <Typography component="p" sx={{ fontWeight: 700 }} variant="body2">
+              <Typography component="h2" variant="h6">
                 目次
               </Typography>
-              <Typography
+              <Box
                 component="ul"
-                sx={{ listStyle: "none", m: 0, mt: 0.5, p: 0 }}
-                variant="body2"
+                role="list"
+                sx={{
+                  columnGap: { md: 3 },
+                  display: "grid",
+                  gridTemplateColumns: { md: "repeat(2, minmax(0, 1fr))" },
+                  listStyle: "none",
+                  m: 0,
+                  mt: 1,
+                  p: 0,
+                  rowGap: { xs: 0, md: 0.5 },
+                }}
               >
                 {sections.map((section) => (
-                  <Box component="li" key={section.id} sx={{ py: 0.25 }}>
-                    <MuiLink href={`#${section.id}`} underline="hover" variant="body2">
+                  <Box component="li" key={section.id} sx={{ minWidth: 0 }}>
+                    <MuiLink
+                      href={`#${section.id}`}
+                      sx={{
+                        alignItems: "center",
+                        borderRadius: designTokens.radius.sm,
+                        color: "primary.main",
+                        display: "flex",
+                        minHeight: { xs: designTokens.size.buttonMinHeightSp, md: 32 },
+                        px: 1,
+                        py: 0.5,
+                        textUnderlineOffset: "0.18em",
+                        width: "100%",
+                        "&:focus-visible": focusVisibleSx,
+                        ...reducedMotionSx,
+                      }}
+                      underline="hover"
+                      variant="body2"
+                    >
                       {section.title}
                     </MuiLink>
                   </Box>
                 ))}
-              </Typography>
+              </Box>
             </Box>
           ) : null}
 
-          <Stack component="article" spacing={3}>
+          <Stack
+            component="article"
+            spacing={0}
+            sx={{
+              width: "100%",
+              "& .MuiTypography-body1": { lineHeight: 1.75 },
+              "& li + li": { mt: 0.75 },
+            }}
+          >
             {children}
           </Stack>
 
-          <SiteCreditsFooter variant="ja" />
+          <Box
+            sx={{
+              "& a": {
+                alignItems: "center",
+                borderRadius: designTokens.radius.sm,
+                display: "inline-flex",
+                justifyContent: "center",
+                minHeight: designTokens.size.buttonMinHeightSp,
+                minWidth: designTokens.size.buttonMinHeightSp,
+              },
+              "@media (prefers-reduced-motion: reduce)": {
+                "& a": { transition: "none" },
+              },
+            }}
+          >
+            <SiteCreditsFooter variant="ja" />
+          </Box>
         </Stack>
       </Box>
     </Box>
@@ -112,8 +178,18 @@ type LegalSectionProps = {
 
 export function LegalSection({ title, id, children }: LegalSectionProps) {
   return (
-    <Stack id={id ?? title} spacing={1}>
-      <Typography component="h2" variant="h6">
+    <Stack
+      component="section"
+      id={id ?? title}
+      spacing={1.5}
+      sx={{
+        borderTop: `1px solid ${designTokens.color.border.subtle}`,
+        mt: 3,
+        pt: 2,
+        scrollMarginTop: designTokens.space.xl,
+      }}
+    >
+      <Typography component="h2" variant="h5">
         {title}
       </Typography>
       {children}

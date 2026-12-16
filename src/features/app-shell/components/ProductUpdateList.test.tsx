@@ -1,5 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
+import { designTokens } from "../../../designTokens";
+import { renderWithProviders } from "../../../test/render";
 import { ProductUpdateList } from "./ProductUpdateList";
 
 // 入力は生成済みJSON（src/generated/product-updates.json）と同じ形の配列を手で書き、
@@ -24,7 +26,17 @@ const sampleUpdates = [
 ];
 
 function releaseHeadings() {
-  return screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+  return screen
+    .getAllByRole("heading", { level: 2 })
+    .map((h) => h.firstElementChild?.textContent ?? h.textContent);
+}
+
+function hexToRgb(hexColor: string) {
+  const normalizedHex = hexColor.replace("#", "");
+  return `rgb(${Number.parseInt(normalizedHex.slice(0, 2), 16)}, ${Number.parseInt(
+    normalizedHex.slice(2, 4),
+    16,
+  )}, ${Number.parseInt(normalizedHex.slice(4, 6), 16)})`;
 }
 
 function updateHeadings(release: HTMLElement) {
@@ -35,7 +47,7 @@ function updateHeadings(release: HTMLElement) {
 
 describe("ProductUpdateList", () => {
   test("renders the empty state when there are no updates", () => {
-    render(<ProductUpdateList productUpdates={[]} />);
+    renderWithProviders(<ProductUpdateList productUpdates={[]} />);
 
     expect(screen.getByText("まだ公開された更新履歴はありません。")).toBeInTheDocument();
     expect(
@@ -44,7 +56,7 @@ describe("ProductUpdateList", () => {
   });
 
   test("renders product updates with title, summary, version and published date", () => {
-    render(<ProductUpdateList productUpdates={sampleUpdates} />);
+    renderWithProviders(<ProductUpdateList productUpdates={sampleUpdates} />);
 
     expect(screen.getByRole("heading", { name: "X 機能を追加" })).toBeInTheDocument();
     expect(screen.getByText("XXXXをワンタップで入力できるようになりました。")).toBeInTheDocument();
@@ -53,14 +65,30 @@ describe("ProductUpdateList", () => {
   });
 
   test("renders items as a list", () => {
-    render(<ProductUpdateList productUpdates={sampleUpdates} />);
+    renderWithProviders(<ProductUpdateList productUpdates={sampleUpdates} />);
 
     expect(screen.getByText("入力欄を追加")).toBeInTheDocument();
     expect(screen.getByText("履歴を表示")).toBeInTheDocument();
   });
 
+  test("shows the published date and version together in each release heading", () => {
+    renderWithProviders(<ProductUpdateList productUpdates={sampleUpdates} />);
+
+    const releases = screen.getAllByRole("article");
+    const headings = releases.map((release) => within(release).getByRole("heading", { level: 2 }));
+    expect(headings[0]).toHaveTextContent("2026年7月11日");
+    expect(headings[0]).toHaveTextContent("Version 2026.07.11-462");
+    expect(getComputedStyle(headings[0]).fontSize).toBe("20px");
+    expect(getComputedStyle(headings[0]).fontWeight).toBe("700");
+    const firstVersion = within(headings[0]).getByText("Version 2026.07.11-462");
+    expect(getComputedStyle(firstVersion).fontSize).toBe("12px");
+    expect(getComputedStyle(firstVersion).color).toBe(hexToRgb(designTokens.color.text.secondary));
+    expect(headings[1]).toHaveTextContent("2026年7月11日");
+    expect(headings[1]).toHaveTextContent("Version 2026.07.11-458");
+  });
+
   test("groups updates of the same version into one release", () => {
-    render(
+    renderWithProviders(
       <ProductUpdateList
         productUpdates={[
           {
@@ -95,7 +123,7 @@ describe("ProductUpdateList", () => {
   });
 
   test("lists each update of a release as a list item with its title, summary and items", () => {
-    render(
+    renderWithProviders(
       <ProductUpdateList
         productUpdates={[
           {
@@ -123,32 +151,38 @@ describe("ProductUpdateList", () => {
       .getAllByRole("listitem")
       .filter((item) => item.parentElement === updateList);
     expect(updateItems).toHaveLength(2);
-    // jsdomは::markerを描画しないため、記号が出る前提（各liがlist-itemで、記号の種類がdisc）だけを確かめる。
-    // 実ブラウザでの表示はE2Eで確かめていない。CIの生成JSONは空で、E2Eでは一覧が描画されないため。
+    // 各更新は見出しと余白で区切り、ブラウザ既定のdiscは付けない。listStyle:noneでも
+    // 支援技術へ一覧であることを伝えるため、親ulには明示のrole="list"が要る。
+    expect(updateList).toHaveAttribute("role", "list");
     for (const item of updateItems) {
       expect(getComputedStyle(item).display).toBe("list-item");
-      expect(getComputedStyle(item).listStyleType).toBe("disc");
+      expect(getComputedStyle(item).listStyleType).toBe("none");
     }
 
-    expect(within(updateItems[0]).getByRole("heading", { level: 3 })).toHaveTextContent(
-      "行の操作をまとめる",
-    );
-    expect(within(updateItems[0]).getByText("編集とメニューにまとめました。")).toBeInTheDocument();
+    const firstTitle = within(updateItems[0]).getByRole("heading", { level: 3 });
+    expect(firstTitle).toHaveTextContent("行の操作をまとめる");
+    expect(getComputedStyle(firstTitle).fontSize).toBe("16px");
+    expect(getComputedStyle(firstTitle).fontWeight).toBe("700");
+    const firstSummary = within(updateItems[0]).getByText("編集とメニューにまとめました。");
+    expect(firstSummary).toBeInTheDocument();
+    expect(getComputedStyle(firstSummary).color).toBe(hexToRgb(designTokens.color.text.secondary));
+    expect(getComputedStyle(firstSummary).fontSize).toBe("14px");
+    expect(getComputedStyle(firstSummary).fontWeight).toBe("400");
     expect(within(updateItems[0]).queryByRole("list")).not.toBeInTheDocument();
 
-    expect(within(updateItems[1]).getByRole("heading", { level: 3 })).toHaveTextContent(
-      "ツールチップにカテゴリ別の支出額を表示",
-    );
+    const secondTitle = within(updateItems[1]).getByRole("heading", { level: 3 });
+    expect(secondTitle).toHaveTextContent("ツールチップにカテゴリ別の支出額を表示");
     expect(
       within(updateItems[1]).getByText("カテゴリ別の支出額を表示します。"),
     ).toBeInTheDocument();
-    expect(
-      within(within(updateItems[1]).getByRole("list")).getByText("週別支出推移が対象"),
-    ).toBeInTheDocument();
+    const nestedList = within(updateItems[1]).getByRole("list");
+    const nestedItem = within(nestedList).getByText("週別支出推移が対象");
+    expect(nestedItem).toBeInTheDocument();
+    expect(getComputedStyle(nestedItem).color).toBe(hexToRgb(designTokens.color.text.secondary));
   });
 
   test("renders releases in publishedAt descending order", () => {
-    render(
+    renderWithProviders(
       <ProductUpdateList
         productUpdates={[
           {
@@ -186,7 +220,7 @@ describe("ProductUpdateList", () => {
   });
 
   test("keeps the original order for releases and updates on the same publishedAt", () => {
-    render(
+    renderWithProviders(
       <ProductUpdateList
         // バージョンの昇順で渡し、バージョン順の並べ替えではなく記載順を保つことを確かめる
         productUpdates={[

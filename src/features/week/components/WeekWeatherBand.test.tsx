@@ -1,0 +1,147 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderWithProviders } from "../../../test/render";
+import { buildWeekBandDays } from "../lib/weekBand";
+import { WeekWeatherBand } from "./WeekWeatherBand";
+
+const { useReducedMotionMock } = vi.hoisted(() => ({ useReducedMotionMock: vi.fn() }));
+
+vi.mock("framer-motion", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("framer-motion")>();
+  return { ...actual, useReducedMotion: () => useReducedMotionMock() };
+});
+
+const days = buildWeekBandDays({
+  weekStartDate: "2026-12-07",
+  weekEndDate: "2026-12-13",
+  today: "2026-12-12",
+  expenses: [
+    { date: "2026-12-07", amountYen: 1280 },
+    { date: "2026-12-07", amountYen: 420 },
+    { date: "2026-12-12", amountYen: 98_000 },
+  ],
+});
+
+function getDayCell(dateLabel: string) {
+  const list = screen.getByRole("list", { name: "今週の記録" });
+  const cell = within(list)
+    .getAllByRole("listitem")
+    .find((item) => item.textContent?.includes(dateLabel));
+  if (!cell) throw new Error(`cell not found: ${dateLabel}`);
+  return cell;
+}
+
+describe("WeekWeatherBand", () => {
+  beforeEach(() => {
+    useReducedMotionMock.mockReset();
+    useReducedMotionMock.mockReturnValue(false);
+  });
+
+  it("7日を週の開始曜日から並べる", () => {
+    renderWithProviders(<WeekWeatherBand days={days} showTotals />);
+
+    const items = within(screen.getByRole("list", { name: "今週の記録" })).getAllByRole("listitem");
+    expect(items).toHaveLength(7);
+    expect(items[0]).toHaveTextContent("月");
+    expect(items[6]).toHaveTextContent("日");
+  });
+
+  it("マーカーを消してもリストの意味が残るよう、ol に role=list を付ける", () => {
+    renderWithProviders(<WeekWeatherBand days={days} showTotals />);
+
+    expect(screen.getByRole("list", { name: "今週の記録" })).toHaveAttribute("role", "list");
+  });
+
+  it("今日のマスを色だけでなく「今日」の文字でも示す", () => {
+    renderWithProviders(<WeekWeatherBand days={days} showTotals />);
+
+    expect(getDayCell("12/12")).toHaveTextContent("今日");
+    expect(getDayCell("12/12")).toHaveAttribute("aria-current", "date");
+    expect(getDayCell("12/11")).not.toHaveTextContent("今日");
+    expect(getDayCell("12/11")).not.toHaveAttribute("aria-current");
+  });
+
+  it("記録のない日は空として示し、読み上げでは「記録なし」とする", () => {
+    renderWithProviders(<WeekWeatherBand days={days} showTotals />);
+
+    const emptyCell = getDayCell("12/8");
+    expect(emptyCell).toHaveTextContent("—");
+    expect(emptyCell).toHaveTextContent("記録なし");
+    expect(emptyCell).not.toHaveTextContent("件");
+  });
+
+  it("PC幅（showTotals）では各日のマスに件数と合計を出す", () => {
+    renderWithProviders(<WeekWeatherBand days={days} showTotals />);
+
+    expect(getDayCell("12/7")).toHaveTextContent("2件");
+    expect(getDayCell("12/7")).toHaveTextContent("1,700円");
+    expect(getDayCell("12/12")).toHaveTextContent("1件");
+    expect(getDayCell("12/12")).toHaveTextContent("98,000円");
+  });
+
+  it("スマホ幅（showTotals なし）ではマスに件数だけを出し、合計は出さない", () => {
+    renderWithProviders(<WeekWeatherBand days={days} showTotals={false} />);
+
+    expect(getDayCell("12/7")).toHaveTextContent("2件");
+    expect(getDayCell("12/7")).not.toHaveTextContent("1,700円");
+  });
+
+  it("目印の日（保存した日）は「保存」の文字を付け、ほかの日には付けない", () => {
+    renderWithProviders(<WeekWeatherBand days={days} markedDate="2026-12-12" showTotals />);
+
+    expect(getDayCell("12/12")).toHaveTextContent("保存");
+    expect(getDayCell("12/7")).not.toHaveTextContent("保存");
+  });
+
+  it("入力対象の日は「入力」の文字で示し、ほかの日には付けない", () => {
+    renderWithProviders(<WeekWeatherBand days={days} inputDate="2026-12-08" showTotals />);
+
+    expect(getDayCell("12/8")).toHaveTextContent("入力");
+    expect(getDayCell("12/7")).not.toHaveTextContent("入力");
+  });
+
+  it("支出のある日をキーボードで選べ、支出のない日は押せない", async () => {
+    const user = userEvent.setup();
+    const onDaySelect = vi.fn();
+    renderWithProviders(<WeekWeatherBand days={days} onDaySelect={onDaySelect} showTotals />);
+
+    const expenseDayButton = screen.getByRole("button", {
+      name: "12月7日（月）の支出2件、合計1,700円へ移動",
+    });
+    const emptyDayButton = screen.getByRole("button", { name: "12月8日（火）は支出がありません" });
+    const todayButton = screen.getByRole("button", {
+      name: "12月12日（土・今日）の支出1件、合計98,000円へ移動",
+    });
+    expect(emptyDayButton).toBeDisabled();
+    expect(todayButton).toHaveAttribute("aria-current", "date");
+
+    await user.click(emptyDayButton);
+    expect(onDaySelect).not.toHaveBeenCalled();
+
+    expenseDayButton.focus();
+    await user.keyboard("{Enter}");
+    expect(onDaySelect).toHaveBeenCalledWith(
+      expect.objectContaining({ isoDate: "2026-12-07", expenseCount: 2 }),
+    );
+  });
+
+  it("動きを減らす設定では、マスの中身を動きなしで描く", () => {
+    useReducedMotionMock.mockReturnValue(true);
+    renderWithProviders(<WeekWeatherBand days={days} markedDate="2026-12-12" showTotals />);
+
+    expect(getDayCell("12/12").querySelector("[data-band-motion]")).toHaveAttribute(
+      "data-band-motion",
+      "none",
+    );
+  });
+
+  it("動きを減らす設定でなければ、マスの中身を状態変化の動きで描く", () => {
+    renderWithProviders(<WeekWeatherBand days={days} markedDate="2026-12-12" showTotals />);
+
+    expect(getDayCell("12/12").querySelector("[data-band-motion]")).toHaveAttribute(
+      "data-band-motion",
+      "fill",
+    );
+  });
+});

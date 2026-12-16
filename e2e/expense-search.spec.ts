@@ -2,16 +2,22 @@ import { test, expect } from "@playwright/test";
 import { gotoAuthenticated } from "./helpers/auth";
 import { cleanupE2eExpenseEntries, cleanupSavedExpenseSearches } from "./helpers/cleanup";
 import { saveExpense } from "./helpers/expenseEntry";
-import { expectNoContentOverflow, expectNoOverlapWithin } from "./helpers/viewport";
+import {
+  expectNoContentOverflow,
+  expectNoHorizontalOverflow,
+  expectNoOverlapWithin,
+} from "./helpers/viewport";
 
 test.describe("履歴検索（Issue #537 / #637〜#643）", () => {
   test.beforeEach(async ({ page }) => {
     await gotoAuthenticated(page, "/weeks/current/input");
     await cleanupE2eExpenseEntries({ page });
+    await cleanupSavedExpenseSearches({ page });
   });
 
   test.afterEach(async ({ page }) => {
     await cleanupE2eExpenseEntries({ page });
+    await cleanupSavedExpenseSearches({ page });
   });
 
   test("@smoke ヘッダー検索から店名で支出を見つけられる", async ({ page }) => {
@@ -32,11 +38,22 @@ test.describe("履歴検索（Issue #537 / #637〜#643）", () => {
       .getByTestId("receipt-row")
       .filter({ hasText: "検索用スーパー北浜" })
       .first();
-    for (const width of [900, 1199, 1280]) {
+    await expect(resultRow.locator(".receipt-row-date").first()).toHaveCSS(
+      "font-variant-numeric",
+      "tabular-nums",
+    );
+    await expect(resultRow.locator(".receipt-row-amount").first()).toHaveCSS(
+      "font-variant-numeric",
+      "tabular-nums",
+    );
+    for (const width of [320, 390, 900, 1199, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await expect(expenseList).toBeVisible();
-      await expectNoContentOverflow(expenseList);
-      await expectNoOverlapWithin(resultRow, ".receipt-row-amount", ".receipt-row-actions > *");
+      await expectNoHorizontalOverflow(page);
+      if (width >= 900) {
+        await expectNoContentOverflow(expenseList);
+        await expectNoOverlapWithin(resultRow, ".receipt-row-amount", ".receipt-row-actions > *");
+      }
     }
 
     // 「この週を見る」は日付のリンクに移した（Issue #1602）
@@ -52,7 +69,7 @@ test.describe("履歴検索（Issue #537 / #637〜#643）", () => {
     await page.getByRole("tab", { name: "収入" }).click();
     await page.getByLabel("金額").fill("50000");
     await page.getByLabel("収入の内容・メモ").fill("検索用給与");
-    await page.getByRole("button", { name: "保存して次へ" }).click();
+    await page.getByRole("button", { name: "保存する" }).click();
     await expect(page.getByText("収入を保存しました")).toBeVisible({ timeout: 15_000 });
 
     await page.getByLabel("履歴を検索").fill("検索用給与");
@@ -76,6 +93,45 @@ test.describe("履歴検索（Issue #537 / #637〜#643）", () => {
       .click();
     await page.getByRole("button", { name: "絞り込む" }).click();
     await expect(page.getByText("条件に合う履歴はありません")).toBeVisible({ timeout: 15_000 });
+  });
+
+  test("@smoke 検索条件と適用中の条件をキーボードで操作できフォーカス輪郭が見える", async ({
+    page,
+  }) => {
+    await saveExpense(page, "キーボード検索用商店", "1230", { clearTimeout: 15_000 });
+
+    await page.goto("/search");
+    const keywordInput = page.getByLabel("キーワード");
+    await keywordInput.fill("キーボード検索用");
+    await keywordInput.press("Enter");
+    await expect(page).toHaveURL(/\/search\?q=/, { timeout: 10_000 });
+    await expect(page.getByText("キーボード検索用商店").first()).toBeVisible({ timeout: 15_000 });
+
+    const clearButton = page.getByRole("button", { name: "すべてクリア" });
+    await expect(clearButton).toBeVisible();
+    await clearButton.evaluate((element) => element.focus());
+    await page.keyboard.press("Shift+Tab");
+    const submitButton = page.getByRole("button", { name: "絞り込む", exact: true });
+    await expect(submitButton).toBeFocused();
+    await expect
+      .poll(() =>
+        submitButton.evaluate((element) =>
+          Number.parseFloat(getComputedStyle(element).outlineWidth),
+        ),
+      )
+      .toBeGreaterThan(0);
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/search\?q=/, { timeout: 10_000 });
+
+    const appliedChip = page
+      .locator(".MuiChip-root")
+      .filter({ hasText: "キーワード: キーボード検索用" })
+      .first();
+    await expect(appliedChip).toBeVisible();
+    await appliedChip.evaluate((element) => element.focus());
+    await page.keyboard.press("Delete");
+    await expect(appliedChip).toHaveCount(0);
+    await expect.poll(() => new URL(page.url()).searchParams.has("q")).toBe(false);
   });
 
   test("@smoke 検索条件が最近の検索に残り、保存してリロード後も1タップで再適用できる", async ({

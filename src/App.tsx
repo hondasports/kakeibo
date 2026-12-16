@@ -1,15 +1,21 @@
 import { useEffect, useState } from "react";
-import { AuthenticateWithRedirectCallback, useAuth, useClerk } from "@clerk/react";
+import { AuthenticateWithRedirectCallback, useAuth } from "@clerk/react";
 import { useSignIn } from "@clerk/react/legacy";
 import { Alert, Box, Button, Paper, Stack, Typography } from "@mui/material";
 import { RouterProvider } from "react-router-dom";
 import { useConvexAuth } from "convex/react";
 import { getClerkErrorMessage, useInitializeUser, useSignOutState } from "./features/auth";
 import { SiteCreditsFooter } from "./features/app-shell";
-import { SuzumemoLoadingLogo, SuzumemoLoadingState } from "./features/ui";
+import { FirstRunSteps } from "./features/first-run";
+import { SuzumemoLoadingState } from "./features/ui";
 import { router } from "./router";
+import { E2eAuthStatusFixture } from "./routing/E2eAuthStatusFixture";
 import {
+  AccountInitializationFailureScreen,
+  AuthCallbackStatusView,
+  ConvexAuthFailureScreen,
   E2E_APP_ERROR_BOUNDARY_PATH,
+  E2E_AUTH_STATUS_PATH,
   MaintenancePage,
   OAUTH_CALLBACK_PATH,
   shouldShowMaintenancePage,
@@ -37,6 +43,9 @@ function App() {
   if (import.meta.env.DEV && pathname === E2E_APP_ERROR_BOUNDARY_PATH) {
     return <E2eAppErrorBoundaryTrigger />;
   }
+  if (import.meta.env.DEV && pathname === E2E_AUTH_STATUS_PATH) {
+    return <E2eAuthStatusFixture />;
+  }
   if (pathname === OAUTH_CALLBACK_PATH) {
     return <AuthCallbackScreen />;
   }
@@ -60,38 +69,12 @@ function AuthCallbackScreen() {
   }, []);
 
   return (
-    <Box className="auth-screen">
-      <Paper className="auth-panel paper-panel" elevation={0}>
-        <Stack spacing={2.5} sx={{ alignItems: "center", textAlign: "center" }}>
-          <AuthBrand />
-          <Box aria-label="Googleログイン処理中" role="status">
-            <SuzumemoLoadingLogo />
-          </Box>
-          <Box>
-            <Typography component="h1" variant="h5">
-              Googleログインを処理中
-            </Typography>
-            <Typography color="text.secondary" variant="body2">
-              認証が完了したらSuzumemoに戻ります。
-            </Typography>
-          </Box>
-          {isStalled ? (
-            <Alert severity="info" variant="outlined">
-              ログイン処理に時間がかかっています。この画面が進まない場合は、ログイン画面からもう一度お試しください。
-            </Alert>
-          ) : null}
-          {isStalled ? (
-            <Button component="a" href="/" variant="outlined">
-              ログイン画面に戻る
-            </Button>
-          ) : null}
-          <AuthenticateWithRedirectCallback
-            signInFallbackRedirectUrl="/"
-            signUpFallbackRedirectUrl="/"
-          />
-        </Stack>
-      </Paper>
-    </Box>
+    <AuthCallbackStatusView isStalled={isStalled}>
+      <AuthenticateWithRedirectCallback
+        signInFallbackRedirectUrl="/"
+        signUpFallbackRedirectUrl="/"
+      />
+    </AuthCallbackStatusView>
   );
 }
 
@@ -118,7 +101,7 @@ function AuthenticatedApp() {
   if (isConvexAuthLoading) {
     return (
       <SuzumemoLoadingState
-        label="Convex認証状態を確認中"
+        label="データ同期を確認中"
         message="データ同期の認証状態を確認しています。"
         variant="fullscreen"
       />
@@ -130,65 +113,10 @@ function AuthenticatedApp() {
   }
 
   if (initializationError) {
-    return (
-      <Box className="auth-screen">
-        <Paper className="auth-panel paper-panel" elevation={0}>
-          <Stack spacing={2.5} sx={{ alignItems: "center", textAlign: "center" }}>
-            <AuthBrand />
-            <Alert severity="error" variant="outlined">
-              アカウントの初期化に失敗しました。通信状況を確認して、もう一度お試しください。
-            </Alert>
-            <Button onClick={retryInitialization} variant="contained">
-              もう一度試す
-            </Button>
-          </Stack>
-        </Paper>
-      </Box>
-    );
+    return <AccountInitializationFailureScreen onRetry={retryInitialization} />;
   }
 
   return <RouterProvider router={router} />;
-}
-
-function ConvexAuthFailureScreen() {
-  const clerk = useClerk();
-  const [isSigningOutForRetry, setIsSigningOutForRetry] = useState(false);
-
-  const handleSignOutForRetry = async () => {
-    setIsSigningOutForRetry(true);
-    try {
-      await clerk.signOut({ redirectUrl: "/" });
-    } catch (caughtError) {
-      console.error("signOut for retry failed:", caughtError);
-      window.location.assign("/");
-    }
-  };
-
-  return (
-    <Box className="auth-screen">
-      <Paper className="auth-panel paper-panel" elevation={0}>
-        <Stack spacing={2.5} sx={{ alignItems: "center", textAlign: "center" }}>
-          <AuthBrand />
-          <Alert severity="error" variant="outlined">
-            ログインは完了しましたが、データ同期の準備に失敗しました。
-            時間をおいてもう一度お試しいただくか、一度ログアウトしてログインし直してください。
-          </Alert>
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-            <Button onClick={() => window.location.reload()} variant="contained">
-              再読み込み
-            </Button>
-            <Button
-              disabled={isSigningOutForRetry}
-              onClick={handleSignOutForRetry}
-              variant="outlined"
-            >
-              {isSigningOutForRetry ? "ログアウトしています" : "ログアウトしてログインし直す"}
-            </Button>
-          </Stack>
-        </Stack>
-      </Paper>
-    </Box>
-  );
 }
 
 function AuthBrand() {
@@ -235,7 +163,14 @@ function SignedOutScreen() {
         <Stack spacing={3} sx={{ alignItems: "center", textAlign: "center" }}>
           <AuthBrand />
 
-          <Typography color="text.secondary">小さな支出と日々のメモを、軽く残せます。</Typography>
+          <Typography sx={{ fontWeight: 700 }}>小さな支出と日々のメモを、軽く残せます。</Typography>
+
+          <Box>
+            <Typography color="text.secondary" component="p" sx={{ mb: 0.5 }} variant="caption">
+              はじめての方は、次の3つで記録を始められます
+            </Typography>
+            <FirstRunSteps current={1} />
+          </Box>
 
           <Box>
             <Typography color="text.secondary" variant="body2">

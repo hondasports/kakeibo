@@ -1,10 +1,12 @@
 import { api } from "../../../../convex/_generated/api";
 import { useAction } from "convex/react";
 import { Link as RouterLink } from "react-router-dom";
-import { Alert, Button, Paper, Typography } from "@mui/material";
+import { Alert, Box, Button, Typography } from "@mui/material";
 import {
   SystemAdminEmptyState,
   SystemAdminErrorState,
+  SystemAdminLedgerRow,
+  SystemAdminLedgerRowHeading,
   SystemAdminPageFrame,
 } from "./SystemAdminPageFrame";
 import type { PageResult, UserSearchItem } from "../types";
@@ -16,23 +18,23 @@ import {
   SystemAdminSearchResults,
 } from "./SystemAdminSearchSections";
 
-/** ユーザー検索結果1件を表示する。 */
-function UserSearchResultCard({ user }: { user: UserSearchItem }) {
+/** ユーザー検索結果1件を台帳行で表示する。 */
+function UserSearchResultRow({ user }: { user: UserSearchItem }) {
   return (
-    <Paper key={user.id} sx={{ p: 2 }} variant="outlined">
-      <Typography component="h3" variant="h6">
-        {user.displayName}
-      </Typography>
+    <SystemAdminLedgerRow key={user.id}>
+      <SystemAdminLedgerRowHeading>{user.displayName}</SystemAdminLedgerRowHeading>
       <Typography color="text.secondary" variant="body2">
         {user.email ?? "メールアドレス未登録"}
       </Typography>
-      <Typography color="text.secondary" variant="body2">
+      <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }} variant="body2">
         userId: {user.userId}
       </Typography>
-      <Button component={RouterLink} size="small" to={`/admin/users/${user.id}`} sx={{ mt: 1 }}>
-        詳細を見る
-      </Button>
-    </Paper>
+      <Box sx={{ mt: 0.5 }}>
+        <Button component={RouterLink} size="small" to={`/admin/users/${user.id}`}>
+          詳細を見る
+        </Button>
+      </Box>
+    </SystemAdminLedgerRow>
   );
 }
 
@@ -87,9 +89,10 @@ export function SystemAdminUserSearchPage() {
             <SystemAdminEmptyState message="一致するユーザーはありません。検索条件を確認してください。" />
           }
           isLoading={isLoading}
+          listLabel="ユーザー検索結果"
           onNextPage={() => void runSearch(result.continueCursor, { push: cursor })}
           onPrevPage={goToPrevPage}
-          renderItem={(user) => <UserSearchResultCard key={user.id} user={user} />}
+          renderItem={(user) => <UserSearchResultRow key={user.id} user={user} />}
           result={result}
         />
       ) : isLoading ? (

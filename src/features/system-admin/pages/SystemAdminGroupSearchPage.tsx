@@ -1,10 +1,12 @@
 import { api } from "../../../../convex/_generated/api";
 import { useAction } from "convex/react";
 import { Link as RouterLink } from "react-router-dom";
-import { Alert, Button, Paper, Typography } from "@mui/material";
+import { Alert, Box, Button, Typography } from "@mui/material";
 import {
   SystemAdminEmptyState,
   SystemAdminErrorState,
+  SystemAdminLedgerRow,
+  SystemAdminLedgerRowHeading,
   SystemAdminPageFrame,
 } from "./SystemAdminPageFrame";
 import type { GroupSearchItem, PageResult } from "../types";
@@ -17,23 +19,23 @@ import {
   SystemAdminSearchResults,
 } from "./SystemAdminSearchSections";
 
-/** グループ検索結果1件を表示する。 */
-function GroupSearchResultCard({ group }: { group: GroupSearchItem }) {
+/** グループ検索結果1件を台帳行で表示する。 */
+function GroupSearchResultRow({ group }: { group: GroupSearchItem }) {
   return (
-    <Paper key={group.id} sx={{ p: 2 }} variant="outlined">
-      <Typography component="h3" variant="h6">
-        {group.name}
-      </Typography>
-      <Typography color="text.secondary" variant="body2">
+    <SystemAdminLedgerRow key={group.id}>
+      <SystemAdminLedgerRowHeading>{group.name}</SystemAdminLedgerRowHeading>
+      <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }} variant="body2">
         groupId: {group.id}
       </Typography>
       <Typography color="text.secondary" variant="body2">
         状態: {displayLabel(groupStatusLabels, group.status)}
       </Typography>
-      <Button component={RouterLink} size="small" to={`/admin/groups/${group.id}`} sx={{ mt: 1 }}>
-        詳細を見る
-      </Button>
-    </Paper>
+      <Box sx={{ mt: 0.5 }}>
+        <Button component={RouterLink} size="small" to={`/admin/groups/${group.id}`}>
+          詳細を見る
+        </Button>
+      </Box>
+    </SystemAdminLedgerRow>
   );
 }
 
@@ -87,9 +89,10 @@ export function SystemAdminGroupSearchPage() {
             <SystemAdminEmptyState message="一致するグループはありません。検索条件を確認してください。" />
           }
           isLoading={isLoading}
+          listLabel="グループ検索結果"
           onNextPage={() => void runSearch(result.continueCursor, { push: cursor })}
           onPrevPage={goToPrevPage}
-          renderItem={(group) => <GroupSearchResultCard key={group.id} group={group} />}
+          renderItem={(group) => <GroupSearchResultRow key={group.id} group={group} />}
           result={result}
         />
       ) : isLoading ? (

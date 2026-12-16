@@ -3,6 +3,9 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { Box, Button, Stack } from "@mui/material";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import dayjs, { type Dayjs } from "dayjs";
+import { useReducedMotion } from "framer-motion";
+import { designTokens } from "../../../designTokens";
+import { focusVisibleOutlineSx } from "../../ui";
 import { applyPickedYear, formatYearLabel, normalizeYear } from "../lib/yearNavigation";
 
 type YearNavigatorProps = {
@@ -29,6 +32,10 @@ export function YearNavigator({
   const pickerButtonLabel = normalizedYear
     ? `表示する年を選ぶ（現在: ${yearLabel}）`
     : "表示する年を選ぶ";
+  const shouldReduceMotion = useReducedMotion() ?? false;
+  const stateTransition = shouldReduceMotion
+    ? "none"
+    : `color ${designTokens.motion.duration.short}ms var(--motion-easing-standard), background-color ${designTokens.motion.duration.short}ms var(--motion-easing-standard), border-color ${designTokens.motion.duration.short}ms var(--motion-easing-standard)`;
 
   const handlePickerChange = (value: Dayjs | null) => {
     applyPickedYear(value, onYearChange);
@@ -45,7 +52,12 @@ export function YearNavigator({
         aria-label="前年へ"
         onClick={onPreviousYear}
         startIcon={<ChevronLeftIcon />}
-        sx={{ minWidth: { xs: 44, sm: 112 }, px: { xs: 1, sm: 2 } }}
+        sx={{
+          ...focusVisibleOutlineSx,
+          minWidth: { xs: designTokens.size.buttonMinHeightSp, sm: 112 },
+          px: { xs: 1, sm: 2 },
+          transition: stateTransition,
+        }}
         variant="outlined"
       >
         <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
@@ -64,20 +76,48 @@ export function YearNavigator({
           },
           openPickerButton: {
             "aria-label": pickerButtonLabel,
+            sx: {
+              ...focusVisibleOutlineSx,
+              transition: stateTransition,
+            },
           },
           textField: {
             sx: {
               minWidth: { xs: 120, sm: 140 },
               "& .MuiInputBase-root": {
                 backgroundColor: "background.paper",
+                minHeight: {
+                  xs: designTokens.size.buttonMinHeightSp,
+                  sm: designTokens.size.inputMinHeight,
+                },
+              },
+              "& .MuiInputBase-input": {
+                fontVariantNumeric: "tabular-nums",
               },
             },
           },
           popper: {
+            transition: !shouldReduceMotion,
             sx: {
               "& .MuiPaper-root": {
                 border: "1px solid",
                 borderColor: "divider",
+                boxShadow: "none",
+              },
+            },
+          },
+          yearButton: {
+            sx: {
+              ...(focusVisibleOutlineSx as object),
+              borderRadius: designTokens.radius.sm,
+              "&.MuiYearCalendar-selected": {
+                backgroundColor: "transparent",
+                boxShadow: "inset 0 -2px 0 0 currentColor",
+                color: "primary.dark",
+                fontWeight: 700,
+                "&:focus, &:hover": {
+                  backgroundColor: "var(--color-surface-sunken)",
+                },
               },
             },
           },
@@ -90,7 +130,12 @@ export function YearNavigator({
         aria-label="今年へ"
         disabled={year === currentYear}
         onClick={onCurrentYear}
-        sx={{ minWidth: { xs: 44, sm: 80 }, px: { xs: 0.5, sm: 2 } }}
+        sx={{
+          ...focusVisibleOutlineSx,
+          minWidth: { xs: designTokens.size.buttonMinHeightSp, sm: 80 },
+          px: { xs: 0.5, sm: 2 },
+          transition: stateTransition,
+        }}
         variant="outlined"
       >
         <Box component="span" sx={{ display: "inline", whiteSpace: "nowrap" }}>
@@ -103,7 +148,12 @@ export function YearNavigator({
         disabled={year === currentYear}
         endIcon={<ChevronRightIcon />}
         onClick={onNextYear}
-        sx={{ minWidth: { xs: 44, sm: 112 }, px: { xs: 1, sm: 2 } }}
+        sx={{
+          ...focusVisibleOutlineSx,
+          minWidth: { xs: designTokens.size.buttonMinHeightSp, sm: 112 },
+          px: { xs: 1, sm: 2 },
+          transition: stateTransition,
+        }}
         variant="outlined"
       >
         <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>

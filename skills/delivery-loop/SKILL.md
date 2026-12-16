@@ -21,6 +21,8 @@ license: Apache-2.0
 | 指定なし・指摘対応 | `merge_ready`。required checks・承認・競合を照合 |
 | マージまで・監視してマージ | `merged`。ユーザーの明示が必要。マージ直前・事後は下の「マージ」 |
 
+依頼の到達点がマージを含む（「Issueを0件にする」「親Issueを閉じる」等）のに、マージを明言していないときは、着手時に対象PRとマージ方式を示してマージの承認を1回で取る。マージの承認が最後まで取れていないと、条件が揃ってもマージできず止まる。
+
 ## 複数の対象をまとめて進める
 
 - 着手前に対象を番号付きで固定し、対象外の理由とPRの分け方を書く。追加対象は一覧に足すか対象外と明記。
@@ -38,11 +40,11 @@ PRはDraftで作らず、ゲートを通したbranchからReadyで作る。途�
 
 独立したPRが2件以上あるときは、1セッションに複数PRを続けて積まず、PRごとに新しいセッションで進める。1つのPRの途中（`pr_created` 直後やレビュー対応の途中など）ではセッションを切らず、そのPRの完了地点（または `AGENTS.md` の開発ループ3の停止理由）まで同じセッションで進める。応答数や文脈量のしきい値では分割しない。
 
-Agent自身は自分のセッションを `/clear` できないため、新しいセッションの始め方はユーザー指定を優先し、指定が無ければ次の2方式を使う。既定は **方式A**、3件以上の独立PRをまとめて頼まれたときは **方式B** を選ぶ。
+Agent自身は自分のセッションを新しく始め直せないため、新しいセッションの始め方はユーザー指定を優先し、指定が無ければ次の2方式を使う。既定は **方式A**、3件以上の独立PRをまとめて頼まれたときは **方式B** を選ぶ。
 
 | 方式 | 選び方 | だれが始めるか | 操作 |
 | --- | --- | --- | --- |
-| 方式A（既定） | 独立PRが2件のとき、または1PRずつ進める依頼 | ユーザー | 1件のPRが完了地点に到達したあと、ユーザーが `/clear` して「`#<Issue> を再開`」（Issueが無ければ対象と完了地点）と送る。2件まとめて頼まれたときは、1件目の完了後に残りの対象と次の一手を報告して、ユーザーの `/clear` と次対象の再送を待つ（Agentが `/clear` できないための「ユーザー操作待ち」であり、PR途中の区切り停止ではない） |
+| 方式A（既定） | 独立PRが2件のとき、または1PRずつ進める依頼 | ユーザー | 1件のPRが完了地点に到達したあと、ユーザーが新しいセッションを始めて（実行環境ごとの操作は `docs/agent-runtimes.md`）「`#<Issue> を再開`」（Issueが無ければ対象と完了地点）と送る。2件まとめて頼まれたときは、1件目の完了後に残りの対象と次の一手を報告して、ユーザーによる新しいセッションの開始と次対象の再送を待つ（Agentが自分のセッションを始め直せないための「ユーザー操作待ち」であり、PR途中の区切り停止ではない） |
 | 方式B | 3件以上の独立PRをまとめて頼まれたとき | 最初のセッション（司会役） | 司会役が `skills/agent-handoff` に従い、PRごとに依頼ファイルを作って新しいワーカーセッションを起動し、報告と差分を検証して各PRを完了地点まで進める |
 
 新しいセッション（方式Aで再開したセッション・方式Bで起動したワーカーとも）は、依頼を読んだら最初に「報告」の再開情報の2か所（PRがあれば `<!-- suzumemo-resume -->` コメント、無ければtask worktreeの `.tmp/resume.md`）を確かめ、既存の状態と判断があれば引き継いでから作業する。
@@ -75,21 +77,19 @@ Agent自身は自分のセッションを `/clear` できないため、新し�
 
 ### 待ち方
 
-- 待つ処理は用意されたコマンドを使い、自前のsleepループを書かない。checkの完了は `gh pr checks <番号> --watch --fail-fast` で待ち、コマンドが時間切れならwatchを再実行。
+- 待つ処理は用意されたコマンドを使い、自前のsleepループを書かない。checkの完了だけを待つときは `gh pr checks <番号> --watch --fail-fast` を使い、時間切れならwatchを再実行。指摘への対応を終えて、マージできる状態になるまで待つときは `node scripts/check-merge-ready.mjs --pr <番号> --handled <ファイル> --wait`（下の「マージ」）を使い、終了コード2（期限切れ）なら再実行。
 - 委譲の完了は `skills/agent-handoff` の報告ファイルで判定し、`node scripts/wait-handoff-report.mjs` で待つ（間隔をあけた確認と期限はscriptが持つ）。
 - macOSには `timeout` コマンドが無い（exit 127で即終了する）。待機に期限を付けるときは、各コマンドの期限オプションを使う。
-- 待つためにturnを終える前に、完了時にAgentを再開させる通知（Claude CodeのBash `run_in_background` の完了通知・Monitorの通知等）を仕掛ける。通知の無い背景実行だけでturnを終えない。合図が期限切れなら張り直す。待機中に進められる別対象は進める。
+- 待つためにturnを終える前に、完了時にAgentを再開させる通知（背景実行の完了通知・条件を見張る通知等。実行環境ごとの方法は `docs/agent-runtimes.md`）を仕掛ける。通知の無い背景実行だけでturnを終えない。合図が期限切れなら張り直す。待機中に進められる別対象は進める。
 
 ### マージ
 
-`preview`・`main` は完了地点が `merged` のときだけ。直前に最新HEADで全条件を取り直す。GitHubがマージを許しても条件の確認は必要。
+`preview`・`main` は完了地点が `merged` のときだけ。GitHubがマージを許しても、直前に最新HEADで次のコマンドを取り直す。
 
-- **必須checkの揃い方**。base（`main`・`preview`）の次の一覧を `gh pr checks <番号> --json name,state` の最新HEADと照合する。`--required` は報告済みcheckだけを絞るので、未登録の必須checkを拾えない。
-  - Ruleset: `gh api repos/{owner}/{repo}/rules/branches/<base> --jq '.[]|select(.type=="required_status_checks")|.parameters.required_status_checks[].context'`
-  - Branch protectionがあれば加算: `gh api repos/{owner}/{repo}/branches/<base> --jq '.protection.required_status_checks.contexts[]'`
-  - base `preview` は必須checkに加えて、最新HEADに `pr-update-spec.yml` のrunが揃うことも確認。
-- **結果**。全check success。workflow条件のskipは可、failure・cancelled・pendingは不可。未対応finding・未解決threadは各0、conflictなし。
-- **方式と事後**。方式はユーザー指定、なければ同じbaseの直近マージ済みPRと同じ。PRのmerged状態とマージ先の新SHAを確認し、`preview` なら `preview-deploy.yml` の結果も報告。
+- **マージしてよいかの判定**: `node scripts/check-merge-ready.mjs --pr <番号> --handled <ファイル> [--require-codex-review] [--wait]`。最新HEADで、PRの状態・conflict・必須check・全check・（base `preview` の）`pr-update-spec.yml`・未解決thread・未対応finding・（指定時の）Codexレビューを判定する。判定条件の詳細はscriptを正本とする。`--json` で機械可読な出力、`--wait` で `PENDING` の間の待機（間隔・期限は `--interval-seconds`・`--timeout-minutes`）。
+- **結果の扱い**: 終了コード0（`READY`）だけがマージしてよい状態。1（`BLOCKED`）は出力の理由を直す。2（`PENDING`）は `--wait` で待つか、期限切れなら外部待ちとして再開条件を書いて報告する。`--handled` を渡さないと `READY` にならない。
+- **マージの実行**: `READY` で出力された完全なHEAD SHA（40桁）を `--match-head-commit` に渡してマージする。判定とマージの間にHEADが動いたら、GitHubがマージを拒否する。
+- **方式と事後**: 方式はユーザー指定、なければ同じbaseの直近マージ済みPRと同じ。マージ後は `node scripts/check-merge-ready.mjs --pr <番号> --after-merge [--wait]` で、マージ済みであることとbaseのデプロイworkflowの結果を確認する。`preview` なら `preview-deploy.yml` の結果も報告。
 
 ## 止めてよい理由の例
 
@@ -97,7 +97,7 @@ Agent自身は自分のセッションを `/clear` できないため、新し�
 | --- | --- |
 | 承認待ち | 本番・不可逆操作、保護branch書込み、権限外のthread resolve、Agent runtimeの権限設定・分類器に拒否された操作（同じ操作を言い換えたり別のコマンドで迂回したりせず、対象と操作を示してユーザーに実行か許可を頼む） |
 | ユーザー判断待ち | Product / UX / Security / Data semanticsを実質的に変える未確定事項、調査で解消しない要求の矛盾。選択肢と推奨を添え、独立して進む対象は進める |
-| ユーザー操作待ち | ユーザーにしかできない操作に限る。「セッションの分け方」の方式Aで1件目のPRが完了地点に到達したあとの `/clear` と次の対象の再送（1つのPRの途中ではセッションを切らない）、`preview` → `main` 昇格PRのbypassマージ（`skills/preview-promotion`）等。Agentが自分で実行できる操作、承認だけが要る操作（承認待ちで扱う）は含めない。解除条件（待っているユーザー操作）を書く |
+| ユーザー操作待ち | ユーザーにしかできない操作に限る。「セッションの分け方」の方式Aで1件目のPRが完了地点に到達したあとの新しいセッションの開始と次の対象の再送（1つのPRの途中ではセッションを切らない）、`preview` → `main` 昇格PRのbypassマージ（`skills/preview-promotion`）等。Agentが自分で実行できる操作、承認だけが要る操作（承認待ちで扱う）は含めない。解除条件（待っているユーザー操作）を書く |
 | 外部待ち | 開始されず止まったcheck、人のレビュー。解除条件を書く |
 | 同一原因の失敗 | 同じ原因で2回修正に失敗し、新情報なし |
 | 検証手段がない | 受入条件を確認できない、環境を復旧できない |
@@ -117,7 +117,7 @@ Agent自身は自分のセッションを `/clear` できないため、新し�
 - 未到達なら、`docs/development-process.md` の「用語」で定義する再開情報の全項目（正本は同節。セッションを切ると失われる判断・棄却・回数の記録を含む）を書く。作業報告に加えて、PRがあればPRのコメント（先頭行 `<!-- suzumemo-resume -->`。既にあれば同じコメントを更新）、PRが無ければtask worktreeの `.tmp/resume.md` にも同じ内容を残す。再開するAgentは、依頼を読んだら最初にこの2か所を確かめる。
 - ユーザー判断待ちで止めるときは、答えてほしい質問・選択肢・推奨を報告の本文に書く。「判断待ち」とだけ書いたり、別の入力欄にだけ出したりしない。ユーザーは本文しか読まないことがある。
 - Deliveryで見つけた範囲外の問題は起票に回さず対応し、依頼の完了地点・公開範囲と「PRの分け方」に従う。挙動変更は個別PR。明示的な対象外と完了地点「回答」の場合は報告だけ。その場で対応不能（承認待ち・ユーザー判断待ち・検証手段なし）なものだけ既存Issueを探し、なければ起票の可否を聞き返さず起票して番号を書く。点検は `skills/codebase-audit` の承認手順。
-- 触ったworktreeに未コミット・未pushが残っていないか `git status` と `git log @{u}..` で確認し、残りを報告。repo外のworktree・一時ファイル・スクリプトも記載。
+- 触ったworktreeに未コミット・未pushが残っていないか `git status` と `git log @{u}..` で確認し、残りを報告。repo外のworktree・一時ファイル・スクリプトも記載。完了地点 `merged` に到達した作業では、自分が作ったworktreeを `skills/workspace-preflight/references/cleanup.md` に従って片付けてから報告する。
 
 ## 他のskillとの関係
 

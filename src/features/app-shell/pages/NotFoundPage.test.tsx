@@ -4,28 +4,23 @@ import { renderWithProviders } from "../../../test/render";
 import { NotFoundPage } from "./NotFoundPage";
 
 describe("NotFoundPage", () => {
-  it("404メッセージと復帰導線を表示する", () => {
-    renderWithProviders(<NotFoundPage />);
+  it("404メッセージと1つの主ボタンを表示する", () => {
+    const { container } = renderWithProviders(<NotFoundPage />);
 
     expect(screen.getByText("404 Not Found")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Suzumemo" })).toHaveAttribute(
+    expect(screen.getByRole("img", { name: "Suzumemo スズメモ" })).toHaveAttribute(
       "src",
-      "/suzumemo-app-icon.svg",
+      "/suzumemo-logo-lockup.svg",
     );
-    expect(screen.getByText("スズメモ")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "ページが見つかりません" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "お探しのページは見つかりませんでした" }),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(
-        /指定されたページは移動または削除された可能性があります。ホームからもう一度お探しください。/,
+        /URLが変わったか、ページが移動した可能性があります。ホームからもう一度探してみてください。/,
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "ホームへ戻る" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("link", { name: "更新履歴" })).toHaveAttribute("href", "/updates");
-    expect(screen.getByRole("link", { name: "プライバシーポリシー" })).toHaveAttribute(
-      "href",
-      "/privacy",
-    );
-    expect(screen.getByRole("link", { name: "利用規約" })).toHaveAttribute("href", "/terms");
-    expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
+    expect(container.querySelectorAll(".MuiButton-root")).toHaveLength(1);
   });
 });

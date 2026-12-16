@@ -304,4 +304,26 @@ describe("ReceiptListCard responsive styles", () => {
     expect(topLevelCss).not.toMatch(/\.receipt-row-action-label\s*\{[^}]*display:\s*none/);
     expect(mobile).not.toMatch(/receipt-row-action-label/);
   });
+
+  it("履歴検索では共有一覧の枠や余白をCSSで上書きしない", () => {
+    const rules = cssRules(topLevelCss);
+
+    expect(rules.some((rule) => rule.selector === ".expense-search-page .paper-panel")).toBe(false);
+    expect(
+      rules.some(
+        (rule) =>
+          rule.selector.includes(".expense-search-page .weekly-receipt-panel") ||
+          rule.selector.includes(".expense-search-page .weekly-income-panel"),
+      ),
+    ).toBe(false);
+  });
+
+  it("履歴検索の一覧の日付だけ等幅数字にする（週次・月次の日付には効かせない）", () => {
+    const dateRule = cssRules(topLevelCss).find(
+      (rule) => rule.selector === ".expense-search-page .receipt-row-date",
+    );
+
+    expect(dateRule?.declarations).toMatch(/font-variant-numeric:\s*tabular-nums/);
+    expect(topLevelCss).not.toMatch(/(^|\n)\.receipt-row-date\s*\{[^}]*font-variant-numeric/);
+  });
 });

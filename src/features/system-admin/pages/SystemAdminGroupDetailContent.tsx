@@ -1,4 +1,5 @@
-import { Alert, Button, Paper, Stack, Typography } from "@mui/material";
+import { useId } from "react";
+import { Alert, Box, Button, Stack, Typography } from "@mui/material";
 import { GroupInvitationsSection } from "../components/GroupInvitationsSection";
 import { GroupMembersSection } from "../components/GroupMembersSection";
 import { GroupOwnerlessRecoveryDialog } from "../components/GroupOwnerlessRecoveryDialog";
@@ -61,14 +62,17 @@ function GroupDetailStatusAlerts({
 
 /** グループ基本情報を表示する。 */
 function GroupDetailSummaryCard({ detail }: { detail: GroupDetail }) {
+  const headingId = useId();
   return (
-    <Paper sx={{ p: 3 }} variant="outlined">
-      <Typography component="h3" variant="h5">
+    <Box component="section" aria-labelledby={headingId}>
+      <Typography component="h3" id={headingId} variant="h5">
         {detail.name}
       </Typography>
-      <Typography>groupId: {detail.id}</Typography>
-      <Typography>状態: {displayLabel(groupStatusLabels, detail.status)}</Typography>
-    </Paper>
+      <Box sx={{ mt: 1 }}>
+        <Typography sx={{ overflowWrap: "anywhere" }}>groupId: {detail.id}</Typography>
+        <Typography>状態: {displayLabel(groupStatusLabels, detail.status)}</Typography>
+      </Box>
+    </Box>
   );
 }
 

@@ -1,7 +1,12 @@
-import { List, Paper, Stack, TextField, Typography } from "@mui/material";
+import { TextField } from "@mui/material";
 import type { MembershipOperation } from "../../../../lib/domain/systemAdmin/membershipOperation";
 import type { MembershipDialogGroup } from "./SystemAdminMembershipChangeDialog";
 import type { GroupCandidate, UserDetail } from "../hooks/useSystemAdminUserDetail";
+import {
+  SystemAdminEmptyState,
+  SystemAdminLedgerList,
+  SystemAdminSection,
+} from "../pages/SystemAdminPageFrame";
 import {
   GroupCandidateRow,
   GroupCandidateSearchStatus,
@@ -42,51 +47,51 @@ export function UserMembershipsSection(props: UserMembershipsSectionProps) {
     onRetryCandidateSearch,
   } = props;
   return (
-    <Paper sx={{ p: 2 }} variant="outlined">
-      <Typography component="h3" variant="h6">
-        所属グループ
-      </Typography>
+    <SystemAdminSection title="所属グループ">
       <SelectedMembershipSourceAlert
         onSelectSource={onSelectSource}
         selectedSource={selectedSource}
       />
-      <Stack spacing={1} sx={{ mt: 1 }}>
-        {detail.memberships.length ? (
-          <List disablePadding>
-            {detail.memberships.map((membership) => (
-              <UserMembershipListItem
-                key={membership.groupId}
-                membership={membership}
-                onRequestOperation={onRequestOperation}
-                onSelectSource={onSelectSource}
-                selectedSource={selectedSource}
-              />
-            ))}
-          </List>
-        ) : (
-          <Typography color="text.secondary">所属グループはありません。</Typography>
-        )}
-        <MembershipsTruncatedAlert detail={detail} />
-        <TextField
-          label="追加・移動先グループを検索"
-          onChange={(event) => onGroupQueryChange(event.target.value)}
-          value={groupQuery}
-        />
-        <GroupCandidateSearchStatus
-          candidateSearch={candidateSearch}
-          candidates={candidates}
-          candidatesTruncated={candidatesTruncated}
-          onRetryCandidateSearch={onRetryCandidateSearch}
-        />
-        {candidates.map((candidate) => (
-          <GroupCandidateRow
-            candidate={candidate}
-            key={candidate.id}
-            onRequestOperation={onRequestOperation}
-            selectedSource={selectedSource}
-          />
-        ))}
-      </Stack>
-    </Paper>
+      {detail.memberships.length ? (
+        <SystemAdminLedgerList label="所属グループ一覧">
+          {detail.memberships.map((membership) => (
+            <UserMembershipListItem
+              key={membership.groupId}
+              membership={membership}
+              onRequestOperation={onRequestOperation}
+              onSelectSource={onSelectSource}
+              selectedSource={selectedSource}
+            />
+          ))}
+        </SystemAdminLedgerList>
+      ) : (
+        <SystemAdminEmptyState message="所属グループはありません。" />
+      )}
+      <MembershipsTruncatedAlert detail={detail} />
+      <TextField
+        label="追加・移動先グループを検索"
+        onChange={(event) => onGroupQueryChange(event.target.value)}
+        sx={{ mt: 2 }}
+        value={groupQuery}
+      />
+      <GroupCandidateSearchStatus
+        candidateSearch={candidateSearch}
+        candidates={candidates}
+        candidatesTruncated={candidatesTruncated}
+        onRetryCandidateSearch={onRetryCandidateSearch}
+      />
+      {candidates.length > 0 ? (
+        <SystemAdminLedgerList label="追加・移動先グループ候補">
+          {candidates.map((candidate) => (
+            <GroupCandidateRow
+              candidate={candidate}
+              key={candidate.id}
+              onRequestOperation={onRequestOperation}
+              selectedSource={selectedSource}
+            />
+          ))}
+        </SystemAdminLedgerList>
+      ) : null}
+    </SystemAdminSection>
   );
 }

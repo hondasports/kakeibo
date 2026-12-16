@@ -11,36 +11,55 @@ export function UpdatesPage() {
   const appVersion = import.meta.env.VITE_APP_VERSION ?? "local";
 
   return (
-    <Box className="auth-screen" component="main">
-      <Box className="app-main" sx={{ maxWidth: 640 }}>
-        <Stack spacing={3}>
+    <Box
+      className="auth-screen"
+      component="main"
+      sx={{ alignContent: "start", py: { xs: 3, sm: 4 } }}
+    >
+      <Box className="app-main" sx={{ maxWidth: 720 }}>
+        <Stack spacing={{ xs: 3, sm: 4 }}>
           <Box
             alt="Suzumemo スズメモ"
             component="img"
             src="/suzumemo-logo-lockup.svg"
             sx={{ display: "block", height: "auto", width: "min(180px, 60vw)" }}
           />
-          <Box>
+          <Box sx={{ borderBottom: `1px solid ${designTokens.color.border.subtle}`, pb: 2 }}>
             <Typography component="h1" variant="h4">
               Suzumemoの更新履歴
             </Typography>
-            <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
+            <Typography sx={{ color: designTokens.color.text.secondary, mt: 1 }} variant="body1">
               最近の新機能や改善内容をお知らせします。
             </Typography>
           </Box>
           <ProductUpdateList productUpdates={productUpdates} />
           <Box
             sx={{
-              mt: 4,
               pt: 2,
               borderTop: `1px solid ${designTokens.color.border.subtle}`,
             }}
           >
-            <Typography color="text.secondary" variant="caption">
+            <Typography sx={{ color: designTokens.color.text.secondary }} variant="caption">
               Version {appVersion}
             </Typography>
           </Box>
-          <SiteCreditsFooter variant="ja" />
+          <Box
+            sx={{
+              "& a": {
+                alignItems: "center",
+                borderRadius: designTokens.radius.sm,
+                display: "inline-flex",
+                justifyContent: "center",
+                minHeight: designTokens.size.buttonMinHeightSp,
+                minWidth: designTokens.size.buttonMinHeightSp,
+              },
+              "@media (prefers-reduced-motion: reduce)": {
+                "& a": { transition: "none" },
+              },
+            }}
+          >
+            <SiteCreditsFooter variant="ja" />
+          </Box>
         </Stack>
       </Box>
     </Box>

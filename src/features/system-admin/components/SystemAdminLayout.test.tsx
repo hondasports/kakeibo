@@ -2,6 +2,8 @@ import { MemoryRouter } from "react-router-dom";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { designTokens } from "../../../designTokens";
+import { collectEmotionDeclarations } from "../../../test/cssText";
 import { setSignOutState } from "../../auth";
 
 const { useClerkMock, useUserMock, useMediaQueryMock } = vi.hoisted(() => ({
@@ -25,9 +27,9 @@ function accountMenuButtonName(label: string) {
   return `${label}（ログイン中のアカウント）のメニューを開く`;
 }
 
-function renderSystemAdminLayout() {
+function renderSystemAdminLayout(initialEntries: string[] = ["/admin"]) {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={initialEntries}>
       <SystemAdminLayout environment="preview" />
     </MemoryRouter>,
   );
@@ -61,6 +63,23 @@ describe("SystemAdminLayout", () => {
     expect(screen.getByRole("link", { name: "招待" })).toHaveAttribute(
       "href",
       "/admin/invitations",
+    );
+  });
+
+  it("家計の枠と同じブランドを示し、現在位置をaria-currentで示す", () => {
+    const { container } = renderSystemAdminLayout(["/admin/users"]);
+
+    expect(container.querySelector('img[src="/suzumemo-app-icon.svg"]')).not.toBeNull();
+    expect(screen.getByText("Suzumemo")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ユーザー" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("ブランドリンクは44pxの最小高さを持つ", () => {
+    renderSystemAdminLayout();
+
+    const brandLink = screen.getByRole("link", { name: /Suzumemo/ });
+    expect(collectEmotionDeclarations(brandLink)).toMatch(
+      new RegExp(`min-height:\\s*${designTokens.size.buttonMinHeightSp}`),
     );
   });
 

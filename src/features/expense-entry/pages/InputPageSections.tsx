@@ -1,9 +1,17 @@
-import { Alert, Box, Button, Stack } from "@mui/material";
+import { useCallback, useMemo, useState } from "react";
+import { Alert, Box, Button, Skeleton, Stack } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 import { ExpenseEntryForm } from "../components/ExpenseEntryForm";
 import { RecurringDueSection } from "../components/RecurringDueSection";
 import type { ExpenseEntryPrefill } from "../types/prefill";
-import { WEEK_SESSION_LOAD_ERROR_MESSAGE, WeekNavigator, WeekStatusPanel } from "../../week";
+import {
+  buildWeekBandDays,
+  useJapanToday,
+  WEEK_SESSION_LOAD_ERROR_MESSAGE,
+  WeekNavigator,
+  WeekWeatherBand,
+  type WeekBandExpense,
+} from "../../week";
 import { SuzumemoLoadingState } from "../../ui";
 import type { Id } from "../../../../convex/_generated/dataModel";
 
@@ -61,14 +69,24 @@ function InputPageEntrySection({
   categories,
   initialPrefill,
   prefillApplied,
+  todayDate,
   weekEndDate,
   weekStartDate,
+  onDateChange,
+  onEditStart,
+  onSaved,
+  onUndoSuccess,
 }: {
   categories: ActiveCategory[] | undefined;
   initialPrefill: ExpenseEntryPrefill | undefined;
   prefillApplied: boolean;
+  todayDate: string;
   weekEndDate: string;
   weekStartDate: string;
+  onDateChange: (date: string) => void;
+  onEditStart: () => void;
+  onSaved: (saved: { date: string }) => void;
+  onUndoSuccess: () => void;
 }) {
   if (categories === undefined) {
     return (
@@ -85,9 +103,14 @@ function InputPageEntrySection({
       <RecurringDueSection />
       <ExpenseEntryForm
         initialPrefill={prefillApplied ? undefined : initialPrefill}
+        todayDate={todayDate}
         weekStartDate={weekStartDate}
         weekEndDate={weekEndDate}
         categories={categories}
+        onDateChange={onDateChange}
+        onEditStart={onEditStart}
+        onSaved={onSaved}
+        onUndoSuccess={onUndoSuccess}
       />
     </>
   );
@@ -113,10 +136,30 @@ export function InputPageContent({
   prefillApplied: boolean;
   weekEndDate: string;
   weekStartDate: string;
-  weekSummary: { count: number; totalAmountYen: number } | undefined;
+  weekSummary: { receipts: readonly WeekBandExpense[] } | undefined;
   goToNextWeek: () => void;
   goToPreviousWeek: () => void;
 }) {
+  const today = useJapanToday();
+  const [inputDate, setInputDate] = useState<string | null>(null);
+  const [markedDate, setMarkedDate] = useState<string | null>(null);
+  const bandDays = useMemo(
+    () =>
+      weekSummary
+        ? buildWeekBandDays({
+            weekStartDate,
+            weekEndDate,
+            today,
+            expenses: weekSummary.receipts,
+          })
+        : null,
+    [today, weekEndDate, weekStartDate, weekSummary],
+  );
+  const handleDateChange = useCallback((date: string) => setInputDate(date), []);
+  const handleEditStart = useCallback(() => setMarkedDate(null), []);
+  const handleSaved = useCallback((saved: { date: string }) => setMarkedDate(saved.date), []);
+  const handleUndoSuccess = useCallback(() => setMarkedDate(null), []);
+
   return (
     <Box className="app-main" sx={{ minWidth: 0, maxWidth: "100%" }}>
       <Stack spacing={3}>
@@ -129,12 +172,19 @@ export function InputPageContent({
           onNextWeek={goToNextWeek}
         />
 
-        {weekSummary !== undefined && (
-          <WeekStatusPanel
-            count={weekSummary.count}
-            isCurrentWeek={isCurrentWeek}
-            totalAmountYen={weekSummary.totalAmountYen}
-            weekStartDate={weekStartDate}
+        {bandDays ? (
+          <WeekWeatherBand
+            days={bandDays}
+            inputDate={inputDate}
+            markedDate={markedDate}
+            showTotals={!isCompact}
+          />
+        ) : (
+          <Skeleton
+            aria-label="今週の記録を読み込み中"
+            height={isCompact ? 88 : 120}
+            sx={{ borderRadius: 1 }}
+            variant="rectangular"
           />
         )}
 
@@ -142,8 +192,13 @@ export function InputPageContent({
           categories={categories}
           initialPrefill={initialPrefill}
           prefillApplied={prefillApplied}
+          todayDate={today}
           weekEndDate={weekEndDate}
           weekStartDate={weekStartDate}
+          onDateChange={handleDateChange}
+          onEditStart={handleEditStart}
+          onSaved={handleSaved}
+          onUndoSuccess={handleUndoSuccess}
         />
       </Stack>
     </Box>

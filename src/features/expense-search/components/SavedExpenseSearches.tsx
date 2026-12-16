@@ -1,5 +1,6 @@
 import { Stack } from "@mui/material";
 import type { ExpenseSearchFormState } from "../lib/searchParams";
+import { ExpenseSearchSection } from "./ExpenseSearchSection";
 import {
   SavedSearchActionError,
   SavedSearchEntriesSection,
@@ -21,36 +22,38 @@ export function SavedExpenseSearches({
   const controller = useSavedExpenseSearchesController({ applied, isValid, onApply });
 
   return (
-    <Stack spacing={2}>
-      <SaveCurrentSearchButton canSave={controller.canSave} onOpen={controller.openDialog} />
+    <ExpenseSearchSection title="検索条件の保存">
+      <Stack spacing={2}>
+        <SaveCurrentSearchButton canSave={controller.canSave} onOpen={controller.openDialog} />
 
-      {controller.actionError ? (
-        <SavedSearchActionError
-          error={controller.actionError}
-          onClose={() => controller.setActionError("")}
+        {controller.actionError ? (
+          <SavedSearchActionError
+            error={controller.actionError}
+            onClose={() => controller.setActionError("")}
+          />
+        ) : null}
+
+        <SavedSearchEntriesSection
+          ariaLabel="保存した検索"
+          categoryNames={controller.categoryNames}
+          entries={controller.saved}
+          onApply={controller.applyEntry}
+          onDelete={controller.handleDelete}
+          title="保存した検索"
+          useEntryNames
         />
-      ) : null}
 
-      <SavedSearchEntriesSection
-        ariaLabel="保存した検索"
-        categoryNames={controller.categoryNames}
-        entries={controller.saved}
-        onApply={controller.applyEntry}
-        onDelete={controller.handleDelete}
-        title="保存した検索"
-        useEntryNames
-      />
+        <SavedSearchEntriesSection
+          ariaLabel="最近の検索"
+          categoryNames={controller.categoryNames}
+          entries={controller.recent}
+          onApply={controller.applyEntry}
+          title="最近の検索"
+          useEntryNames={false}
+        />
 
-      <SavedSearchEntriesSection
-        ariaLabel="最近の検索"
-        categoryNames={controller.categoryNames}
-        entries={controller.recent}
-        onApply={controller.applyEntry}
-        title="最近の検索"
-        useEntryNames={false}
-      />
-
-      <SaveExpenseSearchDialog controller={controller} />
-    </Stack>
+        <SaveExpenseSearchDialog controller={controller} />
+      </Stack>
+    </ExpenseSearchSection>
   );
 }

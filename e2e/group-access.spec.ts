@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { getCurrentClerkTokenIdentifier, gotoAuthenticated } from "./helpers/auth";
 import {
+  cleanupE2eExpenseEntriesByUser,
   cleanupGroupInvitationsByUser,
   cleanupGroupMembershipsByUser,
   setE2eGroupMemberRole,
@@ -9,6 +10,7 @@ import { seedGroupMemberForUser, seedPendingGroupInvitationForUser } from "./hel
 import { withInvitationTestGroups } from "./helpers/invitationGroups";
 import { invitationGroupOperationsForPage } from "./helpers/invitationGroupClient";
 import { expandDangerZone } from "./helpers/ui";
+import { expectNoHorizontalOverflow } from "./helpers/viewport";
 
 async function expandGroupManagement(page: Page) {
   const trigger = page.getByRole("button", { name: "管理する" });
@@ -39,6 +41,8 @@ async function waitForGroupSetupRedirect(page: Page) {
 test.describe("グループアクセス", () => {
   let currentUserIdForCleanup: string | undefined;
   let seededMemberUserIdForCleanup: string | undefined;
+  /** 作成したグループで保存した支出。所属の削除だけでは消えないため、先に消す */
+  let createdExpenseInNewGroup = false;
 
   test.afterEach(async ({ page }, testInfo) => {
     try {
@@ -75,6 +79,10 @@ test.describe("グループアクセス", () => {
       } finally {
         if (currentUserIdForCleanup) {
           try {
+            if (createdExpenseInNewGroup) {
+              await cleanupE2eExpenseEntriesByUser(currentUserIdForCleanup);
+              createdExpenseInNewGroup = false;
+            }
             await cleanupGroupInvitationsByUser(currentUserIdForCleanup);
           } finally {
             try {
@@ -89,7 +97,7 @@ test.describe("グループアクセス", () => {
   });
 
   // グループ作成直後に続けて名称変更まで確認し、未所属→作成の重いセットアップを共有する（#1159）。
-  test("@smoke @group-access 未所属ユーザーは /group/setup に誘導され、グループ作成・設定・名称変更まで進める", async ({
+  test("@smoke @group-access 未所属ユーザーは /group/setup に誘導され、グループ作成・最初の1件・設定・名称変更まで進める", async ({
     page,
   }) => {
     await gotoAuthenticated(page, "/", { ensureGroup: false });
@@ -112,10 +120,53 @@ test.describe("グループアクセス", () => {
     await page.getByRole("textbox", { name: "グループ名" }).fill("佐藤家");
     await page.getByRole("button", { name: "グループを作成" }).click();
 
-    await expect(page).toHaveURL("/");
-    await expect(page.getByRole("heading", { name: "今週のダッシュボード" })).toBeVisible({
+    // 作成後は最初の1件の画面へ進み、金額と種類だけで保存すると今日のマスが埋まる
+    await expect(page).toHaveURL("/welcome");
+    await expect(page.getByRole("heading", { level: 1, name: "今日の1件" })).toBeVisible({
       timeout: 15_000,
     });
+    const todayCell = page
+      .getByRole("list", { name: "今週の記録" })
+      .locator('li[aria-current="date"]');
+    await expect(todayCell).toContainText("記録なし");
+    await page.getByRole("textbox", { name: "金額" }).fill("1280");
+    createdExpenseInNewGroup = true;
+    await page.getByRole("button", { name: "保存する" }).click();
+    await expect(todayCell).toContainText("1件", { timeout: 15_000 });
+    await expect(todayCell).toContainText("1,280円");
+    await expect(todayCell).toContainText("✓ 保存");
+
+    // スマホ幅では、入力欄（金額・種類・お店・日付）と保存ボタンが最初の画面に収まる
+    const desktopViewport = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/welcome");
+    await expect(page.getByRole("heading", { level: 1, name: "今日の1件" })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByRole("textbox", { name: "金額" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "その他" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("textbox", { name: "お店（任意）" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("combobox", { name: "日付" })).toBeInViewport({ ratio: 1 });
+    const saveButton = page.getByRole("button", { name: "保存する" });
+    await expect(saveButton).toBeInViewport({ ratio: 1 });
+
+    // 縦が短く入力欄が収まらない画面でも、保存ボタンは画面下に固定されて最初から押せる
+    await page.setViewportSize({ width: 390, height: 600 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight))
+      .toBe(true);
+    await expect(saveButton).toBeInViewport({ ratio: 1 });
+    const bottomNavigation = page.getByRole("navigation", { name: "ボトムナビゲーション" });
+    await expect(bottomNavigation).toBeVisible();
+    const [saveButtonBox, bottomNavigationBox] = await Promise.all([
+      saveButton.boundingBox(),
+      bottomNavigation.boundingBox(),
+    ]);
+    if (!saveButtonBox || !bottomNavigationBox) {
+      throw new Error("保存ボタンまたは下部ナビの描画範囲を取得できませんでした");
+    }
+    expect(saveButtonBox.y + saveButtonBox.height).toBeLessThanOrEqual(bottomNavigationBox.y);
+    if (desktopViewport) await page.setViewportSize(desktopViewport);
 
     await page.goto("/settings");
     await expect(page.getByRole("heading", { name: "グループ", level: 2 })).toBeVisible();
@@ -137,6 +188,73 @@ test.describe("グループアクセス", () => {
     await expect(page.getByRole("heading", { name: "管理操作ログ", level: 3 })).toBeVisible();
     await expect(page.getByText("グループ名を変更")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText("佐藤家 → 鈴木家")).toBeVisible({ timeout: 15_000 });
+  });
+
+  // フォーカス表示（:focus-visible の実描画）とSPのタップ領域は jsdom では確かめられないためブラウザで確認する（#1783）。
+  test("@smoke @group-access 複数グループでは /group/select で利用中を文字で示し、キーボードと44pxのタップ領域で選べる", async ({
+    page,
+  }) => {
+    await gotoAuthenticated(page, "/", { ensureGroup: false });
+    const userId = await getCurrentClerkTokenIdentifier(page);
+    const operations = await invitationGroupOperationsForPage(page, userId);
+    await withInvitationTestGroups(operations, userId, async (createGroup) => {
+      await createGroup("切替先の家計");
+      // 後に作ったグループが利用中になる
+      await createGroup("いまの家計");
+
+      await page.goto("/group/select");
+      await expect(page.getByRole("heading", { level: 1, name: "グループを選択" })).toBeVisible({
+        timeout: 15_000,
+      });
+
+      // 利用中のグループは文字で示し、選択操作を出さない
+      const activeItem = page.getByRole("listitem").filter({ hasText: "いまの家計" });
+      await expect(activeItem.getByText("利用中", { exact: true })).toBeVisible();
+      await expect(activeItem.getByRole("button")).toHaveCount(0);
+
+      // SPでは選択操作のタップ領域が44px以上で、横スクロールが出ない
+      const selectButtons = page.getByRole("button", { name: "このグループを使う" });
+      await expect(selectButtons.first()).toBeVisible();
+      for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const button of await selectButtons.all()) {
+          const box = await button.boundingBox();
+          expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+        }
+        await expectNoHorizontalOverflow(page);
+      }
+
+      // PC幅でも横スクロールが出ない
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await expectNoHorizontalOverflow(page);
+
+      // キーボードだけでグループを選べ、フォーカスが見える
+      const targetButton = page
+        .getByRole("listitem")
+        .filter({ hasText: "切替先の家計" })
+        .getByRole("button", { name: "このグループを使う" });
+      for (let index = 0; index < 40; index += 1) {
+        if (
+          await targetButton.evaluate((element) => element.ownerDocument.activeElement === element)
+        ) {
+          break;
+        }
+        await page.keyboard.press("Tab");
+      }
+      await expect(targetButton).toBeFocused();
+      const focusOutline = await targetButton.evaluate((element) => {
+        const style = window.getComputedStyle(element);
+        return { style: style.outlineStyle, width: style.outlineWidth };
+      });
+      expect(focusOutline.style).not.toBe("none");
+      expect(focusOutline.width).not.toBe("0px");
+
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL("/", { timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: "今週のダッシュボード" })).toBeVisible({
+        timeout: 15_000,
+      });
+    });
   });
 
   test("@smoke @group-access member ロールでは招待管理と危険な操作を表示しない", async ({
@@ -187,9 +305,23 @@ test.describe("グループアクセス", () => {
         await page.goto(invitationPath);
         await expect(page.getByRole("heading", { name: "招待先の家計" })).toBeVisible();
         await expect(page.getByText(/「切替前の家計」から招待先に切り替わります/)).toBeVisible();
-        await expect(page.getByRole("button", { name: "このグループを表示する" })).toBeDisabled();
+        const displayGroupButton = page.getByRole("button", { name: "このグループを表示する" });
+        await expect(displayGroupButton).toBeDisabled();
+        await expect(page.getByRole("img", { name: "Suzumemo スズメモ" })).toBeVisible();
+
+        const originalViewport = page.viewportSize();
+        for (const width of [390, 320]) {
+          await page.setViewportSize({ width, height: 844 });
+          await expect(page.getByRole("img", { name: "Suzumemo スズメモ" })).toBeVisible();
+          await expect(displayGroupButton).toBeVisible();
+          const box = await displayGroupButton.boundingBox();
+          expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+          await expectNoHorizontalOverflow(page);
+        }
+        if (originalViewport) await page.setViewportSize(originalViewport);
+
         await page.reload();
-        await expect(page.getByRole("button", { name: "このグループを表示する" })).toBeDisabled();
+        await expect(displayGroupButton).toBeDisabled();
 
         await page.goto("/settings");
         await expandGroupManagement(page);
@@ -413,16 +545,54 @@ test.describe("グループアクセス", () => {
     await expect(
       page
         .getByRole("heading", {
-          name: /グループの削除処理を開始しました|グループを削除しています|グループの削除を自動再試行しています|グループの完全削除が完了しました/,
+          name: /グループの削除を受け付けました|グループを削除しています|グループの削除を自動で再試行します|グループの削除が完了しました/,
         })
         .first(),
     ).toBeVisible({ timeout: 15_000 });
-    await expect(
-      page.getByRole("heading", { name: "グループの完全削除が完了しました" }),
-    ).toBeVisible({ timeout: 60_000 });
-    await page
-      .getByRole("button", { name: /^(グループ選択へ進む|新しいグループを作成する)$/ })
-      .click();
+    await expect(page.getByRole("heading", { name: "グループの削除が完了しました" })).toBeVisible({
+      timeout: 60_000,
+    });
+    const nextButton = page.getByRole("button", {
+      name: /^(グループ選択へ進む|新しいグループを作成する)$/,
+    });
+    await expect(nextButton).toBeEnabled({ timeout: 15_000 });
+    await expect(page.getByRole("button")).toHaveCount(1);
+
+    // SPでは完了後の導線が44px以上で、PC/SPのどちらでも横スクロールが出ない
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      const box = await nextButton.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await expectNoHorizontalOverflow(page);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expectNoHorizontalOverflow(page);
+
+    // キーボードだけで完了後の導線へ移れ、フォーカスが見える
+    for (let index = 0; index < 20; index += 1) {
+      if (await nextButton.evaluate((element) => element.ownerDocument.activeElement === element)) {
+        break;
+      }
+      await page.keyboard.press("Tab");
+    }
+    await expect(nextButton).toBeFocused();
+    const focusOutline = await nextButton.evaluate((element) => {
+      const style = window.getComputedStyle(element);
+      return { style: style.outlineStyle, width: style.outlineWidth };
+    });
+    expect(focusOutline.style).not.toBe("none");
+    expect(focusOutline.width).not.toBe("0px");
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const transitionDurations = await nextButton.evaluate((element) =>
+      window
+        .getComputedStyle(element)
+        .transitionDuration.split(",")
+        .map((value) => value.trim()),
+    );
+    expect(transitionDurations.every((duration) => duration === "0s")).toBe(true);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.keyboard.press("Enter");
 
     await expect(page).toHaveURL(/\/group\/(setup|select)/, { timeout: 15_000 });
     if (page.url().includes("/group/setup")) {
