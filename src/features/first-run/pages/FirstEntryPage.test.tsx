@@ -240,6 +240,29 @@ describe("FirstEntryPage", () => {
     );
   });
 
+  it("送信時に今日がずれていたら保存せず日付を再同期し、再確認後は新しい今日で保存する", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderPage();
+
+    await user.type(screen.getByRole("textbox", { name: "金額" }), "700");
+    expect(screen.getByRole("combobox", { name: "日付" })).toHaveDisplayValue("12/9（水）今日");
+
+    // タイマーが発火する前にシステム時刻だけ 2026-12-10 00:05 JST へ進め、表示だけが古い状態を作る
+    vi.setSystemTime(new Date("2026-12-09T15:05:00Z"));
+    await user.click(screen.getByRole("button", { name: "保存する" }));
+
+    expect(createExpenseEntriesMock).not.toHaveBeenCalled();
+    expect(screen.getByText(/日付が切り替わりました/)).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "金額" })).toHaveValue("700");
+    expect(screen.getByRole("combobox", { name: "日付" })).toHaveDisplayValue("12/10（木）今日");
+
+    await user.click(screen.getByRole("button", { name: "保存する" }));
+
+    expect(createExpenseEntriesMock).toHaveBeenCalledWith(
+      expect.objectContaining({ date: "2026-12-10" }),
+    );
+  });
+
   it("JSTで週をまたぐと週セッションを取り直す", async () => {
     const retrySession = vi.fn();
     useWeekSessionMock.mockReturnValue({
