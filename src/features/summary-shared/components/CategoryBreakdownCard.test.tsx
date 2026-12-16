@@ -1,5 +1,6 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { collectDocumentCssText, findEmotionClassName } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { CategoryBreakdownCard } from "./CategoryBreakdownCard";
 
@@ -81,5 +82,79 @@ describe("CategoryBreakdownCard", () => {
       "50",
     );
     expect(screen.queryByText("2件")).not.toBeInTheDocument();
+  });
+
+  it("既定ではPaperのpanel構造を維持する", () => {
+    const { container } = renderWithProviders(
+      <CategoryBreakdownCard
+        byCategory={categories}
+        count={1}
+        isLoading={false}
+        totalAmountYen={1200}
+      />,
+    );
+
+    const root = container.firstElementChild;
+    expect(root).toHaveClass("paper-panel");
+    expect(root).toHaveClass("MuiPaper-root");
+    expect(root?.tagName).toBe("DIV");
+    expect(root?.childElementCount).toBe(1);
+    expect(root?.firstElementChild?.tagName).toBe("DIV");
+  });
+
+  it("surface=flatではPaperを使わず、上罫線とフラットな余白にする", () => {
+    const { container } = renderWithProviders(
+      <CategoryBreakdownCard
+        byCategory={categories}
+        count={1}
+        isLoading={false}
+        surface="flat"
+        totalAmountYen={1200}
+      />,
+    );
+
+    const root = container.firstElementChild;
+    expect(root).not.toBeNull();
+    expect(root).not.toHaveClass("paper-panel");
+    expect(root).not.toHaveClass("MuiPaper-root");
+    expect(root?.tagName).toBe("SECTION");
+    expect(
+      findEmotionClassName(root!, "border-top:\\s*1px solid var\\(--color-border-subtle\\)"),
+    ).toBeTruthy();
+    const content = root!.firstElementChild;
+    expect(content).not.toBeNull();
+    expect(findEmotionClassName(content!, "padding:\\s*var\\(--space-md\\) 0 0")).toBeTruthy();
+  });
+
+  it("surface=flatでは年次の一覧構造・静止した表示・等幅数字を使う", () => {
+    renderWithProviders(
+      <CategoryBreakdownCard
+        byCategory={categories}
+        count={2}
+        isLoading={false}
+        showPercentage
+        surface="flat"
+        title="年間の支出カテゴリ"
+        totalAmountYen={2400}
+      />,
+    );
+
+    expect(screen.queryByText("金額 (円)")).not.toBeInTheDocument();
+    const list = screen.getByRole("list", { name: "年間の支出カテゴリの内訳" });
+    expect(list).toHaveAttribute("role", "list");
+    expect(screen.getByText("食費")).toBeInTheDocument();
+    expect(screen.getByText("2件")).toBeInTheDocument();
+    const amount = screen.getByText("1,200円 (50%)");
+    expect(amount).not.toHaveAttribute("data-value");
+    expect(findEmotionClassName(amount, "font-variant-numeric:\\s*tabular-nums")).toBeTruthy();
+
+    const progressbar = screen.getByRole("progressbar", { name: "食費の割合" });
+    const progressClassName = Array.from(progressbar.classList).find((name) =>
+      name.startsWith("css-"),
+    );
+    expect(progressClassName).toBeDefined();
+    expect(collectDocumentCssText()).toMatch(
+      new RegExp(`\\.${progressClassName} \\.MuiLinearProgress-bar\\s*\\{[^}]*transition:\\s*none`),
+    );
   });
 });

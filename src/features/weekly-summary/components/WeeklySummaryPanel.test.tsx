@@ -3,6 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { designTokens } from "../../../designTokens";
+import { findEmotionClassName } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { WeeklySummaryPanel } from "./WeeklySummaryPanel";
 import { buildWeeklyExpenseChartData } from "../utils/weeklyExpenseChartData";
@@ -31,6 +32,30 @@ describe("WeeklySummaryPanel", () => {
     expect(screen.queryByText("予算")).not.toBeInTheDocument();
     expect(screen.getAllByText("まだ支出がありません")).toHaveLength(2);
     expect(screen.getByText("まだ収入がありません")).toBeInTheDocument();
+  });
+
+  it("支出・収入一覧を枠なしのflat surfaceで表示する", () => {
+    const { container } = renderWithProviders(
+      <WeeklySummaryPanel
+        count={0}
+        totalAmountYen={0}
+        byCategory={[]}
+        prevWeekTotalAmountYen={null}
+        receipts={[]}
+        weekStartDate="2024-01-08"
+        weeklyExpenseTrend={null}
+      />,
+    );
+
+    for (const className of ["weekly-receipt-panel", "weekly-income-panel"]) {
+      const panel = container.querySelector(`.${className}`);
+      expect(panel).not.toBeNull();
+      expect(panel).not.toHaveClass("paper-panel");
+      expect(panel).not.toHaveClass("MuiPaper-root");
+      expect(
+        findEmotionClassName(panel!, "border-top:\\s*1px solid var\\(--color-border-subtle\\)"),
+      ).toBeTruthy();
+    }
   });
 
   it("週別推移の前週が0円なら前週差を比較データなしで表示する", () => {

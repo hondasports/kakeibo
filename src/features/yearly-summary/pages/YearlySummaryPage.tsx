@@ -6,10 +6,10 @@ import { Box, Stack, Typography } from "@mui/material";
 import { getCurrentMonth } from "../../../../lib/domain/common/month";
 import { getYearMonths } from "../../../../lib/domain/common/year";
 import { HistoryNavigation } from "../../app-shell";
+import { CategoryBreakdownCard } from "../../summary-shared/components/CategoryBreakdownCard";
 import { SummarySectionErrorBoundary } from "../../summary-shared/components/SummarySectionErrorBoundary";
 import { QuietInteractionThemeProvider } from "../../ui";
 import { getCurrentWeekStartDate } from "../../week";
-import { YearlyCategoryBreakdown } from "../components/YearlyCategoryBreakdown";
 import { YearlyMetrics } from "../components/YearlyMetrics";
 import { YearlyMonthList } from "../components/YearlyMonthList";
 import { YearNavigator } from "../components/YearNavigator";
@@ -65,12 +65,13 @@ function YearlySummarySection({ year }: { year: string }) {
         onModeChange={setChartMode}
       />
 
-      <YearlyCategoryBreakdown
+      <CategoryBreakdownCard
         byCategory={summary.byCategory}
         count={summary.count}
         emptyMessage="この年の支出はまだありません"
         isLoading={isSummaryLoading}
         showPercentage
+        surface="flat"
         title="年間の支出カテゴリ"
         totalAmountYen={summary.totalAmountYen}
       />

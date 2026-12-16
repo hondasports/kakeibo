@@ -1,11 +1,12 @@
 import { useId, useState } from "react";
-import { Box, Paper, Stack, Typography } from "@mui/material";
+import { Box, Stack, Typography } from "@mui/material";
 import type { IncomeItem, ReceiptDateFormat } from "../types/types";
 import {
   IncomeListContent,
   IncomeListExpandButton,
   orderIncomeItems,
 } from "./IncomeListCardSections";
+import { SummarySurfaceFrame, type SummarySurface } from "./SummarySurface";
 
 export function IncomeListCard({
   count,
@@ -18,6 +19,7 @@ export function IncomeListCard({
   onEditIncome,
   weekSummaryPath,
   preserveOrder,
+  surface,
 }: {
   count: number;
   dateFormat?: ReceiptDateFormat;
@@ -30,6 +32,7 @@ export function IncomeListCard({
   /** true のとき入力順をそのまま表示する。検索結果のようにサーバー側で並び順が決まっている場合に使う */
   preserveOrder?: boolean;
   weekSummaryPath?: (date: string) => string;
+  surface?: SummarySurface;
 }) {
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
@@ -40,41 +43,44 @@ export function IncomeListCard({
   const remainingCount = Math.max(incomes.length - visibleIncomes.length, 0);
 
   return (
-    <Paper className="paper-panel weekly-income-panel" elevation={0}>
-      <Box className="income-list-card-content" sx={{ p: 2.5 }}>
-        <Stack spacing={2}>
-          <Typography component="h2" variant="h6">
-            収入一覧（{count}件）
-          </Typography>
+    <SummarySurfaceFrame
+      className="weekly-income-panel"
+      contentClassName="income-list-card-content"
+      contentSx={{ p: 2.5 }}
+      surface={surface}
+    >
+      <Stack spacing={2}>
+        <Typography component="h2" variant="h6">
+          収入一覧（{count}件）
+        </Typography>
 
-          <Box
-            aria-label={listAriaLabel}
-            id={listId}
-            className={`receipt-list receipt-list--income${hasRowActions ? "" : " receipt-list--no-actions"}${dateFormat === "yearMonthDay" ? " receipt-list--with-year" : ""}`}
-            role={!isLoading && count > 0 ? "table" : undefined}
-          >
-            <IncomeListContent
-              count={count}
-              dateFormat={dateFormat}
-              emptyMessage={emptyMessage}
-              hasRowActions={hasRowActions}
-              isLoading={isLoading}
-              onDeleteIncome={onDeleteIncome}
-              onEditIncome={onEditIncome}
-              visibleIncomes={visibleIncomes}
-              weekSummaryPath={weekSummaryPath}
-            />
-          </Box>
-          {!isLoading && count > 0 && (remainingCount > 0 || expanded) && (
-            <IncomeListExpandButton
-              expanded={expanded}
-              listId={listId}
-              remainingCount={remainingCount}
-              onToggle={() => setExpanded((current) => !current)}
-            />
-          )}
-        </Stack>
-      </Box>
-    </Paper>
+        <Box
+          aria-label={listAriaLabel}
+          id={listId}
+          className={`receipt-list receipt-list--income${hasRowActions ? "" : " receipt-list--no-actions"}${dateFormat === "yearMonthDay" ? " receipt-list--with-year" : ""}`}
+          role={!isLoading && count > 0 ? "table" : undefined}
+        >
+          <IncomeListContent
+            count={count}
+            dateFormat={dateFormat}
+            emptyMessage={emptyMessage}
+            hasRowActions={hasRowActions}
+            isLoading={isLoading}
+            onDeleteIncome={onDeleteIncome}
+            onEditIncome={onEditIncome}
+            visibleIncomes={visibleIncomes}
+            weekSummaryPath={weekSummaryPath}
+          />
+        </Box>
+        {!isLoading && count > 0 && (remainingCount > 0 || expanded) && (
+          <IncomeListExpandButton
+            expanded={expanded}
+            listId={listId}
+            remainingCount={remainingCount}
+            onToggle={() => setExpanded((current) => !current)}
+          />
+        )}
+      </Stack>
+    </SummarySurfaceFrame>
   );
 }
