@@ -82,10 +82,15 @@ export function expectFocusVisibleOutline(
     .map((name) => declarationsForSelector(css, `.${name}${selectorSuffix}`))
     .join("\n");
 
-  expect(declarations).toMatch(/outline:\s*2px solid/);
+  const hasOutlineShorthand = /outline:\s*2px solid/.test(declarations);
+  const hasOutlineLonghand =
+    /outline-style:\s*solid/.test(declarations) && /outline-width:\s*2px/.test(declarations);
+  expect(hasOutlineShorthand || hasOutlineLonghand).toBe(true);
   expect(declarations).toMatch(/outline-color:/);
   expect(declarations).toMatch(
-    new RegExp(`outline-offset:\\s*${escapeRegExp(outlineOffset)}(?:;|\\s|$)`),
+    new RegExp(
+      `outline-offset:\\s*(?:${escapeRegExp(outlineOffset)}(?:;|\\s|$)|calc\\(var\\(--_focusVisible-offset, 1\\) \\* ${escapeRegExp(outlineOffset)}\\))`,
+    ),
   );
 }
 

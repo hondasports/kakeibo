@@ -4,14 +4,13 @@ import { useQuery } from "convex/react";
 import { Box, Stack, Typography } from "@mui/material";
 import { HistoryNavigation } from "../../app-shell";
 import { receiptItemToEntryPrefill } from "../../summary-shared/lib/receiptToEntryPrefill";
-import { focusVisibleOutlineStyle } from "../../ui";
+import { QuietInteractionThemeProvider } from "../../ui";
 import { AppliedSearchFilters } from "../components/AppliedSearchFilters";
 import { ExpenseSearchFilters } from "../components/ExpenseSearchFilters";
 import { SavedExpenseSearches } from "../components/SavedExpenseSearches";
 import { ExpenseSearchPageDialogs } from "../components/ExpenseSearchPageDialogs";
 import { ExpenseSearchResultGate } from "../components/ExpenseSearchResultGate";
 import { ExpenseSearchResultView } from "../components/ExpenseSearchResultView";
-import { ExpenseSearchThemeProvider } from "../components/ExpenseSearchThemeProvider";
 import { useExpenseSearchBulkOperations } from "../hooks/useExpenseSearchBulkOperations";
 import { useExpenseSearchCategories } from "../hooks/useExpenseSearchCategories";
 import { useExpenseSearchFormController } from "../hooks/useExpenseSearchFormController";
@@ -45,14 +44,8 @@ export function ExpenseSearchPage() {
     recordOperations.deletingReceipt === null ? recordOperations.deleteError : "";
 
   return (
-    <ExpenseSearchThemeProvider>
-      <Box
-        className="app-main expense-search-page"
-        sx={{
-          "& button:focus-visible, & a:focus-visible, & input:focus-visible, & select:focus-visible, & textarea:focus-visible, & [role='button']:focus-visible":
-            focusVisibleOutlineStyle,
-        }}
-      >
+    <QuietInteractionThemeProvider>
+      <Box className="app-main expense-search-page">
         <Stack spacing={{ xs: 2.5, md: 3 }}>
           <HistoryNavigation
             monthlyPath={navigation.monthlyPath}
@@ -145,6 +138,6 @@ export function ExpenseSearchPage() {
           />
         </Stack>
       </Box>
-    </ExpenseSearchThemeProvider>
+    </QuietInteractionThemeProvider>
   );
 }

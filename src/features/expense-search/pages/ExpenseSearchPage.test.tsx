@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExpenseSearchResult } from "../../../../lib/convex/expenseSearch/searchExpenses";
 import { apiMockWith } from "../../../test/apiMock";
+import { expectFocusVisibleOutline } from "../../../test/cssText";
 import { renderWithDatePickers } from "../../../test/render";
 import { getCurrentWeekStartDate, normalizeWeekStartDate } from "../../week";
 import { ExpenseSearchPage } from "./ExpenseSearchPage";
@@ -106,6 +107,9 @@ describe("ExpenseSearchPage", () => {
     expect(document.querySelector('input[type="date"]')).toBeNull();
     expect(document.querySelector(".expense-search-page")).not.toBeNull();
     expect(document.querySelector(".MuiTouchRipple-root")).toBeNull();
+    expectFocusVisibleOutline(screen.getByRole("button", { name: "開始日を選択" }), {
+      selectorSuffix: ".Mui-focusVisible",
+    });
     expect(screen.getByText("条件に合う履歴はありません")).toBeInTheDocument();
   });
 

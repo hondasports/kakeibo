@@ -1,3 +1,5 @@
+import type { SxProps, Theme } from "@mui/material/styles";
+
 const focusVisibleOutline = {
   outline: "2px solid",
   outlineColor: "primary.main",
@@ -9,14 +11,12 @@ const focusVisibleInnerOutline = {
   outlineOffset: "-2px",
 } as const;
 
-export const focusVisibleOutlineStyle = focusVisibleOutline;
-
-export const focusVisibleOutlineSx = {
+export const focusVisibleOutlineSx: SxProps<Theme> = {
   "&:focus-visible": focusVisibleOutline,
   "&.Mui-focusVisible": focusVisibleOutline,
-} as const;
+};
 
-export const focusVisibleInnerOutlineSx = {
+export const focusVisibleInnerOutlineSx: SxProps<Theme> = {
   "&:focus-visible": focusVisibleInnerOutline,
   "&.Mui-focusVisible": focusVisibleInnerOutline,
-} as const;
+};
