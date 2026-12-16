@@ -9,6 +9,7 @@ export type { ExpenseItemState } from "./useExpenseEntryMode";
 type UseExpenseEntryFormArgs = {
   weekStartDate: string;
   weekEndDate: string;
+  todayDate: string;
   categories: Array<{ _id: Id<"categories">; name: string; color: string }>;
   initialPrefill?: ExpenseEntryPrefill;
   onDateChange?: (date: string) => void;
@@ -19,6 +20,7 @@ type UseExpenseEntryFormArgs = {
 
 export function useExpenseEntryForm({
   weekStartDate,
+  todayDate,
   categories,
   initialPrefill,
   onDateChange,
@@ -26,7 +28,7 @@ export function useExpenseEntryForm({
   onSaved,
   onUndoSuccess,
 }: UseExpenseEntryFormArgs) {
-  const mode = useExpenseEntryMode({ weekStartDate, categories, initialPrefill });
+  const mode = useExpenseEntryMode({ weekStartDate, todayDate, categories, initialPrefill });
 
   useEffect(() => {
     onDateChange?.(mode.date);

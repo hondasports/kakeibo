@@ -37,6 +37,7 @@ function renderSingleExpenseEntryForm(
       weekEndDate="2026-06-08"
       categories={categories}
       {...extraProps}
+      todayDate={extraProps.todayDate ?? "2026-06-02"}
     />,
   );
 }
@@ -93,6 +94,7 @@ describe("ExpenseEntryForm（single）", () => {
     it("初期状態で単一モードのフォームが表示される", () => {
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -121,6 +123,7 @@ describe("ExpenseEntryForm（single）", () => {
     it("支出ワークベンチをcontainer queryの幅コンテナで包む", () => {
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -164,6 +167,7 @@ describe("ExpenseEntryForm（single）", () => {
       vi.setSystemTime(new Date("2026-06-04T03:00:00Z"));
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-04"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -178,6 +182,7 @@ describe("ExpenseEntryForm（single）", () => {
       vi.setSystemTime(new Date("2026-06-04T03:00:00Z"));
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-04"
           weekStartDate="2026-05-26"
           weekEndDate="2026-06-01"
           categories={categories}
@@ -192,7 +197,7 @@ describe("ExpenseEntryForm（single）", () => {
       vi.setSystemTime(new Date("2026-06-04T03:00:00Z"));
       const onDateChange = vi.fn();
       const onEditStart = vi.fn();
-      renderSingleExpenseEntryForm({ onDateChange, onEditStart });
+      renderSingleExpenseEntryForm({ todayDate: "2026-06-04", onDateChange, onEditStart });
 
       expect(onDateChange).toHaveBeenLastCalledWith("2026-06-04");
       const dayOptions = within(screen.getByRole("listbox", { name: "週内の日付候補" }));
@@ -205,6 +210,7 @@ describe("ExpenseEntryForm（single）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -238,7 +244,7 @@ describe("ExpenseEntryForm（single）", () => {
       vi.setSystemTime(new Date("2026-06-04T03:00:00Z"));
       const onSaved = vi.fn();
       const onEditStart = vi.fn();
-      renderSingleExpenseEntryForm({ onSaved, onEditStart });
+      renderSingleExpenseEntryForm({ todayDate: "2026-06-04", onSaved, onEditStart });
 
       fireEvent.change(screen.getByLabelText("店舗名 / 支払先"), {
         target: { value: "スーパー北浜" },
@@ -273,6 +279,7 @@ describe("ExpenseEntryForm（single）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -290,6 +297,7 @@ describe("ExpenseEntryForm（single）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -306,6 +314,7 @@ describe("ExpenseEntryForm（single）", () => {
     it("合計金額は数字以外を除去し、3桁カンマ区切りで表示する", () => {
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -327,6 +336,7 @@ describe("ExpenseEntryForm（single）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -360,6 +370,7 @@ describe("ExpenseEntryForm（single）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -394,6 +405,7 @@ describe("ExpenseEntryForm（single）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -417,6 +429,7 @@ describe("ExpenseEntryForm（single）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -602,6 +615,7 @@ describe("ExpenseEntryForm（single）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -627,6 +641,7 @@ describe("ExpenseEntryForm（single）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -649,6 +664,7 @@ describe("ExpenseEntryForm（single）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -750,6 +766,7 @@ describe("ExpenseEntryForm（single）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -769,6 +786,7 @@ describe("ExpenseEntryForm（single）", () => {
     it("初期表示では「店舗名 / 支払先」に自動フォーカスしない", () => {
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -782,6 +800,7 @@ describe("ExpenseEntryForm（single）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -803,6 +822,7 @@ describe("ExpenseEntryForm（single）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -825,6 +845,7 @@ describe("ExpenseEntryForm（single）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -847,6 +868,7 @@ describe("ExpenseEntryForm（single）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}

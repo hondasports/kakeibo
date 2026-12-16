@@ -104,16 +104,17 @@ function expectInDocumentOrder(earlier: Element, later: Element) {
   expect(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 }
 
-type ExpenseEntryFormCallbackProps = {
+type ExpenseEntryFormCapturedProps = {
+  todayDate?: string;
   onDateChange?: (date: string) => void;
   onEditStart?: () => void;
   onSaved?: (saved: { date: string }) => void;
   onUndoSuccess?: () => void;
 };
 
-function latestExpenseEntryFormProps(): ExpenseEntryFormCallbackProps {
+function latestExpenseEntryFormProps(): ExpenseEntryFormCapturedProps {
   const calls = expenseEntryFormPropsMock.mock.calls;
-  return (calls[calls.length - 1]?.[0] ?? {}) as ExpenseEntryFormCallbackProps;
+  return (calls[calls.length - 1]?.[0] ?? {}) as ExpenseEntryFormCapturedProps;
 }
 
 type WeekWeatherBandCapturedProps = {
@@ -266,6 +267,14 @@ describe("InputPage", () => {
     renderInputPage();
 
     expect(screen.getByTestId("expense-entry-form")).toBeInTheDocument();
+  });
+
+  it("useJapanTodayの今日をフォームへ渡す", () => {
+    mockQueryResults({ categories: [category], weekSummary: undefined });
+
+    renderInputPage();
+
+    expect(latestExpenseEntryFormProps().todayDate).toBe("2026-06-18");
   });
 
   it("SPでは週ナビゲーターを1行に収まるコンパクト表示にし、帯は件数だけ表示する", () => {

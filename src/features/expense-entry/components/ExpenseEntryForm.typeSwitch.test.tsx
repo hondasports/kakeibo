@@ -12,6 +12,7 @@ describe("ExpenseEntryForm（typeSwitch）", () => {
     it("支出・収入タブは内側にfocus-visibleの輪郭を持つ", () => {
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -30,6 +31,7 @@ describe("ExpenseEntryForm（typeSwitch）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -63,6 +65,7 @@ describe("ExpenseEntryForm（typeSwitch）", () => {
       const onEditStart = vi.fn();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -80,6 +83,7 @@ describe("ExpenseEntryForm（typeSwitch）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -114,6 +118,7 @@ describe("ExpenseEntryForm（typeSwitch）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
@@ -134,6 +139,7 @@ describe("ExpenseEntryForm（typeSwitch）", () => {
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
+          todayDate="2026-06-02"
           weekStartDate="2026-06-02"
           weekEndDate="2026-06-08"
           categories={categories}
