@@ -17,13 +17,14 @@ import { EXPENSE_ENTRY_TITLE_MAX_LENGTH } from "../../../../lib/domain/expenseEn
 import { formatYen } from "../../../../lib/domain/common/currency";
 import { designTokens } from "../../../designTokens";
 import { stickyBottomBarSx } from "../../expense-entry";
+import { useFirstEntryDate, type FirstEntryDateOption } from "../hooks/useFirstEntryDate";
 import {
   type FirstEntryCategory,
   type FirstEntrySaved,
   useFirstEntrySubmit,
 } from "../hooks/useFirstEntrySubmit";
 
-export type FirstEntryDateOption = { isoDate: string; label: string };
+export type { FirstEntryDateOption };
 
 type FirstEntryFormProps = {
   categories: readonly FirstEntryCategory[];
@@ -137,47 +138,41 @@ export function FirstEntryForm({
   const [amount, setAmount] = useState("");
   const [categoryId, setCategoryId] = useState<string>(categories[0]?._id ?? "");
   const [shopName, setShopName] = useState("");
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [savedMessage, setSavedMessage] = useState("");
-  const [dateSyncNotice, setDateSyncNotice] = useState("");
+  const {
+    canSaveDate,
+    clearDateSyncNotice,
+    confirmDateForSubmit,
+    dateNotice,
+    displayedDate,
+    isSelectedDateStale,
+    isWeekDatePending,
+    selectDate,
+    staleDateHelperText,
+  } = useFirstEntryDate({
+    dateOptions,
+    defaultDate,
+    isWeekUpdating,
+    resolveDefaultDate,
+    onDateSyncNeeded,
+  });
   const { amountError, clearAmountError, clearSubmitError, hasSubmitError, isSubmitting, submit } =
     useFirstEntrySubmit({ onSaved });
 
   const selectedCategory =
     categories.find((category) => category._id === categoryId) ?? categories[0];
   const isUnavailable = categories.length === 0;
-  const hasOption = (isoDate: string) => dateOptions.some((option) => option.isoDate === isoDate);
-  const isSelectedDateValid = selectedDate !== null && hasOption(selectedDate);
-  const isSelectedDateStale = selectedDate !== null && !isSelectedDateValid;
-  const isDefaultDateValid = hasOption(defaultDate);
-  const isWeekDatePending = isWeekUpdating || (selectedDate === null && !isDefaultDateValid);
-  const displayedDate =
-    isWeekDatePending || isSelectedDateStale
-      ? ""
-      : isSelectedDateValid
-        ? selectedDate
-        : defaultDate;
-  const isSaveDisabled = isUnavailable || isSubmitting || isWeekDatePending || isSelectedDateStale;
+  const isSaveDisabled = isUnavailable || isSubmitting || !canSaveDate;
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (!selectedCategory || isSaveDisabled) return;
-    if (!displayedDate || !hasOption(displayedDate)) return;
-    if (selectedDate === null && resolveDefaultDate) {
-      const latestDefaultDate = resolveDefaultDate();
-      if (latestDefaultDate !== displayedDate) {
-        setDateSyncNotice(
-          "日付が切り替わりました。日付を確認してもう一度「保存する」を押してください。",
-        );
-        onDateSyncNeeded?.();
-        return;
-      }
-    }
-    setDateSyncNotice("");
+    const dateForSubmit = confirmDateForSubmit();
+    if (!dateForSubmit) return;
     const saved = await submit({
       amount,
       category: selectedCategory,
-      date: displayedDate,
+      date: dateForSubmit,
       shopName,
     });
     if (!saved) return;
@@ -204,7 +199,7 @@ export function FirstEntryForm({
             clearAmountError();
             clearSubmitError();
             setSavedMessage("");
-            setDateSyncNotice("");
+            clearDateSyncNotice();
             onEditStart();
           }}
           slotProps={{
@@ -230,7 +225,7 @@ export function FirstEntryForm({
             onChange={(nextCategoryId) => {
               setCategoryId(nextCategoryId);
               clearSubmitError();
-              setDateSyncNotice("");
+              clearDateSyncNotice();
             }}
             value={selectedCategory?._id ?? ""}
           />
@@ -246,7 +241,7 @@ export function FirstEntryForm({
             onChange={(event) => {
               setShopName(event.target.value);
               clearSubmitError();
-              setDateSyncNotice("");
+              clearDateSyncNotice();
             }}
             size="small"
             slotProps={{ htmlInput: { maxLength: EXPENSE_ENTRY_TITLE_MAX_LENGTH } }}
@@ -256,16 +251,13 @@ export function FirstEntryForm({
             disabled={isSubmitting || isWeekDatePending}
             error={!isWeekDatePending && isSelectedDateStale}
             fullWidth
-            helperText={
-              !isWeekDatePending && isSelectedDateStale ? "日付を選び直してください" : undefined
-            }
+            helperText={staleDateHelperText || undefined}
             label="日付"
             name="date"
             onChange={(event) => {
               if (!event.target.value) return;
-              setSelectedDate(event.target.value);
+              selectDate(event.target.value);
               clearSubmitError();
-              setDateSyncNotice("");
             }}
             select
             size="small"
@@ -289,13 +281,9 @@ export function FirstEntryForm({
           </TextField>
         </Stack>
 
-        {isWeekDatePending ? (
+        {dateNotice ? (
           <Alert severity="info" variant="outlined">
-            今週の日付を更新しています。更新が終わると保存できます。
-          </Alert>
-        ) : dateSyncNotice ? (
-          <Alert severity="info" variant="outlined">
-            {dateSyncNotice}
+            {dateNotice}
           </Alert>
         ) : null}
 

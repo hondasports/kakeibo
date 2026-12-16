@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { addDays, getTodayDateStringInJapan } from "../../../../lib/domain/common/date";
 
 /** 次の JST 00:00:00 までのミリ秒数を返す。 */
@@ -8,26 +8,20 @@ function msUntilNextJapanMidnight(nowMs: number): number {
   return Math.max(nextMidnightMs - nowMs, 1);
 }
 
-/**
- * JST の今日（YYYY-MM-DD）を返し、日付が変わったら自動で更新する。
- * 午前0時のタイマーに加え、タブ復帰・フォーカス復帰時にも再評価する。
- */
-export function useJapanToday(syncKey = 0): string {
+function useJapanTodayState() {
   const [today, setToday] = useState(() => getTodayDateStringInJapan());
-
-  useEffect(() => {
+  const refreshToday = useCallback(() => {
     const nextToday = getTodayDateStringInJapan();
     setToday((current) => (current === nextToday ? current : nextToday));
-  }, [syncKey]);
+  }, []);
+
+  useEffect(() => {
+    refreshToday();
+  }, [refreshToday]);
 
   useEffect(() => {
     let timerId: number | undefined;
     let disposed = false;
-
-    const syncToday = () => {
-      const nextToday = getTodayDateStringInJapan();
-      setToday((current) => (current === nextToday ? current : nextToday));
-    };
 
     const scheduleNext = () => {
       if (disposed) return;
@@ -37,13 +31,13 @@ export function useJapanToday(syncKey = 0): string {
       const delay = msUntilNextJapanMidnight(Date.now());
       timerId = window.setTimeout(() => {
         timerId = undefined;
-        syncToday();
+        refreshToday();
         scheduleNext();
       }, delay);
     };
 
     const syncAndReschedule = () => {
-      syncToday();
+      refreshToday();
       scheduleNext();
     };
 
@@ -65,7 +59,22 @@ export function useJapanToday(syncKey = 0): string {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("focus", syncAndReschedule);
     };
-  }, []);
+  }, [refreshToday]);
 
-  return today;
+  return { refreshToday, today };
+}
+
+/**
+ * JST の今日（YYYY-MM-DD）を返し、日付が変わったら自動で更新する。
+ * 午前0時のタイマーに加え、タブ復帰・フォーカス復帰時にも再評価する。
+ */
+export function useJapanToday(): string {
+  return useJapanTodayState().today;
+}
+
+/**
+ * 自動更新に加えて、呼び出し元が保存直前のずれを検出したときに手動で再同期できる今日を返す。
+ */
+export function useJapanTodayWithRefresh() {
+  return useJapanTodayState();
 }

@@ -19,7 +19,7 @@ import { useWeekSession, type WeekSession } from "../../dashboard";
 import {
   buildWeekBandDays,
   isTodayOutsideWeek,
-  useJapanToday,
+  useJapanTodayWithRefresh,
   useRefreshWeekSessionOnDayChange,
   WEEK_SESSION_LOAD_ERROR_MESSAGE,
   WeekWeatherBand,
@@ -171,8 +171,7 @@ export function FirstEntryPage() {
     isLoading: isWeekSessionLoading,
   } = useWeekSession();
   const myGroup = useQuery(api.groups.queries.getMyGroup);
-  const [todaySyncKey, setTodaySyncKey] = useState(0);
-  const today = useJapanToday(todaySyncKey);
+  const { today, refreshToday } = useJapanTodayWithRefresh();
   const previousGroupIdRef = useRef<string | null | undefined>(undefined);
   const activeGroupId = myGroup?._id ?? null;
 
@@ -218,7 +217,7 @@ export function FirstEntryPage() {
     <Box className="app-main">
       <FirstEntryContent
         key={activeGroupId ?? "no-group"}
-        onDateSyncNeeded={() => setTodaySyncKey((key) => key + 1)}
+        onDateSyncNeeded={refreshToday}
         today={today}
         weekSession={weekSession}
       />

@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useJapanToday } from "./useJapanToday";
+import { useJapanToday, useJapanTodayWithRefresh } from "./useJapanToday";
 
 describe("useJapanToday", () => {
   beforeEach(() => {
@@ -52,5 +52,29 @@ describe("useJapanToday", () => {
       vi.advanceTimersByTime(4_000);
     });
     expect(result.current).toBe("2026-12-09");
+  });
+});
+
+describe("useJapanTodayWithRefresh", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("refreshToday を呼ぶと、タイマー発火前でも現在のJSTの今日へ更新する", () => {
+    vi.setSystemTime(new Date("2026-12-09T03:00:00Z")); // 2026-12-09 12:00 JST
+    const { result } = renderHook(() => useJapanTodayWithRefresh());
+    expect(result.current.today).toBe("2026-12-09");
+
+    // タイマーを進めずにシステム時刻だけ 2026-12-10 00:05 JST へ進める
+    vi.setSystemTime(new Date("2026-12-09T15:05:00Z"));
+    act(() => {
+      result.current.refreshToday();
+    });
+
+    expect(result.current.today).toBe("2026-12-10");
   });
 });
