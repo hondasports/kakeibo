@@ -186,16 +186,6 @@ function getCleanupUserEmail(): string | undefined {
   return process.env.E2E_CLERK_USER_EMAIL?.trim().replace(/^["']+|["']+$/g, "");
 }
 
-/**
- * テストユーザーの月収入設定をクリアする。
- */
-export async function cleanupUserMonthlyIncome(options?: CleanupOptions): Promise<void> {
-  await callCleanupEndpoint({
-    ...(await resolveCleanupIdentity(options)),
-    clearMonthlyIncome: true,
-  });
-}
-
 /** E2Eで作成したLINE連携・一時OAuth要求・監査記録をテストユーザー単位で削除する。 */
 export async function cleanupLineLink(options?: CleanupOptions): Promise<void> {
   await callCleanupEndpoint({
@@ -325,7 +315,6 @@ type CleanupEndpointBody = {
   resetWeekSession?: boolean;
   weekStartDate?: string;
   deleteE2eCategories?: boolean;
-  clearMonthlyIncome?: boolean;
   clearAiExpenseQueue?: boolean;
   clearE2eExpenseEntries?: boolean;
   clearGroupMemberships?: boolean;

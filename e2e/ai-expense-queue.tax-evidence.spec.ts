@@ -4,7 +4,6 @@ import {
   cleanupAiExpenseQueue,
   cleanupE2eExpenseEntries,
   cleanupTestCategories,
-  cleanupTestReceipts,
 } from "./helpers/cleanup";
 import { seedTaxReviewDraftByUser } from "./helpers/seed";
 import { expandDetailsIfClosed, expandReviewListIfCollapsed } from "./helpers/receiptQueue";
@@ -74,7 +73,6 @@ test(`@smoke Issue #1015 1280px 商品確認→自動計算→即時保存→再
     await ready.getByRole("button", { name: "登録する", exact: true }).click();
     await expect(queue.getByRole("region", { name: "登録済み" })).toContainText("4,810円");
   } finally {
-    await cleanupTestReceipts();
     await cleanupE2eExpenseEntries();
     await cleanupAiExpenseQueue();
     await cleanupTestCategories();
@@ -178,7 +176,6 @@ test("@smoke Issue #1015 片軸確認を保存してから残りを確認でき�
     await ready.getByRole("button", { name: "登録する", exact: true }).click();
     await expect(queue.getByRole("region", { name: "登録済み" })).toContainText("108円");
   } finally {
-    await cleanupTestReceipts();
     await cleanupE2eExpenseEntries();
     await cleanupAiExpenseQueue();
     await cleanupTestCategories();
@@ -269,7 +266,6 @@ for (const saveBeforeRate of [false, true]) {
       await ready.getByRole("button", { name: "登録する", exact: true }).click();
       await expect(queue.getByRole("region", { name: "登録済み" })).toContainText("108円");
     } finally {
-      await cleanupTestReceipts();
       await cleanupE2eExpenseEntries();
       await cleanupAiExpenseQueue();
       await cleanupTestCategories();

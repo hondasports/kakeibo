@@ -1,10 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { gotoAuthenticated } from "./helpers/auth";
-import {
-  cleanupE2eExpenseEntries,
-  cleanupTestReceipts,
-  resetTestWeekSession,
-} from "./helpers/cleanup";
+import { cleanupE2eExpenseEntries, resetTestWeekSession } from "./helpers/cleanup";
 import { getCurrentWeekStartDate } from "./helpers/currentPeriod";
 import { saveExpense } from "./helpers/expenseEntry";
 import { expectNoHorizontalOverflow } from "./helpers/viewport";
@@ -13,13 +9,11 @@ test.describe("ダッシュボード", () => {
   test.beforeEach(async ({ page }) => {
     await gotoAuthenticated(page, "/weeks/current/input");
     await cleanupE2eExpenseEntries({ page });
-    await cleanupTestReceipts({ page });
     await resetTestWeekSession(getCurrentWeekStartDate(), { page });
   });
 
   test.afterEach(async ({ page }) => {
     await cleanupE2eExpenseEntries({ page });
-    await cleanupTestReceipts({ page });
     await resetTestWeekSession(getCurrentWeekStartDate(), { page });
   });
 

@@ -4,7 +4,6 @@ import {
   cleanupAiExpenseQueue,
   cleanupE2eExpenseEntries,
   cleanupTestCategories,
-  cleanupTestReceipts,
 } from "./helpers/cleanup";
 import { seedTaxReviewDraftByUser } from "./helpers/seed";
 import { expandReviewListIfCollapsed } from "./helpers/receiptQueue";
@@ -33,7 +32,6 @@ async function seedLegacySummaryDraft(page: Page) {
 // 独立した期待値で確認するため、E2Eは代表1パターンの結合と320pxの収まりだけを残す。
 test.describe("Issue #1015 旧形式の税内訳", () => {
   test.afterEach(async () => {
-    await cleanupTestReceipts();
     await cleanupE2eExpenseEntries();
     await cleanupAiExpenseQueue();
     await cleanupTestCategories();
