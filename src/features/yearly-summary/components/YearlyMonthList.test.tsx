@@ -1,5 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -8,6 +9,7 @@ import {
   findEmotionClassName,
 } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
+import { QuietInteractionThemeProvider } from "../../ui";
 import { YearlyMonthList } from "./YearlyMonthList";
 
 const { useReducedMotionMock } = vi.hoisted(() => ({ useReducedMotionMock: vi.fn() }));
@@ -22,10 +24,14 @@ const months = Array.from({ length: 12 }, (_, index) => ({
   totalIncomeYen: index === 0 ? 2000 : 0,
 }));
 
-function renderList() {
-  return renderWithProviders(
+function renderWithQuietTheme(ui: ReactElement) {
+  return renderWithProviders(<QuietInteractionThemeProvider>{ui}</QuietInteractionThemeProvider>);
+}
+
+function renderList(monthsValue = months) {
+  return renderWithQuietTheme(
     <MemoryRouter>
-      <YearlyMonthList months={months} />
+      <YearlyMonthList months={monthsValue} />
     </MemoryRouter>,
   );
 }
@@ -51,7 +57,7 @@ describe("YearlyMonthList", () => {
   });
 
   it("読み込み中は0円の行を出さずスケルトンを表示する", () => {
-    renderWithProviders(
+    renderWithQuietTheme(
       <MemoryRouter>
         <YearlyMonthList isLoading months={months} />
       </MemoryRouter>,
@@ -71,6 +77,19 @@ describe("YearlyMonthList", () => {
     expect(
       screen.getByText("支出が最も大きい月を100%として、同じ縮尺で表示しています"),
     ).toBeInTheDocument();
+  });
+
+  it("桁数の違う金額でも金額列の幅を全行で共有する", () => {
+    const unevenDigitMonths = months.map((month) => ({
+      ...month,
+      totalAmountYen: month.month === "2026-01" ? 9999 : month.month === "2026-08" ? 10000 : 0,
+    }));
+    renderList(unevenDigitMonths);
+
+    const smallerAmount = screen.getByText("9,999円");
+    const largerAmount = screen.getByText("10,000円");
+    expect(largerAmount.style.width).not.toBe("");
+    expect(smallerAmount.style.width).toBe(largerAmount.style.width);
   });
 
   it("月次導線は波紋を出さずfocus-visibleの輪郭と44pxの高さを持つ", async () => {
