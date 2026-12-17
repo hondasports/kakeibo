@@ -90,7 +90,7 @@ pnpm exec convex data
 pnpm exec convex ai-files install
 ```
 
-`convex ai-files install` により、`convex/_generated/ai/guidelines.md`（と状態ファイル `ai-files.state.json`）が生成・更新される。`AGENTS.md` はこのリポジトリの契約の正本で、CLI が差分を出してもコミットしない。リポジトリに `CLAUDE.md` は置かない。
+`convex ai-files install` により、`convex/_generated/ai/guidelines.md`（と状態ファイル `ai-files.state.json`）が生成・更新されるほか、`AGENTS.md` への自動追記や `CLAUDE.md` の生成が行われる場合がある。`AGENTS.md` はこのリポジトリの契約の正本でありリポジトリに `CLAUDE.md` は置かないため、実行後は `git status`・`git diff AGENTS.md` で差分を確認し、不要な追記が残っていれば `git checkout -- AGENTS.md` 等で元に戻し、未追跡の `CLAUDE.md` が生成されていれば削除して clean な状態に戻す（未処理のまま残すと編集前の `node scripts/check-task-worktree.mjs --require-clean` が失敗する）。
 
 1. Vercel CLIにログインし、projectをリンクする。
 
@@ -206,7 +206,7 @@ Convex local backend（anonymous deployment）は `"use node"` action の実行�
 
 CLIツールは、端末全体の環境を汚さないため、原則としてグローバルインストールしない。Clerk CLIやConvex CLIはプロジェクトの `devDependencies` に追加し、`pnpm exec` で実行する。
 
-MCP server設定もバージョンを固定する。`mcp.json`・`.devin/mcp_config.json`・`.devin/config.json`、および各自の Agent CLI の MCP 登録（§2.2・§6・§8）で `npx` から起動するパッケージは、`@latest` や範囲指定を使わず固定版を書く。版は `pnpm-lock.yaml` の解決済みバージョンに揃える（`convex` は `dependencies`、`chrome-devtools-mcp` は `devDependencies` にあり、`pnpm ls convex chrome-devtools-mcp` で確認できる）。どちらも Dependabot が `package.json`・`pnpm-lock.yaml` を更新するので、その更新を取り込むときに `mcp.json`・`.devin/mcp_config.json` の版も同じ版へ揃える。この文書のコマンド例は版を直書きせず `<版>` と書く。HTTP MCPはURL指定のため対象外とする。
+MCP server設定もバージョンを固定する。`mcp.json`・`.devin/mcp_config.json`・`.devin/config.json`、および各自の Agent CLI の MCP 登録（§2.2・§6・§8）で `npx` から起動するパッケージは、`@latest` や範囲指定を使わず固定版を書く。`package.json` に含まれるパッケージ（`convex` は `dependencies`、`chrome-devtools-mcp` は `devDependencies` にあり、`pnpm ls convex chrome-devtools-mcp` で確認できる）は `pnpm-lock.yaml` の解決済みバージョンに揃え、Dependabot の更新を取り込むときに `mcp.json`・`.devin/mcp_config.json` の版も同時に揃える。`package.json` に含まれない `npx` 起動パッケージ（`.devin/mcp_config.json` の `@playwright/mcp` 等）は Dependabot では追跡されないため、四半期ごとに手動で `npm view <pkg> version` を確認して固定版を更新する。この文書のコマンド例は版を直書きせず `<版>` と書く。HTTP MCPはURL指定のため対象外とする。
 
 例外:
 

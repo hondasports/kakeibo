@@ -351,7 +351,7 @@ feature（例: `summary-shared`、`receipt-review`）へ分離し、特定の表
 | `weekly-summary`, `monthly-summary`, `yearly-summary`, `dashboard`, `expense-search` | `summary-shared`, `week`, `ui` | 集計表示部品・週ユーティリティ |
 | `system-admin` | `auth`, `ui` | ユーザー表示名・エラー文言・サインアウト・共通 UI |
 
-`app-shell` と `expense-search` は互いに import している（`AppLayout` → `ExpenseSearchBox`、`ExpenseSearchPage` → `HistoryNavigation`。どちらも barrel 経由）。UI刷新で履歴ナビと状態画面が `app-shell` に置かれたため、表示 feature から `app-shell` へ向かう依存が増えている。
+`app-shell` と `expense-search` は互いに import している（`AppLayout` → `ExpenseSearchBox`、`ExpenseSearchPage` → `HistoryNavigation`。どちらも barrel 経由）。履歴ナビと状態画面が `app-shell` に置かれており、各表示 feature から `app-shell` へ向かう依存がある。
 
 `/categories` は互換のため残したパスで、`SettingsPage` を表示する。
 
@@ -1682,7 +1682,7 @@ DEV / PREVIEW / PROD の3環境を分けて構築する。
 変数の一覧・環境ごとの要否・設定場所は `docs/environment-variables.md` を正本とし、ここには複製しない。設計上の要点だけを書く。
 
 - フロントエンドは `VITE_` 付きの公開値（Clerk publishable key・Convex URL）だけを持つ。秘密鍵を `VITE_` 付きにしない
-- `CONVEX_DEPLOYMENT` は Convex CLI がローカルで使う deployment 選択で、`.env.local` だけに置く（Convex deployment の環境変数ではない）
+- `CONVEX_DEPLOYMENT` は Convex CLI の deployment 選択に使う（Convex deployment の環境変数ではない）。通常のローカル開発では `.env.local` に置き、`e2e:isolated` や CI の分離 E2E では `scripts/lib/ci-convex-env-boundary.mjs` が一時ファイル `deployment.env` に書いて `--env-file` で Convex CLI へ渡す
 - `CLERK_JWT_ISSUER_DOMAIN` は Convex deployment の環境変数で、DEV/PREVIEW/PRODそれぞれのClerk Frontend API URLに合わせる
 
 ローカルではClerk CLIとConvex CLIにより `.env.local` が生成される。`.env.local`、`.vercel/`、`.agents/`、`.pnpm-store/`、`.npmrc` はGit管理外にする。

@@ -155,7 +155,7 @@ schema の正本は `convex/schema.ts`。上の validator は値集合を展開�
 
 ### 3.3 `systemAdminNotifications`
 
-システム管理者向けの操作通知を管理する。`convex/email` 経由でトランザクションメールをenqueueする。
+システム管理者向けの操作通知レコードを保存する（現行実装は `systemAdminNotifications` へのレコード挿入のみで、このテーブルからのトランザクションメール enqueue は行っていない）。
 
 ```ts
 systemAdminNotifications: defineTable({
@@ -306,8 +306,8 @@ Convex のトランザクション競合時の再試行後にも不変条件を�
 
 | テーブル | 管理 API での用途 |
 | --- | --- |
-| `systemAdminNotifications` | 管理操作の通知の記録・メール enqueue |
-| `systemAdminInvitationOperations` | システム招待の送信・取り消し・再送の操作記録（冪等性） |
+| `systemAdminNotifications` | 管理操作の通知レコードの記録（メール enqueue は行わない） |
+| `systemAdminInvitationOperations` | システム招待の取り消し（`revoke`）操作の記録（冪等性。送信・再送は採番テーブルと `transactionalEmailJobs` を使う） |
 | `systemAdminInvitationEmailJobCounters` | 招待メール送信ジョブの採番 |
 | `transactionalEmailJobs` | 招待メール送信ジョブの件数確認・取り消し |
 | `notificationSettings` | 管理通知設定の参照・変更（`/admin/notifications`） |

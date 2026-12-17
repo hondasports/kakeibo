@@ -230,13 +230,13 @@ E2Eをどのbackendで実行するかは次の通り。cloudのConvexはDatabase
 
 PR CI（`e2e.yml`）の authenticated は Playwright 標準の `--shard=1/2`・`--shard=2/2` で job 単位に 2 分割して並列実行する（job timeout は各 shard 20分）。各 job は使い捨て Convex backend を個別に持つ一方で、Clerk テストユーザーは単一アカウントを共有する。`preview-deploy.yml` の `local-e2e` authenticated は分割せず 1 job で全件を流す（job timeout 30分）。各 job 内は同一 backend での認証・cleanup 競合を避けるため `workers=1` の直列実行のまま維持し、job 内並列化や Clerk ユーザー分離が必要になった場合は複数テストユーザーによるデータ分離の基盤を導入する。
 
-件数（`pnpm exec playwright test --list --project=chromium`。`setup` project の `global-setup.ts` は数えない）:
+件数（`pnpm exec playwright test --list --project=chromium` に各区分の `--grep` を付けて計測。`setup` project の `global-setup.ts` は数えない）:
 
 | 区分 | 件数 | 実行する job |
 | --- | --- | --- |
-| `@smoke` 全体 | 98件 | — |
-| authenticated（`@smoke` から `@public` を除く） | 94件・22 spec | PR の authenticated-1/2、`preview` の `local-e2e` authenticated |
-| `@public` | 16件・3 spec | PR・`preview` の public（`workers=3`） |
+| `@smoke` 全体（`--grep @smoke`） | 98件 | — |
+| authenticated（`--grep @smoke --grep-invert @public`） | 94件・22 spec | PR の authenticated-1/2、`preview` の `local-e2e` authenticated |
+| `@public`（`--grep @public`） | 16件・3 spec | PR・`preview` の public（`workers=3`） |
 
 直近の実行時間（Playwright の実行時間。job 全体は backend 起動等で1〜2分長い）:
 
