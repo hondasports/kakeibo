@@ -59,6 +59,36 @@ describe("buildExportCsv", () => {
     expect(row[5]).toBe("'@sum(1)");
   });
 
+  it("先頭空白の後に式記号が続くセルも ' でエスケープし、先頭空白だけの通常文字列はそのまま出力する", () => {
+    const csv = buildExportCsv([
+      {
+        date: "2026-06-01",
+        kind: "expense",
+        title: " =1+1",
+        categoryName: "   +SUM(A1)",
+        amountYen: 100,
+        memo: "　@SUM(1)",
+      },
+      {
+        date: "2026-06-02",
+        kind: "expense",
+        title: " スーパー北浜",
+        categoryName: "   ",
+        amountYen: 200,
+        memo: " -100",
+      },
+    ]);
+    const lines = csv.split("\r\n");
+    const row1 = lines[1].split(",");
+    const row2 = lines[2].split(",");
+    expect(row1[2]).toBe("' =1+1");
+    expect(row1[3]).toBe("'   +SUM(A1)");
+    expect(row1[5]).toBe("'　@SUM(1)");
+    expect(row2[2]).toBe(" スーパー北浜");
+    expect(row2[3]).toBe("   ");
+    expect(row2[5]).toBe("' -100");
+  });
+
   it("0件でもヘッダーだけ返す", () => {
     expect(buildExportCsv([])).toBe("日付,種別,タイトル,カテゴリ,金額,メモ");
   });
