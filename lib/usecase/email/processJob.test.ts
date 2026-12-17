@@ -1,7 +1,15 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EmailJobActionRunner } from "../../domain/email/runner";
 import { EmailProviderError } from "../../email/model";
 import { processEmailJob } from "./processJob";
+
+beforeEach(() => {
+  vi.stubEnv("APP_BASE_URL", "https://suzumemo.test");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 function createDeps({
   job,

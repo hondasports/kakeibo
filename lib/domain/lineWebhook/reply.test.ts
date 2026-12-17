@@ -1,10 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LINE_IMAGE_INVALID_MESSAGE, LINE_IMAGE_TOO_LARGE_MESSAGE } from "../lineImage/reply";
 import {
   LINE_UNLINKED_GUIDANCE_MESSAGE,
   replyForCompletedImageJob,
   replyForImageSkipReason,
 } from "./reply";
+
+beforeEach(() => {
+  vi.stubEnv("APP_BASE_URL", "https://suzumemo.test");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe("replyForImageSkipReason", () => {
   it("全てのskip理由に対応する応答文を返す", () => {

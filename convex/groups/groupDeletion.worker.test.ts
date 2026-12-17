@@ -2,11 +2,19 @@
 /// <reference types="vite/client" />
 
 import { convexTest } from "convex-test";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "../_generated/api";
 import schema from "../schema";
 import { convexTestModules } from "../test.setup";
 import { zeroDeletedCounts } from "./groupDeletion.test.fixtures";
+
+beforeEach(() => {
+  vi.stubEnv("APP_BASE_URL", "https://suzumemo.test");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe("group deletion worker", () => {
   it("owner削除は旧memberをbounded recipientへsnapshotしてからpurgeへ進む", async () => {

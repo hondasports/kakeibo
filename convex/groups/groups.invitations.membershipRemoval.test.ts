@@ -1,7 +1,7 @@
 // @vitest-environment edge-runtime
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "../_generated/api";
 import schema from "../schema";
 import { convexTestModules } from "../test.setup";
@@ -83,7 +83,14 @@ async function setup(profileEmail: string | undefined = "primary@example.test") 
   return { t, groupId, invite, remove, accept, membership };
 }
 
-afterEach(() => vi.useRealTimers());
+beforeEach(() => {
+  vi.stubEnv("APP_BASE_URL", "https://suzumemo.test");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.useRealTimers();
+});
 
 async function setupSystemAdminRemoval() {
   const fixture = await setup();
