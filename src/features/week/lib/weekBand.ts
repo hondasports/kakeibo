@@ -1,5 +1,5 @@
-import { addDays, isValidIsoDateString } from "../../../../lib/domain/common/date";
-import { WEEKDAY_LABELS } from "../../../utils/date";
+import { isValidIsoDateString } from "../../../../lib/domain/common/date";
+import { generateWeekDays } from "./weekNavigation";
 
 /** 帯の集計に使う支出1件。収入は呼び出し側で渡さない。 */
 export type WeekBandExpense = {
@@ -50,15 +50,14 @@ export function buildWeekBandDays({
   }
 
   const days: WeekBandDay[] = [];
-  for (let isoDate = weekStartDate; isoDate <= weekEndDate; isoDate = addDays(isoDate, 1)) {
-    const utcDate = new Date(`${isoDate}T00:00:00Z`);
-    const total = totals.get(isoDate);
+  for (const day of generateWeekDays(weekStartDate, weekEndDate)) {
+    const total = totals.get(day.isoDate);
     days.push({
-      isoDate,
-      weekdayLabel: WEEKDAY_LABELS[utcDate.getUTCDay()],
-      dateLabel: `${utcDate.getUTCMonth() + 1}/${utcDate.getUTCDate()}`,
-      isToday: isoDate === today,
-      isFuture: isoDate > today,
+      isoDate: day.isoDate,
+      weekdayLabel: day.label,
+      dateLabel: day.date,
+      isToday: day.isoDate === today,
+      isFuture: day.isoDate > today,
       expenseCount: total?.count ?? 0,
       expenseTotalYen: total?.totalYen ?? 0,
     });
