@@ -97,7 +97,6 @@ export function DashboardSummaryRow({
   return (
     <Box aria-label="今週の集計" className="dashboard-summary-panel" component="section">
       <Box
-        className="dashboard-summary-metrics"
         sx={{
           display: "grid",
           gap: { xs: 2, md: 3 },

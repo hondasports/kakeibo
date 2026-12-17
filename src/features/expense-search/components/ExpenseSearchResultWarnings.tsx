@@ -37,7 +37,6 @@ export function ExpenseSearchResultWarnings({
           action={
             <Button
               color="inherit"
-              disableRipple
               onClick={retrySearch}
               size="small"
               sx={{ minHeight: 44, ...focusVisibleOutlineSx }}

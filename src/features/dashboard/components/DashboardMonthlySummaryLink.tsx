@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { formatYen } from "../../../../lib/domain/common/currency";
 import { monthlyBudgetProgress } from "../../../../lib/domain/groups/monthlyBudget";
 
-export function DashboardMonthlyBudgetStatus({ month }: { month: string }) {
+function DashboardMonthlyBudgetStatus({ month }: { month: string }) {
   const myGroup = useQuery(api.groups.queries.getMyGroup);
   const monthSummary = useQuery(api.receipts.summaries.getMonthSummaryWithCategories, { month });
   const budgetYen = myGroup?.monthlyBudgetYen;

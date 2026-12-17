@@ -3,7 +3,7 @@ import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import "./GroupSettingsPanelTestMocks";
 import { renderWithProviders } from "../../../test/render";
-import { GroupDangerZone } from "./GroupDangerZone";
+import { GroupDangerZone } from "./dangerZone/GroupDangerZone";
 import { GroupSettingsPanel } from "./GroupSettingsPanel";
 import {
   cancelPendingGroupInvitationMock,

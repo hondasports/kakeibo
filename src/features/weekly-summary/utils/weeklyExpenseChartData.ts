@@ -9,7 +9,6 @@ import {
 import { formatDateForDisplay } from "../../../utils/date";
 import { calcWeeklySummaryPrevWeekDiff } from "./prevWeekComparison";
 
-export { MAX_STACKED_CATEGORIES } from "../../../utils/chartSeries";
 export type WeeklyCategoryBreakdown = ChartCategory;
 
 type WeeklyExpenseChartItem = {

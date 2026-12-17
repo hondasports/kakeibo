@@ -27,7 +27,7 @@
 | 用途 | 色 | 実装先 |
 | --- | --- | --- |
 | すずめブラウン | `#8B5E3C` | `color.brand.sparrow`, `primary.main` |
-| メモ用紙 | `#F7EDE2` | `color.brand.paper`, `primary.light`, `surface.sunken` |
+| メモ用紙 | `#F7EDE2` | `primary.light`, `surface.sunken` |
 | 若葉 | `#A6B28B` | `color.brand.leaf`, secondary系の基準 |
 | コーラル | `#F4A27A` | `color.brand.coral`, warning/注意の補助 |
 | くもりブルー | `#AAB7C4` | `color.brand.mist`, グラフ・補助情報 |

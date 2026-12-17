@@ -45,7 +45,6 @@ function EmptyHistoryState({
       </Typography>
       {hasFilters ? (
         <Button
-          disableRipple
           onClick={onClearAll}
           sx={{ minHeight: 44, ...focusVisibleOutlineSx }}
           variant="outlined"
@@ -163,7 +162,6 @@ function LoadMoreControl({
       ) : null}
       <Button
         disabled={isLoadingMore}
-        disableRipple
         onClick={onLoadMore}
         sx={{ alignSelf: "center", minHeight: 44, ...focusVisibleOutlineSx }}
         variant="outlined"

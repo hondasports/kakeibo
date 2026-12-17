@@ -1,5 +1,5 @@
 /** この行数以上になる表示は「もっと見る / 閉じる」を出す */
-export const MEMO_COLLAPSE_LINE_THRESHOLD = 3;
+const MEMO_COLLAPSE_LINE_THRESHOLD = 3;
 
 /** 折りたたみ時に見せる最大行数（3行以上必要なときだけトグル） */
 export const MEMO_COLLAPSED_MAX_LINES = 2;

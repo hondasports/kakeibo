@@ -87,7 +87,7 @@ export function SettingsPage() {
                 </Button>
               </Box>
               <Divider />
-              <Box className="settings-ledger-section settings-ledger-section--danger">
+              <Box className="settings-ledger-section">
                 <Typography component="h2" variant="h5">
                   アカウント
                 </Typography>
@@ -105,7 +105,7 @@ export function SettingsPage() {
                 </Button>
               </Box>
               <Divider />
-              <Box className="settings-ledger-section settings-ledger-section--danger">
+              <Box className="settings-ledger-section">
                 <SettingsSectionErrorBoundary>
                   <GroupDangerZone />
                 </SettingsSectionErrorBoundary>

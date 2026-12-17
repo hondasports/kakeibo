@@ -69,7 +69,7 @@ export function AccountDeletionFailedPanel({ retry }: { retry: RetryState }) {
 }
 
 /** 退会処理状態の表示文言を返す。 */
-export function resolveAccountDeletionStatusLabel(status: string) {
+function resolveAccountDeletionStatusLabel(status: string) {
   return status === "preparing_groups"
     ? "グループの削除準備をしています"
     : status === "purging_groups"

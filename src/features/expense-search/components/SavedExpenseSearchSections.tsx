@@ -38,7 +38,6 @@ export function SaveCurrentSearchButton({
     <Stack>
       <Button
         disabled={!canSave}
-        disableRipple
         onClick={onOpen}
         sx={{ alignSelf: "flex-start", minHeight: 44, ...focusVisibleOutlineSx }}
         variant="outlined"
@@ -91,7 +90,6 @@ export function SavedSearchEntriesSection({
               onDelete ? (
                 <IconButton
                   aria-label={`${entry.name ?? "保存した検索"}を保存した検索から削除`}
-                  disableRipple
                   edge="end"
                   onClick={() => void onDelete(entry)}
                   sx={{ width: 44, height: 44, ...focusVisibleOutlineSx }}
@@ -102,7 +100,6 @@ export function SavedSearchEntriesSection({
             }
           >
             <ListItemButton
-              disableRipple
               onClick={() => onApply(entry)}
               sx={{ minHeight: 44, ...focusVisibleOutlineSx }}
             >
@@ -162,7 +159,6 @@ export function SaveExpenseSearchDialog({ controller }: { controller: Controller
       <DialogActions>
         <Button
           disabled={controller.saving}
-          disableRipple
           onClick={() => controller.setDialogOpen(false)}
           sx={{ minHeight: 44, ...focusVisibleOutlineSx }}
           type="button"
@@ -173,7 +169,6 @@ export function SaveExpenseSearchDialog({ controller }: { controller: Controller
           disabled={
             controller.saving || controller.trimmedName.length === 0 || controller.nameTooLong
           }
-          disableRipple
           onClick={() => void controller.handleSave()}
           sx={{ minHeight: 44, ...focusVisibleOutlineSx }}
           type="button"

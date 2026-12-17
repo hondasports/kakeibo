@@ -7,7 +7,6 @@ import {
   isFutureYear,
   normalizeYear,
   applyPickedYear,
-  resolvePickedYear,
 } from "./yearNavigation";
 
 describe("yearNavigation", () => {
@@ -17,12 +16,6 @@ describe("yearNavigation", () => {
     expect(formatYearLabel("2026")).toBe("2026年");
     expect(isFutureYear("2027", "2026")).toBe(true);
     expect(getCurrentYear(new Date("2026-01-01T00:00:00+09:00"))).toBe("2026");
-  });
-
-  it("年ピッカーの選択値だけを年として返す", () => {
-    expect(resolvePickedYear(null)).toBeNull();
-    expect(resolvePickedYear(dayjs("invalid"))).toBeNull();
-    expect(resolvePickedYear(dayjs("2024-06-15"))).toBe("2024");
   });
 
   it("有効な年だけピッカー変更を通知する", () => {

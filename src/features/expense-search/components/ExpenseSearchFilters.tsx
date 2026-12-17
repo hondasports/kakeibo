@@ -82,7 +82,6 @@ export function ExpenseSearchFilters(props: ExpenseSearchFiltersProps) {
           >
             <Button
               aria-expanded={filtersOpen}
-              disableRipple
               onClick={() => setFiltersOpen((open) => !open)}
               sx={{ minHeight: 44, ...focusVisibleOutlineSx }}
               variant="outlined"
