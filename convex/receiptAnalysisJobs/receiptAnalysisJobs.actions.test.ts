@@ -426,6 +426,36 @@ describe("analyzeImageJobHandler", () => {
       ).rejects.toBe(unexpected);
     });
   });
+
+  it.each(["https://example.com/x.jpg", "data:image/svg+xml;base64,abcd"])(
+    "不正な imageDataUrl (%s) は startAttempt の mutation を呼ばずに ConvexError で拒否する",
+    async (invalidImageDataUrl) => {
+      await withEnv({ RECEIPT_IMAGE_EXTRACTOR_MODE: "mock", APP_ENV: "development" }, async () => {
+        const jobDoc = {
+          _id: "job-1",
+          groupId: GROUP_ID,
+          batchId: "batch-1",
+          status: "queued",
+        } as Doc<"receiptAnalysisImageJobs">;
+        const ctx = createActionCtx(createIdentity());
+        ctx.runQuery = vi
+          .fn()
+          .mockResolvedValueOnce({ hasAcceptedExternalApiConsent: true })
+          .mockResolvedValueOnce({ _id: GROUP_ID })
+          .mockResolvedValueOnce(jobDoc);
+        ctx.runMutation = vi.fn();
+
+        await expect(
+          analyzeImageJobHandler(ctx, {
+            jobId: "job-1" as Id<"receiptAnalysisImageJobs">,
+            imageDataUrl: invalidImageDataUrl,
+          }),
+        ).rejects.toBeInstanceOf(ConvexError);
+
+        expect(ctx.runMutation).not.toHaveBeenCalled();
+      });
+    },
+  );
 });
 
 describe("checkAiReviewRequiredHandler", () => {
