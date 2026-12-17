@@ -132,9 +132,10 @@ export const getMySystemAdminContext = query({
   returns: systemAdminContextValidator,
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new ConvexError("Not authenticated");
     const environment = getAppEnvironment();
     return (await getMySystemAdminContextUsecase(createSystemAdminQueryDeps(ctx), {
-      tokenIdentifier: identity?.tokenIdentifier ?? null,
+      tokenIdentifier: identity.tokenIdentifier,
       environment,
     })) as
       | { status: "active"; environment: AppEnvironment; userId: Id<"users"> }

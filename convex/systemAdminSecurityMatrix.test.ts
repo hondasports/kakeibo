@@ -489,7 +489,7 @@ function rejectionMessage(error: unknown): string {
 // 再認証の失敗など別の理由で拒否しても通らないよう、文言まで一致させる。
 const SYSTEM_ADMIN_REQUIRED_MESSAGE = "システム管理者権限が必要です";
 
-// 画面の入口判定に使うため、管理者でなければ例外ではなく status: "none" | "revoked" を返す
+// 認証済みの管理者でない呼び出し元は画面の入口判定に使うため status: "none" | "revoked" を返す（未認証は例外で拒否する）
 const MY_CONTEXT_ENDPOINT = "systemAdmins:getMySystemAdminContext";
 
 const SYSTEM_ADMIN_ENDPOINTS = [
@@ -535,8 +535,15 @@ describe("system admin の公開入口を管理者でない呼び出し元から
     );
   }
 
+  it("unauthenticated では getMySystemAdminContext を拒否し、environment を返さない", async () => {
+    const t = convexTest(schema, convexTestModules);
+    await seedNonAdminFixture(t);
+    await expect(t.query(api.systemAdmins.getMySystemAdminContext, {})).rejects.toThrow(
+      "Not authenticated",
+    );
+  });
+
   it.each([
-    { caller: "unauthenticated", expected: "none" },
     { caller: "general_user", expected: "none" },
     { caller: "revoked_admin", expected: "revoked" },
   ] as const)(
@@ -544,10 +551,9 @@ describe("system admin の公開入口を管理者でない呼び出し元から
     async ({ caller, expected }) => {
       const t = convexTest(schema, convexTestModules);
       await seedNonAdminFixture(t);
-      const client =
-        caller === "unauthenticated"
-          ? t
-          : t.withIdentity(identity(caller === "general_user" ? "general" : "revoked-admin"));
+      const client = t.withIdentity(
+        identity(caller === "general_user" ? "general" : "revoked-admin"),
+      );
       const context = await client.query(api.systemAdmins.getMySystemAdminContext, {});
       expect(context).toEqual({ status: expected, environment: "development" });
     },

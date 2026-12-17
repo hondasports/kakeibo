@@ -61,10 +61,9 @@ async function insertNotifications(
 
 export async function getMySystemAdminContext(
   deps: Pick<SystemAdminQueryDeps, "admins" | "users">,
-  args: { tokenIdentifier: string | null; environment: AppEnvironment },
+  args: { tokenIdentifier: string; environment: AppEnvironment },
 ) {
   const { environment } = args;
-  if (args.tokenIdentifier === null) return { status: "none" as const, environment };
   const user = await deps.users.findByUserId(args.tokenIdentifier);
   if (!user) return { status: "none" as const, environment };
   let admin = null;

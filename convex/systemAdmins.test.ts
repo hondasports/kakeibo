@@ -61,12 +61,17 @@ describe("system admin authorization lifecycle", () => {
     vi.unstubAllEnvs();
   });
 
-  it("未認証・未登録・revokedはcontextを返し、管理APIは拒否する", async () => {
+  it("未認証は拒否し、未登録・revokedはcontextを返し管理APIは拒否する", async () => {
     const t = convexTest(schema, convexTestModules);
     const users = await seedUsers(t, ["revoked"]);
     await addAdmin(t, users.revoked, "revoked");
 
-    await expect(t.query(api.systemAdmins.getMySystemAdminContext, {})).resolves.toMatchObject({
+    await expect(t.query(api.systemAdmins.getMySystemAdminContext, {})).rejects.toThrow(
+      "Not authenticated",
+    );
+    await expect(
+      t.withIdentity(identity("unknown")).query(api.systemAdmins.getMySystemAdminContext, {}),
+    ).resolves.toMatchObject({
       status: "none",
     });
     await expect(
