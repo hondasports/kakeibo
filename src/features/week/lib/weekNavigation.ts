@@ -14,11 +14,17 @@ import { WEEKDAY_LABELS } from "../../../utils/date";
 
 export { DEFAULT_WEEK_START_DAY, getWeekEndDay };
 
+// 週ナビゲーションは従来1000年未満の年を拒否していた。共通の暦日検証は0100年以降を
+// 受理するため、URL・週移動の既存挙動を保つ範囲をここで重ねる。
+function isValidWeekNavigationDate(dateStr: string): boolean {
+  return Number(dateStr.slice(0, 4)) >= 1000 && isValidIsoDateString(dateStr);
+}
+
 export function normalizeWeekStartDate(
   dateStr: string,
   weekStartDay: number = DEFAULT_WEEK_START_DAY,
 ): string | null {
-  if (!isValidIsoDateString(dateStr)) {
+  if (!isValidWeekNavigationDate(dateStr)) {
     return null;
   }
 
@@ -26,7 +32,7 @@ export function normalizeWeekStartDate(
 }
 
 export function addDays(dateStr: string, days: number): string {
-  if (!isValidIsoDateString(dateStr)) {
+  if (!isValidWeekNavigationDate(dateStr)) {
     throw new Error(`Invalid date: ${dateStr}`);
   }
 
@@ -34,7 +40,7 @@ export function addDays(dateStr: string, days: number): string {
 }
 
 export function addWeeks(weekStartDate: string, weeks: number): string {
-  if (!isValidIsoDateString(weekStartDate)) {
+  if (!isValidWeekNavigationDate(weekStartDate)) {
     throw new Error(`Invalid weekStartDate: ${weekStartDate}`);
   }
 
@@ -42,7 +48,7 @@ export function addWeeks(weekStartDate: string, weeks: number): string {
 }
 
 export function getWeekEndDate(weekStartDate: string): string {
-  if (!isValidIsoDateString(weekStartDate)) {
+  if (!isValidWeekNavigationDate(weekStartDate)) {
     throw new Error(`Invalid weekStartDate: ${weekStartDate}`);
   }
 

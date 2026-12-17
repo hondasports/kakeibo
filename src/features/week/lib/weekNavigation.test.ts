@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import {
+  addDays,
   addWeeks,
   generateWeekDays,
   getCurrentWeekStartDate,
@@ -38,6 +39,13 @@ describe("weekNavigation", () => {
     expect(normalizeWeekStartDate("not-a-date")).toBeNull();
     expect(normalizeWeekStartDate("2026-13-40")).toBeNull();
     expect(normalizeWeekStartDate("")).toBeNull();
+  });
+
+  it("週ナビゲーションが従来拒否していた1000年未満の年も拒否する", () => {
+    expect(normalizeWeekStartDate("0100-01-01")).toBeNull();
+    expect(() => addDays("0100-01-01", 1)).toThrow("Invalid date: 0100-01-01");
+    expect(() => addWeeks("0100-01-01", 1)).toThrow("Invalid weekStartDate: 0100-01-01");
+    expect(() => getWeekEndDate("0100-01-01")).toThrow("Invalid weekStartDate: 0100-01-01");
   });
 
   it("週開始日から前後の週を7日単位で計算する", () => {
