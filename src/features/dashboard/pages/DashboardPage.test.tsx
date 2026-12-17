@@ -34,14 +34,18 @@ vi.mock("framer-motion", async (importOriginal) => {
   return { ...actual, useReducedMotion: () => true };
 });
 
-vi.mock("../../ui", () => ({
-  AnimatedCounter: ({ suffix, value }: { suffix?: string; value: number }) => (
-    <span data-value={`${value.toLocaleString("ja-JP")}${suffix ?? ""}`}>
-      {`${value.toLocaleString("ja-JP")}${suffix ?? ""}`}
-    </span>
-  ),
-  SuzumemoLoadingState: () => <div data-testid="loading">loading</div>,
-}));
+vi.mock("../../ui", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../ui")>();
+  return {
+    ...actual,
+    AnimatedCounter: ({ suffix, value }: { suffix?: string; value: number }) => (
+      <span data-value={`${value.toLocaleString("ja-JP")}${suffix ?? ""}`}>
+        {`${value.toLocaleString("ja-JP")}${suffix ?? ""}`}
+      </span>
+    ),
+    SuzumemoLoadingState: () => <div data-testid="loading">loading</div>,
+  };
+});
 
 import { useWeekSession } from "../hooks/useWeekSession";
 

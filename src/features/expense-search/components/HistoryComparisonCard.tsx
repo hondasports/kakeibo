@@ -78,7 +78,6 @@ export function HistoryComparisonCard({
 
                 return onCategorySelect ? (
                   <Button
-                    disableRipple
                     key={category.categoryId}
                     onClick={() => onCategorySelect(category.categoryId)}
                     sx={{

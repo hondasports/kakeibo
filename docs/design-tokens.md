@@ -20,7 +20,7 @@ UI/UX コンセプトを両立するため、色・余白・角丸・タイポ�
 
 | グループ | 例 | 用途 |
 | --- | --- | --- |
-| `color.brand.sparrow` / `paper` / `leaf` / `coral` / `mist` | `#8B5E3C`, `#F7EDE2`, `#A6B28B`, `#F4A27A`, `#AAB7C4` | Suzumemo ブランドパレット |
+| `color.brand.sparrow` / `leaf` / `coral` / `mist` | `#8B5E3C`, `#A6B28B`, `#F4A27A`, `#AAB7C4` | Suzumemo ブランドパレット |
 | `color.primary` | `light` / `main` `#8B5E3C` / `dark` / `contrastText` | 主要ボタン、フォーカス、選択状態 |
 | `color.secondary` | `light` / `main` `#6F7F55` / `dark` / `contrastText` | 補助操作、補助情報 |
 | `color.success` / `warning` / `error` | `#5F7D4A` / `#C9734B` / `#B85A4C` | 成功・警告・エラー |
@@ -47,10 +47,7 @@ UI/UX コンセプトを両立するため、色・余白・角丸・タイポ�
 | --- | --- | --- |
 | `radius.sm` | `4px` | 小さな要素 |
 | `radius.md` | `8px` | ボタン、パネル、入力欄 |
-| `radius.brandMark` | `12px` | ブランドロゴの枠 |
-| `radius.lg` | `16px` | 大きな面・強調パネル |
 | `radius.pill` | `999px` | Progress, indicator |
-| `shadow.panel` | `0 12px 40px rgba(61, 44, 34, 0.08)` | 浮いたパネル |
 | `size.buttonMinHeight` | `40px` | PC幅の主要ボタン |
 | `size.buttonMinHeightSp` | `44px` | 900px未満のボタン・タブ・アイコンボタンのタップ対象 |
 | `size.inputMinHeight` | `36px` | 入力欄 |
@@ -62,7 +59,6 @@ UI/UX コンセプトを両立するため、色・余白・角丸・タイポ�
 | --- | --- | --- |
 | `layout.contentMaxWidth` | `1120px` | 画面本文の最大幅 |
 | `layout.shellInsetLg` / `md` / `sm` / `xs` | `32px` / `24px` / `16px` / `12px` | アプリシェル内側の余白 |
-| `layout.workbenchSidebarMinWidth` | `320px` | 入力ワークベンチのサイドバー最小幅 |
 
 ### タイポグラフィ
 

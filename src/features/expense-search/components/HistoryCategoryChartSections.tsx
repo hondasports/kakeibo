@@ -103,7 +103,6 @@ function SelectableHistoryCategoryRow({
   return (
     <Button
       aria-label={`カテゴリ「${category.categoryName}」で絞り込む。${amountText}`}
-      disableRipple
       onClick={() => onCategorySelect(category.categoryId)}
       sx={{
         justifyContent: "space-between",

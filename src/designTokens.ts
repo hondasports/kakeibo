@@ -12,7 +12,6 @@ export const designTokens = {
   color: {
     brand: {
       sparrow: "#8B5E3C",
-      paper: "#F7EDE2",
       leaf: "#A6B28B",
       coral: "#F4A27A",
       mist: "#AAB7C4",
@@ -70,13 +69,7 @@ export const designTokens = {
   radius: {
     sm: "4px",
     md: "8px",
-    /** ブランドロゴの枠（パネルより小さく丸める） */
-    brandMark: "12px",
-    lg: "16px",
     pill: "999px",
-  },
-  shadow: {
-    panel: "0 12px 40px rgba(61, 44, 34, 0.08)",
   },
   size: {
     buttonMinHeight: "40px",
@@ -91,7 +84,6 @@ export const designTokens = {
     shellInsetMd: "24px",
     shellInsetSm: "16px",
     shellInsetXs: "12px",
-    workbenchSidebarMinWidth: "320px",
   },
   motion: {
     /** ミリ秒。framer-motion の秒指定へは 1000 で割って渡す */
@@ -157,7 +149,6 @@ export const designTokens = {
 export const rootCssVariables: Record<CssVariableName, string> = {
   "--font-family-sans": designTokens.typography.fontFamily,
   "--color-brand-sparrow": designTokens.color.brand.sparrow,
-  "--color-brand-paper": designTokens.color.brand.paper,
   "--color-brand-leaf": designTokens.color.brand.leaf,
   "--color-brand-coral": designTokens.color.brand.coral,
   "--color-brand-mist": designTokens.color.brand.mist,
@@ -190,9 +181,7 @@ export const rootCssVariables: Record<CssVariableName, string> = {
   "--space-xl": designTokens.space.xl,
   "--radius-sm": designTokens.radius.sm,
   "--radius-md": designTokens.radius.md,
-  "--radius-lg": designTokens.radius.lg,
   "--radius-pill": designTokens.radius.pill,
-  "--shadow-panel": designTokens.shadow.panel,
   "--size-button-min-height": designTokens.size.buttonMinHeight,
   "--size-input-min-height": designTokens.size.inputMinHeight,
   "--size-bottom-nav-height": designTokens.size.bottomNavHeight,
@@ -201,7 +190,6 @@ export const rootCssVariables: Record<CssVariableName, string> = {
   "--layout-shell-inset-md": designTokens.layout.shellInsetMd,
   "--layout-shell-inset-sm": designTokens.layout.shellInsetSm,
   "--layout-shell-inset-xs": designTokens.layout.shellInsetXs,
-  "--layout-workbench-sidebar-min-width": designTokens.layout.workbenchSidebarMinWidth,
   "--motion-duration-short": `${designTokens.motion.duration.short}ms`,
   "--motion-duration-medium": `${designTokens.motion.duration.medium}ms`,
   "--motion-duration-long": `${designTokens.motion.duration.long}ms`,

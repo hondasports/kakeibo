@@ -5,7 +5,7 @@ import { Box, Button, Stack } from "@mui/material";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import dayjs, { type Dayjs } from "dayjs";
 import { focusVisibleOutlineSx } from "../../ui";
-import { formatMonthLabel, normalizeMonth } from "../lib/monthNavigation";
+import { formatMonthLabel, normalizeMonth } from "../../../../lib/domain/common/month";
 
 type MonthNavigatorProps = {
   month: string;
@@ -40,7 +40,6 @@ function MonthNavigationButton({
     <Button
       aria-label={ariaLabel}
       disabled={disabled}
-      disableRipple
       endIcon={endIcon}
       onClick={onClick}
       startIcon={startIcon}

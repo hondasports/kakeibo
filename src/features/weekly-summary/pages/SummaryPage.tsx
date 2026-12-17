@@ -194,10 +194,10 @@ export function SummaryPage() {
     <Box className="app-main">
       <Stack spacing={3}>
         {historyNavigation}
-        <Stack className="weekly-summary-header" direction="row">
+        <Stack className="summary-header" direction="row">
           <Box
             alt=""
-            className="weekly-summary-header-icon"
+            className="summary-header-icon"
             component="img"
             height={32}
             src="/suzumemo-app-icon.svg"

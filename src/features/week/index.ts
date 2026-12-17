@@ -10,7 +10,6 @@ export {
   getWeekEndDay,
   getWeekEndDate,
   isFutureWeek,
-  normalizeWeekStartDay,
   normalizeWeekStartDate,
 } from "./lib/weekNavigation";
 export { useJapanToday, useJapanTodayWithRefresh } from "./hooks/useJapanToday";

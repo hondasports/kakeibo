@@ -1,6 +1,7 @@
 import {
   addDays as addDomainDays,
   getTodayDateStringInJapan,
+  isValidIsoDateString,
 } from "../../../../lib/domain/common/date";
 import {
   calculateRelativeWeekStartDate,
@@ -8,40 +9,16 @@ import {
   calculateWeekStartDate,
   DEFAULT_WEEK_START_DAY,
   getWeekEndDay,
-  normalizeWeekStartDay,
 } from "../../../../lib/domain/week/weekDates";
 import { WEEKDAY_LABELS } from "../../../utils/date";
 
-const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
-export { DEFAULT_WEEK_START_DAY, getWeekEndDay, normalizeWeekStartDay };
-
-function toIsoDate(date: Date): string {
-  const y = date.getUTCFullYear();
-  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const d = String(date.getUTCDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
-function parseIsoDate(dateStr: string): Date | null {
-  if (!ISO_DATE_PATTERN.test(dateStr)) {
-    return null;
-  }
-
-  const date = new Date(`${dateStr}T00:00:00Z`);
-  if (Number.isNaN(date.getTime()) || toIsoDate(date) !== dateStr) {
-    return null;
-  }
-
-  return date;
-}
+export { DEFAULT_WEEK_START_DAY, getWeekEndDay };
 
 export function normalizeWeekStartDate(
   dateStr: string,
   weekStartDay: number = DEFAULT_WEEK_START_DAY,
 ): string | null {
-  const date = parseIsoDate(dateStr);
-  if (date === null) {
+  if (!isValidIsoDateString(dateStr)) {
     return null;
   }
 
@@ -49,8 +26,7 @@ export function normalizeWeekStartDate(
 }
 
 export function addDays(dateStr: string, days: number): string {
-  const date = parseIsoDate(dateStr);
-  if (date === null) {
+  if (!isValidIsoDateString(dateStr)) {
     throw new Error(`Invalid date: ${dateStr}`);
   }
 
@@ -58,8 +34,7 @@ export function addDays(dateStr: string, days: number): string {
 }
 
 export function addWeeks(weekStartDate: string, weeks: number): string {
-  const date = parseIsoDate(weekStartDate);
-  if (date === null) {
+  if (!isValidIsoDateString(weekStartDate)) {
     throw new Error(`Invalid weekStartDate: ${weekStartDate}`);
   }
 
@@ -67,8 +42,7 @@ export function addWeeks(weekStartDate: string, weeks: number): string {
 }
 
 export function getWeekEndDate(weekStartDate: string): string {
-  const date = parseIsoDate(weekStartDate);
-  if (date === null) {
+  if (!isValidIsoDateString(weekStartDate)) {
     throw new Error(`Invalid weekStartDate: ${weekStartDate}`);
   }
 
@@ -91,23 +65,27 @@ export function generateWeekDays(
   weekStartDate: string,
   weekEndDate: string,
 ): Array<{ label: string; date: string; isoDate: string }> {
-  const days: Array<{ label: string; date: string; isoDate: string }> = [];
-  const start = new Date(weekStartDate + "T00:00:00");
-  const end = new Date(weekEndDate + "T00:00:00");
+  const start = new Date(`${weekStartDate}T00:00:00Z`);
+  const end = new Date(`${weekEndDate}T00:00:00Z`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return [];
+  }
 
-  const current = new Date(start);
-  while (current <= end) {
-    const m = current.getMonth() + 1;
-    const d = current.getDate();
-    const y = current.getFullYear();
-    const mm = String(m).padStart(2, "0");
-    const dd = String(d).padStart(2, "0");
+  const days: Array<{ label: string; date: string; isoDate: string }> = [];
+  const endIsoDate = addDomainDays(weekEndDate, 0);
+  for (
+    let isoDate = addDomainDays(weekStartDate, 0);
+    isoDate <= endIsoDate;
+    isoDate = addDomainDays(isoDate, 1)
+  ) {
+    const current = new Date(`${isoDate}T00:00:00Z`);
+    const m = current.getUTCMonth() + 1;
+    const d = current.getUTCDate();
     days.push({
-      label: WEEKDAY_LABELS[current.getDay()],
+      label: WEEKDAY_LABELS[current.getUTCDay()],
       date: `${m}/${d}`,
-      isoDate: `${y}-${mm}-${dd}`,
+      isoDate,
     });
-    current.setDate(current.getDate() + 1);
   }
   return days;
 }
@@ -117,12 +95,12 @@ export function generateWeekDays(
  * 例: "2026年5月18日 - 5月24日"
  */
 export function formatWeekPeriod(weekStartDate: string, weekEndDate: string): string {
-  const start = new Date(weekStartDate + "T00:00:00");
-  const end = new Date(weekEndDate + "T00:00:00");
-  const sy = start.getFullYear();
-  const sm = start.getMonth() + 1;
-  const sd = start.getDate();
-  const em = end.getMonth() + 1;
-  const ed = end.getDate();
+  const start = new Date(`${weekStartDate}T00:00:00Z`);
+  const end = new Date(`${weekEndDate}T00:00:00Z`);
+  const sy = start.getUTCFullYear();
+  const sm = start.getUTCMonth() + 1;
+  const sd = start.getUTCDate();
+  const em = end.getUTCMonth() + 1;
+  const ed = end.getUTCDate();
   return `${sy}年${sm}月${sd}日 - ${em}月${ed}日`;
 }

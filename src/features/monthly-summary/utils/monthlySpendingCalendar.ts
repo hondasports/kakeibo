@@ -1,7 +1,7 @@
 import { addDays, getMonthEndDate, isValidIsoDateString } from "../../../../lib/domain/common/date";
 import { calculateWeekStartDate } from "../../../../lib/domain/week/weekDates";
 import { buildWeekBandDays, type WeekBandDay } from "../../week";
-import { normalizeMonth } from "../lib/monthNavigation";
+import { normalizeMonth } from "../../../../lib/domain/common/month";
 
 export type MonthlyCalendarDay = WeekBandDay & {
   hasIncome: boolean;

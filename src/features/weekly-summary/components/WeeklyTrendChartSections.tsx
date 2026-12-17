@@ -6,19 +6,7 @@ import {
 } from "../utils/weeklyExpenseChartData";
 import { formatYen, formatYenAxisTick } from "../../../../lib/domain/common/currency";
 import { formatDateForDisplay } from "../../../utils/date";
-
-// 視覚的には隠しつつ、スクリーンリーダーには読み上げさせるための定番スタイル
-const visuallyHiddenSx = {
-  position: "absolute",
-  width: "1px",
-  height: "1px",
-  padding: 0,
-  margin: "-1px",
-  overflow: "hidden",
-  clip: "rect(0, 0, 0, 0)",
-  whiteSpace: "nowrap",
-  border: 0,
-} as const;
+import { visuallyHiddenSx } from "../../ui";
 
 type WeeklyChartItem = WeeklyExpenseChartData["items"][number];
 type WeeklyChartSeries = WeeklyExpenseChartData["series"];

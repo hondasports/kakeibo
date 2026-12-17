@@ -6,8 +6,6 @@ import {
   type CategorySeries,
 } from "../../../utils/chartSeries";
 
-export { MAX_STACKED_CATEGORIES } from "../../../utils/chartSeries";
-
 export type YearlyTrendChartData = {
   labels: string[];
   expense: number[];

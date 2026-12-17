@@ -2,20 +2,8 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Box, Typography } from "@mui/material";
 import { designTokens } from "../../../designTokens";
 import { formatYen } from "../../../../lib/domain/common/currency";
-import { focusVisibleInnerOutlineSx } from "../../ui";
+import { focusVisibleInnerOutlineSx, visuallyHiddenSx } from "../../ui";
 import type { WeekBandDay } from "../lib/weekBand";
-
-const visuallyHiddenSx = {
-  position: "absolute",
-  width: "1px",
-  height: "1px",
-  padding: 0,
-  margin: "-1px",
-  overflow: "hidden",
-  clip: "rect(0, 0, 0, 0)",
-  whiteSpace: "nowrap",
-  border: 0,
-} as const;
 
 const fillTransition = {
   duration: designTokens.motion.duration.medium / 1000,
