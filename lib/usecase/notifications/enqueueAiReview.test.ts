@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   LineNotificationEventRecord,
   LineNotificationJobRecord,
@@ -11,6 +11,14 @@ import type { TransactionalEmailJobRecord } from "../../domain/email/records";
 import { MAX_RECEIPT_ANALYSIS_BATCH_FILES } from "../../domain/receiptAnalysisJobs/rules";
 import { enqueueAiReviewNotifications } from "./enqueueAiReview";
 import type { AiReviewNotificationEnqueueDeps } from "./deps";
+
+beforeEach(() => {
+  vi.stubEnv("APP_BASE_URL", "https://suzumemo.test");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 const ARGS = { batchId: "batch-1", userId: "user-1" };
 
