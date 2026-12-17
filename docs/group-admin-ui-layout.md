@@ -15,7 +15,7 @@
 
 ## 2. 設定台帳内の構成（上から順）
 
-`GroupSettingsPanel` は見出し「グループ」の下に、概要カード `GroupSettingsSummaryCard`（現在のグループ名、`N人・ロール`、owner には保留中の招待件数、開閉ボタン）を常に表示する。開閉ボタンは閉じているとき `管理する`、開いているとき `管理を閉じる` で、`aria-expanded` と `aria-controls="group-management-content"` を持つ。設定画面では `defaultExpanded={false}` のため初期状態は閉じており、開いたときだけ次の管理セクションを `Collapse`（閉じると unmount）で表示する。`defaultExpanded` の既定値は `true`（`SettingsPage` 以外から使う場合は開いた状態で表示する）。
+`GroupSettingsPanel` はグループの読込完了後（所属グループが存在する場合）に、見出し「グループ」の下へ概要カード `GroupSettingsSummaryCard`（現在のグループ名、`N人・ロール`、owner には保留中の招待件数、開閉ボタン）を表示する（読込中は `GroupSettingsLoadingState`、グループ未作成時は `GroupSettingsEmptyState` を表示する）。開閉ボタンは閉じているとき `管理する`、開いているとき `管理を閉じる` で、`aria-expanded` と `aria-controls="group-management-content"` を持つ。設定画面では `defaultExpanded={false}` のため初期状態は閉じており、開いたときだけ次の管理セクションを `Collapse`（閉じると unmount）で表示する。`defaultExpanded` の既定値は `true`（`SettingsPage` 以外から使う場合は開いた状態で表示する）。
 
 開いたときのグループ管理セクション:
 
