@@ -65,14 +65,15 @@ preflight・リリース候補E2E
 
 ## PREVIEW に必要な設定
 
-GitHub Environment `Preview` に以下を設定する。
+GitHub Environment `Preview` の設定一覧の正本は `docs/environment-variables.md` の「Vercel Preview / PREVIEW環境」（主な項目は以下）。
 
-| 種類     | 名前                | 用途                                  |
-| -------- | ------------------- | ------------------------------------- |
-| Secret   | `VERCEL_TOKEN`      | GitHub Actions から Vercel CLI を実行する |
-| Secret   | `CONVEX_DEPLOY_KEY` | 固定 Convex staging deployment へ反映する |
-| Variable | `VERCEL_ORG_ID`     | Vercel project の所属ID               |
-| Variable | `VERCEL_PROJECT_ID` | Vercel project ID                     |
+| 種類     | 名前                 | 用途                                       |
+| -------- | -------------------- | ------------------------------------------ |
+| Secret   | `VERCEL_TOKEN`       | GitHub Actions から Vercel CLI を実行する  |
+| Secret   | `CONVEX_DEPLOY_KEY`  | 固定 Convex staging deployment へ反映する  |
+| Secret   | `E2E_CLEANUP_SECRET` | staging E2E API の認証シークレット         |
+| Variable | `VERCEL_ORG_ID`      | Vercel project の所属ID                    |
+| Variable | `VERCEL_PROJECT_ID`  | Vercel project ID                          |
 
 `CONVEX_DEPLOY_KEY` は、固定 staging deployment 用の deploy key を設定する。
 `preview-deploy.yml` は、この key で staging functions / schema を更新してから Vercel Preview を作成する。

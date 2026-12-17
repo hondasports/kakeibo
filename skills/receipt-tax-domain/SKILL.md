@@ -1,6 +1,6 @@
 ---
 name: receipt-tax-domain
-description: レシートの税率判定・税額・税配分・下書き金額の正規化を変更・レビューするときに使う。対象パスは lib/domain/receipt/tax/**、ファイル名にtax/Taxを含むlib/**・src/**・e2e/**。税率判定ルールの正本、構成・不変条件・回帰資産。
+description: レシートの税率判定・税額・税配分・下書き金額の正規化を変更・レビューするときに使う。対象パスはAGENTS.mdのCapability表。税率判定ルールの正本、構成・不変条件・回帰資産。
 license: Apache-2.0
 ---
 
