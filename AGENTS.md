@@ -50,8 +50,8 @@
 | `pnpm run dev`・ローカルE2Eの実行、`.env.local` の準備 | `skills/local-dev-env` |
 | `convex/**` の編集、schema・migration、Convex deploymentへの反映 | `skills/convex-local-ops` |
 | `e2e/**` の追加・修正 | `skills/e2e-spec-authoring` |
-| `lib/domain/receipt/tax/**`、またはファイル名に `tax`/`Tax` を含む `lib/**`・`src/**`・`e2e/**` | `skills/receipt-tax-domain` |
-| `convex/line*/**`・`lib/**/line*/**`、パスに `LineLink` を含むファイル、`convex/notifications/**`・`lib/**/notifications/**` のうちファイル名に `line`/`Line` を含むもの、`scripts/*line*`、LINE連携・通知・リッチメニュー・連携modeの操作 | `skills/line-integration` |
+| `lib/domain/receipt/tax/**`、またはファイル名に `tax`/`Tax` を含む `lib/**`・`src/**`・`convex/**`・`e2e/**` | `skills/receipt-tax-domain` |
+| `convex/line*/**`・`lib/**/line*/**`、パスに `LineLink`/`lineLink` を含むファイル、`convex/notifications/**`・`lib/**/notifications/**` のうちファイル名に `line`/`Line` を含むもの、`scripts/*line*`、LINE連携・通知・リッチメニュー・連携modeの操作 | `skills/line-integration` |
 | 実装・PR依頼の完了地点を決める（迷うときを含む）、PR作成後の監視・指摘対応・マージ、複数のIssue・PRをまとめて進める、完了地点の前でturnを終える・区切って報告する | `skills/delivery-loop` |
 | ローカル `preview` とリモートの同期、`preview` → `main` 昇格PRの作成・監視・マージ | `skills/preview-promotion` |
 | 別のAgentへの委譲、依頼・報告ファイルでの受け渡し（委譲先として受け取ったときを含む） | `skills/agent-handoff` |

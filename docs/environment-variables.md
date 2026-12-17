@@ -132,6 +132,9 @@ Clerk Dashboard の JWT template `convex` には `email`（`{{user.primary_email
 | `E2E_SYSTEM_ADMIN_SEARCH_FIXTURE` | system admin の検索 E2E（`e2e/system-admin-search.spec.ts`）を有効にする。`"true"` のみ有効 | 任意 | 認証付き matrix で `true` | ❌ | workflow（`e2e.yml`・`preview-deploy.yml`） |
 | `PLAYWRIGHT_BYPASS_SECRET` | Playwright が Vercel Protection Bypass を使うための変数。設定時に `e2e/global-setup.ts` から `scripts/lib/vercel-protection.ts` を呼び、対象ホストの bypass cookie を storageState に保存する。`playwright.config.ts` はそのファイルを参照する | 任意 | `production-release.yml` が渡す | ✅ | workflow のみ（GitHub Secret `VERCEL_AUTOMATION_BYPASS_SECRET` の値を渡す） |
 | `E2E_GLOBAL_TIMEOUT_MS` | GitHub Actions 上の Playwright 実行全体のタイムアウト（ミリ秒、正の整数）。`GITHUB_ACTIONS=true` のときだけ `scripts/lib/e2e-ci-limits.ts` が参照し、ローカルでは無視する（正本は `docs/development-process.md`「PR CI E2Eの差分判定」） | 不要（無視） | `e2e.yml` の matrix から指定 | ❌ | workflow のみ（`.github/workflows/e2e.yml`） |
+| `E2E_BASE_URL` | Playwright の接続先URL。設定すると `playwright.config.ts` は Vite dev サーバーを起動せずこのURLを対象にする（`E2E_ISOLATED=true` のときは無視）。`PLAYWRIGHT_BYPASS_SECRET` を使うときは必須（`e2e/global-setup.ts`） | 任意（通常は未設定） | `production-release.yml` のリリース候補 E2E が Vercel の URL を渡す。PR・`preview` では設定しない | ❌ | workflow のみ |
+| `E2E_ISOLATED` | `"true"` のとき `playwright.config.ts` は `E2E_BASE_URL` を無視し、指定ポートの Vite を起動する。`scripts/start-ci-convex.mjs`（`pnpm run e2e:isolated`・CI）が子プロセスへ設定する | 設定しない（`e2e:isolated` が設定） | 同左 | ❌ | スクリプトが設定（`scripts/lib/ci-convex-env-boundary.mjs`） |
+| `E2E_REPORT_FILE` | `scripts/check-e2e-skipped.mjs` が読む Playwright JSON report のパス。未設定なら `e2e-results/results.json`（`playwright.config.ts` の出力先） | 任意 | 未設定（既定値を使う） | ❌ | 実行時の shell |
 
 Vercel の bypass cookie は Preview へのアクセスに使う。アプリの Clerk 認証には別途 Clerk Testing Token を使う。
 

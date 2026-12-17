@@ -117,8 +117,8 @@ export async function requireGroupMembership(ctx): Promise<GroupMembership>
 // active group のオーナー権限を要求
 export async function requireGroupOwner(ctx): Promise<GroupMembership>
 
-// クライアントが指定した groupId が active group と一致するか確認
-export function assertActiveGroupScope(requestedGroupId, activeGroupId): void
+// クライアントが指定した groupId（targetGroupId）が active group と一致するか確認
+export function assertActiveGroupScope(activeGroupId, targetGroupId): void
 ```
 
 ### query / mutation での使用例

@@ -47,7 +47,7 @@ UI ブランド名は **Suzumemo**、Clerk application 名は **kakeibo** であ
 | E2E（Playwright）         | 完了                                                       | `@clerk/testing` + Testing Token 方式                          |
 | `.gitignore`              | secret/local state 除外済み                                | 新しい secret 系ファイル追加時は都度確認                       |
 
-新規環境構築時は §2.2 を参照。Cursor Cloud 向けの anonymous Convex 起動は `AGENTS.md` を参照。
+新規環境構築時は §2.2 を参照。Cursor Cloud 等で匿名 local deployment が必要な場合の起動は `README.md`（`CONVEX_AGENT_MODE=anonymous pnpm exec convex dev`）、匿名 backend での E2E 実行は `skills/local-dev-env/SKILL.md` を参照。
 
 ### 2.2 初回構築手順
 
@@ -60,13 +60,13 @@ mise install
 pnpm install
 ```
 
-1. Codex MCPを登録する（Codex CLI 向け）。Cursor IDE / Cursor Cloud では `.cursor/mcp.json` または Cursor Settings の MCP 設定を使う。
+1. Codex MCPを登録する（Codex CLI 向け）。Cursor IDE / Cursor Cloud では `.cursor/mcp.json` または Cursor Settings の MCP 設定を使う。`<版>` は §2.5 の方針どおり `mcp.json` と同じ固定版を書く。
 
 ```bash
 # Codex CLI の場合
 codex mcp add vercel --url https://mcp.vercel.com
-codex mcp add convex -- npx -y convex@1.44.0 mcp start
-codex mcp add chrome-devtools -- npx -y chrome-devtools-mcp@1.10.1
+codex mcp add convex -- npx -y convex@<版> mcp start
+codex mcp add chrome-devtools -- npx -y chrome-devtools-mcp@<版>
 ```
 
 1. Clerk CLIにログインし、`kakeibo` applicationを作成またはリンクする。
@@ -90,7 +90,7 @@ pnpm exec convex data
 pnpm exec convex ai-files install
 ```
 
-`convex ai-files install` により、`AGENTS.md`、`CLAUDE.md`、`convex/_generated/ai/guidelines.md` が生成される。
+`convex ai-files install` により、`convex/_generated/ai/guidelines.md`（と状態ファイル `ai-files.state.json`）が生成・更新される。`AGENTS.md` はこのリポジトリの契約の正本で、CLI が差分を出してもコミットしない。リポジトリに `CLAUDE.md` は置かない。
 
 1. Vercel CLIにログインし、projectをリンクする。
 
@@ -206,7 +206,7 @@ Convex local backend（anonymous deployment）は `"use node"` action の実行�
 
 CLIツールは、端末全体の環境を汚さないため、原則としてグローバルインストールしない。Clerk CLIやConvex CLIはプロジェクトの `devDependencies` に追加し、`pnpm exec` で実行する。
 
-MCP server設定もバージョンを固定する。`.devin/mcp_config.json`・`.devin/config.json`・`mcp.json` の `npx` 起動パッケージは `@latest` や範囲指定を使わず固定版を書く（`convex` は `pnpm-lock.yaml` の解決済みバージョン、それ以外はnpmの安定版）。これらのnpmパッケージはpackage.jsonに含めないためDependabotでは追跡できず、更新は四半期ごとに手動で `npm view <pkg> version` を確認して行う。HTTP MCPはURL指定のため対象外とする。
+MCP server設定もバージョンを固定する。`mcp.json`・`.devin/mcp_config.json`・`.devin/config.json`、および各自の Agent CLI の MCP 登録（§2.2・§6・§8）で `npx` から起動するパッケージは、`@latest` や範囲指定を使わず固定版を書く。版は `pnpm-lock.yaml` の解決済みバージョンに揃える（`convex` は `dependencies`、`chrome-devtools-mcp` は `devDependencies` にあり、`pnpm ls convex chrome-devtools-mcp` で確認できる）。どちらも Dependabot が `package.json`・`pnpm-lock.yaml` を更新するので、その更新を取り込むときに `mcp.json`・`.devin/mcp_config.json` の版も同じ版へ揃える。この文書のコマンド例は版を直書きせず `<版>` と書く。HTTP MCPはURL指定のため対象外とする。
 
 例外:
 
@@ -505,10 +505,10 @@ Convex MCPは、Convex deployment、tables、data、function spec、logs、insig
 
 ### 6.2 Codex CLI設定
 
-Codexでは、Convex MCPをstdio serverとして追加する。
+Codexでは、Convex MCPをstdio serverとして追加する。`<版>` は §2.5 の固定版。
 
 ```bash
-codex mcp add convex -- npx -y convex@latest mcp start
+codex mcp add convex -- npx -y convex@<版> mcp start
 ```
 
 `--project-dir` は必須ではない。省略時は複数プロジェクト対応になり、tool call側でproject directoryを指定する。
@@ -529,7 +529,7 @@ Codex CLIで追加した設定は、通常 `~/.codex/config.toml` 側に保存�
 ```toml
 [mcp_servers.convex]
 command = "npx"
-args = ["-y", "convex@latest", "mcp", "start"]
+args = ["-y", "convex@<版>", "mcp", "start"]
 ```
 
 ### 6.4 Convex MCPで使う操作
@@ -551,7 +551,7 @@ Convex MCPは、デフォルトではproduction deploymentへアクセスでき�
 本番確認が必要な場合だけ、明示的に別名で追加する。
 
 ```bash
-codex mcp add convex-prod-readonly -- npx -y convex@latest mcp start \
+codex mcp add convex-prod-readonly -- npx -y convex@<版> mcp start \
   --dangerously-enable-production-deployments \
   --disable-tools envSet,envRemove,run
 ```
@@ -615,20 +615,14 @@ Chrome DevTools MCPは、開発サーバの画面表示、Console error、Networ
 
 ### 8.2 インストール
 
-プロジェクト側では、再現性のため開発依存として追加する。
-
-```bash
-pnpm add -D chrome-devtools-mcp
-```
-
-Codex MCP server登録では、MCP設定の例外扱いとして `npx ...@latest` を許容する。
+プロジェクト側では、再現性のため開発依存（`devDependencies`）に入れてある。版は `pnpm-lock.yaml` が正本で、MCP 登録の版も §2.5 のとおりこれに揃える。`@latest` は使わない。
 
 ### 8.3 Codex MCP登録
 
-MCP server設定は例外扱いのため、Codex側では公式手順との互換性を優先して `npx ...@latest` を許容する。
+`<版>` は §2.5 の固定版（`mcp.json` と同じ）。
 
 ```bash
-codex mcp add chrome-devtools -- npx -y chrome-devtools-mcp@latest
+codex mcp add chrome-devtools -- npx -y chrome-devtools-mcp@<版>
 ```
 
 設定確認:
@@ -641,7 +635,7 @@ codex mcp get chrome-devtools
 
 ```text
 command: npx
-args: -y chrome-devtools-mcp@latest
+args: -y chrome-devtools-mcp@<版>
 ```
 
 注意:
@@ -675,7 +669,7 @@ args: -y chrome-devtools-mcp@latest
 - `pnpm exec clerk config put` を通常運用で使わない
 - `pnpm exec clerk env pull --instance prod` を常用しない
 - Clerk CLIやConvex CLIをグローバルインストールしない
-- アプリ本体のCLI運用では `npx -y <package>@latest` を常用しない
+- `npx -y <package>@latest` を常用しない（MCP 登録を含む。版は §2.5）
 - Convex MCPでproductionの `envSet`、`envRemove`、`run` を常用しない
 - production用MCP serverを常時登録しない
 - Chrome DevTools MCPでsecretや個人情報を表示したブラウザを検査しない

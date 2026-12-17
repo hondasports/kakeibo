@@ -79,12 +79,7 @@ GitHub Environment `Preview` に以下を設定する。
 
 Vercel Preview Environment には `VITE_CLERK_PUBLISHABLE_KEY` を Clerk Development instance の公開鍵で設定する。
 
-Convex staging deployment には、少なくとも以下を設定する。
-
-- `CLERK_JWT_ISSUER_DOMAIN`
-- `CLERK_SECRET_KEY`
-- `RECEIPT_IMAGE_EXTRACTOR_MODE=mock`
-- `APP_ENV=development`
+Convex staging deployment に設定する環境変数は `docs/environment-variables.md` の「Vercel Preview / PREVIEW環境」を正本とする。`APP_DISPLAY_ENV=preview` を含め、未設定だと管理機能が fail-closed で止まる変数がある。`APP_ENV=development`・`APP_DISPLAY_ENV=preview`・`RECEIPT_IMAGE_EXTRACTOR_MODE=mock` は `preview-deploy.yml`・`production-release.yml` が反映のたびに設定し直す。
 
 `OPENAI_API_KEY` は PREVIEW に設定しない。通常検証で実OpenAI APIを呼ばない。
 
