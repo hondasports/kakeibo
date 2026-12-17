@@ -58,6 +58,7 @@ vi.mock("../../../../convex/_generated/api", () => ({
 
 const previewWith = (overrides: Record<string, unknown>) => ({
   canDelete: true,
+  blockedBySystemAdmin: false,
   errorCode: null,
   groupsToLeave: [],
   groupsToDelete: [],
@@ -167,6 +168,60 @@ describe("AccountDeletionPage", () => {
     await user.click(screen.getByRole("button", { name: "グループ設定を開く" }));
     expect(setActiveGroup).toHaveBeenCalledWith({ groupId: "group-blocked" });
     expect(navigate).toHaveBeenCalledWith("/settings");
+  });
+
+  it("activeなシステム管理者のときは権限解除の案内を表示し、確認フォームを出さず設定へ戻れる", async () => {
+    const user = userEvent.setup();
+    useQueryMock.mockReturnValue(
+      previewWith({
+        canDelete: false,
+        blockedBySystemAdmin: true,
+      }),
+    );
+
+    const { container } = renderWithProviders(<AccountDeletionPage />);
+
+    expect(screen.getByRole("heading", { name: "アカウントを削除できません" })).toBeInTheDocument();
+    expect(
+      screen.getByText("システム管理者権限が有効なため、アカウントを削除できません。"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "退会するには、先に別のシステム管理者から管理者権限を解除してもらってください。",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "アカウントを削除する" })).not.toBeInTheDocument();
+    expect(container.querySelector(".MuiPaper-root")).toBeNull();
+    expect(container.querySelector(".MuiAlert-root")).toBeNull();
+    expect(container.querySelector(".MuiTouchRipple-root")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "設定に戻る" }));
+    expect(navigate).toHaveBeenCalledWith("/settings");
+  });
+
+  it("システム管理者と唯一ownerのブロックが両方あるときは両方の対応内容を表示する", () => {
+    useQueryMock.mockReturnValue(
+      previewWith({
+        canDelete: false,
+        blockedBySystemAdmin: true,
+        blockingGroups: [
+          {
+            groupId: "group-blocked",
+            groupName: "宮本家",
+            memberCount: 2,
+            reason: "sole_owner_with_other_members",
+          },
+        ],
+      }),
+    );
+
+    renderWithProviders(<AccountDeletionPage />);
+
+    expect(
+      screen.getByText("システム管理者権限が有効なため、アカウントを削除できません。"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("宮本家")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "アカウントを削除する" })).not.toBeInTheDocument();
   });
 
   it("GROUP_MEMBERSHIP_INVARIANT のときサポート案内を表示し、設定へ戻れる", async () => {

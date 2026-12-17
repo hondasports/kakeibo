@@ -53,6 +53,7 @@ function AccountDeletionPageContent() {
   if (!preview.canDelete)
     return (
       <AccountDeletionBlockingGroupsPanel
+        blockedBySystemAdmin={Boolean(preview.blockedBySystemAdmin)}
         groups={preview.blockingGroups}
         error={error}
         onOpenGroup={(groupId) => {

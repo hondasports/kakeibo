@@ -11,12 +11,13 @@ import type { AccountDeletionMutationDeps } from "./deps";
 import {
   assertAccountDeletionNotInProgress,
   deleteOrphanedGroupMemberships,
+  isBlockedByActiveSystemAdmin,
   loadAccountDeletionClassification,
 } from "./classification";
 
 type RequestAccountDeletionDeps = Pick<
   AccountDeletionMutationDeps,
-  "requests" | "memberships" | "groups" | "users" | "scheduler"
+  "requests" | "memberships" | "groups" | "users" | "systemAdmins" | "scheduler"
 >;
 
 /** グループ分類を読み込み、membership不変条件の違反だけConvexErrorへ変換する。 */
@@ -71,6 +72,9 @@ export async function requestAccountDeletion(
   const user = await deps.users.findByUserId(args.tokenIdentifier);
   if (!user) throw new ConvexError("User not found");
   await assertAccountDeletionNotInProgress(deps, args.tokenIdentifier);
+  if (await isBlockedByActiveSystemAdmin(deps, user.docId)) {
+    throw new ConvexError({ code: "ACCOUNT_DELETION_BLOCKED_SYSTEM_ADMIN" });
+  }
   const { classification, orphanMemberships } = await loadClassificationOrThrow(
     deps,
     args.tokenIdentifier,
