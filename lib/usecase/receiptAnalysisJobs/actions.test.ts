@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ReceiptAnalysisActionRunner } from "../../domain/receiptAnalysisJobs/actionRunner";
 import { RECEIPT_ANALYSIS_DAILY_LIMIT_ERROR } from "../../domain/receiptAnalysisJobs/dailyUsage";
+import { ReceiptImageExtractionDomainError } from "../../domain/receiptImageExtraction/rules";
 import { analyzeReceiptImageJob } from "./actions";
 
 function createRunner(
@@ -61,5 +62,22 @@ describe("analyzeReceiptImageJob の日次上限", () => {
     });
     expect(runner.recomputeBatchProgress).toHaveBeenCalledTimes(1);
     expect(runner.recomputeBatchProgress).toHaveBeenCalledWith("batch-1");
+  });
+
+  it("imageDataUrl が不正なら日次上限の消費（startAttempt）より前に拒否する", async () => {
+    const runner = createRunner({});
+    await expect(
+      analyzeReceiptImageJob(runner, {
+        jobId: "job-1",
+        imageDataUrl: "https://example.com/not-data-url.jpg",
+      }),
+    ).rejects.toThrow(ReceiptImageExtractionDomainError);
+
+    expect(runner.startAttempt).not.toHaveBeenCalled();
+    expect(runner.loadPreservedUserOverride).not.toHaveBeenCalled();
+    expect(runner.analyzeImage).not.toHaveBeenCalled();
+    expect(runner.createFailureDraft).not.toHaveBeenCalled();
+    expect(runner.finalizeAttempt).not.toHaveBeenCalled();
+    expect(runner.recomputeBatchProgress).not.toHaveBeenCalled();
   });
 });
