@@ -788,6 +788,120 @@ describe("requestAccountDeletion / getAccountDeletionPreview（唯一ownerブロ
   });
 });
 
+describe("requestAccountDeletion / getAccountDeletionPreview（systemAdminsブロック）", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const ADMIN_USER = "https://clerk.example.test|account-delete-system-admin";
+  const adminIdentity = {
+    tokenIdentifier: ADMIN_USER,
+    subject: "clerk-account-delete-system-admin",
+  };
+
+  async function seedSystemAdminState(
+    t: ReturnType<typeof convexTest>,
+    statuses: Array<"active" | "revoked">,
+  ) {
+    return await t.run(async (ctx) => {
+      const userDbId = await ctx.db.insert("users", {
+        userId: ADMIN_USER,
+        displayName: "システム管理者テスト",
+        email: "sysadmin@example.test",
+        createdAt: 1,
+        updatedAt: 1,
+      });
+      for (const status of statuses) {
+        await ctx.db.insert("systemAdmins", {
+          userId: userDbId,
+          status,
+          createdAt: 1,
+          updatedAt: 1,
+          grantedAt: 1,
+          grantReason: "運用担当",
+          ...(status === "revoked"
+            ? { revokedAt: 2, revokedByUserId: userDbId, revokeReason: "テスト剥奪" }
+            : {}),
+        });
+      }
+      return { userDbId };
+    });
+  }
+
+  it("active な systemAdmins レコードがあるとき ACCOUNT_DELETION_BLOCKED_SYSTEM_ADMIN で拒否し副作用を残さない", async () => {
+    const t = convexTest(schema, convexTestModules);
+    await seedSystemAdminState(t, ["active"]);
+
+    await expect(
+      t.mutation(internal.accountDeletion.requestAccountDeletion, {
+        confirmationText: "削除",
+        tokenIdentifier: adminIdentity.tokenIdentifier,
+        clerkUserId: adminIdentity.subject,
+      }),
+    ).rejects.toMatchObject({
+      data: { code: "ACCOUNT_DELETION_BLOCKED_SYSTEM_ADMIN" },
+    });
+
+    const requests = await t.run((ctx) => ctx.db.query("accountDeletionRequests").take(10));
+    const scheduled = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+    expect(requests).toHaveLength(0);
+    expect(scheduled).toHaveLength(0);
+  });
+
+  it("active な systemAdmins レコードがあるとき getAccountDeletionPreview は canDelete=false と blockedBySystemAdmin=true を返す", async () => {
+    const t = convexTest(schema, convexTestModules);
+    await seedSystemAdminState(t, ["active"]);
+
+    const preview = await t
+      .withIdentity(adminIdentity)
+      .query(api.accountDeletion.getAccountDeletionPreview, {});
+
+    expect(preview.canDelete).toBe(false);
+    expect(preview.blockedBySystemAdmin).toBe(true);
+    expect(preview.blockingGroups).toEqual([]);
+  });
+
+  it("systemAdmins レコードが重複しているときは fail-closed で preview・request ともブロックする", async () => {
+    const t = convexTest(schema, convexTestModules);
+    await seedSystemAdminState(t, ["revoked", "revoked"]);
+
+    const preview = await t
+      .withIdentity(adminIdentity)
+      .query(api.accountDeletion.getAccountDeletionPreview, {});
+
+    expect(preview.canDelete).toBe(false);
+    expect(preview.blockedBySystemAdmin).toBe(true);
+
+    await expect(
+      t.mutation(internal.accountDeletion.requestAccountDeletion, {
+        confirmationText: "削除",
+        tokenIdentifier: adminIdentity.tokenIdentifier,
+        clerkUserId: adminIdentity.subject,
+      }),
+    ).rejects.toMatchObject({
+      data: { code: "ACCOUNT_DELETION_BLOCKED_SYSTEM_ADMIN" },
+    });
+  });
+
+  it("revoked な systemAdmins レコードだけなら退会をブロックしない", async () => {
+    const t = convexTest(schema, convexTestModules);
+    await seedSystemAdminState(t, ["revoked"]);
+
+    const preview = await t
+      .withIdentity(adminIdentity)
+      .query(api.accountDeletion.getAccountDeletionPreview, {});
+
+    expect(preview.canDelete).toBe(true);
+    expect(preview.blockedBySystemAdmin).toBe(false);
+
+    const requestId = await t.mutation(internal.accountDeletion.requestAccountDeletion, {
+      confirmationText: "削除",
+      tokenIdentifier: adminIdentity.tokenIdentifier,
+      clerkUserId: adminIdentity.subject,
+    });
+    expect(requestId).toBeTruthy();
+  });
+});
+
 describe("recoverStrandedRequests（Clerk削除済みfailedの自動復旧）", () => {
   const DAY = 24 * 60 * 60 * 1000;
   // scheduleProcess が登録する Node 専用 action を teardown 後に実行しない。

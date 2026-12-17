@@ -81,3 +81,17 @@ export async function assertAccountDeletionNotInProgress(
     throw new ConvexError("アカウント削除処理中のため、この操作はできません");
   }
 }
+
+/** active な systemAdmins レコード（または重複レコード）が存在するか fail-closed で判定する。 */
+export async function isBlockedByActiveSystemAdmin(
+  deps: Pick<AccountDeletionQueryDeps, "systemAdmins">,
+  userDocId: string,
+): Promise<boolean> {
+  try {
+    const admin = await deps.systemAdmins.findByUserDocId(userDocId);
+    return admin?.status === "active";
+  } catch {
+    // 重複レコード（.unique() 例外）等で一意確認できない場合も安全側（退会ブロック）へ倒す。
+    return true;
+  }
+}
