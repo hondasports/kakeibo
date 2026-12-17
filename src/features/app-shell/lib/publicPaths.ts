@@ -28,6 +28,7 @@ const AUTHENTICATED_APP_EXACT_PATHS = [
   "/welcome",
   "/guide",
   "/search",
+  "/export",
   "/categories",
   "/group/setup",
   "/group/select",

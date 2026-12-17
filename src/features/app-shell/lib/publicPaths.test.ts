@@ -32,6 +32,7 @@ describe("publicPaths", () => {
     expect(isPublicPath(GROUP_INVITATION_ACCEPT_PATH)).toBe(true);
     expect(isPublicPath("/")).toBe(false);
     expect(isPublicPath("/settings")).toBe(false);
+    expect(isPublicPath("/export")).toBe(false);
   });
 
   it("isAuthenticatedAppPath で家計・管理画面を判定する", () => {
@@ -40,6 +41,7 @@ describe("publicPaths", () => {
     expect(isAuthenticatedAppPath("/months/2026-08")).toBe(true);
     expect(isAuthenticatedAppPath("/weeks/current/input")).toBe(true);
     expect(isAuthenticatedAppPath("/settings")).toBe(true);
+    expect(isAuthenticatedAppPath("/export")).toBe(true);
     expect(isAuthenticatedAppPath("/admin/users")).toBe(true);
     expect(isAuthenticatedAppPath("/group/setup")).toBe(true);
     expect(isAuthenticatedAppPath("/welcome")).toBe(true);
@@ -58,6 +60,7 @@ describe("publicPaths", () => {
     expect(shouldUseRouterBeforeAuth("/months/2026-08")).toBe(false);
     expect(shouldUseRouterBeforeAuth("/weeks/current/input")).toBe(false);
     expect(shouldUseRouterBeforeAuth("/settings")).toBe(false);
+    expect(shouldUseRouterBeforeAuth("/export")).toBe(false);
     expect(shouldUseRouterBeforeAuth("/group/setup")).toBe(false);
     expect(shouldUseRouterBeforeAuth("/welcome")).toBe(false);
   });
