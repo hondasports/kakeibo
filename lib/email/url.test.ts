@@ -24,10 +24,22 @@ describe("getAppBaseUrl", () => {
     expect(getAppBaseUrl()).toBe("http://localhost:5173");
   });
 
-  it("APP_ENV 未設定なら非PRODとして localhost にフォールバックする", () => {
+  it("APP_ENV=preview・空・未設定かつ APP_BASE_URL 未設定は fail-closed で例外にする", () => {
+    vi.stubEnv("APP_BASE_URL", "   ");
+    vi.stubEnv("APP_ENV", "preview");
+    expect(() => getAppBaseUrl()).toThrow("APP_BASE_URL");
+
     vi.stubEnv("APP_BASE_URL", "");
     vi.stubEnv("APP_ENV", "");
-    expect(getAppBaseUrl()).toBe("http://localhost:5173");
+    expect(() => getAppBaseUrl()).toThrow("APP_BASE_URL");
+
+    const previousAppEnv = process.env.APP_ENV;
+    delete process.env.APP_ENV;
+    try {
+      expect(() => getAppBaseUrl()).toThrow("APP_BASE_URL");
+    } finally {
+      if (previousAppEnv !== undefined) process.env.APP_ENV = previousAppEnv;
+    }
   });
 });
 
