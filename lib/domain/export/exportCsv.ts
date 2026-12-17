@@ -18,8 +18,8 @@ export type ExportCsvRow = {
 export const EXPORT_CSV_HEADERS = ["日付", "種別", "タイトル", "カテゴリ", "金額", "メモ"] as const;
 
 function csvEscape(value: string): string {
-  // Excel等で数式として評価されないよう、式になりうる先頭文字は ' でエスケープする。
-  const sanitized = /^[\t\r\n=+\-@]/.test(value) ? `'${value}` : value;
+  // Excel等で数式として評価されないよう、式になりうる先頭文字（先頭空白を挟む場合を含む）は ' でエスケープする。
+  const sanitized = /^\s*[\t\r\n=+\-@]/.test(value) ? `'${value}` : value;
   return /[",\r\n]/.test(sanitized) ? `"${sanitized.replace(/"/g, '""')}"` : sanitized;
 }
 
