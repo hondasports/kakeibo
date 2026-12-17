@@ -11,9 +11,11 @@ import { LINE_NOTIFICATION_CLEANUP_BATCH_SIZE } from "../lib/domain/notification
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.stubEnv("APP_BASE_URL", "https://suzumemo.test");
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.clearAllTimers();
   vi.useRealTimers();
 });
