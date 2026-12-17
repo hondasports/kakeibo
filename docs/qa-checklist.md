@@ -58,17 +58,23 @@ cloud dev deploymentへ同期する必要がある場合だけ、`pnpm run conve
 - 設定: カテゴリ設定と週の開始曜日を保存できること（終了曜日は自動）
 - グループ管理（`e2e/group-access.spec.ts`）: グループ作成、招待、切り替え、メンバー削除。グループ削除はownerの名称確認、status画面、開始直後のアクセス遮断、実engine完了後の選択/setup遷移を確認する。開始・失敗・完了通知の宛先とdedupeはConvex testで確認する
 - 公開ページ（`e2e/public-pages.spec.ts`）: `/privacy`、`/terms` が認証なしで表示されること
+- 認証状態画面（`e2e/auth-status-pages.spec.ts`、`@public`）: 認証状態画面と全画面ローディングがSP/PCで横にはみ出さず、操作が44px以上・キーボードフォーカスとreduced motionに対応すること
 - AI支出下書き（`e2e/ai-expense-queue.spec.ts`）: `ready` / `needs_review` の確認、編集、税警告表示、`registerReadyDraftsAsExpenseEntries` によるまとめて登録、セッション内サムネイル/拡大プレビュー、失敗時の固定ヒントと再撮影導線、複数画像を同一バッチとして扱う進捗表示、全件`ready`までの一括登録無効化、複数バッチの混在防止
+- AI支出下書きの税（`e2e/ai-expense-queue.tax-evidence.spec.ts`・`e2e/ai-expense-queue.tax-regression.spec.ts`・`e2e/ai-expense-queue.tax-summary-state.spec.ts`・`e2e/ai-expense-queue.basis-regression.spec.ts`・`e2e/ai-expense-tax-allocation.spec.ts`）: 税率・税内訳の確認から保存・再表示・登録まで支払額と税額が一致すること、旧形式・矛盾した税内訳、税抜補正、未配分明細の配分。判定ルールの正本は `skills/receipt-tax-domain`
 - 認証（`e2e/auth.spec.ts`）: 未認証時のリダイレクト、ログイン後のダッシュボード表示
 - ナビゲーション（`e2e/navigation.spec.ts`）: 主要画面間の遷移
 - 設定（`e2e/settings.spec.ts`）: カテゴリ・週設定の保存
 - レスポンシブ（`e2e/responsive.spec.ts`）: SP/PC 幅でのレイアウト崩れがないこと
-- ダッシュボード（`e2e/receipt-form.spec.ts`・`e2e/navigation.spec.ts`）: 保存後のホーム集計と主要画面への導線
+- ダッシュボード（`e2e/dashboard.spec.ts`・`e2e/receipt-form.spec.ts`・`e2e/navigation.spec.ts`）: 週間天気の帯と幅ごとの導線・表示、保存後のホーム集計と主要画面への導線
+- 月次サマリー（`e2e/monthly-summary.spec.ts`）: 週の帯からその日の明細へ移り、月全体へ戻れること
+- 年次サマリー（`e2e/yearly-summary.spec.ts`）: 12か月の横棒一覧からキーボードで月次へ移れること、年次と月次の行き来
+- 履歴検索（`e2e/expense-search.spec.ts`）: ヘッダー検索からの店名検索、収入の検索と種別フィルタ、検索条件のキーボード操作、最近の検索・保存検索の再適用
+- データの書き出し（`e2e/export.spec.ts`）: `/export` から登録済みの明細がCSVでダウンロードされること、SP幅で横スクロールせずキーボード操作と44pxのタップ領域を保つこと
 - レシートフォーム（`e2e/receipt-form.spec.ts`）: 手入力フォームの保存
 - LINE画像intake（Convex test）: 連携済みimageの mock content 取得、未連携では取得しない、同意/グループ不足、fetch失敗、`needs_review` 下書き作成、自動登録しないこと。実LINE / 実OpenAI をCIで呼ばない。実LINE E2Eは必須にしない
 - アカウント削除（`e2e/account-deletion.spec.ts`）: `/settings/account/delete` からの非同期削除リクエストと status 確認
 - システム管理者（`e2e/notifications.spec.ts`、`e2e/system-admin-search.spec.ts`、`e2e/system-admin-membership.spec.ts`）: 未認証での `/admin/notifications` へのアクセス制御、ユーザー・グループ検索、メンバー・権限操作
-- 月収入関連 spec は #79 の UI 削除に伴い除去済み
+- 月収入: 設定画面の `MonthlyIncomeSettingsPanel` で登録できるが、値は集計に使わない（`docs/current-implementation.md` 10節）。専用の E2E spec は無い
 
 ## Clerk Restricted mode + Invitation 手動 QA
 

@@ -1,6 +1,6 @@
 # グループ管理画面の表示構成
 
-グループ管理 UI（`GroupSettingsPanel`）のセクション構成と Phase1/Phase2 の表示境界を定義する。
+グループ管理 UI（設定画面の「グループ」セクション＝`GroupSettingsPanel`）のセクション構成と Phase1/Phase2 の表示境界を定義する。設定画面全体の構成の正本は `docs/ui-ux-design.md` 5.4節。
 
 関連 Issue: [#214](https://github.com/hondasports/kakeibo/issues/214)
 権限の正本: `docs/group-admin-permissions.md`
@@ -8,13 +8,16 @@
 ## 1. 画面位置
 
 - ルート: `/settings`
-- コンポーネント: `src/features/group-admin/components/GroupSettingsPanel.tsx`
-- セクション部品: `GroupSettingsSection`, `GroupRenameSection`, `GroupInviteSection`, `GroupMemberList`, `GroupDangerZone` 等
+- 配置: `src/features/settings/pages/SettingsPage.tsx` の設定台帳（`settings-ledger`）の先頭セクション。`<GroupSettingsPanel defaultExpanded={false} />` として置く。カテゴリ・週・定期・月予算・月収入・通知・LINE連携・書き出し・アカウントの各セクションは `SettingsPage` が別コンポーネントで並べ、`GroupSettingsPanel` は担当しない
+- コンポーネント: `src/features/group-admin/components/GroupSettingsPanel.tsx`（概要カードと開閉）、`GroupSettingsPanelSections.tsx`（概要カード `GroupSettingsSummaryCard` と管理セクション群 `GroupManagementSections`）
+- セクション部品: `GroupSettingsSection`, `GroupRenameSection`, `GroupInviteSection`, `GroupMemberList`, `GroupManagementAuditLogList` 等。危険な操作 `GroupDangerZone` は `SettingsPage` が別に置く
 - 操作ロジック: `hooks/useGroupRenameManagement`, `useGroupInviteManagement`, `useGroupRoleManagement` 等
 
 ## 2. 設定台帳内の構成（上から順）
 
-`GroupSettingsPanel`（グループ・カテゴリ・週の設定を含む設定台帳）内のグループ管理セクション:
+`GroupSettingsPanel` は見出し「グループ」の下に、概要カード `GroupSettingsSummaryCard`（現在のグループ名、`N人・ロール`、owner には保留中の招待件数、開閉ボタン）を常に表示する。開閉ボタンは閉じているとき `管理する`、開いているとき `管理を閉じる` で、`aria-expanded` と `aria-controls="group-management-content"` を持つ。設定画面では `defaultExpanded={false}` のため初期状態は閉じており、開いたときだけ次の管理セクションを `Collapse`（閉じると unmount）で表示する。`defaultExpanded` の既定値は `true`（`SettingsPage` 以外から使う場合は開いた状態で表示する）。
+
+開いたときのグループ管理セクション:
 
 | 順序 | セクション | testId | owner | member | Phase1 操作 |
 | --- | --- | --- | --- | --- | --- |
@@ -29,7 +32,7 @@
 | --- | --- | --- | --- | --- | --- |
 | 5 | 危険な操作 | `danger-zone-section` | 折りたたみ表示 | **非表示** | メンバー解除、オーナー権限譲渡、グループ削除 |
 
-`member` には招待管理・管理操作ログ・危険な操作を出さず、画面下部に「招待と削除はオーナーのみ操作できます。」を表示する。
+`member` には招待管理・管理操作ログ・危険な操作を出さず、管理セクションの末尾に「招待と削除はオーナーのみ操作できます。」を表示する。
 
 ## 3. グループ情報セクション
 
