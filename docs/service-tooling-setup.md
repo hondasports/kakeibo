@@ -112,11 +112,7 @@ npx skills add clerk/agent-skills
 
 Convex AI files（Convexコーディングガイドライン）:
 
-```bash
-npx convex ai-files install
-```
-
-> `convex ai-files install` はステップ4で実行済み。Convex Skills（`convex`、`convex-quickstart`、`convex-setup-auth`、`convex-create-component`、`convex-migration-helper`、`convex-performance-audit`）は Convex AI files に同梱されるため、追加インストール不要。
+> ステップ4の `pnpm exec convex ai-files install`（および直後の差分確認・復元手順）で導入済みのため、ここでの再実行は不要。Convex Skills（`convex`、`convex-quickstart`、`convex-setup-auth`、`convex-create-component`、`convex-migration-helper`、`convex-performance-audit`）は Convex AI files に同梱されるため、追加インストール不要。
 
 Vercel Skills（React Best Practices・最適化・デプロイ・UI設計ガイドライン）:
 
