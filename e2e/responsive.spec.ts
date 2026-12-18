@@ -4,6 +4,7 @@ import { bypassClerkBotDetection, gotoAuthenticated } from "./helpers/auth";
 import { cleanupTestCategories } from "./helpers/cleanup";
 import { DEFAULT_CATEGORY_OPTIONS } from "./helpers/categoryOptions";
 import {
+  countTextLines,
   expectLocatorInsideViewport,
   expectLocatorLeftInsideViewport,
   expectNoContentOverflow,
@@ -744,5 +745,32 @@ test.describe("設定カテゴリのSPレイアウト（Issue #1735）", () => {
     await expectNoHorizontalOverflow(page);
     await expect(foodRow).toBeVisible();
     await expect(foodRow.getByRole("button", { name: "食費を編集" })).toBeVisible();
+  });
+});
+
+test.describe("設定台帳のPC表示（Issue #1871）", () => {
+  test("@smoke 1280px・1440pxで「変更を保存」と「週の終わり」の文字が1行に収まる", async ({
+    page,
+  }) => {
+    for (const width of [1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await gotoAuthenticated(page, "/settings");
+
+      const ledger = page.getByTestId("settings-ledger");
+      await expect(page.getByRole("heading", { name: "週の設定", level: 2 })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "月収入", level: 2 })).toBeVisible();
+
+      // 週の設定と月収入の2つ。件数を先に待ってから文字の行数を測る
+      const saveButtons = ledger.getByRole("button", { name: "変更を保存" });
+      await expect(saveButtons).toHaveCount(2);
+      const weekEnd = ledger.getByRole("status", { name: "週の終わり" });
+      await expect(weekEnd).toBeVisible();
+
+      const targets = [...(await saveButtons.all()), weekEnd];
+      for (const target of targets) {
+        await expect.poll(() => countTextLines(target), { timeout: 5000 }).toBe(1);
+      }
+      await expectNoHorizontalOverflow(page);
+    }
   });
 });

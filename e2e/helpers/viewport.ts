@@ -102,3 +102,33 @@ export async function expectNoOverlapWithin(
     )
     .toBe("clear");
 }
+
+/**
+ * 要素の文字が並ぶ行数を数える。高さの固定値には頼らず、文字ごとの行ボックスの縦位置から数える。
+ * ボタンのpaddingやアイコンの高さは数えない。
+ */
+export async function countTextLines(locator: Locator): Promise<number> {
+  return locator.evaluate((element) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const rects: { height: number; top: number }[] = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.textContent?.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const rect of Array.from(range.getClientRects())) {
+        if (rect.width > 0 && rect.height > 0) rects.push({ height: rect.height, top: rect.top });
+      }
+    }
+    rects.sort((a, b) => a.top - b.top);
+    let lines = 0;
+    let lineTop = Number.NEGATIVE_INFINITY;
+    for (const rect of rects) {
+      // 同じ行の文字は縦位置がほぼ同じ。行の高さの半分より下にずれたら次の行とみなす
+      if (rect.top - lineTop > rect.height / 2) {
+        lines += 1;
+        lineTop = rect.top;
+      }
+    }
+    return lines;
+  });
+}
