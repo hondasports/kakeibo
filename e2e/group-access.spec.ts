@@ -350,6 +350,7 @@ test.describe("グループアクセス", () => {
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await gotoAuthenticated(page, "/__e2e__/group-invitation-profile-form");
+    currentUserIdForCleanup = await getCurrentClerkTokenIdentifier(page);
 
     const firstNameInput = page.getByRole("textbox", { name: "名", exact: true });
     const lastNameInput = page.getByRole("textbox", { name: "姓", exact: true });

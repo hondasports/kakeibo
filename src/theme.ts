@@ -203,6 +203,10 @@ export const theme = createTheme({
               minHeight: designTokens.size.inputMinHeight,
               paddingBottom: 0,
               paddingTop: 0,
+              "&.MuiSelect-select:not(select)": {
+                alignItems: "center",
+                display: "flex",
+              },
               "@media not all and (min-width: 900px)": {
                 minHeight: designTokens.size.buttonMinHeightSp,
               },

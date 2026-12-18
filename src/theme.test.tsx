@@ -1,4 +1,4 @@
-import { Button, Checkbox, IconButton, Switch, TextField } from "@mui/material";
+import { Button, Checkbox, IconButton, MenuItem, Switch, TextField } from "@mui/material";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -121,6 +121,29 @@ describe("theme", () => {
         `${singleLineInputSelector}\\s*\\{[^}]*min-height:\\s*${designTokens.size.buttonMinHeightSp}`,
       ),
     );
+  });
+
+  it("smallのSelectでは選んだ文字を縦の中央に置く", () => {
+    renderWithProviders(
+      <TextField label="状態" onChange={() => {}} select value="all">
+        <MenuItem value="all">すべて</MenuItem>
+      </TextField>,
+    );
+
+    const inputRoot = screen.getByLabelText("状態").closest(".MuiInputBase-root");
+    expect(inputRoot?.querySelector(".MuiSelect-select")).not.toBeNull();
+    const inputRootClassName = Array.from(inputRoot?.classList ?? []).find((name) =>
+      name.startsWith("css-"),
+    );
+    expect(inputRootClassName).toBeTruthy();
+
+    const selectDisplaySelector = `\\.${inputRootClassName}\\.MuiInputBase-sizeSmall:not\\(\\.MuiInputBase-multiline\\):not\\(\\.input-height-natural\\)\\s+\\.MuiInputBase-input\\.MuiSelect-select:not\\(select\\)`;
+    const selectDisplayRule = collectDocumentCssText().match(
+      new RegExp(`${selectDisplaySelector}\\s*\\{([^}]*)\\}`),
+    )?.[1];
+    expect(selectDisplayRule).toBeTruthy();
+    expect(selectDisplayRule).toMatch(/display:\s*flex/);
+    expect(selectDisplayRule).toMatch(/align-items:\s*center/);
   });
 
   it("mediumと大きい文字の単行OutlinedInputには高さルールを適用しない", () => {
