@@ -1,7 +1,7 @@
 import { test, expect, type Locator } from "@playwright/test";
 import { expectMinTapTarget } from "./helpers/accessibility";
 import { bypassClerkBotDetection, gotoAuthenticated } from "./helpers/auth";
-import { cleanupTestCategories } from "./helpers/cleanup";
+import { cleanupLineLink, cleanupTestCategories } from "./helpers/cleanup";
 import { DEFAULT_CATEGORY_OPTIONS } from "./helpers/categoryOptions";
 import {
   countTextLines,
@@ -770,6 +770,47 @@ test.describe("設定台帳のPC表示（Issue #1871）", () => {
       for (const target of targets) {
         await expect.poll(() => countTextLines(target), { timeout: 5000 }).toBe(1);
       }
+      await expectNoHorizontalOverflow(page);
+    }
+  });
+});
+
+test.describe("設定の通知補足文のレイアウト（Issue #1872）", () => {
+  test("@smoke LINE未連携のとき、390px・1280pxで補足文がスイッチの下から始まる", async ({
+    page,
+  }) => {
+    await cleanupLineLink({ page });
+
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await gotoAuthenticated(page, "/settings");
+
+      const section = page.locator("#notifications");
+      const lineSwitch = section.getByRole("switch", { name: "AIレビューのLINE通知" });
+      await expect(lineSwitch).toBeDisabled();
+      const switchRow = section.locator("label.MuiFormControlLabel-root").filter({
+        has: lineSwitch,
+      });
+      const caption = section.getByText("連携しても自動ではONになりません");
+      await expect(caption).toBeVisible();
+
+      const [rowBox, captionBox] = await Promise.all([
+        switchRow.boundingBox(),
+        caption.boundingBox(),
+      ]);
+      if (!rowBox || !captionBox) throw new Error("通知の補足文の位置を取得できませんでした");
+      expect(captionBox.y).toBeGreaterThanOrEqual(rowBox.y + rowBox.height - 0.5);
+
+      // 「個別に停止できないメール」の補足文は、見出しとの間に mt: 0.5（4px）が効く
+      const heading = section.getByRole("heading", { name: "個別に停止できないメール" });
+      const mandatoryCaption = section.getByText("以下のメールはアカウントやグループの管理上必須");
+      const [headingBox, mandatoryBox] = await Promise.all([
+        heading.boundingBox(),
+        mandatoryCaption.boundingBox(),
+      ]);
+      if (!headingBox || !mandatoryBox)
+        throw new Error("必須メールの補足文の位置を取得できませんでした");
+      expect(mandatoryBox.y - (headingBox.y + headingBox.height)).toBeGreaterThanOrEqual(3.5);
       await expectNoHorizontalOverflow(page);
     }
   });
