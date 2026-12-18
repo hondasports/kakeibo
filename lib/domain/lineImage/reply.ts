@@ -1,6 +1,5 @@
 import { buildEmailUrl } from "../../email/url";
-
-export const LINE_IMAGE_REVIEW_PATH = "/weeks/current/input";
+import { CURRENT_WEEK_INPUT_PATH } from "../common/appRoutes";
 
 export const LINE_IMAGE_FETCH_FAILED_MESSAGE =
   "画像を取得できませんでした。時間をおいて送り直してください。";
@@ -15,7 +14,7 @@ export const LINE_IMAGE_CONSENT_REQUIRED_MESSAGE =
   "レシート画像の外部送信に同意が必要です。kakeiboのWeb設定で同意したあと、もう一度送ってください。";
 
 export function buildLineImageReviewUrl(): string {
-  return buildEmailUrl(LINE_IMAGE_REVIEW_PATH);
+  return buildEmailUrl(CURRENT_WEEK_INPUT_PATH);
 }
 
 export function formatLineImageDraftCreatedReply(reviewUrl: string): string {

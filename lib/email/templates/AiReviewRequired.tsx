@@ -2,6 +2,7 @@ import { Body, Button, Container, Head, Heading, Html, Preview, Section, Text } 
 import { type AiReviewRequiredPayload } from "../model";
 import { buildEmailUrl } from "../url";
 import { EmailFooter } from "./Footer";
+import { CURRENT_WEEK_INPUT_PATH } from "../../domain/common/appRoutes";
 
 export function AiReviewRequired({ pendingCount }: AiReviewRequiredPayload) {
   return (
@@ -19,7 +20,7 @@ export function AiReviewRequired({ pendingCount }: AiReviewRequiredPayload) {
           </Section>
           <Section>
             <Button
-              href={buildEmailUrl("/weeks/current/input")}
+              href={buildEmailUrl(CURRENT_WEEK_INPUT_PATH)}
               style={{ padding: "12px 24px", backgroundColor: "#111827", color: "#ffffff" }}
             >
               確認する

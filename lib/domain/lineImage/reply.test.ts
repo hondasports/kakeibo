@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  LINE_IMAGE_REVIEW_PATH,
   buildLineImageReviewUrl,
   formatLineImageAnalysisFailedReply,
   formatLineImageDraftCreatedReply,
 } from "./reply";
+import { CURRENT_WEEK_INPUT_PATH } from "../common/appRoutes";
 
 describe("LINE image reply copy", () => {
   afterEach(() => {
@@ -14,7 +14,7 @@ describe("LINE image reply copy", () => {
   it("Web確認URLは入力画面へ誘導し、家計金額を含まない", () => {
     process.env.APP_BASE_URL = "https://suzumemo.test/";
     const reviewUrl = buildLineImageReviewUrl();
-    expect(reviewUrl).toBe(`https://suzumemo.test${LINE_IMAGE_REVIEW_PATH}`);
+    expect(reviewUrl).toBe(`https://suzumemo.test${CURRENT_WEEK_INPUT_PATH}`);
     const created = formatLineImageDraftCreatedReply(reviewUrl);
     const failed = formatLineImageAnalysisFailedReply(reviewUrl);
     expect(created).toContain("確認");

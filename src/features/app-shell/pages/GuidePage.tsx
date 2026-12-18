@@ -7,6 +7,7 @@ import {
   QuietInteractionThemeProvider,
   reducedMotionTransitionNoneSx,
 } from "../../ui";
+import { CURRENT_WEEK_INPUT_PATH } from "../../../../lib/domain/common/appRoutes";
 
 const guideSections = [
   {
@@ -222,7 +223,7 @@ export function GuidePage() {
               <Button
                 component={RouterLink}
                 sx={actionSx}
-                to="/weeks/current/input"
+                to={CURRENT_WEEK_INPUT_PATH}
                 variant="contained"
               >
                 支出・収入を入力する

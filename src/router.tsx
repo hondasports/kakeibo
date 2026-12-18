@@ -41,6 +41,7 @@ import {
   SystemAdminUserDetailPage,
   SystemAdminUserSearchPage,
 } from "./features/system-admin";
+import { CURRENT_WEEK_INPUT_PATH } from "../lib/domain/common/appRoutes";
 
 export function GroupRouteGuard() {
   const { hasGroups, needsSelection, isLoading } = useGroupMembership();
@@ -107,7 +108,7 @@ const appRoutes: RouteObject[] = [
     element: <FirstEntryPage />,
   },
   {
-    path: "/weeks/current/input",
+    path: CURRENT_WEEK_INPUT_PATH,
     element: <InputPage />,
   },
   {

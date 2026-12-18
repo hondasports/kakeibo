@@ -28,6 +28,7 @@ import {
 import { SuzumemoLoadingState } from "../../ui";
 import { FirstEntryForm, type FirstEntryDateOption } from "../components/FirstEntryForm";
 import { FirstRunSteps } from "../components/FirstRunSteps";
+import { CURRENT_WEEK_INPUT_PATH } from "../../../../lib/domain/common/appRoutes";
 
 /** 今週の開始日〜今日を、日付の選択肢にする。未来の日は選べない。 */
 function buildDateOptions(weekSession: WeekSession, today: string): FirstEntryDateOption[] {
@@ -148,7 +149,7 @@ function FirstEntryContent({
         spacing={{ xs: 1.5, sm: 3 }}
         sx={{ alignItems: { xs: "center", sm: "flex-start" }, pb: 2 }}
       >
-        <Link component={RouterLink} to="/weeks/current/input">
+        <Link component={RouterLink} to={CURRENT_WEEK_INPUT_PATH}>
           レシートを撮ってAIに下書きしてもらう
         </Link>
         <Link component={RouterLink} to="/">
