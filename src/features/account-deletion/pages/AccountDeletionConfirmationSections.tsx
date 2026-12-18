@@ -1,5 +1,6 @@
 import { Box, Button, List, ListItem, TextField, Typography } from "@mui/material";
 import { designTokens } from "../../../designTokens";
+import { motionTransitions } from "../../ui";
 import {
   AccountDeletionBackToSettingsButton,
   AccountDeletionSupportNote,
@@ -20,14 +21,8 @@ const quietButtonSx = {
 } as const;
 
 const inputSx = {
-  minHeight: { xs: designTokens.size.buttonMinHeightSp, md: designTokens.size.inputMinHeight },
-  transition: "border-color 150ms ease, box-shadow 150ms ease",
+  transition: motionTransitions.borderColorAndBoxShadow,
   "&.Mui-focused": focusRingSx,
-  "& .MuiInputBase-input": {
-    boxSizing: "border-box",
-    minHeight: { xs: designTokens.size.buttonMinHeightSp, md: designTokens.size.inputMinHeight },
-    py: 0,
-  },
   "@media (prefers-reduced-motion: reduce)": {
     transition: "none",
   },

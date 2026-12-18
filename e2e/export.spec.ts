@@ -2,6 +2,7 @@ import { expect, test, type Locator } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { getTodayDateStringInJapan } from "../lib/domain/common/date";
 import {
+  expectInputRootHeight,
   expectMinTapTarget,
   expectVisibleFocusOutline,
   tabUntilFocused,
@@ -87,7 +88,7 @@ test("@smoke 登録した明細が /export からCSVとしてダウンロード�
 });
 
 // Issue #1781: 表示幅とフォーカス表示は実ブラウザでないと確かめられない。
-test("@smoke [Issue #1781] /exportはSP幅で横スクロールせず、キーボード操作と44pxのタップ領域を保つ", async ({
+test("@smoke [Issue #1781] /exportはSP幅で横スクロールせず、キーボード操作・入力欄の高さ・44pxのタップ領域を保つ", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -125,5 +126,13 @@ test("@smoke [Issue #1781] /exportはSP幅で横スクロールせず、キー�
     for (const target of [startInput, endInput, entryTypeSelect, downloadButton, settingsLink]) {
       await expectTapTargetInsideViewport(target, viewport.width);
     }
+    for (const input of [startInput, endInput, entryTypeSelect]) {
+      await expectInputRootHeight(input, 44);
+    }
+  }
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const input of [startInput, endInput, entryTypeSelect]) {
+    await expectInputRootHeight(input, 36);
   }
 });

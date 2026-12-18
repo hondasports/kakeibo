@@ -47,10 +47,11 @@ UI/UX コンセプトを両立するため、色・余白・角丸・タイポ�
 | --- | --- | --- |
 | `radius.sm` | `4px` | 小さな要素 |
 | `radius.md` | `8px` | ボタン、パネル、入力欄 |
-| `radius.pill` | `999px` | Progress, indicator |
+| `radius.pill` | `999px` | Progress, indicator, pill状のチップ |
 | `size.buttonMinHeight` | `40px` | PC幅の主要ボタン |
-| `size.buttonMinHeightSp` | `44px` | 900px未満のボタン・タブ・アイコンボタンのタップ対象 |
+| `size.buttonMinHeightSp` | `44px` | 900px未満のボタン・タブ・アイコンボタンと単行入力欄のタップ対象 |
 | `size.inputMinHeight` | `36px` | 入力欄 |
+| `size.iconAction` | `22px` | ナビゲーションやチップの操作アイコン |
 | `size.bottomNavHeight` | `56px` | ボトムナビゲーション |
 
 ### レイアウト

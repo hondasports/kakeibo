@@ -1,11 +1,12 @@
 import { Chip, Stack } from "@mui/material";
+import { designTokens } from "../../../designTokens";
 import type { ExpenseSearchFormState } from "../lib/searchParams";
 import { focusVisibleInnerOutlineSx, focusVisibleOutlineSx } from "../../ui";
 import { ExpenseSearchSection } from "./ExpenseSearchSection";
 import { describeSearchFilters, type SearchFilterChipKey } from "../lib/searchFilterLabels";
 
 const appliedFilterChipSx = {
-  borderRadius: 22,
+  borderRadius: designTokens.radius.pill,
   height: 44,
   ...focusVisibleOutlineSx,
   "& .MuiChip-label": {
@@ -14,7 +15,7 @@ const appliedFilterChipSx = {
   },
   "& .MuiChip-deleteIcon": {
     borderRadius: "50%",
-    fontSize: "22px",
+    fontSize: designTokens.size.iconAction,
     marginLeft: "-17px",
     marginRight: "-6px",
     padding: "11px",

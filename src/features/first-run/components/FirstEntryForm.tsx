@@ -204,6 +204,7 @@ export function FirstEntryForm({
           slotProps={{
             htmlInput: { inputMode: "numeric", pattern: "[0-9]*" },
             input: {
+              className: "input-height-natural",
               endAdornment: <InputAdornment position="end">円</InputAdornment>,
               sx: {
                 fontSize: designTokens.typography.h4.fontSize,
@@ -303,7 +304,6 @@ export function FirstEntryForm({
         {/* スマホでは保存ボタンを画面下に固定し、お店・日付まで送らなくても親指で押せるようにする */}
         <Box sx={stickyBottomBarSx}>
           <Button
-            disableElevation
             disabled={isSaveDisabled}
             fullWidth
             size="large"

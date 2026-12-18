@@ -22,11 +22,6 @@ const focusRingSx = {
   outlineOffset: 2,
 } as const;
 
-const controlMinHeightSx = {
-  xs: designTokens.size.buttonMinHeightSp,
-  md: designTokens.size.buttonMinHeight,
-} as const;
-
 function getActionButtonSx(shouldReduceMotion: boolean): SxProps<Theme> {
   return {
     width: { xs: "100%", md: "auto" },
@@ -38,14 +33,8 @@ function getActionButtonSx(shouldReduceMotion: boolean): SxProps<Theme> {
 function useInputControlSx(): SxProps<Theme> {
   const shouldReduceMotion = useReducedMotion() ?? false;
   return {
-    minHeight: controlMinHeightSx,
     transition: shouldReduceMotion ? "none" : undefined,
     "&.Mui-focused": focusRingSx,
-    "& .MuiInputBase-input": {
-      minHeight: controlMinHeightSx,
-      boxSizing: "border-box",
-      py: 0,
-    },
   };
 }
 
@@ -216,7 +205,6 @@ export function ExportActions({ exportCsv }: { exportCsv: ExportCsvState }) {
     >
       <Button
         disabled={!exportCsv.canRun}
-        disableElevation
         onClick={() => void exportCsv.handleExport()}
         sx={actionButtonSx}
         variant="contained"

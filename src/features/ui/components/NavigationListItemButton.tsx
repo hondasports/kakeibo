@@ -103,7 +103,7 @@ export function NavigationListItemButton({
           color: selected ? "primary.dark" : "text.secondary",
           ...(transition ? { transition } : {}),
           "& .MuiSvgIcon-root": {
-            fontSize: 22,
+            fontSize: designTokens.size.iconAction,
           },
         }}
       >

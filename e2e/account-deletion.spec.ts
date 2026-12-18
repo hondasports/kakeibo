@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
 import {
+  expectInputRootHeight,
   expectMinTapTarget,
   expectNoTransitionWhenReducedMotion,
   expectVisibleFocusOutline,
@@ -97,9 +98,15 @@ test("@smoke @group-access 唯一ownerは退会をブロックされ、owner譲�
       for (const target of [confirmationInput, emailInput, button, backButton]) {
         await expectTapTargetInsideViewport(target, width);
       }
+      for (const input of [confirmationInput, emailInput]) {
+        await expectInputRootHeight(input, 44);
+      }
       await expectNoHorizontalOverflow(page);
     }
     await page.setViewportSize({ width: 1280, height: 800 });
+    for (const input of [confirmationInput, emailInput]) {
+      await expectInputRootHeight(input, 36);
+    }
     await expectNoHorizontalOverflow(page);
   } finally {
     // seedユーザーの削除認可には本人の所属が必要なため、本人は最後に片付ける。

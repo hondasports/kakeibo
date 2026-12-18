@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  expectInputRootHeight,
   expectMinTapTarget,
   expectNoTransitionWhenReducedMotion,
   expectVisibleFocusOutline,
@@ -342,6 +343,28 @@ test.describe("グループアクセス", () => {
         throw error;
       }
     });
+  });
+
+  test("@smoke @group-access 招待受諾の姓名入力はSPで44px・PCで36pxの高さを持つ", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await gotoAuthenticated(page, "/__e2e__/group-invitation-profile-form");
+
+    const firstNameInput = page.getByRole("textbox", { name: "名", exact: true });
+    const lastNameInput = page.getByRole("textbox", { name: "姓", exact: true });
+    await expect(firstNameInput).toBeVisible();
+    await expect(lastNameInput).toBeVisible();
+
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expectInputRootHeight(firstNameInput, 44);
+      await expectInputRootHeight(lastNameInput, 44);
+    }
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expectInputRootHeight(firstNameInput, 36);
+    await expectInputRootHeight(lastNameInput, 36);
   });
 
   test("@smoke @group-access owner は pending 招待を確認ダイアログ経由で取り消せる", async ({

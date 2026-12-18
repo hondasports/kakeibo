@@ -52,21 +52,6 @@ const checkboxSx = {
   ...reducedMotionControlSx,
 } as const;
 
-const textFieldInputSx = {
-  minHeight: {
-    xs: designTokens.size.buttonMinHeightSp,
-    md: designTokens.size.inputMinHeight,
-  },
-  "& .MuiInputBase-input": {
-    minHeight: {
-      xs: designTokens.size.buttonMinHeightSp,
-      md: designTokens.size.inputMinHeight,
-    },
-    boxSizing: "border-box",
-    py: 0,
-  },
-} as const;
-
 export function InvitationAcceptBrand() {
   return <SuzumemoLogoLockup centered width="min(220px, 72vw)" />;
 }
@@ -322,7 +307,6 @@ export function GroupInvitationProfileForm({
           label="名"
           onChange={(event) => onFirstNameChange(event.target.value)}
           required={missingProfileFields.some((field) => firstNameFieldNames.has(field))}
-          slotProps={{ input: { sx: textFieldInputSx } }}
           value={firstName}
         />
         <TextField
@@ -334,7 +318,6 @@ export function GroupInvitationProfileForm({
           label="姓"
           onChange={(event) => onLastNameChange(event.target.value)}
           required={missingProfileFields.some((field) => lastNameFieldNames.has(field))}
-          slotProps={{ input: { sx: textFieldInputSx } }}
           value={lastName}
         />
         <Button

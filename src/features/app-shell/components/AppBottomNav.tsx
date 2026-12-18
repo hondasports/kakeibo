@@ -86,7 +86,7 @@ export function AppBottomNav({ navItems }: AppBottomNavProps) {
               transition: labelTransition,
             },
             "& .MuiSvgIcon-root": {
-              fontSize: 22,
+              fontSize: designTokens.size.iconAction,
             },
           },
         }}

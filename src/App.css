@@ -178,10 +178,6 @@
   padding: var(--space-lg);
 }
 
-.settings-ledger .MuiButton-root {
-  min-height: 40px;
-}
-
 .settings-ledger .MuiIconButton-root {
   min-width: 40px;
   min-height: 40px;
@@ -646,11 +642,6 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "form";
   }
-
-  .input-workbench .MuiButton-root,
-  .input-workbench .MuiInputBase-root {
-    min-height: 44px;
-  }
 }
 
 .ai-expense-queue-status-summary {
@@ -1105,16 +1096,6 @@
 
   .settings-danger-row .MuiButton-root {
     align-self: flex-start;
-  }
-
-  /* 誤タップのコストが高い操作も確実に押せるよう、SPではタップ対象を44px確保する */
-  .settings-ledger .MuiIconButton-root {
-    min-height: 44px;
-    min-width: 44px;
-  }
-
-  .settings-ledger .MuiButton-root {
-    min-height: 44px;
   }
 }
 

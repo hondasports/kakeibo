@@ -107,9 +107,6 @@ export function UserMenu() {
             sx: {
               border: "1px solid",
               borderColor: "divider",
-              borderRadius: designTokens.radius.md,
-              boxShadow: "none",
-              backgroundImage: "none",
             },
           },
         }}

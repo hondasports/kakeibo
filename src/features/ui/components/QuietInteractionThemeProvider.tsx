@@ -31,11 +31,6 @@ const quietInteractionThemeOverrides = {
         easing: standardEasing,
       },
     },
-    MuiButton: {
-      defaultProps: {
-        disableElevation: true,
-      },
-    },
   },
 };
 
