@@ -19,6 +19,7 @@ import { useExpenseSearchRecordOperations } from "../hooks/useExpenseSearchRecor
 import { useExpenseSearchResultItems } from "../hooks/useExpenseSearchResultItems";
 import { useExpenseSearchResults } from "../hooks/useExpenseSearchResults";
 import { formatSearchPeriodLabel, hasAnyFilter } from "../lib/expenseSearchPageModel";
+import { CURRENT_WEEK_INPUT_PATH } from "../../../../lib/domain/common/appRoutes";
 
 /** 履歴検索画面の各部品と画面固有の操作を組み立てる。 */
 export function ExpenseSearchPage() {
@@ -103,7 +104,7 @@ export function ExpenseSearchPage() {
                 onChartRangeSelect={form.handleChartRangeSelect}
                 onClearAll={form.handleClearAll}
                 onCopyReceipt={(receipt) =>
-                  navigate("/weeks/current/input", {
+                  navigate(CURRENT_WEEK_INPUT_PATH, {
                     state: { prefill: receiptItemToEntryPrefill(receipt) },
                   })
                 }

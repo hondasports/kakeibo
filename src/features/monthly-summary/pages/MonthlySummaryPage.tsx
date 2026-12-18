@@ -32,6 +32,7 @@ import {
   MonthlyRecordDialogs,
   MonthlySaveMessageSnackbar,
 } from "./MonthlySummarySectionParts";
+import { CURRENT_WEEK_INPUT_PATH } from "../../../../lib/domain/common/appRoutes";
 
 function MonthlySummarySection({
   isCurrentMonth,
@@ -114,7 +115,7 @@ function MonthlySummarySection({
         dateSelection={dateSelection}
         isSummaryLoading={isSummaryLoading}
         onCopyReceipt={(receipt) =>
-          navigate("/weeks/current/input", {
+          navigate(CURRENT_WEEK_INPUT_PATH, {
             state: { prefill: receiptItemToEntryPrefill(receipt) },
           })
         }

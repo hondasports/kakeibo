@@ -3,7 +3,6 @@
  * 家計金額は含めず、既存テキストコマンドとWeb URIだけをallowlistする。
  */
 
-export const LINE_WEB_APP_PATH = "/weeks/current/input";
 const LINE_QUICK_REPLY_WEB_LABEL = "Webで見る";
 const LINE_QUICK_REPLY_MAX_ITEMS = 13;
 const LINE_QUICK_REPLY_LABEL_MAX_LENGTH = 20;
