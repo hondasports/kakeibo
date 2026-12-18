@@ -773,7 +773,7 @@
 }
 
 .receipt-list-header {
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   font-size: 0.75rem;
 }
 
@@ -1213,7 +1213,7 @@
 
   .weekly-category-row > :nth-child(3) {
     grid-column: 2;
-    color: var(--color-text-muted);
+    color: var(--color-text-secondary);
     font-size: 0.75rem;
   }
 

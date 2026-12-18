@@ -24,7 +24,7 @@ UI/UX コンセプトを両立するため、色・余白・角丸・タイポ�
 | `color.primary` | `light` / `main` `#8B5E3C` / `dark` / `contrastText` | 主要ボタン、フォーカス、選択状態 |
 | `color.secondary` | `light` / `main` `#6F7F55` / `dark` / `contrastText` | 補助操作、補助情報 |
 | `color.success` / `warning` / `error` | `#5F7D4A` / `#C9734B` / `#B85A4C` | 成功・警告・エラー |
-| `color.text` | `primary` `#3D2C22` / `secondary` `#765F4F` / `muted` `#9E9288` | テキスト色 |
+| `color.text` | `primary` `#3D2C22` / `secondary` `#765F4F` | テキスト色 |
 | `color.surface` | `canvas` `#FBF8F2`, `panel` `#FFFDF8`, `sunken` `#F7EDE2`, `accent` `#F2F5EA` | 画面背景、パネル、補助面 |
 | `color.border` | `subtle`, `emphasis`, `track` | 区切り線、強調枠、進捗バー下地 |
 | `color.category.default` | `#8B5E3C` | カテゴリ未設定時のデフォルト色 |

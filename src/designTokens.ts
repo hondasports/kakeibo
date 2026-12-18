@@ -40,7 +40,6 @@ export const designTokens = {
     text: {
       primary: "#3D2C22",
       secondary: "#765F4F",
-      muted: "#9E9288",
     },
     surface: {
       canvas: "#FBF8F2",
