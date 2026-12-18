@@ -507,10 +507,10 @@ test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", (
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       await expect(page.locator(".receipt-list-header")).toBeHidden();
-      await expect(page.locator(".weekly-category-row > :nth-child(3)").first()).toHaveCSS(
-        "color",
-        textSecondaryCssColor,
-      );
+      const firstCategoryItem = categoryPanel.getByRole("listitem").first();
+      await expect(firstCategoryItem).toBeVisible();
+      await expect(firstCategoryItem).toContainText(/\d+件/);
+      await expect(firstCategoryItem).toContainText(/\(\d+%\)/);
       await expectNoHorizontalOverflow(page);
       await expect(band).toBeVisible();
       await expect(targetDayButton).toContainText(/件/);
@@ -934,18 +934,23 @@ test.describe("複数カテゴリ別支出項目入力フロー（Issue #102 受
     await expect(page).toHaveURL(/\/weeks\/\d{4}-\d{2}-\d{2}$/, { timeout: 10_000 });
     await expect(page.getByRole("heading", { name: "週次サマリー", level: 1 })).toBeVisible();
 
-    // カテゴリ別集計: 行内の金額・割合・件数セルが完全一致する（toContainText だと 13,000円・11件 などに部分一致してしまう）
+    // カテゴリ別集計: 共有カードの項目ごとに金額・割合・件数が完全一致する（toContainText だと 13,000円・11件 などに部分一致してしまう）
     const breakdown = page.getByTestId("weekly-category-breakdown");
-    const foodCategoryRow = breakdown.getByRole("row").filter({ hasText: "食費" });
-    const dailyCategoryRow = breakdown.getByRole("row").filter({ hasText: "日用品" });
-    await expect(foodCategoryRow.getByRole("cell").nth(1)).toHaveText("3,000円", {
+    const foodCategoryItem = breakdown.getByRole("listitem").filter({ hasText: "食費" });
+    const dailyCategoryItem = breakdown.getByRole("listitem").filter({ hasText: "日用品" });
+    await expect(foodCategoryItem.getByText("3,000円 (60%)", { exact: true })).toBeVisible({
       timeout: 15_000,
     });
-    await expect(foodCategoryRow.getByRole("cell").nth(2)).toHaveText("60%");
-    await expect(foodCategoryRow.getByRole("cell").nth(3)).toHaveText("1件");
-    await expect(dailyCategoryRow.getByRole("cell").nth(1)).toHaveText("2,000円");
-    await expect(dailyCategoryRow.getByRole("cell").nth(2)).toHaveText("40%");
-    await expect(dailyCategoryRow.getByRole("cell").nth(3)).toHaveText("1件");
+    await expect(foodCategoryItem.getByText("1件", { exact: true })).toBeVisible();
+    await expect(foodCategoryItem.getByRole("progressbar", { name: "食費の割合" })).toHaveAttribute(
+      "aria-valuenow",
+      "60",
+    );
+    await expect(dailyCategoryItem.getByText("2,000円 (40%)", { exact: true })).toBeVisible();
+    await expect(dailyCategoryItem.getByText("1件", { exact: true })).toBeVisible();
+    await expect(
+      dailyCategoryItem.getByRole("progressbar", { name: "日用品の割合" }),
+    ).toHaveAttribute("aria-valuenow", "40");
 
     // 支出一覧: 各項目行が項目名とカテゴリ名を表示する
     const receiptGroup = page.getByTestId("receipt-group").filter({ hasText: "テストスーパー" });

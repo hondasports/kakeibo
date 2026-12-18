@@ -58,43 +58,6 @@ describe("App.css のレスポンシブ境界", () => {
   });
 });
 
-describe("週次サマリーのカテゴリ別表の列幅（PC・2列カード内に収める）", () => {
-  const css = readCssSource("src/App.css");
-  // PCではメディアクエリの外の指定がそのまま効く（SP向けの上書きは not all and (min-width: 900px) の中）
-  const rowDeclarations = declarationsOf(stripAtRuleBlocks(css), ".weekly-category-row");
-  const columns = rowDeclarations.match(/grid-template-columns:\s*([^;]+);/)?.[1].trim() ?? "";
-  const tracks = columns.match(/minmax\([^)]*\)|\S+/g) ?? [];
-
-  it("見出し行とデータ行が同じ列指定を共有する", () => {
-    expect(declarationsOf(stripAtRuleBlocks(css), ".weekly-category-header")).toMatch(
-      new RegExp(`grid-template-columns:\\s*${columns.replace(/[()]/g, "\\$&")};`),
-    );
-  });
-
-  it("PC側のメディアクエリでデータ行の列指定を上書きしない", () => {
-    const pcCss = atRuleBlockBodies(css, "@media (min-width: 900px)").join("\n");
-    expect(declarationsOf(pcCss, ".weekly-category-row")).not.toMatch(/grid-template-columns/);
-  });
-
-  it("名前の列は0pxから縮められる（minmax(0, …)）", () => {
-    expect(tracks[0]).toMatch(/^minmax\(\s*0(px)?\s*,/);
-  });
-
-  it("固定幅の列と列間隔の合計が、PC側の2列カードの最小内幅（約316px）の中で名前の列を残せる（240px以下）", () => {
-    const toPx = (track: string) => {
-      const match = track.match(/^(\d+(?:\.\d+)?)(px|rem)$/);
-      if (!match) return null;
-      return Number(match[1]) * (match[2] === "rem" ? 16 : 1);
-    };
-    const fixedPx = tracks.slice(1).map(toPx);
-    expect(fixedPx.every((px) => px !== null)).toBe(true);
-    const gapPx = 3 * 12; // var(--space-sm) = 12px、列は4つ
-    expect(fixedPx.reduce<number>((sum, px) => sum + (px ?? 0), 0) + gapPx).toBeLessThanOrEqual(
-      240,
-    );
-  });
-});
-
 describe("設定台帳の行レイアウト", () => {
   const css = readCssSource("src/App.css");
   const rowRule = declarationsOf(stripAtRuleBlocks(css), ".settings-row");

@@ -1014,42 +1014,8 @@
   height: 100%;
 }
 
-.weekly-category-breakdown {
-  margin-top: var(--space-md);
-}
-
-.weekly-category-header,
-.weekly-category-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 6rem 3.5rem 3rem;
-  gap: var(--space-sm);
-  align-items: center;
-  padding: var(--space-sm) 0;
-  border-bottom: 1px solid var(--color-border-subtle);
-}
-
-.weekly-category-row,
 .weekly-chart-totals {
   font-variant-numeric: tabular-nums;
-}
-
-.weekly-category-name {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  min-width: 0;
-}
-
-.weekly-category-dot {
-  width: 10px;
-  height: 10px;
-  flex: 0 0 auto;
-  border-radius: 50%;
-}
-
-.weekly-category-total {
-  border-bottom: 0;
-  padding-top: var(--space-md);
 }
 
 .weekly-chart-totals,
@@ -1069,8 +1035,7 @@
 
 /* 週次専用の面は紙の上をそのまま読む台帳に寄せ、囲いの代わりに細い区切り線で分ける */
 .weekly-summary-panel .weekly-summary-metrics,
-.weekly-summary-panel .weekly-trend-panel,
-.weekly-summary-panel .weekly-category-panel {
+.weekly-summary-panel .weekly-trend-panel {
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -1081,13 +1046,11 @@
   padding: 0;
 }
 
-.weekly-summary-panel .weekly-trend-panel,
-.weekly-summary-panel .weekly-category-panel {
+.weekly-summary-panel .weekly-trend-panel {
   border-top: 1px solid var(--color-border-subtle);
 }
 
-.weekly-summary-panel .weekly-trend-panel-content,
-.weekly-summary-panel .weekly-category-panel {
+.weekly-summary-panel .weekly-trend-panel-content {
   padding: var(--space-md) 0 0;
 }
 
@@ -1197,33 +1160,6 @@
 
   .weekly-summary-analysis-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .weekly-category-header {
-    display: none;
-  }
-
-  .weekly-category-row {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-  }
-
-  .weekly-category-row > :nth-child(2) {
-    grid-column: 2;
-  }
-
-  .weekly-category-row > :nth-child(3) {
-    grid-column: 2;
-    color: var(--color-text-secondary);
-    font-size: 0.75rem;
-  }
-
-  .weekly-category-row > :nth-child(4) {
-    grid-column: 3;
-    grid-row: 1 / span 2;
-  }
-
-  .weekly-category-total {
-    grid-template-columns: minmax(0, 1fr) auto auto;
   }
 
   .receipt-list-header {

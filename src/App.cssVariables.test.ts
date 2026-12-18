@@ -2,12 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { designTokens, rootCssVariables } from "./designTokens";
-import {
-  atRuleBlockBodies,
-  declarationsOf,
-  readCssSource,
-  stripAtRuleBlocks,
-} from "./test/cssSource";
+import { declarationsOf, readCssSource, stripAtRuleBlocks } from "./test/cssSource";
 
 const css = readCssSource("src/App.css");
 
@@ -24,13 +19,6 @@ function expectTextSecondaryColor(declarations: string) {
 describe("App.css のテキスト色変数", () => {
   it("レシート一覧ヘッダはtext.secondaryトークンに解決される", () => {
     expectTextSecondaryColor(declarationsOf(stripAtRuleBlocks(css), ".receipt-list-header"));
-  });
-
-  it("スマートフォンの週次カテゴリ行の割合はtext.secondaryトークンに解決される", () => {
-    const smartphoneCss = atRuleBlockBodies(css, "@media not all and (min-width: 900px)").join(
-      "\n",
-    );
-    expectTextSecondaryColor(declarationsOf(smartphoneCss, ".weekly-category-row > :nth-child(3)"));
   });
 });
 
