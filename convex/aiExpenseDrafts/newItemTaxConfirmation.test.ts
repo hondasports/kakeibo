@@ -204,6 +204,61 @@ describe("追加明細の税設定保存", () => {
     });
   });
 
+  it("税メタデータもスナップショットも無い下書きでは、確認値付き追加による再解釈後も置換前の明細へ戻せる", async () => {
+    const { t, ids, save } = await setup({ includeTaxSummary: false });
+    await t.run(({ db }) =>
+      db.insert("aiExpenseDraftItems", {
+        groupId: ids.groupId,
+        draftId: ids.draftId,
+        itemName: "元の商品",
+        amountYen: 110,
+        printedAmountYen: 110,
+        categoryId: ids.categoryId,
+        confidence: {},
+        createdAt: 1,
+        updatedAt: 1,
+      }),
+    );
+
+    await save([
+      {
+        itemName: "追加商品",
+        amountYen: 100,
+        categoryId: ids.categoryId,
+        confirmedTaxRatePercent: 10,
+        confirmedAmountBasis: "tax_excluded",
+      },
+    ]);
+    expect(
+      await t.run(({ db }) =>
+        db
+          .query("aiExpenseDraftItems")
+          .withIndex("by_draft_id", (q) => q.eq("draftId", ids.draftId))
+          .collect(),
+      ),
+    ).toHaveLength(1);
+
+    await t
+      .withIdentity(identity)
+      .mutation(api.aiExpenseDrafts.mutations.resetReceiptToAiInterpretation, {
+        draftId: ids.draftId,
+      });
+
+    const restored = await t.run(({ db }) =>
+      db
+        .query("aiExpenseDraftItems")
+        .withIndex("by_draft_id", (q) => q.eq("draftId", ids.draftId))
+        .collect(),
+    );
+    expect(restored).toHaveLength(1);
+    expect(restored[0]).toMatchObject({
+      itemName: "元の商品",
+      amountYen: 110,
+      printedAmountYen: 110,
+      categoryId: ids.categoryId,
+    });
+  });
+
   it("税メタデータが無く確認値も無い追加明細では、従来どおり税再解釈しない", async () => {
     const { t, ids, save } = await setup({ includeTaxSummary: false });
 

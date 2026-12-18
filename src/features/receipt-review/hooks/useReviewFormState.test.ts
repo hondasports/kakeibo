@@ -464,4 +464,70 @@ describe("負額入力による割引行の切替", () => {
       categoryId: "food",
     });
   });
+
+  it("負額中に商品名が割引名になった行を正額へ戻しても、割引対象リンクを復活しない", () => {
+    const result = setupHook([
+      editableItem({
+        id: "product",
+        itemName: "商品",
+        categoryId: "food",
+        usesReceiptCategory: false,
+      }),
+      editableItem({
+        id: "discount",
+        itemName: "クーポン",
+        lineType: "discount",
+        amountYen: "-10",
+        categoryId: "food",
+        usesReceiptCategory: false,
+        discountTargetItemId: "product",
+      }),
+    ]);
+
+    act(() => result.current.handleReviewItemChange("product", "amountYen", "-50"));
+    act(() => result.current.handleReviewItemChange("product", "itemName", "クーポン"));
+    act(() => result.current.handleReviewItemChange("product", "amountYen", "100"));
+
+    expect(result.current.reviewItems[0]).toMatchObject({
+      itemName: "クーポン",
+      lineType: undefined,
+    });
+    expect(result.current.reviewItems[1]).toMatchObject({
+      categoryId: "",
+      discountTargetItemId: undefined,
+    });
+  });
+
+  it("商品行の負額中に割引対象を明示的に解除したときは、正額へ戻しても解除を保持する", () => {
+    const result = setupHook([
+      editableItem({
+        id: "product",
+        categoryId: "food",
+        usesReceiptCategory: false,
+      }),
+      editableItem({
+        id: "discount",
+        itemName: "クーポン",
+        lineType: "discount",
+        amountYen: "-10",
+        categoryId: "food",
+        usesReceiptCategory: false,
+        discountTargetItemId: "product",
+      }),
+    ]);
+
+    act(() => result.current.handleReviewItemChange("product", "amountYen", "-50"));
+    act(() => result.current.handleDiscountTargetChange("discount", ""));
+    expect(result.current.reviewItems[1]).toMatchObject({
+      categoryId: "",
+      discountTargetItemId: undefined,
+    });
+
+    act(() => result.current.handleReviewItemChange("product", "amountYen", "100"));
+
+    expect(result.current.reviewItems[1]).toMatchObject({
+      categoryId: "",
+      discountTargetItemId: undefined,
+    });
+  });
 });

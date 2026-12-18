@@ -219,6 +219,21 @@ function reconcileEditedDiscountAndTax(
   });
 }
 
+function removeDiscountTargetLinkRecord(items: ReviewItemValues[], discountItemId: string) {
+  return items.map((item) => {
+    const links = item.discountTargetLinksBeforeNegativeAmount;
+    if (!links?.some((link) => link.discountItemId === discountItemId)) return item;
+    const remainingLinks = links.filter((link) => link.discountItemId !== discountItemId);
+    const updated = { ...item };
+    if (remainingLinks.length === 0) {
+      delete updated.discountTargetLinksBeforeNegativeAmount;
+    } else {
+      updated.discountTargetLinksBeforeNegativeAmount = remainingLinks;
+    }
+    return updated;
+  });
+}
+
 function restoreNegativeAmountDiscountTargetLinks(items: ReviewItemValues[], itemId: string) {
   const edited = items.find((item) => item.id === itemId);
   const links = edited?.discountTargetLinksBeforeNegativeAmount;
@@ -226,6 +241,7 @@ function restoreNegativeAmountDiscountTargetLinks(items: ReviewItemValues[], ite
   if (edited.lineTypeBeforeNegativeAmount !== undefined || Number(edited.amountYen) < 0) {
     return items;
   }
+  const canRestoreLinks = !isDiscountLine(edited.itemName, edited.lineType);
   return items.map((item) => {
     if (item.id === itemId) {
       const rest = { ...item };
@@ -235,6 +251,7 @@ function restoreNegativeAmountDiscountTargetLinks(items: ReviewItemValues[], ite
     const link = links.find((candidate) => candidate.discountItemId === item.id);
     if (
       !link ||
+      !canRestoreLinks ||
       !isDiscountLine(item.itemName, item.lineType) ||
       item.discountTargetItemId !== undefined ||
       item.categoryId !== ""
@@ -355,7 +372,13 @@ function createItemAssignmentHandlers({ setReviewItems, recalculateItems }: Revi
 
   const handleDiscountTargetChange = (discountItemId: string, targetItemId: string) => {
     setReviewItems((current) =>
-      recalculateItems(assignDiscountTarget(current, discountItemId, targetItemId)),
+      recalculateItems(
+        assignDiscountTarget(
+          removeDiscountTargetLinkRecord(current, discountItemId),
+          discountItemId,
+          targetItemId,
+        ),
+      ),
     );
   };
 

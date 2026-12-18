@@ -200,9 +200,17 @@ async function prepareReviewUpdateItems({
     throw new ConvexError(getReviewItemReplaceErrorMessage("existing_items_exceed_window"));
   }
   const hadReceiptTaxMetadata = hasReceiptTaxMetadata(fields, originalItems);
+  const willIntroduceConfirmedTaxMetadata = Boolean(
+    args.items?.some(
+      (item) => item.confirmedAmountBasis !== undefined || item.confirmedTaxRatePercent != null,
+    ),
+  );
   // 読み込み済みの下書き・明細を引き回し、patch 内容をメモリ上で追跡して再読み込みを省く。
   let currentDraft: AiExpenseDraftFields = fields;
-  if (!fields.receiptInterpretation && hadReceiptTaxMetadata) {
+  if (
+    !fields.receiptInterpretation &&
+    (hadReceiptTaxMetadata || willIntroduceConfirmedTaxMetadata)
+  ) {
     currentDraft = await persistLegacyReceiptInterpretation({
       deps,
       args,
