@@ -37,7 +37,7 @@ describe("MonthlyBudgetSettingsPanel", () => {
   it("読込中は入力欄を出さない", () => {
     myGroup = undefined;
     const { container } = renderPanel();
-    expect(screen.queryByLabelText("月予算（円）")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("月予算")).not.toBeInTheDocument();
     expect(container.querySelector(".MuiSkeleton-root")).not.toBeNull();
   });
 
@@ -47,8 +47,8 @@ describe("MonthlyBudgetSettingsPanel", () => {
 
     expect(screen.getByText(/月予算の変更はグループのオーナーのみ行えます/)).toBeInTheDocument();
     expect(screen.getByText(/50,000円/)).toBeInTheDocument();
-    expect(screen.queryByLabelText("月予算（円）")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "保存" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("月予算")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "変更を保存" })).not.toBeInTheDocument();
   });
 
   it("owner以外で予算が無ければ「未設定」と表示する", () => {
@@ -62,8 +62,8 @@ describe("MonthlyBudgetSettingsPanel", () => {
     const user = userEvent.setup();
     renderPanel();
 
-    await user.type(screen.getByLabelText("月予算（円）"), "50000");
-    await user.click(screen.getByRole("button", { name: "保存" }));
+    await user.type(screen.getByLabelText("月予算"), "50000");
+    await user.click(screen.getByRole("button", { name: "変更を保存" }));
 
     expect(setBudgetMock).toHaveBeenCalledWith({ monthlyBudgetYen: 50000 });
     expect(await screen.findByText("月予算を保存しました")).toBeInTheDocument();
@@ -74,8 +74,8 @@ describe("MonthlyBudgetSettingsPanel", () => {
     const user = userEvent.setup();
     renderPanel();
 
-    await user.clear(screen.getByLabelText("月予算（円）"));
-    await user.click(screen.getByRole("button", { name: "保存" }));
+    await user.clear(screen.getByLabelText("月予算"));
+    await user.click(screen.getByRole("button", { name: "変更を保存" }));
 
     expect(setBudgetMock).toHaveBeenCalledWith({ monthlyBudgetYen: null });
     expect(await screen.findByText("月予算を解除しました")).toBeInTheDocument();
@@ -85,10 +85,12 @@ describe("MonthlyBudgetSettingsPanel", () => {
     const user = userEvent.setup();
     renderPanel();
 
-    await user.type(screen.getByLabelText("月予算（円）"), "1000000000");
+    await user.type(screen.getByLabelText("月予算"), "1000000000");
 
-    expect(screen.getByText("0〜999,999,999円の整数で入力してください")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "保存" })).toBeDisabled();
+    expect(
+      screen.getByText("0以上999,999,999以下の整数（円）で入力してください"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "変更を保存" })).toBeDisabled();
     expect(setBudgetMock).not.toHaveBeenCalled();
   });
 
@@ -97,9 +99,38 @@ describe("MonthlyBudgetSettingsPanel", () => {
     const user = userEvent.setup();
     renderPanel();
 
-    await user.type(screen.getByLabelText("月予算（円）"), "50000");
-    await user.click(screen.getByRole("button", { name: "保存" }));
+    await user.type(screen.getByLabelText("月予算"), "50000");
+    await user.click(screen.getByRole("button", { name: "変更を保存" }));
 
     expect(await screen.findByText("fail")).toBeInTheDocument();
+  });
+
+  it("オーナーには現在の予算を行の中に表示する（未設定）", () => {
+    renderPanel();
+
+    expect(screen.getByText("未設定")).toBeInTheDocument();
+    expect(screen.getByLabelText("月予算")).toHaveValue("");
+    expect(screen.getByText("空欄にすると予算を解除します")).toBeInTheDocument();
+  });
+
+  it("オーナーには設定済みの予算を現在値として表示する", () => {
+    myGroup = { role: "owner", monthlyBudgetYen: 50000 };
+    renderPanel();
+
+    expect(screen.getByText("50,000円")).toBeInTheDocument();
+    expect(screen.getByLabelText("月予算")).toHaveValue("50000");
+  });
+
+  it("未保存の変更があると表示し、保存中は「保存中…」にする", async () => {
+    setBudgetMock.mockReturnValue(new Promise(() => {}));
+    const user = userEvent.setup();
+    renderPanel();
+
+    await user.type(screen.getByLabelText("月予算"), "50000");
+    expect(screen.getByText("未保存の変更があります")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "変更を保存" }));
+    expect(await screen.findByRole("button", { name: "保存中…" })).toBeDisabled();
+    expect(screen.queryByText("未保存の変更があります")).not.toBeInTheDocument();
   });
 });
