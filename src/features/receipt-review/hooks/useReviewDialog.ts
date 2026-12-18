@@ -61,6 +61,7 @@ export function useReviewDialog({
   const taxOverrides = useReviewTaxOverrides({
     reviewItems: formState.reviewItems,
     selectedReviewDraftId: draftSelection.selectedReviewDraftId,
+    recalculateItems: formState.recalculateReviewItems,
     setReviewItems: formState.setReviewItems,
     setReviewDraftOverride: handleTaxDraftUpdate,
     setReviewError: submit.setReviewError,

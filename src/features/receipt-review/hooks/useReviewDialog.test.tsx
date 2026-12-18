@@ -247,3 +247,212 @@ describe("税修正応答と全体税設定の同期", () => {
     },
   );
 });
+
+describe("追加した保存前明細の税設定", () => {
+  function renderCurrentReview(review: ReviewState) {
+    return render(
+      <ReviewDialog
+        open
+        categories={categories}
+        isReviewDraftLoading={false}
+        isReviewDraftNotFound={false}
+        selectedReviewDraft={review.selectedReviewDraft}
+        reviewError={review.reviewError}
+        reviewForm={review.reviewForm}
+        reviewItems={review.reviewItems}
+        isCategorySplit={review.isCategorySplit}
+        reviewSubmitting={review.reviewSubmitting}
+        onClose={review.handleCloseReview}
+        onFieldChange={review.handleReviewFieldChange}
+        onItemChange={review.handleReviewItemChange}
+        onAddItem={review.handleAddReviewItem}
+        onRemoveItem={review.handleRemoveReviewItem}
+        onCategorySplitChange={review.handleCategorySplitChange}
+        onAssignCategoryToItems={review.handleAssignCategoryToItems}
+        onDiscountTargetChange={review.handleDiscountTargetChange}
+        onSubmit={review.handleSubmitReview}
+        onResetToAiInterpretation={review.handleResetToAiInterpretation}
+        onTaxRateChange={review.handleTaxRateChange}
+        onAmountBasisChange={review.handleAmountBasisChange}
+        onConfirmItemTax={review.handleConfirmItemTax}
+      />,
+    );
+  }
+
+  async function openItemRow(text: string, user: ReturnType<typeof userEvent.setup>) {
+    const row = screen.getAllByText(text)[0].closest("details");
+    expect(row).not.toBeNull();
+    if (!row!.hasAttribute("open")) {
+      await user.click(row!.querySelector("summary")!);
+    }
+    return row!;
+  }
+
+  it("追加した行に税率・表示価格の選択欄と保存前の注記を出し、保存済み行の注記は変えない", async () => {
+    const user = userEvent.setup();
+    const { result } = renderHook(() =>
+      useReviewDialog({
+        initialReviewDrafts: { draft: savedGlobalChoiceDraft() },
+        initialReviewDraftItems: { draft: [initialItem] },
+        categories,
+      }),
+    );
+    act(() => result.current.handleOpenReview("draft"));
+    const now = vi.spyOn(Date, "now");
+    now.mockReturnValueOnce(1_700_000_000_000).mockReturnValueOnce(1_700_000_000_001);
+    act(() => result.current.handleAddReviewItem());
+    act(() => result.current.handleAddReviewItem());
+    now.mockRestore();
+    const addedRows = result.current.reviewItems.slice(-2);
+    expect(addedRows[0].id).not.toBe(addedRows[1].id);
+    act(() => result.current.handleReviewItemChange(addedRows[1].id, "itemName", "追加商品"));
+
+    renderCurrentReview(result.current);
+
+    const blankRow = await openItemRow("明細 2", user);
+    expect(within(blankRow).getByRole("combobox", { name: "明細 2の税率" })).toBeInTheDocument();
+    expect(
+      within(blankRow).getByRole("combobox", { name: "明細 2の表示価格" }),
+    ).toBeInTheDocument();
+    expect(
+      within(blankRow).getByText("税率・税込／税抜は「下書きを保存」で保存されます"),
+    ).toBeInTheDocument();
+
+    const namedRow = await openItemRow("追加商品", user);
+    expect(within(namedRow).getByRole("combobox", { name: "追加商品の税率" })).toBeInTheDocument();
+    expect(
+      within(namedRow).getByRole("combobox", { name: "追加商品の表示価格" }),
+    ).toBeInTheDocument();
+    expect(
+      within(namedRow).getByText("税率・税込／税抜は「下書きを保存」で保存されます"),
+    ).toBeInTheDocument();
+
+    const persistedRow = await openItemRow("商品", user);
+    expect(
+      within(persistedRow).getByText("税率・税込／税抜の変更は、その都度下書きに保存されます"),
+    ).toBeInTheDocument();
+  });
+
+  it("追加した行の税選択は税mutationを呼ばず、画面内の確認値を更新する", () => {
+    mutation.mockReset();
+    mutation.mockResolvedValue({ status: "needs_review", reviewReasons: [] });
+    const { result } = renderHook(() =>
+      useReviewDialog({
+        initialReviewDrafts: { draft: savedGlobalChoiceDraft() },
+        initialReviewDraftItems: { draft: [initialItem] },
+        categories,
+      }),
+    );
+    act(() => result.current.handleOpenReview("draft"));
+    act(() => result.current.handleAddReviewItem());
+    const addedId = result.current.reviewItems.at(-1)!.id;
+    act(() => {
+      result.current.handleReviewItemChange(addedId, "itemName", "追加商品");
+      result.current.handleReviewItemChange(addedId, "amountYen", "100");
+      result.current.handleReviewItemChange(addedId, "categoryId", "food");
+    });
+    mutation.mockClear();
+
+    act(() => result.current.handleTaxRateChange(addedId, 10));
+
+    expect(mutation).not.toHaveBeenCalled();
+    expect(result.current.reviewItems.at(-1)).toMatchObject({
+      taxRatePercent: 10,
+      confirmedTaxRatePercent: 10,
+    });
+    expect(result.current.reviewItems.at(-1)!.taxConfirmedFields).toContain("taxRatePercent");
+
+    act(() => result.current.handleAmountBasisChange(addedId, "tax_excluded"));
+
+    expect(mutation).not.toHaveBeenCalled();
+    expect(result.current.reviewItems.at(-1)).toMatchObject({
+      amountBasis: "tax_excluded",
+      confirmedAmountBasis: "tax_excluded",
+    });
+    expect(result.current.reviewItems.at(-1)!.taxConfirmedFields).toHaveLength(2);
+    expect(result.current.reviewItems.at(-1)!.taxConfirmedFields).toEqual(
+      expect.arrayContaining(["amountBasis", "taxRatePercent"]),
+    );
+  });
+
+  it("負額で割引へ変わった追加行は画面内の行種別記録を保存payloadへ送らない", async () => {
+    mutation.mockReset();
+    mutation.mockResolvedValue({ status: "needs_review", reviewReasons: [] });
+    const { result } = renderHook(() =>
+      useReviewDialog({
+        initialReviewDrafts: { draft: savedGlobalChoiceDraft() },
+        initialReviewDraftItems: { draft: [initialItem] },
+        categories,
+      }),
+    );
+    act(() => result.current.handleOpenReview("draft"));
+    act(() => result.current.handleAddReviewItem());
+    const addedId = result.current.reviewItems.at(-1)!.id;
+    act(() => {
+      result.current.handleReviewItemChange(addedId, "itemName", "追加行");
+      result.current.handleReviewItemChange(addedId, "amountYen", "-10");
+    });
+    expect(result.current.reviewItems.at(-1)).toMatchObject({
+      lineType: "discount",
+      lineTypeBeforeNegativeAmount: null,
+    });
+    act(() => result.current.handleDiscountTargetChange(addedId, "item"));
+
+    await act(async () => {
+      await result.current.handleSubmitReview(false);
+    });
+
+    expect(mutation).toHaveBeenCalledTimes(1);
+    const submitted = mutation.mock.calls[0][0].items.find(
+      (item: { itemName: string }) => item.itemName === "追加行",
+    );
+    expect(submitted).toMatchObject({
+      amountYen: -10,
+      lineType: "discount",
+      categoryId: "food",
+      discountTarget: { itemId: "item" },
+    });
+    expect(submitted).not.toHaveProperty("itemId");
+    expect(submitted).not.toHaveProperty("lineTypeBeforeNegativeAmount");
+  });
+
+  it("callback保存でも追加行の税確認値を送る", async () => {
+    const onReviewSubmit = vi.fn().mockResolvedValue({ status: "needs_review", reviewReasons: [] });
+    const { result } = renderHook(() =>
+      useReviewDialog({
+        initialReviewDrafts: { draft: savedGlobalChoiceDraft() },
+        initialReviewDraftItems: { draft: [initialItem] },
+        categories,
+        onReviewSubmit,
+      }),
+    );
+    act(() => result.current.handleOpenReview("draft"));
+    act(() => result.current.handleAddReviewItem());
+    const addedId = result.current.reviewItems.at(-1)!.id;
+    act(() => {
+      result.current.handleReviewItemChange(addedId, "itemName", "追加商品");
+      result.current.handleReviewItemChange(addedId, "amountYen", "100");
+      result.current.handleReviewItemChange(addedId, "categoryId", "food");
+    });
+    act(() => result.current.handleTaxRateChange(addedId, 10));
+    act(() => result.current.handleAmountBasisChange(addedId, "tax_excluded"));
+
+    await act(async () => {
+      await result.current.handleSubmitReview(false);
+    });
+
+    expect(onReviewSubmit).toHaveBeenCalledExactlyOnceWith(
+      "draft",
+      expect.objectContaining({
+        items: expect.arrayContaining([
+          expect.objectContaining({
+            itemName: "追加商品",
+            confirmedTaxRatePercent: 10,
+            confirmedAmountBasis: "tax_excluded",
+          }),
+        ]),
+      }),
+      false,
+    );
+  });
+});

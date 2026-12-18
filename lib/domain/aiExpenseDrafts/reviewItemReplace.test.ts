@@ -85,6 +85,67 @@ describe("buildReplacementDraftItemFields", () => {
     expect(result.fields.normalizedAmountYen).toBeUndefined();
   });
 
+  it("previous 無しでも利用者が選んだ税率・表示価格を確認済みとして保存する", () => {
+    const result = buildReplacementDraftItemFields({
+      ...base,
+      item: {
+        itemName: "追加した商品",
+        amountYen: 361,
+        categoryId: "c1",
+        confirmedTaxRatePercent: 10,
+        confirmedAmountBasis: "tax_included",
+      },
+      previous: undefined,
+    });
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.fields).toMatchObject({
+      taxRatePercent: 10,
+      amountBasis: "tax_included",
+      taxConfirmedFields: ["taxRatePercent", "amountBasis"],
+    });
+  });
+
+  it("previous 無しで片方の軸だけ選んだときは、その軸だけを確認済みにする", () => {
+    const result = buildReplacementDraftItemFields({
+      ...base,
+      item: {
+        itemName: "クーポン",
+        lineType: "discount",
+        amountYen: -36,
+        categoryId: "c1",
+        confirmedAmountBasis: "tax_excluded",
+      },
+      previous: undefined,
+    });
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.fields.taxRatePercent).toBeUndefined();
+    expect(result.fields).toMatchObject({
+      amountBasis: "tax_excluded",
+      taxConfirmedFields: ["amountBasis"],
+    });
+  });
+
+  it("previous 無しで不明の表示価格を選んだときも、利用者の選択として確認済みに残す", () => {
+    const result = buildReplacementDraftItemFields({
+      ...base,
+      item: {
+        itemName: "追加した商品",
+        amountYen: 100,
+        categoryId: "c1",
+        confirmedAmountBasis: "unknown",
+      },
+      previous: undefined,
+    });
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.fields).toMatchObject({
+      amountBasis: "unknown",
+      taxConfirmedFields: ["amountBasis"],
+    });
+  });
+
   it("同じ商品の税関連フィールドと lineType・warnings を継承する", () => {
     const previous: AiExpenseDraftItemFields = {
       groupId: "g1",

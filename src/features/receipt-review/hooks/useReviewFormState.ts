@@ -215,6 +215,7 @@ function useReviewFormValues(input: ReviewFormStateInput) {
 export function useReviewFormState(input: ReviewFormStateInput) {
   const formValues = useReviewFormValues(input);
   const {
+    recalculateReviewItems,
     handleReviewItemChange,
     handleAddReviewItem,
     handleRemoveReviewItem,
@@ -228,6 +229,7 @@ export function useReviewFormState(input: ReviewFormStateInput) {
 
   return {
     ...formValues,
+    recalculateReviewItems,
     handleReviewItemChange,
     handleAddReviewItem,
     handleRemoveReviewItem,

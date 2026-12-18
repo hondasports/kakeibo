@@ -37,6 +37,7 @@ function buildJudgmentItemFromSaved(
       amountYen: amount,
       categoryId: item.categoryId,
       confirmedTaxRatePercent: item.confirmedTaxRatePercent,
+      confirmedAmountBasis: item.confirmedAmountBasis,
     },
   });
   return replacement.success

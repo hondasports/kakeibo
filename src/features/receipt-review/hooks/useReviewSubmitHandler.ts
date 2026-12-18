@@ -24,6 +24,7 @@ function buildCallbackSubmittedItems(submittedItems: PreparedReviewItems) {
   return submittedItems.map((item) => ({
     itemName: item.itemName.trim(),
     confirmedTaxRatePercent: item.confirmedTaxRatePercent,
+    confirmedAmountBasis: item.confirmedAmountBasis,
     lineType: item.lineType,
     amountYen: Number(item.amountYen),
     categoryId: item.categoryId,
@@ -40,6 +41,7 @@ function buildMutationSubmittedItems(submittedItems: PreparedReviewItems) {
       | null,
     itemName: item.itemName.trim(),
     confirmedTaxRatePercent: item.confirmedTaxRatePercent,
+    confirmedAmountBasis: item.confirmedAmountBasis,
     lineType: item.lineType,
     amountYen: Number(item.amountYen),
     categoryId: item.categoryId as Id<"categories">,
