@@ -4,6 +4,7 @@ import {
   isDiscountLine,
   isValidSignedLineItemAmount,
   sanitizeSignedYenInput,
+  sanitizeSignedYenInputAllowingNegative,
 } from "./discountItems";
 
 describe("isDiscountItemName", () => {
@@ -72,5 +73,17 @@ describe("sanitizeSignedYenInput", () => {
   it("空・非数字は空文字にする", () => {
     expect(sanitizeSignedYenInput("クーポン券割引", "")).toBe("");
     expect(sanitizeSignedYenInput("クーポン券割引", "abc")).toBe("");
+  });
+});
+
+describe("sanitizeSignedYenInputAllowingNegative", () => {
+  it.each([
+    ["-36", "-36"],
+    [" -36", "-36"],
+    ["36", "36"],
+    ["-", "-"],
+    ["abc", ""],
+  ])("%s -> %s", (value, expected) => {
+    expect(sanitizeSignedYenInputAllowingNegative(value)).toBe(expected);
   });
 });

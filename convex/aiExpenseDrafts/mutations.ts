@@ -96,6 +96,7 @@ export const updateForReview = mutation({
             ),
           ),
           confirmedTaxRatePercent: v.optional(receiptItemTaxRatePercentValidator),
+          confirmedAmountBasis: v.optional(amountBasisValidator),
           itemName: v.string(),
           lineType: v.optional(receiptItemLineTypeValidator),
           amountYen: v.number(),

@@ -95,3 +95,39 @@ it("保存済み明細の印字額と編集額を置換時と同じ方法で判�
   );
   expect(judgeReviewFormAmountAndTax(draft, formWithTotal, [row])).toEqual(server);
 });
+
+it("追加行の税確認を金額・税判定へ反映する", () => {
+  const result = judgeReviewFormAmountAndTax(
+    {
+      documentType: "receipt",
+      reviewReasons: [],
+      items: [],
+      taxSummaries: [
+        {
+          taxRatePercent: 10,
+          taxMode: "external",
+          taxableAmountYen: 100,
+          taxableAmountBasis: "tax_excluded",
+          taxYen: 10,
+          roundingMethod: "round",
+          status: "verified",
+          warnings: [],
+        },
+      ],
+    },
+    { ...form, amountYen: "110" },
+    [
+      {
+        id: "new-item",
+        itemName: "追加商品",
+        amountYen: "100",
+        categoryId: "food",
+        confirmedTaxRatePercent: 10,
+        confirmedAmountBasis: "tax_excluded",
+      },
+    ],
+  );
+
+  expect(result.status).toBe("resolved");
+  expect(result.checks.amount.status).toBe("matched");
+});

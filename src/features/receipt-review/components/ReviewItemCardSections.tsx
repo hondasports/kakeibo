@@ -19,7 +19,7 @@ import type {
 import {
   isDiscountLine,
   isValidSignedLineItemAmount,
-  sanitizeSignedYenInput,
+  sanitizeSignedYenInputAllowingNegative,
 } from "../../../../lib/domain/receipt/discountItems";
 import { formatYen } from "../../../../lib/domain/common/currency";
 import {
@@ -115,14 +115,16 @@ export function ReviewItemBasicFields({
             onItemChange(
               item.id,
               "amountYen",
-              sanitizeSignedYenInput(item.itemName, event.target.value, item.lineType),
+              sanitizeSignedYenInputAllowingNegative(event.target.value),
             )
           }
           slotProps={{
             htmlInput: {
               autoComplete: "off",
               inputMode:
-                isDiscountLine(item.itemName, item.lineType) || item.lineType === "unknown"
+                isDiscountLine(item.itemName, item.lineType) ||
+                item.lineType === "unknown" ||
+                !item.persistedItemId
                   ? "text"
                   : "numeric",
               name: `item-amount-${index}`,
@@ -135,7 +137,9 @@ export function ReviewItemBasicFields({
               ? "割引額はマイナスで入力"
               : showRegistrationAmount
                 ? "税抜の印字額です。登録は下の税込額を使います"
-                : undefined
+                : !item.persistedItemId
+                  ? "割引額はマイナスで入力"
+                  : undefined
           }
         />
       </Stack>
@@ -228,7 +232,9 @@ export function ReviewItemInlineTaxEditor({
           </TextField>
         </Stack>
         <Typography color="text.secondary" variant="caption">
-          税率・税込／税抜の変更は、その都度下書きに保存されます
+          {item.persistedItemId
+            ? "税率・税込／税抜の変更は、その都度下書きに保存されます"
+            : "税率・税込／税抜は「下書きを保存」で保存されます"}
         </Typography>
       </Stack>
       {canConfirm && onConfirmItemTax && (

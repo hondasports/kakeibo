@@ -4,6 +4,10 @@ import { useMutation } from "convex/react";
 import { useRef, useState } from "react";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import type { AmountBasis } from "../../../../lib/domain/receipt/tax/types";
+import {
+  confirmItemAmountBasis,
+  confirmItemTaxRate,
+} from "../../../../lib/domain/receipt/tax/itemTaxConfirmation";
 import type {
   ReviewItemValues,
   AiExpenseDraft,
@@ -71,6 +75,26 @@ function buildItemTaxHandlers(
   };
 }
 
+function applyLocalItemTaxOverride(
+  item: ReviewItemValues,
+  overrides: TaxOverrideValues,
+): ReviewItemValues {
+  let updated = item;
+  if (overrides.taxRatePercent !== undefined) {
+    updated = {
+      ...confirmItemTaxRate(updated, overrides.taxRatePercent),
+      confirmedTaxRatePercent: overrides.taxRatePercent,
+    };
+  }
+  if (overrides.amountBasis !== undefined) {
+    updated = {
+      ...confirmItemAmountBasis(updated, overrides.amountBasis),
+      confirmedAmountBasis: overrides.amountBasis,
+    };
+  }
+  return updated;
+}
+
 /** 最新requestだけを有効とする採番と判定のインターフェース。 */
 type TaxRequestGuard = {
   beginRequest: () => number;
@@ -80,6 +104,7 @@ type TaxRequestGuard = {
 type ReviewTaxOverrideDeps = {
   selectedReviewDraftId: string | null;
   reviewItems: ReviewItemValues[];
+  recalculateItems: (items: ReviewItemValues[]) => ReviewItemValues[];
   setReviewItems: Dispatch<SetStateAction<ReviewItemValues[]>>;
   setReviewDraftOverride: (
     draft: AiExpenseDraft,
@@ -92,6 +117,7 @@ type ReviewTaxOverrideDeps = {
 function useItemTaxOverride({
   selectedReviewDraftId,
   reviewItems,
+  recalculateItems,
   setReviewItems,
   setReviewDraftOverride,
   setReviewError,
@@ -109,6 +135,16 @@ function useItemTaxOverride({
       return;
     }
     const itemAtRequest = reviewItems.find((item) => item.id === itemId);
+    if (itemAtRequest && !itemAtRequest.persistedItemId) {
+      setReviewItems((current) =>
+        recalculateItems(
+          current.map((item) =>
+            item.id === itemId ? applyLocalItemTaxOverride(item, overrides) : item,
+          ),
+        ),
+      );
+      return;
+    }
     const rateConfirmations = buildTaxRateConfirmation(itemAtRequest, overrides);
     const requestId = beginRequest();
     await runGuardedTaxMutation({

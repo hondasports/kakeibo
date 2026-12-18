@@ -52,6 +52,7 @@ export type AiExpenseDraftItemFields = {
 /** レビュー更新で明細を置き換える際の入力。 */
 export type DraftReviewItemInput = {
   confirmedTaxRatePercent?: TaxRatePercent | null;
+  confirmedAmountBasis?: AmountBasis;
   itemId?: string;
   discountTarget?: { itemId: string } | { itemIndex: number } | null;
   itemName: string;

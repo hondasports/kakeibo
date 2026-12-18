@@ -270,3 +270,117 @@ it("品名の変更で商品が割引行になったら、その商品を参照�
     discountTargetItemId: undefined,
   });
 });
+
+describe("負額入力による割引行の切替", () => {
+  function editableItem(overrides: Partial<ReviewItemValues> = {}): ReviewItemValues {
+    return {
+      id: "row",
+      itemName: "商品",
+      amountYen: "100",
+      categoryId: "cat",
+      usesReceiptCategory: true,
+      ...overrides,
+    };
+  }
+
+  function setupHook(items: ReviewItemValues[]) {
+    const rendered = renderHook(() =>
+      useReviewFormState({
+        selectedReviewDraftId: null,
+        selectedReviewDraft: null,
+        localReviewItems: undefined,
+        selectedReviewDraftDetails: null,
+      }),
+    );
+    act(() => {
+      rendered.result.current.setReviewForm((form) => ({
+        ...form,
+        amountYen: "100",
+        categoryId: "cat",
+      }));
+      rendered.result.current.setReviewItems(items);
+    });
+    return rendered.result;
+  }
+
+  it.each([
+    ["未設定", undefined],
+    ["商品行", "item" as const],
+  ])(
+    "%sの行を負額にすると割引行へ変わり、正額へ戻すと元の行種別とカテゴリへ戻る",
+    (_label, lineType) => {
+      const result = setupHook([editableItem(lineType === undefined ? {} : { lineType })]);
+
+      act(() => result.current.handleReviewItemChange("row", "amountYen", "-36"));
+
+      expect(result.current.reviewItems[0]).toMatchObject({
+        lineType: "discount",
+        categoryId: "",
+        usesReceiptCategory: false,
+        discountTargetItemId: undefined,
+      });
+      expect(result.current.reviewItems[0].warnings ?? []).not.toContain(
+        "negative_amount_line_type_uncertain",
+      );
+
+      act(() => result.current.handleReviewItemChange("row", "amountYen", "36"));
+
+      if (lineType === undefined) {
+        expect(result.current.reviewItems[0].lineType).toBeUndefined();
+      } else {
+        expect(result.current.reviewItems[0].lineType).toBe(lineType);
+      }
+      expect(result.current.reviewItems[0]).toMatchObject({
+        categoryId: "cat",
+        usesReceiptCategory: true,
+        discountTargetItemId: undefined,
+      });
+    },
+  );
+
+  it.each(["unknown", "promotion_adjustment", "discount"] as const)(
+    "%s行は負額でも行種別を自動で変えない",
+    (lineType) => {
+      const result = setupHook([editableItem({ lineType })]);
+
+      act(() => result.current.handleReviewItemChange("row", "amountYen", "-36"));
+
+      expect(result.current.reviewItems[0].lineType).toBe(lineType);
+    },
+  );
+
+  it("負額行の種類を手で選んだあとは、正額へ戻しても符号で行種別を戻さない", () => {
+    const result = setupHook([editableItem()]);
+    act(() => result.current.handleReviewItemChange("row", "amountYen", "-36"));
+    expect(result.current.reviewItems[0].lineType).toBe("discount");
+
+    act(() => result.current.handleReviewItemChange("row", "lineType", "promotion_adjustment"));
+    act(() => result.current.handleReviewItemChange("row", "amountYen", "36"));
+
+    expect(result.current.reviewItems[0].lineType).toBe("promotion_adjustment");
+  });
+
+  it("負額で自動的に割引行へ変わったときは税率確認だけを外し、表示価格の確認を保つ", () => {
+    const result = setupHook([
+      editableItem({
+        printedAmountYen: 100,
+        amountBasis: "tax_excluded",
+        taxRatePercent: 10,
+        taxAllocationStatus: "allocated",
+        taxResolutionStatus: "resolved",
+        taxResolutionSource: "item_explicit",
+        taxConfirmedFields: ["amountBasis", "taxRatePercent"],
+      }),
+    ]);
+
+    act(() => result.current.handleReviewItemChange("row", "amountYen", "-36"));
+
+    expect(result.current.reviewItems[0]).toMatchObject({
+      lineType: "discount",
+      amountBasis: "tax_excluded",
+      taxConfirmedFields: ["amountBasis"],
+      confirmedTaxRatePercent: undefined,
+    });
+    expect(result.current.reviewItems[0].taxReviewReasons).toContain("item_identity_changed");
+  });
+});

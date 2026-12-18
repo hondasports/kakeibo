@@ -23,22 +23,67 @@ type EditableReviewItemField = keyof Pick<
   "itemName" | "amountYen" | "categoryId" | "lineType"
 >;
 
+function hasNegativeAmountLineTypeRecord(item: ReviewItemValues) {
+  return item.lineTypeBeforeNegativeAmount !== undefined;
+}
+
+function canAutoSwitchToDiscount(item: ReviewItemValues) {
+  if (item.lineType === undefined) return !isDiscountItemName(item.itemName);
+  return item.lineType === "item";
+}
+
+function reconcileNegativeAmountLineType(
+  item: ReviewItemValues,
+  amountNum: number,
+  receiptCategoryId: string,
+): ReviewItemValues {
+  if (Number.isInteger(amountNum) && amountNum < 0 && canAutoSwitchToDiscount(item)) {
+    return {
+      ...item,
+      lineType: "discount",
+      lineTypeBeforeNegativeAmount: item.lineType ?? null,
+      categoryId: "",
+      usesReceiptCategory: false,
+      discountTargetItemId: undefined,
+      warnings: reconcileNegativeLineWarnings(item.warnings, "discount", amountNum),
+    };
+  }
+  if (amountNum >= 0 && hasNegativeAmountLineTypeRecord(item)) {
+    const { lineTypeBeforeNegativeAmount: recordedLineType, ...rest } = item;
+    const originalLineType = recordedLineType === null ? undefined : recordedLineType;
+    return {
+      ...rest,
+      lineType: originalLineType,
+      categoryId: receiptCategoryId,
+      usesReceiptCategory: true,
+      discountTargetItemId: undefined,
+      warnings: reconcileNegativeLineWarnings(item.warnings, originalLineType, amountNum),
+    };
+  }
+  return item;
+}
+
 /** 金額入力の変更を明細の税計算用フィールドへ反映する。 */
-function updateItemAmount(item: ReviewItemValues, value: string): ReviewItemValues {
+function updateItemAmount(
+  item: ReviewItemValues,
+  value: string,
+  receiptCategoryId: string,
+): ReviewItemValues {
   if (value.trim() === "") return { ...item, amountYen: value };
   const amountNum = Number(value);
   if (!Number.isFinite(amountNum)) return { ...item, amountYen: value };
   const warnings = reconcileNegativeLineWarnings(item.warnings, item.lineType, amountNum);
-  if (item.taxResolutionStatus === "resolved" && item.amountBasis === "tax_included") {
-    return {
-      ...item,
-      amountYen: value,
-      printedAmountYen: amountNum,
-      normalizedAmountYen: amountNum,
-      warnings,
-    };
-  }
-  return { ...item, amountYen: value, printedAmountYen: amountNum, warnings };
+  const updated =
+    item.taxResolutionStatus === "resolved" && item.amountBasis === "tax_included"
+      ? {
+          ...item,
+          amountYen: value,
+          printedAmountYen: amountNum,
+          normalizedAmountYen: amountNum,
+          warnings,
+        }
+      : { ...item, amountYen: value, printedAmountYen: amountNum, warnings };
+  return reconcileNegativeAmountLineType(updated, amountNum, receiptCategoryId);
 }
 
 /** 商品名変更に伴う割引明細のカテゴリ状態を調整する。 */
@@ -80,9 +125,9 @@ function updateReviewItem(
   if (field === "categoryId") {
     return { ...item, categoryId: value, discountTargetItemId: undefined };
   }
-  if (field === "amountYen") return updateItemAmount(item, value);
+  if (field === "amountYen") return updateItemAmount(item, value, receiptCategoryId);
   if (field === "lineType") {
-    return {
+    const updated: ReviewItemValues = {
       ...item,
       lineType: value as ReviewItemValues["lineType"],
       discountTargetItemId: undefined,
@@ -92,6 +137,8 @@ function updateReviewItem(
         Number(item.amountYen),
       ),
     };
+    delete updated.lineTypeBeforeNegativeAmount;
+    return updated;
   }
   if (field !== "itemName") return { ...item, [field]: value };
   return updateItemName(item, value, receiptCategoryId);
@@ -152,7 +199,7 @@ function computeEditedReviewItems({
     item.id === itemId ? updateReviewItem(item, field, value, receiptCategoryId) : item,
   );
 
-  if (field === "itemName" || field === "lineType") {
+  if (field === "itemName" || field === "lineType" || field === "amountYen") {
     updated = reconcileEditedDiscountAndTax(updated, itemId, targetItem);
   }
 

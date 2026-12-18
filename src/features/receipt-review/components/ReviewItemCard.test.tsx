@@ -23,7 +23,7 @@ function makeItem(overrides: Partial<ReviewItemValues> = {}): ReviewItemValues {
   };
 }
 
-/** 下書きに保存済みの明細。本番では保存済みの明細だけ税をその場で編集できる。 */
+/** 下書きに保存済みの明細。 */
 function makePersistedItem(overrides: Partial<ReviewItemValues> = {}): ReviewItemValues {
   return makeItem({ persistedItemId: "persisted-item-1", ...overrides });
 }
@@ -32,7 +32,7 @@ type ReviewItemCardProps = Parameters<typeof ReviewItemCard>[0];
 
 /**
  * 本番の呼び出し元（ReviewDialogItemsSectionParts.tsx）と同じ props で描画する。
- * embedded・inlineTaxEditing は常に true、enableItemTaxEditing は保存済みの明細かどうかで決まる。
+ * embedded・inlineTaxEditing・enableItemTaxEditing は常に true とする。
  */
 function renderCard(props: Partial<ReviewItemCardProps>) {
   const item = props.item ?? makeItem();
@@ -48,7 +48,7 @@ function renderCard(props: Partial<ReviewItemCardProps>) {
     isExpanded: false,
     taxUpdatingItemId: null,
     disabled: false,
-    enableItemTaxEditing: !!item.persistedItemId,
+    enableItemTaxEditing: true,
     inlineTaxEditing: true,
     taxModelActive: true,
     onAmountBasisChange: vi.fn(),
@@ -127,6 +127,37 @@ describe("ReviewItemCard", () => {
     const input = screen.getByDisplayValue("100");
     fireEvent.change(input, { target: { value: "200" } });
     expect(onItemChange).toHaveBeenCalledWith("item-1", "amountYen", "200");
+  });
+
+  it("名前が空の追加行では金額にマイナスを入力でき、入力補助と文字キーボードを使う", () => {
+    const onItemChange = vi.fn();
+    renderCard({
+      item: makeItem({ itemName: "", amountYen: "" }),
+      onItemChange,
+    });
+    const input = screen.getByRole("textbox", { name: "レシートの金額" });
+
+    fireEvent.change(input, { target: { value: "-36" } });
+
+    expect(onItemChange).toHaveBeenCalledWith("item-1", "amountYen", "-36");
+    expect(screen.getByText("割引額はマイナスで入力")).toBeInTheDocument();
+    expect(input).toHaveAttribute("inputmode", "text");
+  });
+
+  it("保存前の商品行でも税抜登録額があるときは登録額の補足を優先する", () => {
+    renderCard({
+      item: makeItem({
+        amountBasis: "tax_excluded",
+        taxRatePercent: 10,
+        taxAllocationStatus: "allocated",
+        taxResolutionStatus: "resolved",
+        taxResolutionSource: "item_explicit",
+        normalizedAmountYen: 110,
+      }),
+    });
+
+    expect(screen.getByText("税抜の印字額です。登録は下の税込額を使います")).toBeInTheDocument();
+    expect(screen.queryByText("割引額はマイナスで入力")).not.toBeInTheDocument();
   });
 
   it("不確実な負額行は行種別を選んで解決できる", async () => {
@@ -222,7 +253,7 @@ describe("ReviewItemCard", () => {
     expect(screen.getAllByText("税率 10%").length).toBeGreaterThanOrEqual(1);
   });
 
-  it("まだ保存していない明細は、税が未解決でも税率選択を表示しない", () => {
+  it("まだ保存していない明細でも、税が未解決なら税率選択を表示する", () => {
     renderCard({
       item: makeItem({
         taxResolutionStatus: "unresolved",
@@ -231,7 +262,7 @@ describe("ReviewItemCard", () => {
       }),
       isExpanded: true,
     });
-    expect(screen.queryByRole("combobox", { name: /税率/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "おにぎりの税率" })).toBeInTheDocument();
   });
 
   it("警告があれば表示する", () => {
@@ -292,8 +323,9 @@ it("保存済みの明細では、税の変更がその都度下書きへ保存�
   ).toBeInTheDocument();
 });
 
-it("まだ保存していない明細では、保存タイミングの補足を表示しない", () => {
+it("まだ保存していない明細では、税設定が下書き保存時に保存される旨を示す", () => {
   renderCard({});
+  expect(screen.getByText("税率・税込／税抜は「下書きを保存」で保存されます")).toBeInTheDocument();
   expect(
     screen.queryByText("税率・税込／税抜の変更は、その都度下書きに保存されます"),
   ).not.toBeInTheDocument();

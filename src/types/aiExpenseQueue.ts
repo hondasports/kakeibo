@@ -2,6 +2,7 @@ import type { AiExpenseDraftStatus } from "../../lib/domain/aiExpenseDrafts/cons
 import type { Id } from "../../convex/_generated/dataModel";
 import type { ReceiptItemLineType } from "../../lib/domain/receipt/discountItems";
 import type { AiExpenseRegistrationMode } from "../../lib/domain/aiExpenseDrafts/receiptDataContract";
+import type { AmountBasis } from "../../lib/domain/receipt/tax/types";
 import type {
   AiExpenseDraft,
   AiExpenseDraftItem,
@@ -73,6 +74,7 @@ export type AiExpenseQueuePanelProps = {
       categoryId: string;
       items?: Array<{
         confirmedTaxRatePercent?: 0 | 8 | 10 | null;
+        confirmedAmountBasis?: AmountBasis;
         itemName: string;
         lineType?: ReceiptItemLineType;
         amountYen: number;
