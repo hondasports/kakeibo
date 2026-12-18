@@ -81,7 +81,12 @@ export function MonthlyIncomeSettingsControls({ settings }: { settings: MonthlyI
         </Button>
       </Stack>
       {settings.isDirty && !settings.isSaving ? (
-        <Typography aria-live="polite" color="warning.dark" variant="caption">
+        <Typography
+          aria-live="polite"
+          className="settings-row-note"
+          color="warning.dark"
+          variant="caption"
+        >
           未保存の変更があります
         </Typography>
       ) : null}

@@ -1,3 +1,4 @@
+import { Typography } from "@mui/material";
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
@@ -47,6 +48,34 @@ describe("SettingsPage", () => {
     );
 
     expect(screen.getByRole("heading", { name: "設定", level: 1 })).toBeInTheDocument();
+  });
+
+  it("h1 見出しはページ見出し（typography.h4）の大きさで、セクション見出し（h5）より大きい", () => {
+    renderWithProviders(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>,
+    );
+    // jsdom は rem を px に変換して返すため、同じ theme の variant を描いた見本と比べる
+    renderWithProviders(
+      <>
+        <Typography data-testid="sample-h4" variant="h4">
+          見本
+        </Typography>
+        <Typography data-testid="sample-h5" variant="h5">
+          見本
+        </Typography>
+      </>,
+    );
+    const fontSizeOf = (element: HTMLElement) => window.getComputedStyle(element).fontSize;
+
+    const pageHeading = screen.getByRole("heading", { name: "設定", level: 1 });
+    const sectionHeading = screen.getByRole("heading", { name: "データの書き出し", level: 2 });
+    expect(fontSizeOf(screen.getByTestId("sample-h4"))).not.toBe(
+      fontSizeOf(screen.getByTestId("sample-h5")),
+    );
+    expect(fontSizeOf(pageHeading)).toBe(fontSizeOf(screen.getByTestId("sample-h4")));
+    expect(fontSizeOf(sectionHeading)).toBe(fontSizeOf(screen.getByTestId("sample-h5")));
   });
 
   it("台帳内ボタンは操作しても波紋を表示しない", async () => {

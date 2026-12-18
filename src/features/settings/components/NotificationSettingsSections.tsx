@@ -143,7 +143,7 @@ export function LineNotificationSetting({
         onToggle={(enabled) => void onToggle("line", enabled)}
       />
       {!settings.lineLinked ? (
-        <Typography color="text.secondary" sx={{ ml: 5.5 }} variant="caption">
+        <Typography color="text.secondary" component="p" sx={{ ml: 5.5 }} variant="caption">
           LINEアカウントを連携するとONにできます。連携しても自動ではONになりません。
           通知は連携が有効な間だけ届きます。
         </Typography>
@@ -165,7 +165,7 @@ export function MandatoryEmailNotificationList() {
       <Typography component="h3" variant="subtitle2">
         個別に停止できないメール
       </Typography>
-      <Typography color="text.secondary" sx={{ mt: 0.5 }} variant="caption">
+      <Typography color="text.secondary" component="p" sx={{ mt: 0.5 }} variant="caption">
         以下のメールはアカウントやグループの管理上必須のため、個別に停止できません。
       </Typography>
       <Box component="ul" sx={{ color: "text.secondary", m: 0, mt: 0.5, pl: 2.5 }}>
