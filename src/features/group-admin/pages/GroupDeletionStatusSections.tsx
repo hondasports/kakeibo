@@ -1,6 +1,12 @@
 import { Alert, Button, Stack, Typography } from "@mui/material";
 import type { ReactNode } from "react";
-import { StatusPageShell, SuzumemoLoadingState } from "../../ui";
+import { designTokens } from "../../../designTokens";
+import {
+  focusVisibleOutlineSx,
+  reducedMotionTransitionNoneSx,
+  StatusPageShell,
+  SuzumemoLoadingState,
+} from "../../ui";
 
 type GroupDeletionStatusLabelTone = "neutral" | "error";
 
@@ -11,26 +17,12 @@ type GroupDeletionStatusPrimaryAction = {
   disabled?: boolean;
 };
 
-const focusVisibleSx = {
-  "&.Mui-focusVisible, &:focus-visible": {
-    outline: "2px solid",
-    outlineColor: "primary.main",
-    outlineOffset: "2px",
-  },
-} as const;
-
-const reducedMotionSx = {
-  "@media (prefers-reduced-motion: reduce)": {
-    transition: "none",
-  },
-} as const;
-
 const primaryActionSx = {
-  minHeight: 44,
+  minHeight: designTokens.size.buttonMinHeightSp,
   px: 3,
   width: { xs: "100%", sm: "auto" },
-  ...focusVisibleSx,
-  ...reducedMotionSx,
+  ...focusVisibleOutlineSx,
+  ...reducedMotionTransitionNoneSx,
 } as const;
 
 /** グループ削除状況を、枠や影に頼らない中央寄せの状態画面として包む。 */

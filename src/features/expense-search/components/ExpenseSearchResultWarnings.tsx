@@ -1,6 +1,7 @@
 import { Alert, Button } from "@mui/material";
 import type { ExpenseSearchResult } from "../../../../lib/convex/expenseSearch/searchExpenses";
 import type { HistorySortOrder } from "../../../../lib/domain/expenseSearch/filter";
+import { designTokens } from "../../../designTokens";
 import { focusVisibleOutlineSx } from "../../ui";
 
 /** 10,000件制限時の説明文を並び順に合わせて返す。 */
@@ -39,7 +40,7 @@ export function ExpenseSearchResultWarnings({
               color="inherit"
               onClick={retrySearch}
               size="small"
-              sx={{ minHeight: 44, ...focusVisibleOutlineSx }}
+              sx={{ minHeight: designTokens.size.buttonMinHeightSp, ...focusVisibleOutlineSx }}
             >
               {isAdditionalSearchError ? "もう一度読み込む" : "再試行"}
             </Button>

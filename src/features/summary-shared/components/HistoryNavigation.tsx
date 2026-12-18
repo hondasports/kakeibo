@@ -2,7 +2,7 @@ import { Box, Button, Stack, Typography } from "@mui/material";
 import { Link, useLocation } from "react-router-dom";
 import { useReducedMotion } from "framer-motion";
 import { designTokens } from "../../../designTokens";
-import { motionTransitions, resolveMotionTransition } from "../../ui";
+import { focusVisibleOutline, motionTransitions, resolveMotionTransition } from "../../ui";
 
 type HistoryNavigationProps = {
   weeklyPath: string;
@@ -91,8 +91,7 @@ export function HistoryNavigation({ weeklyPath, monthlyPath, searchPath }: Histo
                 },
                 "&.Mui-focusVisible": {
                   backgroundColor: "var(--color-surface-sunken)",
-                  outline: `2px solid ${designTokens.color.primary.main}`,
-                  outlineOffset: 2,
+                  ...focusVisibleOutline,
                 },
               }}
               to={item.path}

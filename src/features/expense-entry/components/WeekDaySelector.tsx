@@ -4,6 +4,7 @@ import { useRef, type KeyboardEvent } from "react";
 import { getListboxTargetIndex } from "../../../utils/listboxNavigation";
 import { designTokens } from "../../../designTokens";
 import { generateWeekDays } from "../../week";
+import { focusVisibleOutline } from "../../ui";
 
 // 列数の正本。sx の gridTemplateColumns とキーボード移動の両方が参照するため App.css には書かない
 const WEEK_DAY_GRID_COLUMNS = { xs: 4, md: 7 } as const;
@@ -67,11 +68,7 @@ function WeekDayOption({
         flexDirection: "column",
         justifyContent: "center",
         cursor: "pointer",
-        "&:focus-visible": {
-          outline: "2px solid",
-          outlineColor: "primary.main",
-          outlineOffset: "2px",
-        },
+        "&:focus-visible": focusVisibleOutline,
       }}
     >
       <span>{day.label}</span>

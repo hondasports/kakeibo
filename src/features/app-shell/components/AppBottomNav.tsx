@@ -2,7 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 import { BottomNavigation, BottomNavigationAction, Box, Paper } from "@mui/material";
 import { useReducedMotion } from "framer-motion";
 import { designTokens } from "../../../designTokens";
-import { motionTransitions, resolveMotionTransition } from "../../ui";
+import { focusVisibleInnerOutline, motionTransitions, resolveMotionTransition } from "../../ui";
 import { getBottomNavValue, isNavItemSelected, type NavItem } from "../lib/navigationConfig";
 
 type AppBottomNavProps = {
@@ -74,8 +74,7 @@ export function AppBottomNav({ navItems }: AppBottomNavProps) {
             },
             "&.Mui-focusVisible": {
               backgroundColor: "var(--color-surface-sunken)",
-              outline: `2px solid ${designTokens.color.primary.main}`,
-              outlineOffset: -2,
+              ...focusVisibleInnerOutline,
               zIndex: 1,
             },
             "& .MuiBottomNavigationAction-label": {

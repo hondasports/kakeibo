@@ -2,18 +2,12 @@ import type { ReactNode } from "react";
 import { Box, Button, List, ListItem, Stack, Typography } from "@mui/material";
 import { designTokens } from "../../../designTokens";
 import { LEGAL_CONTACT_EMAIL } from "../../app-shell";
-
-const focusRingSx = {
-  outline: `2px solid ${designTokens.color.primary.main}`,
-  outlineOffset: 2,
-} as const;
+import { focusVisibleOutlineSx, reducedMotionTransitionNoneSx } from "../../ui";
 
 const quietButtonSx = {
   alignSelf: "flex-start",
-  "&.Mui-focusVisible, &:focus-visible": focusRingSx,
-  "@media (prefers-reduced-motion: reduce)": {
-    transition: "none",
-  },
+  ...focusVisibleOutlineSx,
+  ...reducedMotionTransitionNoneSx,
 } as const;
 
 /** 退会画面の本文を、枠で囲まない1カラムの静かな流れに揃える。 */

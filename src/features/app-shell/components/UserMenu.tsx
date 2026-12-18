@@ -6,6 +6,7 @@ import type { SxProps, Theme } from "@mui/material/styles";
 import { useReducedMotion } from "framer-motion";
 import { designTokens } from "../../../designTokens";
 import { getClerkUserFriendlyDisplayName, useSignOutWithState } from "../../auth";
+import { focusVisibleInnerOutline, focusVisibleOutline } from "../../ui";
 
 const menuItemSx: SxProps<Theme> = {
   minHeight: designTokens.size.buttonMinHeightSp,
@@ -14,8 +15,7 @@ const menuItemSx: SxProps<Theme> = {
   fontSize: designTokens.typography.body2.fontSize,
   "&.Mui-focusVisible": {
     backgroundColor: "var(--color-surface-sunken)",
-    outline: `2px solid ${designTokens.color.primary.main}`,
-    outlineOffset: -2,
+    ...focusVisibleInnerOutline,
   },
 };
 
@@ -74,8 +74,7 @@ export function UserMenu() {
           },
           "&.Mui-focusVisible": {
             backgroundColor: "var(--color-surface-sunken)",
-            outline: `2px solid ${designTokens.color.primary.main}`,
-            outlineOffset: 2,
+            ...focusVisibleOutline,
           },
         }}
         variant="text"

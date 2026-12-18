@@ -1,4 +1,5 @@
 import { Alert, Button, Snackbar, Stack, Typography } from "@mui/material";
+import { designTokens } from "../../../designTokens";
 import { ExpenseEntryDeleteDialog } from "../../summary-shared/components/ExpenseEntryDeleteDialog";
 import { ExpenseEntryEditDialog } from "../../summary-shared/components/ExpenseEntryEditDialog";
 import { IncomeListCard } from "../../summary-shared/components/IncomeListCard";
@@ -63,7 +64,10 @@ export function MonthlyDetailHeader({
       </Typography>
       <Button
         onClick={onShowWholeMonth}
-        sx={{ alignSelf: { xs: "flex-start", sm: "auto" }, minHeight: 44 }}
+        sx={{
+          alignSelf: { xs: "flex-start", sm: "auto" },
+          minHeight: designTokens.size.buttonMinHeightSp,
+        }}
         variant="outlined"
       >
         月全体を見る

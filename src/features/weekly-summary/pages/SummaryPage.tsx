@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery_experimental } from "convex/react";
 import { Alert, Box, Button, Stack, Typography } from "@mui/material";
 import { formatYearLabel } from "../../../../lib/domain/common/year";
+import { designTokens } from "../../../designTokens";
 import { WeekNavigator } from "../../week";
 import { HistoryNavigation } from "../../summary-shared/components/HistoryNavigation";
 import { SummarySectionErrorBoundary } from "../../summary-shared/components/SummarySectionErrorBoundary";
@@ -220,7 +221,10 @@ export function SummaryPage() {
         <Button
           component={Link}
           endIcon={<ChevronRightIcon />}
-          sx={{ alignSelf: { xs: "stretch", sm: "flex-start" }, minHeight: 44 }}
+          sx={{
+            alignSelf: { xs: "stretch", sm: "flex-start" },
+            minHeight: designTokens.size.buttonMinHeightSp,
+          }}
           to={`/years/${summaryYear}`}
           variant="outlined"
         >

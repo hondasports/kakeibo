@@ -1,3 +1,4 @@
+import type { SxProps, Theme } from "@mui/material/styles";
 import { designTokens } from "../../designTokens";
 
 const standardEasing = "var(--motion-easing-standard)";
@@ -29,3 +30,9 @@ export const motionTransitions = {
 export function resolveMotionTransition(transition: string, shouldReduceMotion: boolean) {
   return shouldReduceMotion ? "none" : transition;
 }
+
+export const reducedMotionTransitionNoneSx = {
+  "@media (prefers-reduced-motion: reduce)": {
+    transition: "none",
+  },
+} satisfies SxProps<Theme>;

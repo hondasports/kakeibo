@@ -12,31 +12,25 @@ import {
 } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import { useReducedMotion } from "framer-motion";
-import { designTokens } from "../../../designTokens";
+import {
+  focusVisibleOutline,
+  focusVisibleOutlineSx,
+  reducedMotionTransitionNoneSx,
+} from "../../ui";
 import type { EntryTypeFilter, useExportCsv } from "./useExportCsv";
 
 type ExportCsvState = ReturnType<typeof useExportCsv>;
 
-const focusRingSx = {
-  outline: `2px solid ${designTokens.color.primary.main}`,
-  outlineOffset: 2,
-} as const;
+const actionButtonSx: SxProps<Theme> = {
+  width: { xs: "100%", md: "auto" },
+  ...focusVisibleOutlineSx,
+  ...reducedMotionTransitionNoneSx,
+};
 
-function getActionButtonSx(shouldReduceMotion: boolean): SxProps<Theme> {
-  return {
-    width: { xs: "100%", md: "auto" },
-    transition: shouldReduceMotion ? "none" : undefined,
-    "&.Mui-focusVisible, &:focus-visible": focusRingSx,
-  };
-}
-
-function useInputControlSx(): SxProps<Theme> {
-  const shouldReduceMotion = useReducedMotion() ?? false;
-  return {
-    transition: shouldReduceMotion ? "none" : undefined,
-    "&.Mui-focused": focusRingSx,
-  };
-}
+const inputControlSx: SxProps<Theme> = {
+  "&.Mui-focused": focusVisibleOutline,
+  ...reducedMotionTransitionNoneSx,
+};
 
 /** データ書き出し画面の説明を表示する。 */
 export function ExportPageHeading() {
@@ -76,7 +70,6 @@ function ExportStepHeading({
 
 /** 書き出し期間の入力欄を表示する。 */
 export function ExportRangeFields({ exportCsv }: { exportCsv: ExportCsvState }) {
-  const inputControlSx = useInputControlSx();
   return (
     <Box
       sx={{
@@ -122,7 +115,6 @@ export function ExportRangeFields({ exportCsv }: { exportCsv: ExportCsvState }) 
 
 /** 書き出す対象データの選択欄を表示する。 */
 export function ExportEntryTypeField({ exportCsv }: { exportCsv: ExportCsvState }) {
-  const inputControlSx = useInputControlSx();
   return (
     <TextField
       fullWidth
@@ -192,8 +184,6 @@ export function ExportStatusMessages({ exportCsv }: { exportCsv: ExportCsvState 
 
 /** CSV書き出しと設定画面への操作を表示する。 */
 export function ExportActions({ exportCsv }: { exportCsv: ExportCsvState }) {
-  const shouldReduceMotion = useReducedMotion() ?? false;
-  const actionButtonSx = getActionButtonSx(shouldReduceMotion);
   return (
     <Box
       sx={{

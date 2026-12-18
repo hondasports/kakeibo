@@ -7,6 +7,7 @@ import {
   formatYenAxisTick,
   formatYenCompact,
 } from "../../../../lib/domain/common/currency";
+import { designTokens } from "../../../designTokens";
 import { focusVisibleOutlineSx } from "../../ui";
 import { historyTrendPointLabel } from "./historyTrendChartModel";
 
@@ -72,7 +73,7 @@ export function HistoryTrendPeriodSelect({
           borderRadius: 1,
           color: "text.primary",
           fontVariantNumeric: "tabular-nums",
-          minHeight: 44,
+          minHeight: designTokens.size.buttonMinHeightSp,
           minWidth: 180,
           px: 1,
           ...focusVisibleOutlineSx,

@@ -1,4 +1,5 @@
 import { Button, Stack, Typography } from "@mui/material";
+import { designTokens } from "../../../designTokens";
 import type { ReceiptItem } from "../types/types";
 
 /** 選択中明細への一括操作と表示中明細の選択操作を表示する。 */
@@ -36,7 +37,7 @@ export function ReceiptBulkActions({
           <Button
             disabled={saving}
             onClick={onBulkChangeCategory}
-            sx={{ minHeight: 44 }}
+            sx={{ minHeight: designTokens.size.buttonMinHeightSp }}
             type="button"
             variant="contained"
           >
@@ -46,7 +47,7 @@ export function ReceiptBulkActions({
             color="error"
             disabled={saving}
             onClick={onBulkDelete}
-            sx={{ minHeight: 44 }}
+            sx={{ minHeight: designTokens.size.buttonMinHeightSp }}
             type="button"
             variant="outlined"
           >
@@ -57,7 +58,7 @@ export function ReceiptBulkActions({
       <Button
         disabled={saving || visibleItems.length === 0}
         onClick={() => onSelectVisible?.(visibleItems)}
-        sx={{ minHeight: 44 }}
+        sx={{ minHeight: designTokens.size.buttonMinHeightSp }}
         type="button"
         variant="text"
       >
@@ -67,7 +68,7 @@ export function ReceiptBulkActions({
         <Button
           disabled={saving}
           onClick={onClearSelection}
-          sx={{ minHeight: 44 }}
+          sx={{ minHeight: designTokens.size.buttonMinHeightSp }}
           type="button"
           variant="text"
         >

@@ -2,6 +2,7 @@ import { Box, Button, Stack, Typography } from "@mui/material";
 import type { HistoryComparison } from "../../../../lib/domain/expenseSearch/analytics";
 import { formatSignedYen } from "../../../../lib/domain/common/currency";
 import { formatDateForDisplay } from "../../../utils/date";
+import { designTokens } from "../../../designTokens";
 import { focusVisibleOutlineSx } from "../../ui";
 import { ExpenseSearchSection } from "./ExpenseSearchSection";
 import { formatNullableSignedPercent } from "./historyFormat";
@@ -82,7 +83,7 @@ export function HistoryComparisonCard({
                     onClick={() => onCategorySelect(category.categoryId)}
                     sx={{
                       justifyContent: "space-between",
-                      minHeight: 44,
+                      minHeight: designTokens.size.buttonMinHeightSp,
                       textAlign: "left",
                       textTransform: "none",
                       ...focusVisibleOutlineSx,
@@ -99,7 +100,7 @@ export function HistoryComparisonCard({
                     sx={{
                       alignItems: "center",
                       justifyContent: "space-between",
-                      minHeight: 44,
+                      minHeight: designTokens.size.buttonMinHeightSp,
                     }}
                   >
                     {content}

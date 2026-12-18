@@ -1,5 +1,6 @@
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { Box, Button, Skeleton, Typography } from "@mui/material";
+import { designTokens } from "../../../designTokens";
 import { ReceiptRow } from "./ReceiptRow";
 import type { IncomeItem, ReceiptDateFormat } from "../types/types";
 import { incomeItemToReceiptItem } from "../types/types";
@@ -143,7 +144,7 @@ export function IncomeListExpandButton({
       onClick={onToggle}
       sx={{
         alignSelf: "center",
-        minHeight: 44,
+        minHeight: designTokens.size.buttonMinHeightSp,
         minWidth: 204,
         ...(expanded && { "& .MuiButton-endIcon": { transform: "rotate(180deg)" } }),
       }}

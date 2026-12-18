@@ -207,7 +207,7 @@ function WeekWeatherBandCell({
               font: "inherit",
               height: "100%",
               margin: 0,
-              minHeight: 44,
+              minHeight: designTokens.size.buttonMinHeightSp,
               width: "100%",
               "&:disabled": { cursor: "not-allowed" },
               "&:not(:disabled) .week-band-count": {

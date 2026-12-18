@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Box, Button, Link as MuiLink, Stack } from "@mui/material";
 import { designTokens } from "../../../designTokens";
-import { StatusPageShell } from "../../ui";
+import { focusVisibleOutline, reducedMotionTransitionNoneSx, StatusPageShell } from "../../ui";
 import { SiteCreditsFooter } from "./SiteCreditsFooter";
 
 type PublicStatusLinkAction = {
@@ -50,28 +50,17 @@ type PublicStatusPageActionProps =
 
 type PublicStatusPageProps = PublicStatusPageBaseProps & PublicStatusPageActionProps;
 
-const focusVisibleSx = {
-  outline: `2px solid ${designTokens.color.primary.main}`,
-  outlineOffset: "2px",
-} as const;
-
-const reducedMotionSx = {
-  "@media (prefers-reduced-motion: reduce)": {
-    transition: "none",
-  },
-} as const;
-
 function isLinkAction(action: PublicStatusAction): action is PublicStatusLinkAction {
   return "href" in action;
 }
 
 function renderPrimaryAction(action: PublicStatusAction) {
   const sx = {
-    minHeight: 44,
+    minHeight: designTokens.size.buttonMinHeightSp,
     px: 3,
     width: { xs: "100%", sm: "auto" },
-    "&:focus-visible": focusVisibleSx,
-    ...reducedMotionSx,
+    "&:focus-visible": focusVisibleOutline,
+    ...reducedMotionTransitionNoneSx,
   };
 
   if (isLinkAction(action)) {
@@ -104,13 +93,13 @@ function renderSecondaryAction(action: PublicStatusButtonAction) {
       sx={{
         color: "text.secondary",
         fontWeight: 500,
-        minHeight: 44,
+        minHeight: designTokens.size.buttonMinHeightSp,
         px: 1,
         textAlign: "center",
         textDecoration: "underline",
         textUnderlineOffset: "0.18em",
-        "&:focus-visible": focusVisibleSx,
-        ...reducedMotionSx,
+        "&:focus-visible": focusVisibleOutline,
+        ...reducedMotionTransitionNoneSx,
       }}
       variant="text"
     >
@@ -179,11 +168,11 @@ export function PublicStatusPage({
               display: "inline-flex",
               fontWeight: 500,
               justifyContent: "center",
-              minHeight: 44,
+              minHeight: designTokens.size.buttonMinHeightSp,
               px: 1,
               textUnderlineOffset: "0.18em",
-              "&:focus-visible": focusVisibleSx,
-              ...reducedMotionSx,
+              "&:focus-visible": focusVisibleOutline,
+              ...reducedMotionTransitionNoneSx,
             }}
             underline="always"
             variant="body2"

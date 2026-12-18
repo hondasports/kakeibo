@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Box, Typography } from "@mui/material";
 import { designTokens } from "../../../designTokens";
+import { focusVisibleOutline } from "../focusVisibleSx";
 
 export function NavigationBrandLink({
   minHeight,
@@ -24,10 +25,7 @@ export function NavigationBrandLink({
         borderRadius: designTokens.radius.sm,
         textDecoration: "none",
         color: "inherit",
-        "&:focus-visible": {
-          outline: `2px solid ${designTokens.color.primary.main}`,
-          outlineOffset: 2,
-        },
+        "&:focus-visible": focusVisibleOutline,
       }}
     >
       <Box
