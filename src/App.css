@@ -231,7 +231,10 @@
   min-width: 0;
 }
 
-.settings-week-controls .MuiButton-root {
+/* 操作列で縮めてよいのは入力欄だけ。ボタンと状態表示は文字の幅を下限にして、
+   3列目が狭いPC幅でも文字を折り返さない */
+.settings-row > .MuiStack-root > .MuiButton-root,
+.settings-row > .MuiStack-root > .settings-row-status {
   min-width: max-content;
 }
 

@@ -153,6 +153,7 @@ export function WeekDaySettingsControls({ settings }: { settings: WeekDaySetting
           <Box
             aria-label="週の終わり"
             aria-live="polite"
+            className="settings-row-status"
             sx={{
               alignItems: "center",
               border: 1,
