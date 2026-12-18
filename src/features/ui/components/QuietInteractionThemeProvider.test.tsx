@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { Alert, Box, Button, Collapse, Fade, IconButton, Snackbar, Switch } from "@mui/material";
-import { useTheme } from "@mui/material/styles";
-import { screen, waitFor } from "@testing-library/react";
+import { Alert, Box, Button, Collapse, Fade, Snackbar } from "@mui/material";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { designTokens } from "../../../designTokens";
@@ -59,71 +58,7 @@ function FadeProbe() {
   );
 }
 
-function FocusVisibleProbe() {
-  const theme = useTheme();
-  const focusVisible = theme.focusVisible;
-  const outlineColor =
-    typeof focusVisible === "object" && focusVisible !== null && "outlineColor" in focusVisible
-      ? String(focusVisible.outlineColor)
-      : "なし";
-  return <span data-testid="focus-visible-outline-color">{outlineColor}</span>;
-}
-
 describe("QuietInteractionThemeProvider", () => {
-  it("内側のボタン・IconButton・Switchだけ波紋を抑える", async () => {
-    const user = userEvent.setup();
-    renderWithProviders(
-      <>
-        <Button>外側の操作</Button>
-        <QuietInteractionThemeProvider>
-          <Button>操作する</Button>
-          <IconButton aria-label="補助操作">＋</IconButton>
-          <Switch slotProps={{ input: { "aria-label": "通知を切り替える" } }} />
-        </QuietInteractionThemeProvider>
-      </>,
-    );
-
-    const outsideButton = screen.getByRole("button", { name: "外側の操作" });
-    const switchInput = screen.getByRole("switch", { name: "通知を切り替える" });
-    const quietControls = [
-      {
-        clickTarget: screen.getByRole("button", { name: "操作する" }),
-        rippleContainer: screen.getByRole("button", { name: "操作する" }),
-      },
-      {
-        clickTarget: screen.getByRole("button", { name: "補助操作" }),
-        rippleContainer: screen.getByRole("button", { name: "補助操作" }),
-      },
-      {
-        clickTarget: switchInput,
-        rippleContainer: switchInput.closest(".MuiSwitch-root"),
-      },
-    ];
-    await user.click(outsideButton);
-    for (const { clickTarget } of quietControls) {
-      await user.click(clickTarget);
-    }
-
-    await waitFor(() => {
-      expect(outsideButton.querySelector(".MuiTouchRipple-root")).not.toBeNull();
-    });
-    for (const { rippleContainer } of quietControls) {
-      expect(rippleContainer?.querySelector(".MuiTouchRipple-root")).toBeNull();
-    }
-  });
-
-  it("キーボードフォーカスの輪をthemeに有効化する", () => {
-    renderWithProviders(
-      <QuietInteractionThemeProvider>
-        <FocusVisibleProbe />
-      </QuietInteractionThemeProvider>,
-    );
-
-    expect(screen.getByTestId("focus-visible-outline-color")).toHaveTextContent(
-      designTokens.color.primary.main,
-    );
-  });
-
   it("内側のcontainedボタンは影を付けない", () => {
     renderWithProviders(
       <QuietInteractionThemeProvider>

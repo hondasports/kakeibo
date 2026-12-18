@@ -179,7 +179,6 @@ export function AccountDeletionConfirmationForm({
         >
           <Button
             color="error"
-            disableRipple
             disabled={!canSubmit || submitting}
             onClick={onSubmit}
             sx={{ justifySelf: "start", width: { xs: "100%", sm: "auto" }, ...quietButtonSx }}

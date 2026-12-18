@@ -75,14 +75,7 @@ function renderPrimaryAction(action: PublicStatusAction) {
 
   if (isLinkAction(action)) {
     return (
-      <Button
-        component="a"
-        disableRipple
-        href={action.href}
-        size="large"
-        sx={sx}
-        variant="contained"
-      >
+      <Button component="a" href={action.href} size="large" sx={sx} variant="contained">
         {action.label}
       </Button>
     );
@@ -91,7 +84,6 @@ function renderPrimaryAction(action: PublicStatusAction) {
   return (
     <Button
       color={action.color ?? "primary"}
-      disableRipple
       disabled={action.disabled}
       onClick={action.onClick}
       size="large"
@@ -106,7 +98,6 @@ function renderPrimaryAction(action: PublicStatusAction) {
 function renderSecondaryAction(action: PublicStatusButtonAction) {
   return (
     <Button
-      disableRipple
       disabled={action.disabled}
       onClick={action.onClick}
       sx={{

@@ -68,13 +68,12 @@ export function ExpenseEntryForm({
             onChange={(_event, value: EntryKind) => setEntryType(value)}
           >
             <Tab
-              disableRipple
               disabled={expenseUnavailable}
               label="支出"
               sx={focusVisibleInnerOutlineSx}
               value="expense"
             />
-            <Tab disableRipple label="収入" sx={focusVisibleInnerOutlineSx} value="income" />
+            <Tab label="収入" sx={focusVisibleInnerOutlineSx} value="income" />
           </Tabs>
 
           {activeEntryType === "expense" ? (

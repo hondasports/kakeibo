@@ -49,7 +49,6 @@ export function DashboardInputPanel(props: DashboardInputPanelProps) {
       ) : (
         <Button
           component={Link}
-          disableRipple
           fullWidth={isCompact}
           size="large"
           sx={{

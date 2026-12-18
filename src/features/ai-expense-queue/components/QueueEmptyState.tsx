@@ -18,7 +18,6 @@ export function QueueEmptyState({
       </Typography>
       {onAddReceipt && (
         <Button
-          disableRipple
           disabled={addReceiptDisabled}
           onClick={onAddReceipt}
           type="button"

@@ -238,6 +238,21 @@ test.describe("公開・異常系ページ", () => {
     );
   });
 
+  test("@public ログイン画面の主ボタンはTab移動でフォーカスの輪郭線が出る (#1855)", async ({
+    page,
+  }) => {
+    await bypassClerkBotDetection(page);
+    await page.goto("/");
+
+    const signInButton = page.getByRole("button", { name: "Googleでログイン" });
+    await expect(signInButton).toBeVisible({ timeout: 30_000 });
+    await expect(signInButton).toBeEnabled({ timeout: 30_000 });
+
+    await tabUntilFocused(page, signInButton, { label: "Googleでログイン", maxPresses: 30 });
+    await expect(signInButton).toBeFocused();
+    await expectVisibleFocusOutline(signInButton);
+  });
+
   test("@public 未ログインで /maintenance を表示し、主ボタンを1つに絞る (#255/#1792)", async ({
     page,
   }) => {

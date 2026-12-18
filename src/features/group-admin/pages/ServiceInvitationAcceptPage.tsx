@@ -90,7 +90,6 @@ export function ServiceInvitationAcceptPage() {
           {accept.needsAccountSwitch ? (
             <Button
               disabled={accept.isCompletingInvitation}
-              disableRipple
               onClick={accept.handleAccountSwitch}
               size="large"
               sx={{ width: { xs: "100%", sm: "auto" }, ...focusVisibleSx }}

@@ -106,7 +106,6 @@ function DrawerToolbar({
       {sidebarOpen && <DrawerBrandLink />}
       <IconButton
         aria-label={sidebarOpen ? "サイドバーを閉じる" : "サイドバーを開く"}
-        disableRipple
         onClick={onToggleSidebar}
         size="small"
         sx={{
@@ -146,7 +145,6 @@ function DrawerNavItem({
     <ListItemButton
       aria-current={selected ? "page" : undefined}
       selected={selected}
-      disableRipple
       component={Link}
       to={item.path}
       sx={{

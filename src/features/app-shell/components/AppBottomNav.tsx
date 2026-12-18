@@ -97,7 +97,6 @@ export function AppBottomNav({ navItems }: AppBottomNavProps) {
             <BottomNavigationAction
               key={item.path}
               aria-current={selected ? "page" : undefined}
-              disableRipple
               label={item.label}
               icon={
                 <>

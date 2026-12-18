@@ -9,7 +9,6 @@ export function DashboardSummaryLink({ weekStartDate }: DashboardSummaryLinkProp
   return (
     <Button
       component={Link}
-      disableRipple
       sx={{
         justifyContent: "flex-start",
         minHeight: 44,

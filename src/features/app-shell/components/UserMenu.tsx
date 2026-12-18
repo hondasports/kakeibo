@@ -59,7 +59,6 @@ export function UserMenu() {
         aria-haspopup="menu"
         className="user-menu-button"
         disabled={isSigningOut}
-        disableRipple
         onClick={(event) => setAnchorEl(event.currentTarget)}
         sx={{
           flexShrink: 0,
@@ -116,19 +115,13 @@ export function UserMenu() {
         }}
         transitionDuration={shouldReduceMotion ? 0 : designTokens.motion.duration.short}
       >
-        <MenuItem
-          component={Link}
-          disableRipple
-          onClick={handleClose}
-          sx={menuItemSx}
-          to="/updates"
-        >
+        <MenuItem component={Link} onClick={handleClose} sx={menuItemSx} to="/updates">
           更新履歴
         </MenuItem>
-        <MenuItem disableRipple disabled={isSigningOut} onClick={handleOpenProfile} sx={menuItemSx}>
+        <MenuItem disabled={isSigningOut} onClick={handleOpenProfile} sx={menuItemSx}>
           アカウント設定
         </MenuItem>
-        <MenuItem disableRipple disabled={isSigningOut} onClick={handleSignOut} sx={menuItemSx}>
+        <MenuItem disabled={isSigningOut} onClick={handleSignOut} sx={menuItemSx}>
           ログアウト
         </MenuItem>
       </Menu>

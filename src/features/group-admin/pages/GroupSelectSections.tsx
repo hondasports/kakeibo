@@ -65,7 +65,6 @@ function SelectableGroupRow({
       <SelectableGroupSummary group={group} />
       {group.isActive ? null : (
         <Button
-          disableRipple
           disabled={selectingGroupId !== null}
           onClick={() => onSelect(group._id)}
           startIcon={isSelecting ? <CircularProgress size={16} /> : undefined}
@@ -137,7 +136,7 @@ export function GroupCreateSection({ onCreate }: { onCreate: () => void }) {
       <Typography color="text.secondary" variant="body2">
         新しいグループを作成すると、そのグループが利用中になります。
       </Typography>
-      <Button disableRipple onClick={onCreate} sx={focusVisibleSx} variant="text">
+      <Button onClick={onCreate} sx={focusVisibleSx} variant="text">
         新しいグループを作成
       </Button>
     </Box>
