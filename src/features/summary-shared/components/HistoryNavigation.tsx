@@ -72,7 +72,6 @@ export function HistoryNavigation({ weeklyPath, monthlyPath, searchPath }: Histo
               key={item.label}
               aria-current={item.active ? "page" : undefined}
               component={Link}
-              disableRipple
               nativeButton={false}
               sx={{
                 position: "relative",

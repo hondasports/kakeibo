@@ -5,7 +5,6 @@ export function DashboardYearlySummaryLink({ year }: { year: string }) {
   return (
     <Button
       component={Link}
-      disableRipple
       sx={{
         justifyContent: "flex-start",
         minHeight: 44,

@@ -23,6 +23,7 @@ export const theme = createTheme({
   shape: {
     borderRadius: Number.parseInt(designTokens.radius.md, 10),
   },
+  focusVisible: true,
   typography: {
     fontFamily: designTokens.typography.fontFamily,
     h4: {
@@ -56,6 +57,16 @@ export const theme = createTheme({
     },
   },
   components: {
+    MuiButtonBase: {
+      defaultProps: {
+        disableRipple: true,
+      },
+    },
+    MuiSwitch: {
+      defaultProps: {
+        disableRipple: true,
+      },
+    },
     MuiCssBaseline: {
       styleOverrides: {
         ":root": rootCssVariables,

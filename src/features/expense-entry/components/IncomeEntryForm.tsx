@@ -86,7 +86,6 @@ export function IncomeEntryForm({
           <Box sx={stickyBottomBarSx}>
             <Button
               aria-busy={incomeSubmitting}
-              disableRipple
               disabled={incomeSubmitting}
               fullWidth
               size="large"

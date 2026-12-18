@@ -131,7 +131,6 @@ export function GroupInvitationAccountSwitchAction({
   return (
     <Button
       disabled={isCompletingInvitation}
-      disableRipple
       onClick={onAccountSwitch}
       size="large"
       sx={actionButtonSx}
@@ -234,7 +233,6 @@ export function GroupInvitationDetails({
             <Checkbox
               checked={switchActiveGroup}
               disabled={isCompletingInvitation}
-              disableRipple
               onChange={(event) => onSwitchActiveGroupChange(event.target.checked)}
               sx={checkboxSx}
             />
@@ -245,7 +243,6 @@ export function GroupInvitationDetails({
       ) : null}
       <Button
         disabled={isCompletingInvitation || (needsGroupSwitch && !switchActiveGroup)}
-        disableRipple
         onClick={onAcceptInvitation}
         size="large"
         sx={actionButtonSx}
@@ -308,7 +305,6 @@ export function GroupInvitationProfileForm({
         />
         <Button
           disabled={isCompletingInvitation}
-          disableRipple
           size="large"
           sx={actionButtonSx}
           type="submit"

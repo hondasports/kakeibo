@@ -36,7 +36,6 @@ export function DashboardMonthlySummaryLink({ month }: { month: string }) {
     <Box sx={{ minWidth: 0 }}>
       <Button
         component={Link}
-        disableRipple
         sx={{
           justifyContent: "flex-start",
           minHeight: 44,

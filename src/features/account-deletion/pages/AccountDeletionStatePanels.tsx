@@ -41,7 +41,6 @@ export function AccountDeletionBackToSettingsButton({ onClick }: { onClick: () =
   return (
     <Button
       color="inherit"
-      disableRipple
       onClick={onClick}
       sx={{ ...quietButtonSx, color: designTokens.color.text.secondary }}
       variant="text"
@@ -155,7 +154,6 @@ export function AccountDeletionBlockingGroupsPanel({
                   唯一のオーナーです・メンバー {group.memberCount}人
                 </Typography>
                 <Button
-                  disableRipple
                   onClick={() => onOpenGroup(group.groupId)}
                   sx={{ ...quietButtonSx, mt: 1 }}
                   variant="outlined"

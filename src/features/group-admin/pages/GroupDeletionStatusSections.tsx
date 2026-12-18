@@ -107,7 +107,6 @@ export function GroupDeletionStatusShell({
               color={primaryAction.color ?? "primary"}
               disabled={primaryAction.disabled}
               disableElevation
-              disableRipple
               onClick={primaryAction.onClick}
               size="large"
               sx={primaryActionSx}

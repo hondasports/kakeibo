@@ -22,7 +22,6 @@ export function ExpenseEntryFavoriteActions({ favorites }: { favorites: Favorite
   return (
     <Stack direction="row" spacing={1}>
       <Button
-        disableRipple
         onClick={favorites.openFavorites}
         size="small"
         sx={{ minHeight: designTokens.size.buttonMinHeightSp, ...focusVisibleOutlineSx }}
@@ -32,7 +31,6 @@ export function ExpenseEntryFavoriteActions({ favorites }: { favorites: Favorite
         お気に入りから入力
       </Button>
       <Button
-        disableRipple
         disabled={!favorites.canSaveFavorite}
         onClick={() => void favorites.handleSaveFavorite()}
         size="small"
@@ -221,7 +219,6 @@ export function ExpenseEntrySuccessSnackbar({ props }: { props: ExpenseEntryWork
             {undo && (
               <Button
                 color="inherit"
-                disableRipple
                 disabled={undo.status !== "idle"}
                 onClick={() => void props.handleUndoSavedExpense()}
                 size="small"
@@ -234,7 +231,6 @@ export function ExpenseEntrySuccessSnackbar({ props }: { props: ExpenseEntryWork
             <IconButton
               aria-label="閉じる"
               color="inherit"
-              disableRipple
               onClick={props.handleSnackbarClose}
               size="small"
               sx={{

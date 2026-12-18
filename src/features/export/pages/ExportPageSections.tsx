@@ -217,7 +217,6 @@ export function ExportActions({ exportCsv }: { exportCsv: ExportCsvState }) {
       <Button
         disabled={!exportCsv.canRun}
         disableElevation
-        disableRipple
         onClick={() => void exportCsv.handleExport()}
         sx={actionButtonSx}
         variant="contained"
@@ -226,7 +225,6 @@ export function ExportActions({ exportCsv }: { exportCsv: ExportCsvState }) {
       </Button>
       <Button
         component={RouterLink}
-        disableRipple
         nativeButton={false}
         sx={actionButtonSx}
         to="/settings"

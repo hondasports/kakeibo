@@ -47,7 +47,6 @@ export function ExpenseItemRow({
           {canRemove && (
             <IconButton
               aria-label={`項目${index + 1}を削除`}
-              disableRipple
               size="small"
               color="error"
               onClick={onRemove}

@@ -75,7 +75,6 @@ function CategoryChoice({
       >
         {categories.map((category) => (
           <ToggleButton
-            disableRipple
             key={category._id}
             sx={{
               border: "1px solid",
