@@ -1,8 +1,8 @@
-import { formatSignedPercent as formatSignedPercentValue } from "../../../../lib/domain/common/currency";
+import { formatSignedPercent } from "../../../../lib/domain/common/currency";
 
-export function formatSignedPercent(value: number | null): string {
+export function formatNullableSignedPercent(value: number | null): string {
   if (value === null) {
     return "—";
   }
-  return formatSignedPercentValue(value);
+  return formatSignedPercent(value);
 }

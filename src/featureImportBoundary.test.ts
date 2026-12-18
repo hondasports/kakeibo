@@ -137,6 +137,119 @@ function violationsOf(file: string, references: ModuleReference[]): string[] {
 const findViolations = () =>
   productionFiles.flatMap((file) => violationsOf(file, moduleReferences(file)));
 
+type FeatureImportEdge = {
+  importerFeature: string;
+  targetFeature: string;
+  at: string;
+};
+
+function featureImportEdges(file: string, references: ModuleReference[]): FeatureImportEdge[] {
+  const importerFeature = featureOf(file);
+  if (importerFeature === null) return [];
+
+  const edges: FeatureImportEdge[] = [];
+  const seenTargetFeatures = new Set<string>();
+  for (const { specifier, source } of references) {
+    if (specifier === null) continue;
+    const target = resolveSpecifier(file, specifier);
+    if (target === null) continue;
+    const targetFeature = featureOf(target);
+    if (targetFeature === null || targetFeature === importerFeature) continue;
+    if (seenTargetFeatures.has(targetFeature)) continue;
+
+    seenTargetFeatures.add(targetFeature);
+    edges.push({
+      importerFeature,
+      targetFeature,
+      at: `${relative(sourceRoot, file)} -> ${source}`,
+    });
+  }
+  return edges;
+}
+
+function stronglyConnectedComponents(
+  nodes: readonly string[],
+  adjacency: ReadonlyMap<string, ReadonlySet<string>>,
+): string[][] {
+  let nextIndex = 0;
+  const indexByNode = new Map<string, number>();
+  const lowLinkByNode = new Map<string, number>();
+  const stack: string[] = [];
+  const onStack = new Set<string>();
+  const components: string[][] = [];
+
+  function connect(node: string) {
+    indexByNode.set(node, nextIndex);
+    lowLinkByNode.set(node, nextIndex);
+    nextIndex += 1;
+    stack.push(node);
+    onStack.add(node);
+
+    for (const target of adjacency.get(node) ?? []) {
+      if (!indexByNode.has(target)) {
+        connect(target);
+        lowLinkByNode.set(node, Math.min(lowLinkByNode.get(node)!, lowLinkByNode.get(target)!));
+      } else if (onStack.has(target)) {
+        lowLinkByNode.set(node, Math.min(lowLinkByNode.get(node)!, indexByNode.get(target)!));
+      }
+    }
+
+    if (lowLinkByNode.get(node) === indexByNode.get(node)) {
+      const component: string[] = [];
+      for (;;) {
+        const member = stack.pop();
+        if (member === undefined) break;
+        onStack.delete(member);
+        component.push(member);
+        if (member === node) break;
+      }
+      components.push(component);
+    }
+  }
+
+  for (const node of nodes) {
+    if (!indexByNode.has(node)) connect(node);
+  }
+  return components;
+}
+
+function featureImportCycleViolations(edges: readonly FeatureImportEdge[]): string[] {
+  const firstEdgeByPair = new Map<string, FeatureImportEdge>();
+  const adjacency = new Map<string, Set<string>>();
+  const ensureNode = (feature: string) => {
+    if (!adjacency.has(feature)) adjacency.set(feature, new Set());
+  };
+
+  for (const edge of edges) {
+    ensureNode(edge.importerFeature);
+    ensureNode(edge.targetFeature);
+    adjacency.get(edge.importerFeature)?.add(edge.targetFeature);
+
+    const pairKey = `${edge.importerFeature} -> ${edge.targetFeature}`;
+    if (!firstEdgeByPair.has(pairKey)) firstEdgeByPair.set(pairKey, edge);
+  }
+
+  const violations: string[] = [];
+  const components = stronglyConnectedComponents([...adjacency.keys()], adjacency);
+  for (const component of components) {
+    const members = new Set(component);
+    const hasSelfLoop = component.some((feature) => adjacency.get(feature)?.has(feature));
+    if (component.length === 1 && !hasSelfLoop) continue;
+
+    const descriptions = [...firstEdgeByPair.values()]
+      .filter((edge) => members.has(edge.importerFeature) && members.has(edge.targetFeature))
+      .map((edge) => `${edge.importerFeature} -> ${edge.targetFeature} (${edge.at})`)
+      .sort();
+    violations.push(`feature 間の import が循環: ${descriptions.join("; ")}`);
+  }
+  return violations.sort();
+}
+
+const findFeatureImportCycleViolations = () =>
+  featureImportCycleViolations(
+    productionFiles.flatMap((file) => featureImportEdges(file, moduleReferences(file))),
+  );
+
 describe("feature 間の import 方針（docs/technical-design.md §5.1）", () => {
   it("barrel を持たない共有 feature は summary-shared と receipt-review で、どちらも index.ts を持たない", () => {
     for (const feature of BARREL_LESS_SHARED_FEATURES) {
@@ -210,5 +323,28 @@ describe("feature 間の import 方針（docs/technical-design.md §5.1）", () 
 
   it("feature 外・別 feature からは barrel 経由で import し、同一 feature 内では自分の barrel を使わない（共有 feature と、router.tsx が lazy load する page・barrel に無い page は除く）", () => {
     expect(findViolations()).toEqual([]);
+  });
+
+  it("3つ以上の feature を回る循環も検出する", () => {
+    const edge = (
+      importerFeature: string,
+      targetFeature: string,
+      at: string,
+    ): FeatureImportEdge => ({ importerFeature, targetFeature, at });
+
+    expect(
+      featureImportCycleViolations([
+        edge("alpha", "beta", "alpha.ts -> ../../beta"),
+        edge("beta", "gamma", "beta.ts -> ../../gamma"),
+        edge("gamma", "alpha", "gamma.ts -> ../../alpha"),
+        edge("delta", "alpha", "delta.ts -> ../../alpha"),
+      ]),
+    ).toEqual([
+      "feature 間の import が循環: alpha -> beta (alpha.ts -> ../../beta); beta -> gamma (beta.ts -> ../../gamma); gamma -> alpha (gamma.ts -> ../../alpha)",
+    ]);
+  });
+
+  it("feature 間の import に循環がない", () => {
+    expect(findFeatureImportCycleViolations()).toEqual([]);
   });
 });

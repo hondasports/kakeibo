@@ -2,6 +2,7 @@ import { Box, Button, Stack, Typography } from "@mui/material";
 import { Link, useLocation } from "react-router-dom";
 import { useReducedMotion } from "framer-motion";
 import { designTokens } from "../../../designTokens";
+import { motionTransitions, resolveMotionTransition } from "../../ui";
 
 type HistoryNavigationProps = {
   weeklyPath: string;
@@ -30,9 +31,10 @@ function isSearchHistoryPath(pathname: string) {
 export function HistoryNavigation({ weeklyPath, monthlyPath, searchPath }: HistoryNavigationProps) {
   const { pathname } = useLocation();
   const shouldReduceMotion = useReducedMotion() ?? false;
-  const stateTransition = shouldReduceMotion
-    ? "none"
-    : `color ${designTokens.motion.duration.short}ms var(--motion-easing-standard), background-color ${designTokens.motion.duration.short}ms var(--motion-easing-standard)`;
+  const stateTransition = resolveMotionTransition(
+    motionTransitions.colorAndBackground,
+    shouldReduceMotion,
+  );
   const items: HistoryNavigationItem[] = [
     { label: "週次サマリー", path: weeklyPath, active: isWeeklyHistoryPath(pathname) },
     { label: "月次サマリー", path: monthlyPath, active: isMonthlyHistoryPath(pathname) },

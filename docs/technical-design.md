@@ -340,7 +340,6 @@ feature（例: `summary-shared`、`receipt-review`）へ分離し、特定の表
 | 依存元 | 依存先 | 用途 |
 | --- | --- | --- |
 | `app-shell` | `week`, `auth`, `ui`, `expense-search` | レイアウト・ナビ・ユーザー表示・検索ボックス（`ExpenseSearchBox`） |
-| `weekly-summary`, `monthly-summary`, `yearly-summary`, `expense-search` | `app-shell` | 履歴ナビ（`HistoryNavigation`） |
 | `account-deletion` | `app-shell` | 状態画面（`PublicStatusPage`）・問い合わせ先 |
 | `group-admin` | `app-shell`, `first-run`, `auth`, `ui` | OAuth callback パス・初回体験のステップ表示（`FirstRunSteps`） |
 | `first-run` | `dashboard`, `expense-entry`, `week`, `ui` | 週セッション（`useWeekSession`）・入力欄の下部固定バー |
@@ -348,10 +347,10 @@ feature（例: `summary-shared`、`receipt-review`）へ分離し、特定の表
 | `expense-entry` | `ai-expense-queue`, `ui`, `week` | AI キュー UI・共通 UI・週選択 |
 | `ai-expense-queue` | `receipt-review`, `ui`, `src/types` | レビューダイアログ・受け渡し型 |
 | `summary-shared` | `receipt-review`, `expense-entry`, `ui` | 明細の確認部品・入力への複写データ型 |
-| `weekly-summary`, `monthly-summary`, `yearly-summary`, `dashboard`, `expense-search` | `summary-shared`, `week`, `ui` | 集計表示部品・週ユーティリティ |
+| `weekly-summary`, `monthly-summary`, `yearly-summary`, `dashboard`, `expense-search` | `summary-shared`, `week`, `ui` | 集計表示部品・履歴ナビ（`HistoryNavigation`）・週ユーティリティ |
 | `system-admin` | `auth`, `ui` | ユーザー表示名・エラー文言・サインアウト・共通 UI |
 
-`app-shell` と `expense-search` は互いに import している（`AppLayout` → `ExpenseSearchBox`、`ExpenseSearchPage` → `HistoryNavigation`。どちらも barrel 経由）。履歴ナビと状態画面が `app-shell` に置かれており、各表示 feature から `app-shell` へ向かう依存がある。
+feature 間の import に循環は無い（`src/featureImportBoundary.test.ts` が検査する）。`app-shell` → `expense-search`（`AppLayout` → `ExpenseSearchBox`）の1方向で、履歴ナビは `summary-shared` に置く。状態画面は `app-shell` に置かれており、`account-deletion` などから `app-shell` へ向かう依存がある。
 
 `/categories` は互換のため残したパスで、`SettingsPage` を表示する。
 

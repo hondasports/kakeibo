@@ -6,4 +6,5 @@ export { QuietInteractionThemeProvider } from "./components/QuietInteractionThem
 export { SuzumemoLoadingLogo } from "./components/SuzumemoLoadingLogo";
 export { SuzumemoLoadingState } from "./components/SuzumemoLoadingState";
 export { focusVisibleInnerOutlineSx, focusVisibleOutlineSx } from "./focusVisibleSx";
+export { motionTransitions, resolveMotionTransition } from "./motionTransitions";
 export { visuallyHiddenSx } from "./visuallyHiddenSx";

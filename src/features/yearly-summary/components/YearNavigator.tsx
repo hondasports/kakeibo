@@ -5,7 +5,7 @@ import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import dayjs, { type Dayjs } from "dayjs";
 import { useReducedMotion } from "framer-motion";
 import { designTokens } from "../../../designTokens";
-import { focusVisibleOutlineSx } from "../../ui";
+import { focusVisibleOutlineSx, motionTransitions, resolveMotionTransition } from "../../ui";
 import { applyPickedYear, formatYearLabel, normalizeYear } from "../lib/yearNavigation";
 
 type YearNavigatorProps = {
@@ -33,9 +33,10 @@ export function YearNavigator({
     ? `表示する年を選ぶ（現在: ${yearLabel}）`
     : "表示する年を選ぶ";
   const shouldReduceMotion = useReducedMotion() ?? false;
-  const stateTransition = shouldReduceMotion
-    ? "none"
-    : `color ${designTokens.motion.duration.short}ms var(--motion-easing-standard), background-color ${designTokens.motion.duration.short}ms var(--motion-easing-standard), border-color ${designTokens.motion.duration.short}ms var(--motion-easing-standard)`;
+  const stateTransition = resolveMotionTransition(
+    motionTransitions.colorBackgroundAndBorder,
+    shouldReduceMotion,
+  );
 
   const handlePickerChange = (value: Dayjs | null) => {
     applyPickedYear(value, onYearChange);

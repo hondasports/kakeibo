@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { formatMonthLabel } from "../../../../lib/domain/common/month";
 import { formatYen } from "../../../../lib/domain/common/currency";
 import { designTokens } from "../../../designTokens";
-import { focusVisibleOutlineSx } from "../../ui";
+import { focusVisibleOutlineSx, motionTransitions, resolveMotionTransition } from "../../ui";
 import {
   buildYearlyMonthComparisonRows,
   type YearlyMonthComparisonSource,
@@ -44,9 +44,10 @@ export function YearlyMonthList({
   );
   const amountColumnWidth = `calc(${maxAmountTextLength + 1}ch + 0.5em)`;
   const shouldReduceMotion = useReducedMotion() ?? false;
-  const stateTransition = shouldReduceMotion
-    ? "none"
-    : `background-color ${designTokens.motion.duration.short}ms var(--motion-easing-standard)`;
+  const stateTransition = resolveMotionTransition(
+    motionTransitions.backgroundColor,
+    shouldReduceMotion,
+  );
 
   if (isLoading) {
     return (
