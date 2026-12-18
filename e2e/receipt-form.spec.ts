@@ -17,6 +17,17 @@ import {
 } from "./helpers/currentPeriod";
 import { saveExpense } from "./helpers/expenseEntry";
 import { getTodayDateStringInJapan } from "../lib/domain/common/date";
+import { designTokens } from "../src/designTokens";
+
+function hexToRgbCssColor(hexColor: string) {
+  const normalizedHex = hexColor.replace("#", "");
+  const red = Number.parseInt(normalizedHex.slice(0, 2), 16);
+  const green = Number.parseInt(normalizedHex.slice(2, 4), 16);
+  const blue = Number.parseInt(normalizedHex.slice(4, 6), 16);
+  return `rgb(${red}, ${green}, ${blue})`;
+}
+
+const textSecondaryCssColor = hexToRgbCssColor(designTokens.color.text.secondary);
 
 async function expectChartLabelsWithinBounds(graph: Locator) {
   await expect
@@ -491,10 +502,15 @@ test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", (
     }
     await expect(expenseHeader.getByText("カテゴリ")).toHaveCount(0);
     await expect(expenseHeader.getByText("メモ")).toHaveCount(0);
+    await expect(expenseHeader.getByText("日付")).toHaveCSS("color", textSecondaryCssColor);
 
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       await expect(page.locator(".receipt-list-header")).toBeHidden();
+      await expect(page.locator(".weekly-category-row > :nth-child(3)").first()).toHaveCSS(
+        "color",
+        textSecondaryCssColor,
+      );
       await expectNoHorizontalOverflow(page);
       await expect(band).toBeVisible();
       await expect(targetDayButton).toContainText(/件/);
