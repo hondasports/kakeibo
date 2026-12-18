@@ -2,6 +2,7 @@ import type { ComponentProps } from "react";
 import { screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { designTokens } from "../../../designTokens";
 import { renderWithProviders } from "../../../test/render";
 import { DEFAULT_TEST_VIEWPORT_WIDTH, stubViewportWidth } from "../../../test/viewport";
 import { DashboardSummaryRow } from "./DashboardSummaryRow";
@@ -60,6 +61,21 @@ describe("DashboardSummaryRow", () => {
     expect(screen.getByText("前週データなし")).toBeInTheDocument();
   });
 
+  it("前週データなしは補助色・通常の太さで表示する", () => {
+    renderSummaryRow({
+      count: 0,
+      currentTotalAmountYen: 0,
+      totalIncomeYen: 0,
+      isLoading: false,
+      prevWeekTotalAmountYen: null,
+    });
+
+    expect(screen.getByText("前週データなし")).toHaveStyle({
+      color: designTokens.color.text.secondary,
+      fontWeight: 400,
+    });
+  });
+
   it("前週より支出が増えた場合は増加表示にする", () => {
     renderSummaryRow({
       count: 2,
@@ -69,7 +85,10 @@ describe("DashboardSummaryRow", () => {
       prevWeekTotalAmountYen: 4000,
     });
 
-    expect(screen.getByText("125% ↑")).toBeInTheDocument();
+    expect(screen.getByText("125% ↑")).toHaveStyle({
+      color: designTokens.color.error.main,
+      fontWeight: 700,
+    });
   });
 
   it("前週と支出が同じ場合は同値表示にする", () => {

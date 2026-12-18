@@ -1,6 +1,5 @@
-import type { ReactNode } from "react";
-import { Box, Skeleton, Typography } from "@mui/material";
-import { AnimatedCounter } from "../../ui";
+import { Box } from "@mui/material";
+import { AnimatedCounter, SummaryStat, SummaryStatGrid } from "../../ui";
 import { calcPrevWeekRatio, formatPrevWeekRatioWithArrow } from "../../../lib/weekComparison";
 
 type DashboardSummaryRowProps = {
@@ -11,81 +10,6 @@ type DashboardSummaryRowProps = {
   prevWeekTotalAmountYen: number | null;
 };
 
-function MetricBlock({ children, label }: { children: ReactNode; label: string }) {
-  return (
-    <Box className="dashboard-summary-metric" sx={{ minWidth: 0 }}>
-      <Typography color="text.secondary" variant="body2">
-        {label}
-      </Typography>
-      {children}
-    </Box>
-  );
-}
-
-function MetricValue({
-  children,
-  prominent = false,
-}: {
-  children: ReactNode;
-  prominent?: boolean;
-}) {
-  return (
-    <Typography
-      component="strong"
-      sx={{
-        display: "block",
-        fontVariantNumeric: "tabular-nums",
-        fontWeight: 700,
-        typography: prominent ? { xs: "h5", md: "h4" } : { xs: "h6", md: "h5" },
-        whiteSpace: "nowrap",
-      }}
-    >
-      {children}
-    </Typography>
-  );
-}
-
-function MetricSkeleton({ prominent = false }: { prominent?: boolean }) {
-  return <Skeleton height={prominent ? 44 : 32} variant="text" width={96} />;
-}
-
-function PrevWeekRateDisplay({
-  currentTotalAmountYen,
-  isLoading,
-  prevWeekTotalAmountYen,
-}: {
-  currentTotalAmountYen: number;
-  isLoading: boolean;
-  prevWeekTotalAmountYen: number | null;
-}) {
-  const ratio = calcPrevWeekRatio(currentTotalAmountYen, prevWeekTotalAmountYen);
-  const isIncrease = ratio !== null && ratio > 100;
-  const isDecrease = ratio !== null && ratio < 100;
-  const valueColor = isIncrease ? "error.main" : isDecrease ? "success.main" : "text.secondary";
-
-  return (
-    <MetricBlock label="前週比">
-      {isLoading ? (
-        <MetricSkeleton />
-      ) : (
-        <Typography
-          component="strong"
-          sx={{
-            color: valueColor,
-            display: "block",
-            fontVariantNumeric: "tabular-nums",
-            fontWeight: 700,
-            typography: { xs: "h6", md: "h5" },
-            whiteSpace: "nowrap",
-          }}
-        >
-          {formatPrevWeekRatioWithArrow(ratio)}
-        </Typography>
-      )}
-    </MetricBlock>
-  );
-}
-
 /** 今週の集計値。箱で囲わず、文字の大きさと太さで強弱を付ける。 */
 export function DashboardSummaryRow({
   count,
@@ -94,48 +18,45 @@ export function DashboardSummaryRow({
   isLoading = false,
   prevWeekTotalAmountYen,
 }: DashboardSummaryRowProps) {
+  const ratio = calcPrevWeekRatio(currentTotalAmountYen, prevWeekTotalAmountYen);
+  const prevWeekColor =
+    ratio !== null && ratio > 100
+      ? "error.main"
+      : ratio !== null && ratio < 100
+        ? "success.main"
+        : "text.secondary";
+
   return (
     <Box aria-label="今週の集計" className="dashboard-summary-panel" component="section">
-      <Box
-        sx={{
-          display: "grid",
-          gap: { xs: 2, md: 3 },
-          gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(4, minmax(0, 1fr))" },
-        }}
-      >
-        <MetricBlock label="今週の支出">
-          {isLoading ? (
-            <MetricSkeleton prominent />
-          ) : (
-            <MetricValue prominent>
-              <AnimatedCounter value={currentTotalAmountYen} suffix="円" />
-            </MetricValue>
-          )}
-        </MetricBlock>
-        <MetricBlock label="今週の収入">
-          {isLoading ? (
-            <MetricSkeleton />
-          ) : (
-            <MetricValue>
-              <AnimatedCounter value={totalIncomeYen} suffix="円" />
-            </MetricValue>
-          )}
-        </MetricBlock>
-        <MetricBlock label="入力済み">
-          {isLoading ? (
-            <MetricSkeleton />
-          ) : (
-            <MetricValue>
-              <AnimatedCounter value={count} suffix="件" />
-            </MetricValue>
-          )}
-        </MetricBlock>
-        <PrevWeekRateDisplay
-          currentTotalAmountYen={currentTotalAmountYen}
+      <SummaryStatGrid>
+        <SummaryStat
+          className="dashboard-summary-metric"
           isLoading={isLoading}
-          prevWeekTotalAmountYen={prevWeekTotalAmountYen}
+          label="今週の支出"
+          prominent
+          value={<AnimatedCounter suffix="円" value={currentTotalAmountYen} />}
         />
-      </Box>
+        <SummaryStat
+          className="dashboard-summary-metric"
+          isLoading={isLoading}
+          label="今週の収入"
+          value={<AnimatedCounter suffix="円" value={totalIncomeYen} />}
+        />
+        <SummaryStat
+          className="dashboard-summary-metric"
+          isLoading={isLoading}
+          label="入力済み"
+          value={<AnimatedCounter suffix="件" value={count} />}
+        />
+        <SummaryStat
+          className="dashboard-summary-metric"
+          color={prevWeekColor}
+          isLoading={isLoading}
+          label="前週比"
+          muted={ratio === null}
+          value={formatPrevWeekRatioWithArrow(ratio)}
+        />
+      </SummaryStatGrid>
     </Box>
   );
 }
