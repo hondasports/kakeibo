@@ -178,9 +178,11 @@
   padding: var(--space-lg);
 }
 
-.settings-ledger .MuiIconButton-root {
-  min-width: 40px;
-  min-height: 40px;
+@media (min-width: 900px) {
+  .settings-ledger .MuiIconButton-root {
+    min-width: 40px;
+    min-height: 40px;
+  }
 }
 
 /* ButtonBase系のフォーカス輪はアプリ全体の theme.focusVisible に任せ、
