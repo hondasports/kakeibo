@@ -1,7 +1,13 @@
-import type { EmailSuppressionReason, EmailWebhookEventType } from "./model";
+import type {
+  EMAIL_WEBHOOK_REPORTED_STATUSES,
+  EmailSuppressionReason,
+  EmailWebhookEventType,
+} from "./model";
+
+type EmailWebhookReportedStatus = (typeof EMAIL_WEBHOOK_REPORTED_STATUSES)[number];
 
 type StatusAndSuppression = {
-  statusUpdate: "sent" | "delivered" | "bounced" | "complained" | "suppressed" | "failed";
+  statusUpdate: EmailWebhookReportedStatus;
   suppressionReason?: EmailSuppressionReason;
   suppressionSource?: string;
 };
@@ -47,14 +53,14 @@ export function resolveStatusAndSuppression(
   }
 }
 
-const SAME_TIME_STATUS_PRIORITY = {
+const SAME_TIME_STATUS_PRIORITY: Record<EmailWebhookReportedStatus, number> = {
   sent: 0,
   delivered: 1,
   failed: 2,
   suppressed: 3,
   bounced: 4,
   complained: 5,
-} as const;
+};
 
 export function shouldApplyWebhookStatus(
   currentStatus: string,
@@ -64,7 +70,7 @@ export function shouldApplyWebhookStatus(
 ): boolean {
   if (watermark === undefined || eventCreatedAt > watermark) return true;
   if (eventCreatedAt < watermark) return false;
-  const currentPriority =
-    SAME_TIME_STATUS_PRIORITY[currentStatus as keyof typeof SAME_TIME_STATUS_PRIORITY];
+  const priorityByStatus: Partial<Record<string, number>> = SAME_TIME_STATUS_PRIORITY;
+  const currentPriority = priorityByStatus[currentStatus];
   return currentPriority === undefined || SAME_TIME_STATUS_PRIORITY[nextStatus] > currentPriority;
 }
