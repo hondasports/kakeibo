@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import { Box, Button, Link as MuiLink, Stack, Typography } from "@mui/material";
+import { Box, Button, Link as MuiLink, Stack } from "@mui/material";
 import { designTokens } from "../../../designTokens";
+import { StatusPageShell } from "../../ui";
 import { SiteCreditsFooter } from "./SiteCreditsFooter";
 
 type PublicStatusLinkAction = {
@@ -118,36 +119,6 @@ function renderSecondaryAction(action: PublicStatusButtonAction) {
   );
 }
 
-function StatusLabel({ label, tone }: { label: string; tone: PublicStatusLabelTone }) {
-  return (
-    <Typography
-      component="p"
-      sx={{
-        color: tone === "error" ? designTokens.color.error.main : designTokens.color.text.secondary,
-        fontWeight: 700,
-      }}
-      variant="caption"
-    >
-      {label}
-    </Typography>
-  );
-}
-
-function StatusBrand() {
-  return (
-    <Box
-      alt="Suzumemo スズメモ"
-      component="img"
-      src="/suzumemo-logo-lockup.svg"
-      sx={{
-        display: "block",
-        height: "auto",
-        width: "min(180px, 60vw)",
-      }}
-    />
-  );
-}
-
 function AccentBars() {
   const bars = [
     { color: designTokens.color.brand.sparrow, width: 56 },
@@ -193,65 +164,55 @@ export function PublicStatusPage({
   role,
   children,
 }: PublicStatusPageProps) {
-  return (
-    <Box className="auth-screen public-status-screen" component={component}>
-      <Stack
-        spacing={{ xs: 3, sm: 4 }}
-        sx={{
-          alignItems: "center",
-          textAlign: "center",
-          width: "min(100%, 560px)",
-        }}
-      >
-        {brandVisual ?? <StatusBrand />}
-
-        <Stack role={role} spacing={2.5} sx={{ alignItems: "center", width: "100%" }}>
-          <Stack spacing={1.25} sx={{ width: "100%" }}>
-            <StatusLabel label={label} tone={labelTone} />
-            <Typography component="h1" variant="h4">
-              {title}
-            </Typography>
-            <Typography color="text.secondary" variant="body1">
-              {description}
-            </Typography>
-          </Stack>
-
-          {children}
-
-          <AccentBars />
-
-          {primaryAction || secondaryAction || supportingLink ? (
-            <Stack spacing={0.75} sx={{ alignItems: "center", width: "100%" }}>
-              {primaryAction ? renderPrimaryAction(primaryAction) : null}
-              {secondaryAction ? renderSecondaryAction(secondaryAction) : null}
-              {supportingLink ? (
-                <MuiLink
-                  href={supportingLink.href}
-                  sx={{
-                    alignItems: "center",
-                    borderRadius: designTokens.radius.sm,
-                    color: "text.secondary",
-                    display: "inline-flex",
-                    fontWeight: 500,
-                    justifyContent: "center",
-                    minHeight: 44,
-                    px: 1,
-                    textUnderlineOffset: "0.18em",
-                    "&:focus-visible": focusVisibleSx,
-                    ...reducedMotionSx,
-                  }}
-                  underline="always"
-                  variant="body2"
-                >
-                  {supportingLink.label}
-                </MuiLink>
-              ) : null}
-            </Stack>
-          ) : null}
-        </Stack>
-
-        <SiteCreditsFooter variant="ja" />
+  const actions =
+    primaryAction || secondaryAction || supportingLink ? (
+      <Stack spacing={0.75} sx={{ alignItems: "center", width: "100%" }}>
+        {primaryAction ? renderPrimaryAction(primaryAction) : null}
+        {secondaryAction ? renderSecondaryAction(secondaryAction) : null}
+        {supportingLink ? (
+          <MuiLink
+            href={supportingLink.href}
+            sx={{
+              alignItems: "center",
+              borderRadius: designTokens.radius.sm,
+              color: "text.secondary",
+              display: "inline-flex",
+              fontWeight: 500,
+              justifyContent: "center",
+              minHeight: 44,
+              px: 1,
+              textUnderlineOffset: "0.18em",
+              "&:focus-visible": focusVisibleSx,
+              ...reducedMotionSx,
+            }}
+            underline="always"
+            variant="body2"
+          >
+            {supportingLink.label}
+          </MuiLink>
+        ) : null}
       </Stack>
-    </Box>
+    ) : null;
+
+  return (
+    <StatusPageShell
+      bottomContent={
+        <>
+          <AccentBars />
+          {actions}
+        </>
+      }
+      brandVisual={brandVisual}
+      className="public-status-screen"
+      component={component}
+      description={description}
+      footer={<SiteCreditsFooter variant="ja" />}
+      label={label}
+      labelTone={labelTone}
+      role={role}
+      title={title}
+    >
+      {children}
+    </StatusPageShell>
   );
 }

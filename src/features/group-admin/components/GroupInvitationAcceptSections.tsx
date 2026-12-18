@@ -13,6 +13,7 @@ import {
   Typography,
 } from "@mui/material";
 import { designTokens } from "../../../designTokens";
+import { SuzumemoLogoLockup } from "../../ui";
 import { firstNameFieldNames, lastNameFieldNames } from "../lib/groupInvitationClerk";
 
 const focusVisibleOutline = {
@@ -38,6 +39,11 @@ const actionButtonSx = {
   ...reducedMotionControlSx,
 } as const;
 
+const centeredAccountSwitchActionSx = {
+  width: { xs: "100%", sm: "auto" },
+  "&.Mui-focusVisible, &:focus-visible": focusVisibleOutline,
+} as const;
+
 const checkboxSx = {
   width: designTokens.size.buttonMinHeightSp,
   height: designTokens.size.buttonMinHeightSp,
@@ -61,15 +67,8 @@ const textFieldInputSx = {
   },
 } as const;
 
-export function GroupInvitationAcceptBrand() {
-  return (
-    <Box
-      alt="Suzumemo スズメモ"
-      component="img"
-      src="/suzumemo-logo-lockup.svg"
-      sx={{ display: "block", height: "auto", mx: "auto", width: "min(220px, 72vw)" }}
-    />
-  );
+export function InvitationAcceptBrand() {
+  return <SuzumemoLogoLockup centered width="min(220px, 72vw)" />;
 }
 
 export function GroupInvitationProgress({ label, message }: { label: string; message: string }) {
@@ -84,6 +83,48 @@ export function GroupInvitationProgress({ label, message }: { label: string; mes
   );
 }
 
+export function InvitationAcceptHeader({
+  defaultDescription,
+  defaultHeading,
+  missingToken = false,
+  missingTokenDescription,
+  needsAccountSwitch,
+  needsProfileDetails,
+  profileDetailsDescription,
+}: {
+  defaultDescription: string;
+  defaultHeading: string;
+  missingToken?: boolean;
+  missingTokenDescription?: string;
+  needsAccountSwitch: boolean;
+  needsProfileDetails: boolean;
+  profileDetailsDescription: string;
+}) {
+  const heading = needsAccountSwitch
+    ? "招待先のアカウントで続ける"
+    : needsProfileDetails
+      ? "招待を完了する"
+      : defaultHeading;
+  const description = missingToken
+    ? (missingTokenDescription ?? defaultDescription)
+    : needsAccountSwitch
+      ? "招待先のアカウントで続けるには、現在のアカウントからサインアウトしてください。"
+      : needsProfileDetails
+        ? profileDetailsDescription
+        : defaultDescription;
+
+  return (
+    <Box>
+      <Typography component="h1" sx={{ fontWeight: 700 }} variant="h4">
+        {heading}
+      </Typography>
+      <Typography color="text.secondary" sx={{ mt: 0.75 }} variant="body2">
+        {description}
+      </Typography>
+    </Box>
+  );
+}
+
 /** 招待確認画面の見出しと説明を表示する。 */
 export function GroupInvitationAcceptHeader({
   needsAccountSwitch,
@@ -95,24 +136,15 @@ export function GroupInvitationAcceptHeader({
   missingToken?: boolean;
 }) {
   return (
-    <Box>
-      <Typography component="h1" sx={{ fontWeight: 700 }} variant="h4">
-        {needsAccountSwitch
-          ? "招待先のアカウントで続ける"
-          : needsProfileDetails
-            ? "招待を完了する"
-            : "グループ招待の確認"}
-      </Typography>
-      <Typography color="text.secondary" sx={{ mt: 0.75 }} variant="body2">
-        {missingToken
-          ? "招待リンクを確認できませんでした。招待メールのリンクを開き直してください。"
-          : needsAccountSwitch
-            ? "招待先のアカウントで続けるには、現在のアカウントからサインアウトしてください。"
-            : needsProfileDetails
-              ? "認証を完了するため、名前を入力してください。参加は認証後に確認できます。"
-              : "招待先と表示するグループを確認してから、参加してください。"}
-      </Typography>
-    </Box>
+    <InvitationAcceptHeader
+      defaultDescription="招待先と表示するグループを確認してから、参加してください。"
+      defaultHeading="グループ招待の確認"
+      missingToken={missingToken}
+      missingTokenDescription="招待リンクを確認できませんでした。招待メールのリンクを開き直してください。"
+      needsAccountSwitch={needsAccountSwitch}
+      needsProfileDetails={needsProfileDetails}
+      profileDetailsDescription="認証を完了するため、名前を入力してください。参加は認証後に確認できます。"
+    />
   );
 }
 
@@ -121,11 +153,13 @@ export function GroupInvitationPreviewLoading() {
   return <GroupInvitationProgress label="招待内容を確認中" message="招待内容を確認しています。" />;
 }
 
-export function GroupInvitationAccountSwitchAction({
+export function InvitationAccountSwitchAction({
   isCompletingInvitation,
+  layout,
   onAccountSwitch,
 }: {
   isCompletingInvitation: boolean;
+  layout: "centered" | "form";
   onAccountSwitch: () => void;
 }) {
   return (
@@ -133,7 +167,7 @@ export function GroupInvitationAccountSwitchAction({
       disabled={isCompletingInvitation}
       onClick={onAccountSwitch}
       size="large"
-      sx={actionButtonSx}
+      sx={layout === "form" ? actionButtonSx : centeredAccountSwitchActionSx}
       variant="contained"
     >
       アカウントを切り替える
