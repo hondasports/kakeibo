@@ -7,8 +7,8 @@ import {
   type ReceiptListFocusTarget,
 } from "../../summary-shared/components/ReceiptListCard";
 import { IncomeListCard } from "../../summary-shared/components/IncomeListCard";
+import { CategoryBreakdownCard } from "../../summary-shared/components/CategoryBreakdownCard";
 import { SummaryMetricsPanel } from "./SummaryMetricsPanel";
-import { WeeklyCategoryBreakdown } from "./WeeklyCategoryBreakdown";
 import type { WeeklySummaryPanelProps } from "../types/types";
 import { calcWeeklySummaryPrevWeekDiff } from "../utils/prevWeekComparison";
 import {
@@ -160,10 +160,13 @@ export function WeeklySummaryPanel({
               />
             )
           )}
-          <WeeklyCategoryBreakdown
+          <CategoryBreakdownCard
             byCategory={byCategory}
             count={count}
+            dataTestId="weekly-category-breakdown"
             isLoading={isLoading}
+            showPercentage
+            surface="flat"
             totalAmountYen={totalAmountYen}
           />
         </Box>

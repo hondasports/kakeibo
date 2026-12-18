@@ -66,7 +66,7 @@ describe("WeeklySummaryPanel", () => {
     expect(screen.getByText("まだ収入がありません")).toBeInTheDocument();
   });
 
-  it("支出・収入一覧を枠なしのflat surfaceで表示する", () => {
+  it("カテゴリ別と支出・収入一覧を枠なしのflat surfaceで表示する", () => {
     const { container } = renderWithProviders(
       <WeeklySummaryPanel
         {...productionPanelProps()}
@@ -80,6 +80,17 @@ describe("WeeklySummaryPanel", () => {
       />,
     );
 
+    const categoryPanel = screen.getByTestId("weekly-category-breakdown");
+    expect(categoryPanel.tagName).toBe("SECTION");
+    expect(categoryPanel).not.toHaveClass("paper-panel");
+    expect(categoryPanel).not.toHaveClass("MuiPaper-root");
+    expect(
+      findEmotionClassName(
+        categoryPanel,
+        "border-top:\\s*1px solid var\\(--color-border-subtle\\)",
+      ),
+    ).toBeTruthy();
+
     for (const className of ["weekly-receipt-panel", "weekly-income-panel"]) {
       const panel = container.querySelector(`.${className}`);
       expect(panel).not.toBeNull();
@@ -89,6 +100,26 @@ describe("WeeklySummaryPanel", () => {
         findEmotionClassName(panel!, "border-top:\\s*1px solid var\\(--color-border-subtle\\)"),
       ).toBeTruthy();
     }
+  });
+
+  it("読み込み中はカテゴリ別をスケルトンで表示する", () => {
+    renderWithProviders(
+      <WeeklySummaryPanel
+        {...productionPanelProps()}
+        count={0}
+        totalAmountYen={0}
+        byCategory={[]}
+        isLoading
+        prevWeekTotalAmountYen={null}
+        receipts={[]}
+        weekStartDate="2024-01-08"
+        weeklyExpenseTrend={null}
+      />,
+    );
+
+    const categoryPanel = screen.getByTestId("weekly-category-breakdown");
+    expect(categoryPanel.querySelectorAll(".MuiSkeleton-root")).toHaveLength(3);
+    expect(within(categoryPanel).queryByText("まだ支出がありません")).not.toBeInTheDocument();
   });
 
   it("週別推移の前週が0円なら前週差を比較データなしで表示する", () => {
@@ -206,6 +237,20 @@ describe("WeeklySummaryPanel", () => {
     expect(screen.queryByLabelText("予算消化率")).not.toBeInTheDocument();
     expect(screen.getByText("−720円")).toBeInTheDocument();
     expect(screen.getByText("比較データなし")).toBeInTheDocument();
+
+    const categoryBreakdown = screen.getByTestId("weekly-category-breakdown");
+    const categoryList = within(categoryBreakdown).getByRole("list", { name: "カテゴリ別の内訳" });
+    const categoryItems = within(categoryList).getAllByRole("listitem");
+    expect(categoryItems).toHaveLength(2);
+    expect(categoryItems[0]).toHaveTextContent("食費");
+    expect(categoryItems[0]).toHaveTextContent("1件");
+    expect(categoryItems[0]).toHaveTextContent("4,280円 (68%)");
+    expect(categoryItems[1]).toHaveTextContent("日用品");
+    expect(categoryItems[1]).toHaveTextContent("1件");
+    expect(categoryItems[1]).toHaveTextContent("2,000円 (32%)");
+    expect(within(categoryBreakdown).queryByRole("table")).not.toBeInTheDocument();
+    expect(within(categoryBreakdown).queryByText("合計")).not.toBeInTheDocument();
+
     expect(screen.getByText("スーパー北浜")).toBeInTheDocument();
     expect(screen.getByText("ドラッグストア南")).toBeInTheDocument();
     expect(screen.getAllByText("食費")).toHaveLength(2);

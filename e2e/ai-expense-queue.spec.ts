@@ -408,22 +408,17 @@ test.describe("Issue #1123 AI下書き登録から週次サマリー", () => {
       });
       await expect(page.locator('[aria-label="合計支出"]')).toContainText("1,500円");
 
-      const categoryTable = page
-        .getByTestId("weekly-category-breakdown")
-        .getByRole("table", { name: "カテゴリ別内訳" });
-      const foodRow = categoryTable
-        .getByRole("row")
+      const categoryBreakdown = page.getByTestId("weekly-category-breakdown");
+      const foodItem = categoryBreakdown
+        .getByRole("listitem")
         .filter({ hasText: "E2Eカテゴリ-食費-Issue322" });
-      await expect(foodRow.getByRole("cell").nth(1)).toHaveText("1,000円");
-      await expect(foodRow.getByRole("cell").nth(3)).toHaveText("1件");
-      const goodsRow = categoryTable
-        .getByRole("row")
+      await expect(foodItem.getByText("1,000円 (67%)", { exact: true })).toBeVisible();
+      await expect(foodItem.getByText("1件", { exact: true })).toBeVisible();
+      const goodsItem = categoryBreakdown
+        .getByRole("listitem")
         .filter({ hasText: "E2Eカテゴリ-日用品-Issue322" });
-      await expect(goodsRow.getByRole("cell").nth(1)).toHaveText("500円");
-      await expect(goodsRow.getByRole("cell").nth(3)).toHaveText("1件");
-      const totalRow = categoryTable.getByRole("row").filter({ hasText: "合計" });
-      await expect(totalRow.getByRole("cell").nth(1)).toHaveText("1,500円");
-      await expect(totalRow.getByRole("cell").nth(3)).toHaveText("2件");
+      await expect(goodsItem.getByText("500円 (33%)", { exact: true })).toBeVisible();
+      await expect(goodsItem.getByText("1件", { exact: true })).toBeVisible();
 
       // 支出一覧は同じ下書き由来の1グループ・2明細になる
       const expenseList = page.getByRole("table", { name: "週次サマリーの支出一覧" });

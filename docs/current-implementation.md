@@ -106,7 +106,7 @@
 `/weeks/:weekStartDate` で週単位の支出・収入とカテゴリ別集計を確認する。画面仕様の正本は `docs/ui-ux-design.md` 5.3節で、ここでは実装の構成だけを書く。
 
 - 先頭に週間天気の帯（`WeekWeatherBand`）を置き、支出のある日を選ぶとその日に最初に表示される支出グループの親行（複数明細のレシートではグループ見出し行）へスクロール・フォーカスする
-- 支出・収入一覧は共有部品（`ReceiptListCard`・`IncomeListCard`）を枠のない面（`surface="flat"`）で表示する。波紋を止める設定とキーボードフォーカスの輪郭はアプリ全体の theme で制御し、パネル全体を `QuietInteractionThemeProvider` で包んで reduced motion と動きの時間を揃える
+- カテゴリ別集計は共有部品（`CategoryBreakdownCard`）を枠のない面（`surface="flat"`）で表示し、カテゴリごとの件数・金額・割合を示す。支出・収入一覧は共有部品（`ReceiptListCard`・`IncomeListCard`）を同じく `surface="flat"` で表示する。波紋を止める設定とキーボードフォーカスの輪郭はアプリ全体の theme で制御し、パネル全体を `QuietInteractionThemeProvider` で包んで reduced motion と動きの時間を揃える
 - 履歴ナビゲーション（`HistoryNavigation`）から月次サマリーと履歴検索へ、週ナビゲーターの下のボタンから対象年の年次サマリーへ移動できる
 - 支出明細の一括カテゴリ変更・一括削除はグループ管理監査ログへ記録する
 
