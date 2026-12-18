@@ -749,13 +749,14 @@ test.describe("設定カテゴリのSPレイアウト（Issue #1735）", () => {
 });
 
 test.describe("設定台帳のPC表示（Issue #1871）", () => {
-  test("@smoke 1280px・1440pxで「変更を保存」と「週の終わり」の文字が1行に収まる", async ({
+  test("@smoke 1200px・1280px・1440pxで、未保存でも「変更を保存」「週の終わり」「未保存の変更があります」の文字が1行に収まる", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await gotoAuthenticated(page, "/settings");
 
-    for (const width of [1280, 1440]) {
+    // 1200pxは .settings-row の3列がいちばん狭くなるPC幅
+    for (const width of [1200, 1280, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/settings");
 
@@ -769,10 +770,26 @@ test.describe("設定台帳のPC表示（Issue #1871）", () => {
       const weekEnd = ledger.getByRole("status", { name: "週の終わり" });
       await expect(weekEnd).toBeVisible();
 
-      const targets = [...(await saveButtons.all()), weekEnd];
-      for (const target of targets) {
-        await expect.poll(() => countTextLines(target), { timeout: 5000 }).toBe(1);
-      }
+      const expectSingleLine = async (targets: Locator[]) => {
+        for (const target of targets) {
+          await expect.poll(() => countTextLines(target), { timeout: 5000 }).toBe(1);
+        }
+      };
+      await expectSingleLine([...(await saveButtons.all()), weekEnd]);
+      await expectNoHorizontalOverflow(page);
+
+      // 週の始まりと月収入を変えて未保存にする
+      await page.locator("#week-start-day").click();
+      await page.getByRole("option", { name: "水曜日" }).click();
+      await page.getByLabel("月収入", { exact: true }).fill("300000");
+
+      const unsavedNotes = ledger.getByText("未保存の変更があります");
+      await expect(unsavedNotes).toHaveCount(2);
+      await expectSingleLine([
+        ...(await saveButtons.all()),
+        weekEnd,
+        ...(await unsavedNotes.all()),
+      ]);
       await expectNoHorizontalOverflow(page);
     }
   });
