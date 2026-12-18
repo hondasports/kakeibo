@@ -2,13 +2,13 @@ import type { GroupInvitationPreview } from "../../../../lib/domain/groups/group
 import type { FormEvent } from "react";
 import { Alert, Box, Divider, Paper, Stack } from "@mui/material";
 import {
-  GroupInvitationAcceptBrand,
   GroupInvitationAcceptHeader,
-  GroupInvitationAccountSwitchAction,
   GroupInvitationDetails,
   GroupInvitationPreviewLoading,
   GroupInvitationProfileForm,
   GroupInvitationProgress,
+  InvitationAcceptBrand,
+  InvitationAccountSwitchAction,
 } from "./GroupInvitationAcceptSections";
 
 type GroupInvitationAcceptViewProps = {
@@ -59,7 +59,7 @@ export function GroupInvitationAcceptView({
     <Box className="auth-screen">
       <Paper className="auth-panel paper-panel" elevation={0}>
         <Stack spacing={3} sx={{ textAlign: "left", width: "100%" }}>
-          <GroupInvitationAcceptBrand />
+          <InvitationAcceptBrand />
           <GroupInvitationAcceptHeader
             needsAccountSwitch={needsAccountSwitch}
             needsProfileDetails={needsProfileDetails}
@@ -73,8 +73,9 @@ export function GroupInvitationAcceptView({
             <GroupInvitationPreviewLoading />
           ) : null}
           {needsAccountSwitch ? (
-            <GroupInvitationAccountSwitchAction
+            <InvitationAccountSwitchAction
               isCompletingInvitation={isCompletingInvitation}
+              layout="form"
               onAccountSwitch={onAccountSwitch}
             />
           ) : null}

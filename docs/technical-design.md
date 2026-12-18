@@ -160,8 +160,8 @@ src/
       hooks/                   # useCategorySettings
       pages/
       index.ts
-    ui/                        # 横断 UI（アニメーション等）
-      components/              # SuzumemoLoadingState, AnimatedButton, PageTransition, CollapsibleHelp, ...
+    ui/                        # 横断 UI（アニメーション・状態画面・ナビ等）
+      components/              # SuzumemoLoadingState, StatusPageShell, SuzumemoLogoLockup, NavigationBrandLink, NavigationListItemButton, ...
       index.ts
     week/                      # 週ナビ・日付ユーティリティ
       components/
@@ -350,7 +350,7 @@ feature（例: `summary-shared`、`receipt-review`）へ分離し、特定の表
 | `weekly-summary`, `monthly-summary`, `yearly-summary`, `dashboard`, `expense-search` | `summary-shared`, `week`, `ui` | 集計表示部品・履歴ナビ（`HistoryNavigation`）・週ユーティリティ |
 | `system-admin` | `auth`, `ui` | ユーザー表示名・エラー文言・サインアウト・共通 UI |
 
-feature 間の import に循環は無い（`src/featureImportBoundary.test.ts` が検査する）。`app-shell` → `expense-search`（`AppLayout` → `ExpenseSearchBox`）の1方向で、履歴ナビは `summary-shared` に置く。状態画面は `app-shell` に置かれており、`account-deletion` などから `app-shell` へ向かう依存がある。
+feature 間の import に循環は無い（`src/featureImportBoundary.test.ts` が検査する）。`app-shell` → `expense-search`（`AppLayout` → `ExpenseSearchBox`）の1方向で、履歴ナビは `summary-shared` に置く。公開状態画面のfeature側APIは `app-shell` に置き、状態画面レイアウトとブランド・ナビ共通部品は `ui` に置く。`account-deletion` などから `app-shell` へ向かう依存がある。
 
 `/categories` は互換のため残したパスで、`SettingsPage` を表示する。
 

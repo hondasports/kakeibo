@@ -1,7 +1,7 @@
 import { Alert, Box, Paper, Stack } from "@mui/material";
 import {
-  GroupInvitationAcceptBrand,
   GroupInvitationAcceptHeader,
+  InvitationAcceptBrand,
 } from "../components/GroupInvitationAcceptSections";
 import { GroupInvitationAcceptView } from "../components/GroupInvitationAcceptView";
 import { useGroupInvitationAccept } from "../hooks/useGroupInvitationAccept";
@@ -35,7 +35,7 @@ export function GroupInvitationAcceptPage() {
       <Box className="auth-screen">
         <Paper className="auth-panel paper-panel" elevation={0}>
           <Stack spacing={3} sx={{ textAlign: "left", width: "100%" }}>
-            <GroupInvitationAcceptBrand />
+            <InvitationAcceptBrand />
             <GroupInvitationAcceptHeader
               missingToken
               needsAccountSwitch={false}

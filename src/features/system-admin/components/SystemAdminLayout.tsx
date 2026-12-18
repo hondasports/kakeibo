@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, Outlet, useLocation } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import {
   Alert,
   AppBar,
@@ -8,9 +8,6 @@ import {
   Drawer,
   IconButton,
   List,
-  ListItemButton,
-  ListItemIcon,
-  ListItemText,
   Toolbar,
   Typography,
   useMediaQuery,
@@ -28,7 +25,11 @@ import { useTheme } from "@mui/material/styles";
 
 import type { AppEnvironment } from "../../../../lib/domain/systemAdmin/environment";
 import { designTokens } from "../../../designTokens";
-import { QuietInteractionThemeProvider } from "../../ui";
+import {
+  NavigationBrandLink,
+  NavigationListItemButton,
+  QuietInteractionThemeProvider,
+} from "../../ui";
 import { SystemAdminAccountMenu } from "./SystemAdminAccountMenu";
 
 const DRAWER_WIDTH = 248;
@@ -49,124 +50,6 @@ const environmentLabel: Record<AppEnvironment, string> = {
   production: "Production",
 };
 
-/** 家計の枠と同じSuzumemoブランドを管理画面のdrawerへ示す。 */
-function AdminBrandLink() {
-  return (
-    <Box
-      component={Link}
-      to="/"
-      sx={{
-        display: "flex",
-        alignItems: "center",
-        minHeight: designTokens.size.buttonMinHeightSp,
-        minWidth: 0,
-        gap: 1,
-        borderRadius: designTokens.radius.sm,
-        textDecoration: "none",
-        color: "inherit",
-        "&:focus-visible": {
-          outline: `2px solid ${designTokens.color.primary.main}`,
-          outlineOffset: 2,
-        },
-      }}
-    >
-      <Box
-        alt=""
-        component="img"
-        src="/suzumemo-app-icon.svg"
-        sx={{ height: 34, width: 34, flex: "0 0 auto" }}
-      />
-      <Box sx={{ minWidth: 0 }}>
-        <Typography
-          component="span"
-          variant="h6"
-          sx={{ display: "block", fontWeight: 800, lineHeight: 1.05 }}
-        >
-          Suzumemo
-        </Typography>
-        <Typography
-          component="span"
-          color="text.secondary"
-          sx={{
-            display: "block",
-            fontSize: designTokens.typography.caption.fontSize,
-            fontWeight: 700,
-            lineHeight: 1.1,
-          }}
-        >
-          管理コンソール
-        </Typography>
-      </Box>
-    </Box>
-  );
-}
-
-/** 1件の管理メニュー項目を現在位置に合わせて示す。 */
-function AdminNavItem({
-  item,
-  pathname,
-  onNavigate,
-}: {
-  item: (typeof navItems)[number];
-  pathname: string;
-  onNavigate: () => void;
-}) {
-  const selected = item.path === "/admin" ? pathname === item.path : pathname.startsWith(item.path);
-  return (
-    <ListItemButton
-      aria-current={selected ? "page" : undefined}
-      component={Link}
-      key={item.path}
-      onClick={onNavigate}
-      selected={selected}
-      to={item.path}
-      sx={{
-        minHeight: designTokens.size.buttonMinHeightSp,
-        borderRadius: designTokens.radius.sm,
-        color: selected ? "primary.dark" : "text.secondary",
-        "&:hover": {
-          backgroundColor: "var(--color-surface-sunken)",
-        },
-        "&.Mui-selected": {
-          backgroundColor: "transparent",
-          color: "primary.dark",
-          "&:hover": {
-            backgroundColor: "var(--color-surface-sunken)",
-          },
-          "& .MuiListItemIcon-root": {
-            color: "primary.dark",
-          },
-        },
-        "&.Mui-focusVisible": {
-          backgroundColor: "var(--color-surface-sunken)",
-          outline: `2px solid ${designTokens.color.primary.main}`,
-          outlineOffset: 2,
-        },
-        "& .MuiListItemText-primary": {
-          fontSize: selected
-            ? designTokens.typography.h6.fontSize
-            : designTokens.typography.body2.fontSize,
-          fontWeight: selected ? 800 : 500,
-          lineHeight: 1.35,
-        },
-      }}
-    >
-      <ListItemIcon
-        sx={{
-          minWidth: 0,
-          mr: 1.5,
-          justifyContent: "center",
-          color: selected ? "primary.dark" : "text.secondary",
-          "& .MuiSvgIcon-root": { fontSize: 22 },
-        }}
-      >
-        {item.icon}
-      </ListItemIcon>
-      <ListItemText primary={item.label} />
-    </ListItemButton>
-  );
-}
-
 export function SystemAdminLayout({ environment }: { environment: AppEnvironment }) {
   const theme = useTheme();
   const isDesktop = useMediaQuery(theme.breakpoints.up("md"));
@@ -178,15 +61,23 @@ export function SystemAdminLayout({ environment }: { environment: AppEnvironment
       <Toolbar
         sx={{ minHeight: `calc(${designTokens.size.buttonMinHeight} + ${designTokens.space.md})` }}
       >
-        <AdminBrandLink />
+        <NavigationBrandLink
+          minHeight={designTokens.size.buttonMinHeightSp}
+          subtitle="管理コンソール"
+          to="/"
+        />
       </Toolbar>
       <List disablePadding sx={{ display: "grid", gap: 0.5, px: 1, py: 1 }}>
         {navItems.map((item) => (
-          <AdminNavItem
+          <NavigationListItemButton
             item={item}
             key={item.path}
-            pathname={location.pathname}
-            onNavigate={() => setMobileOpen(false)}
+            onClick={() => setMobileOpen(false)}
+            selected={
+              item.path === "/admin"
+                ? location.pathname === item.path
+                : location.pathname.startsWith(item.path)
+            }
           />
         ))}
       </List>
