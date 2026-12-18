@@ -26,7 +26,7 @@ const external10Summary = {
   warnings: [],
 };
 
-async function setup() {
+async function setup({ includeTaxSummary = true }: { includeTaxSummary?: boolean } = {}) {
   const t = convexTest(schema, convexTestModules);
   const ids = await t.run(async ({ db }) => {
     const groupId = await db.insert("groups", {
@@ -70,7 +70,7 @@ async function setup() {
       confidence,
       warnings: [],
       reviewReasons: ["user_confirmation_required"],
-      taxSummaries: [external10Summary],
+      ...(includeTaxSummary ? { taxSummaries: [external10Summary] } : {}),
       createdAt: 1,
       updatedAt: 1,
     });
@@ -161,5 +161,73 @@ describe("追加明細の税設定保存", () => {
       taxRatePercent: 10,
       taxConfirmedFields: ["amountBasis", "taxRatePercent"],
     });
+  });
+
+  it("既存の税メタデータが無い下書きでも、追加明細に確認した税設定を登録額計算へ反映する", async () => {
+    const { t, ids, save } = await setup({ includeTaxSummary: false });
+
+    await save([
+      {
+        itemName: "追加商品",
+        amountYen: 100,
+        categoryId: ids.categoryId,
+        confirmedTaxRatePercent: 10,
+        confirmedAmountBasis: "tax_excluded",
+      },
+    ]);
+
+    const rows = await t.run(({ db }) =>
+      db
+        .query("aiExpenseDraftItems")
+        .withIndex("by_draft_id", (q) => q.eq("draftId", ids.draftId))
+        .collect(),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      itemName: "追加商品",
+      printedAmountYen: 100,
+      amountYen: 110,
+      normalizedAmountYen: 110,
+      allocatedTaxYen: 10,
+      amountBasis: "tax_excluded",
+      taxRatePercent: 10,
+      taxAllocationStatus: "allocated",
+      taxResolutionStatus: "resolved",
+      taxResolutionSource: "item_explicit",
+    });
+    expect(rows[0].taxConfirmedFields).toEqual(
+      expect.arrayContaining(["amountBasis", "taxRatePercent"]),
+    );
+    expect(await t.run(({ db }) => db.get(ids.draftId))).toMatchObject({
+      status: "ready",
+      reviewReasons: [],
+    });
+  });
+
+  it("税メタデータが無く確認値も無い追加明細では、従来どおり税再解釈しない", async () => {
+    const { t, ids, save } = await setup({ includeTaxSummary: false });
+
+    await save([
+      {
+        itemName: "追加商品",
+        amountYen: 100,
+        categoryId: ids.categoryId,
+      },
+    ]);
+
+    const rows = await t.run(({ db }) =>
+      db
+        .query("aiExpenseDraftItems")
+        .withIndex("by_draft_id", (q) => q.eq("draftId", ids.draftId))
+        .collect(),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).not.toHaveProperty("amountBasis");
+    expect(rows[0]).not.toHaveProperty("taxRatePercent");
+    expect(rows[0]).not.toHaveProperty("allocatedTaxYen");
+    expect(rows[0]).not.toHaveProperty("taxResolutionStatus");
+    const draft = await t.run(({ db }) => db.get(ids.draftId));
+    expect(draft?.receiptTaxDecision).toBeUndefined();
+    expect(draft?.taxSummaries).toBeUndefined();
   });
 });
