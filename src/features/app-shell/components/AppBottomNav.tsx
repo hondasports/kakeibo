@@ -2,6 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 import { BottomNavigation, BottomNavigationAction, Box, Paper } from "@mui/material";
 import { useReducedMotion } from "framer-motion";
 import { designTokens } from "../../../designTokens";
+import { motionTransitions, resolveMotionTransition } from "../../ui";
 import { getBottomNavValue, isNavItemSelected, type NavItem } from "../lib/navigationConfig";
 
 type AppBottomNavProps = {
@@ -11,12 +12,11 @@ type AppBottomNavProps = {
 export function AppBottomNav({ navItems }: AppBottomNavProps) {
   const location = useLocation();
   const shouldReduceMotion = useReducedMotion() ?? false;
-  const actionTransition = shouldReduceMotion
-    ? "none"
-    : `color ${designTokens.motion.duration.short}ms var(--motion-easing-standard), background-color ${designTokens.motion.duration.short}ms var(--motion-easing-standard)`;
-  const labelTransition = shouldReduceMotion
-    ? "none"
-    : `font-size ${designTokens.motion.duration.short}ms var(--motion-easing-standard)`;
+  const actionTransition = resolveMotionTransition(
+    motionTransitions.colorAndBackground,
+    shouldReduceMotion,
+  );
+  const labelTransition = resolveMotionTransition(motionTransitions.fontSize, shouldReduceMotion);
 
   return (
     <Paper

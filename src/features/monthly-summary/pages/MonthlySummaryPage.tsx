@@ -5,7 +5,7 @@ import { useQuery_experimental } from "convex/react";
 import { Box, Button, Stack, Typography } from "@mui/material";
 import { CategoryBreakdownCard } from "../../summary-shared/components/CategoryBreakdownCard";
 import { receiptItemToEntryPrefill } from "../../summary-shared/lib/receiptToEntryPrefill";
-import { HistoryNavigation } from "../../app-shell";
+import { HistoryNavigation } from "../../summary-shared/components/HistoryNavigation";
 import { SummarySectionErrorBoundary } from "../../summary-shared/components/SummarySectionErrorBoundary";
 import { focusVisibleOutlineSx, QuietInteractionThemeProvider } from "../../ui";
 import { getCurrentWeekStartDate } from "../../week";

@@ -1,12 +1,12 @@
 import { act, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider, type RouteObject } from "react-router-dom";
 import { describe, expect, it } from "vitest";
+import { NavigationPendingOutlet } from "./features/app-shell/components/NavigationPendingOutlet";
 import {
-  NavigationPendingOutlet,
+  isAuthenticatedAppPath,
   PUBLIC_PATHS,
   shouldUseRouterBeforeAuth,
-} from "./features/app-shell";
-import { isAuthenticatedAppPath } from "./features/app-shell/lib/publicPaths";
+} from "./features/app-shell/lib/publicPaths";
 import {
   MonthlySummaryRouteFallback,
   YearlySummaryRouteFallback,

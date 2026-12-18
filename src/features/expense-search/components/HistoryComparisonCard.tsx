@@ -4,7 +4,7 @@ import { formatSignedYen } from "../../../../lib/domain/common/currency";
 import { formatDateForDisplay } from "../../../utils/date";
 import { focusVisibleOutlineSx } from "../../ui";
 import { ExpenseSearchSection } from "./ExpenseSearchSection";
-import { formatSignedPercent } from "./historyFormat";
+import { formatNullableSignedPercent } from "./historyFormat";
 
 function formatRange(startDate: string, endDate: string): string {
   return `${formatDateForDisplay(startDate)}〜${formatDateForDisplay(endDate)}`;
@@ -71,7 +71,7 @@ export function HistoryComparisonCard({
                       variant="body2"
                     >
                       {formatSignedYen(category.diffAmountYen)}（
-                      {formatSignedPercent(category.diffRatePercent)}）
+                      {formatNullableSignedPercent(category.diffRatePercent)}）
                     </Typography>
                   </>
                 );

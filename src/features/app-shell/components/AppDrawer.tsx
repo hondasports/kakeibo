@@ -17,6 +17,7 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { useTheme } from "@mui/material/styles";
 import { useReducedMotion } from "framer-motion";
 import { designTokens } from "../../../designTokens";
+import { motionTransitions, resolveMotionTransition } from "../../ui";
 import {
   DRAWER_WIDTH,
   DRAWER_WIDTH_MINI,
@@ -136,9 +137,10 @@ function DrawerNavItem({
   sidebarOpen: boolean;
 }) {
   const selected = isNavItemSelected(pathname, item.path);
-  const stateTransition = shouldReduceMotion
-    ? "none"
-    : `color ${designTokens.motion.duration.short}ms var(--motion-easing-standard), background-color ${designTokens.motion.duration.short}ms var(--motion-easing-standard)`;
+  const stateTransition = resolveMotionTransition(
+    motionTransitions.colorAndBackground,
+    shouldReduceMotion,
+  );
 
   const button = (
     <ListItemButton
@@ -271,12 +273,13 @@ export function AppDrawer({ navItems, onToggleSidebar, sidebarOpen }: AppDrawerP
   const location = useLocation();
   const shouldReduceMotion = useReducedMotion() ?? false;
   const drawerWidth = sidebarOpen ? DRAWER_WIDTH : DRAWER_WIDTH_MINI;
-  const widthTransition = shouldReduceMotion
-    ? "none"
-    : theme.transitions.create("width", {
-        easing: "var(--motion-easing-standard)",
-        duration: designTokens.motion.duration.medium,
-      });
+  const widthTransition = resolveMotionTransition(
+    theme.transitions.create("width", {
+      easing: "var(--motion-easing-standard)",
+      duration: designTokens.motion.duration.medium,
+    }),
+    shouldReduceMotion,
+  );
 
   return (
     <Drawer
