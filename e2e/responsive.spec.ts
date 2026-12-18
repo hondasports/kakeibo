@@ -752,9 +752,12 @@ test.describe("設定台帳のPC表示（Issue #1871）", () => {
   test("@smoke 1280px・1440pxで「変更を保存」と「週の終わり」の文字が1行に収まる", async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await gotoAuthenticated(page, "/settings");
+
     for (const width of [1280, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      await gotoAuthenticated(page, "/settings");
+      await page.goto("/settings");
 
       const ledger = page.getByTestId("settings-ledger");
       await expect(page.getByRole("heading", { name: "週の設定", level: 2 })).toBeVisible();
@@ -780,16 +783,19 @@ test.describe("設定の通知補足文のレイアウト（Issue #1872）", () 
     page,
   }) => {
     await cleanupLineLink({ page });
+    await page.setViewportSize({ width: 390, height: 900 });
+    await gotoAuthenticated(page, "/settings");
 
     for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 900 });
-      await gotoAuthenticated(page, "/settings");
+      await page.goto("/settings");
 
       const section = page.locator("#notifications");
       const lineSwitch = section.getByRole("switch", { name: "AIレビューのLINE通知" });
       await expect(lineSwitch).toBeDisabled();
+      // has の内側の locator は label を起点に探すため、section 起点ではなく page 起点で渡す
       const switchRow = section.locator("label.MuiFormControlLabel-root").filter({
-        has: lineSwitch,
+        has: page.getByRole("switch", { name: "AIレビューのLINE通知" }),
       });
       const caption = section.getByText("連携しても自動ではONになりません");
       await expect(caption).toBeVisible();
