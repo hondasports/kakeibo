@@ -106,6 +106,34 @@ describe("サマリー返信の送信条件", () => {
     expect(deps.actionScheduler.scheduleSummaryReplyRetry).not.toHaveBeenCalled();
   });
 
+  it("APP_BASE_URL 未設定の Preview 相当でも unlinked / unavailable の案内は送信できる", async () => {
+    vi.stubEnv("APP_BASE_URL", "");
+    vi.stubEnv("APP_ENV", "development");
+    vi.stubEnv("APP_DISPLAY_ENV", "preview");
+
+    const deps = createDeps();
+    deps.summary.buildReply.mockResolvedValueOnce({
+      replyKind: "unlinked",
+      replyText: LINE_UNLINKED_GUIDANCE_MESSAGE,
+    });
+    await expect(sendSummaryReply(deps, args)).resolves.toBeNull();
+
+    const legacyDeps = createDeps();
+    const { linkId: _linkId, lineUserId: _lineUserId, ...legacyArgs } = args;
+    await expect(sendSummaryReply(legacyDeps, legacyArgs)).resolves.toBeNull();
+
+    expect(deps.replySender.sendTextReply).toHaveBeenCalledWith(
+      "reply-token",
+      LINE_UNLINKED_GUIDANCE_MESSAGE,
+      [],
+    );
+    expect(legacyDeps.replySender.sendTextReply).toHaveBeenCalledWith(
+      "reply-token",
+      LINE_SUMMARY_UNAVAILABLE_MESSAGE,
+      [],
+    );
+  });
+
   it.each([0, 1, 2])("旧形式の再試行も家計を読まずattempt=%iの上限を守る", async (attempt) => {
     const deps = createDeps();
     const { linkId: _linkId, lineUserId: _lineUserId, ...legacyArgs } = args;

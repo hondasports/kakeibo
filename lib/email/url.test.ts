@@ -18,13 +18,27 @@ describe("getAppBaseUrl", () => {
     expect(() => getAppBaseUrl()).toThrow("APP_BASE_URL");
   });
 
-  it("APP_ENV=development なら未設定でも localhost にフォールバックする", () => {
+  it("APP_ENV=development かつローカル開発なら未設定でも localhost にフォールバックする", () => {
     vi.stubEnv("APP_BASE_URL", "");
     vi.stubEnv("APP_ENV", "development");
+    vi.stubEnv("APP_DISPLAY_ENV", "");
+    expect(getAppBaseUrl()).toBe("http://localhost:5173");
+
+    vi.stubEnv("APP_DISPLAY_ENV", "development");
     expect(getAppBaseUrl()).toBe("http://localhost:5173");
   });
 
-  it("APP_ENV=preview・空・未設定かつ APP_BASE_URL 未設定は fail-closed で例外にする", () => {
+  it("Preview（APP_ENV=development かつ APP_DISPLAY_ENV=preview）で APP_BASE_URL 未設定は fail-closed で例外にする", () => {
+    vi.stubEnv("APP_BASE_URL", "");
+    vi.stubEnv("APP_ENV", "development");
+    vi.stubEnv("APP_DISPLAY_ENV", "preview");
+    expect(() => getAppBaseUrl()).toThrow("APP_BASE_URL");
+
+    vi.stubEnv("APP_DISPLAY_ENV", "production");
+    expect(() => getAppBaseUrl()).toThrow("APP_BASE_URL");
+  });
+
+  it("APP_ENV 不正値・空・未設定かつ APP_BASE_URL 未設定は fail-closed で例外にする", () => {
     vi.stubEnv("APP_BASE_URL", "   ");
     vi.stubEnv("APP_ENV", "preview");
     expect(() => getAppBaseUrl()).toThrow("APP_BASE_URL");

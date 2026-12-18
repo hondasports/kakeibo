@@ -48,8 +48,9 @@ export async function sendLineTextReply(
   const accessToken = process.env.LINE_MESSAGING_CHANNEL_ACCESS_TOKEN;
   if (!accessToken) throw new Error("LINE messaging integration is unavailable");
 
-  const webUrl = `${getAppBaseUrl()}${LINE_WEB_APP_PATH}`;
-  const quickReply = toLineQuickReplyPayload(quickReplyActions, webUrl);
+  const quickReply = quickReplyActions.some((action) => action.type === "uri")
+    ? toLineQuickReplyPayload(quickReplyActions, `${getAppBaseUrl()}${LINE_WEB_APP_PATH}`)
+    : toLineQuickReplyPayload(quickReplyActions, "");
   const message: Record<string, unknown> = { type: "text", text };
   if (quickReply !== undefined) {
     message.quickReply = quickReply;
