@@ -14,10 +14,10 @@ import {
 } from "../../domain/lineMessaging/limits";
 import { getAppBaseUrl } from "../../email/url";
 import {
-  LINE_WEB_APP_PATH,
   toLineQuickReplyPayload,
   type LineQuickReplyAction,
 } from "../../domain/lineSummary/quickReply";
+import { CURRENT_WEEK_INPUT_PATH } from "../../domain/common/appRoutes";
 
 export { LINE_UNLINKED_GUIDANCE_MESSAGE } from "../../domain/lineWebhook/reply";
 
@@ -49,7 +49,7 @@ export async function sendLineTextReply(
   if (!accessToken) throw new Error("LINE messaging integration is unavailable");
 
   const quickReply = quickReplyActions.some((action) => action.type === "uri")
-    ? toLineQuickReplyPayload(quickReplyActions, `${getAppBaseUrl()}${LINE_WEB_APP_PATH}`)
+    ? toLineQuickReplyPayload(quickReplyActions, `${getAppBaseUrl()}${CURRENT_WEEK_INPUT_PATH}`)
     : toLineQuickReplyPayload(quickReplyActions, "");
   const message: Record<string, unknown> = { type: "text", text };
   if (quickReply !== undefined) {

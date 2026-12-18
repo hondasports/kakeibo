@@ -4,6 +4,7 @@ import {
   type DraftItemTaxFields,
 } from "./draftTaxMapping";
 import { interpretReceiptTax } from "./interpretReceiptTax";
+import { resolveAmountBasis } from "./resolveAmountBasis";
 import type {
   AmountBasis,
   ExtractedReceiptItem,
@@ -665,17 +666,6 @@ export function reinterpretDraftTax(input: ReinterpretDraftTaxInput): Reinterpre
 }
 
 export function resolveAmountBasisFromSummary(summary: ExtractedTaxSummary): AmountBasis | null {
-  if (summary.taxableAmountBasis === "tax_included") {
-    return "tax_included";
-  }
-  if (summary.taxableAmountBasis === "tax_excluded") {
-    return "tax_excluded";
-  }
-  if (summary.taxMode === "external") {
-    return "tax_excluded";
-  }
-  if (summary.taxMode === "included") {
-    return "tax_included";
-  }
-  return null;
+  const amountBasis = resolveAmountBasis(summary);
+  return amountBasis === "unknown" ? null : amountBasis;
 }

@@ -1,8 +1,13 @@
-import { test, expect, type Locator } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { expectMinTapTarget } from "./helpers/accessibility";
-import { bypassClerkBotDetection, gotoAuthenticated } from "./helpers/auth";
-import { cleanupLineLink, cleanupTestCategories } from "./helpers/cleanup";
+import {
+  bypassClerkBotDetection,
+  getCurrentClerkTokenIdentifier,
+  gotoAuthenticated,
+} from "./helpers/auth";
+import { cleanupAiExpenseQueue, cleanupLineLink, cleanupTestCategories } from "./helpers/cleanup";
 import { DEFAULT_CATEGORY_OPTIONS } from "./helpers/categoryOptions";
+import { seedTaxReviewDraftByUser } from "./helpers/seed";
 import {
   countTextLines,
   expectLocatorInsideViewport,
@@ -836,5 +841,78 @@ test.describe("設定の通知補足文のレイアウト（Issue #1872）", () 
       expect(mandatoryBox.y - (headingBox.y + headingBox.height)).toBeGreaterThanOrEqual(3.5);
       await expectNoHorizontalOverflow(page);
     }
+  });
+});
+
+test.describe("入力画面PC2列のレシート入力列（Issue #1873）", () => {
+  test.afterEach(async () => {
+    await cleanupAiExpenseQueue();
+    await cleanupTestCategories();
+  });
+
+  /** 見出しブロックから最後のブロックまでが、間の余白なく1つの枠線でつながっていることを確かめる */
+  async function expectQueueColumnFrameClosed(page: Page) {
+    const header = page.locator(".input-workbench--expense .input-workbench-queue-header");
+    const active = page.locator(".input-workbench--expense .input-workbench-queue-active");
+    await expect(header).toBeVisible();
+    await expect(active).toBeVisible();
+    await expect(page.locator(".input-workbench-queue-registered")).toHaveCount(0);
+    await waitForStableBounds(header, active);
+
+    const spaceLg = await page.evaluate(() => {
+      const probe = document.createElement("div");
+      probe.style.cssText = "position:absolute;visibility:hidden;height:var(--space-lg)";
+      document.body.append(probe);
+      const height = probe.getBoundingClientRect().height;
+      probe.remove();
+      return height;
+    });
+    expect(spaceLg).toBeGreaterThan(0);
+
+    const headerRect = await getElementRect(header);
+    const activeRect = await getElementRect(active);
+    // 2列は見出しの右側に並ぶ。フォームが左列にあることも合わせて確かめる
+    const formRect = await getElementRect(page.locator(".input-workbench-form"));
+    expect(formRect.right).toBeLessThanOrEqual(headerRect.left + 1);
+    expect(activeRect.top - headerRect.bottom).toBeLessThanOrEqual(spaceLg);
+    expect(Math.abs(activeRect.top - headerRect.bottom)).toBeLessThanOrEqual(1);
+
+    const border = await active.evaluate((element) => {
+      const style = window.getComputedStyle(element);
+      return {
+        bottom: Number.parseFloat(style.borderBottomWidth),
+        left: Number.parseFloat(style.borderLeftWidth),
+        right: Number.parseFloat(style.borderRightWidth),
+      };
+    });
+    expect(border.bottom).toBeGreaterThan(0);
+    expect(border.left).toBeGreaterThan(0);
+    expect(border.right).toBeGreaterThan(0);
+  }
+
+  test("@smoke シナリオR-4f: 1280pxで確認待ち0件・登録済み0件でも見出しの下に空白が出ず枠線が閉じる", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await gotoAuthenticated(page, "/weeks/current/input");
+    await cleanupAiExpenseQueue();
+    await page.reload();
+
+    await expect(page.getByText("まだ下書きはありません")).toBeVisible();
+    await expectQueueColumnFrameClosed(page);
+  });
+
+  test("@smoke シナリオR-4g: 1280pxで確認待ちがあり登録済み0件でも右列の枠線が閉じる", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await gotoAuthenticated(page, "/weeks/current/input");
+    await cleanupAiExpenseQueue();
+    await seedTaxReviewDraftByUser(await getCurrentClerkTokenIdentifier(page));
+    await page.reload();
+
+    await expect(page.locator(".ai-expense-queue-item").first()).toBeVisible();
+    await expect(page.getByText("まだ下書きはありません")).toHaveCount(0);
+    await expectQueueColumnFrameClosed(page);
   });
 });

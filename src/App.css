@@ -622,12 +622,17 @@
         "form queue-header"
         "form queue-active"
         "form queue-registered";
+      /* フォームが全行にまたがるため、余る高さは最後の行だけが受ける（見出しの下に空白を出さない） */
+      grid-template-rows: auto auto 1fr;
+      /* 右列の3ブロックは上下の枠線を省いて1つの枠線にまとめるため、行の間を空けない */
+      row-gap: 0;
     }
 
     .input-workbench--expense:not(:has(.input-workbench-queue-registered)) {
       grid-template-areas:
         "form queue-header"
         "form queue-active";
+      grid-template-rows: auto 1fr;
     }
 
     .input-workbench--expense .input-workbench-queue-header.ai-expense-queue {
@@ -642,6 +647,9 @@
       border-bottom: none;
     }
 
+    /* 登録済みがないときは、確認待ちのブロックが右列の最後になるため下の枠線を閉じる */
+    .input-workbench--expense:not(:has(.input-workbench-queue-registered))
+      .input-workbench-queue-active.input-workbench-queue-block,
     .input-workbench--expense .input-workbench-queue-registered.input-workbench-queue-block {
       border-bottom: 1px solid var(--color-border-subtle);
       border-radius: 0 0 var(--radius-md) var(--radius-md);

@@ -13,9 +13,9 @@ import {
   userAuditQueryType,
   type GroupSearchType,
   type SearchAuditQueryType,
-  type SystemAdminEnvironment,
   type UserSearchType,
 } from "../../domain/systemAdmin/searchQuery";
+import type { AppEnvironment } from "../../domain/systemAdmin/environment";
 import type { PaginatedResult, PaginationOpts } from "../../domain/pagination";
 import type { GroupUserRecord } from "../../domain/groups/groupUser";
 import type { GroupRecord } from "../../domain/groups/group";
@@ -24,7 +24,7 @@ import type { GroupInvitationRecord } from "../../domain/groups/groupInvitation"
 import type { SystemAdminMutationDeps } from "./deps";
 import { requireSystemAdminActor } from "./actor";
 
-function getSystemAdminEnvironment(): SystemAdminEnvironment {
+function getSystemAdminEnvironment(): AppEnvironment {
   const result = resolveSystemAdminSearchEnvironment(process.env.APP_DISPLAY_ENV);
   if (!result.success) throw new ConvexError("APP_DISPLAY_ENVが正しく設定されていません");
   return result.environment;
