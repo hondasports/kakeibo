@@ -15,6 +15,7 @@ const EXPECTED_DRAFT_SEED_SPEC_FILES = [
   "ai-expense-queue.tax-regression.spec.ts",
   "ai-expense-queue.tax-summary-state.spec.ts",
   "ai-expense-tax-allocation.spec.ts",
+  "responsive.spec.ts",
 ];
 
 const SCOPED_SEED_USERS: Array<{ file: string; describeTitle?: string }> = [
@@ -40,6 +41,7 @@ const SCOPED_SEED_USERS: Array<{ file: string; describeTitle?: string }> = [
     describeTitle: "Issue #672 税判定回帰の代表E2E",
   },
   { file: "ai-expense-tax-allocation.spec.ts" },
+  { file: "responsive.spec.ts", describeTitle: "入力画面PC2列のレシート入力列（Issue #1873）" },
 ];
 
 function readSpec(file: string) {
