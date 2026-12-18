@@ -414,6 +414,9 @@ describe("追加した保存前明細の税設定", () => {
     });
     expect(submitted).not.toHaveProperty("itemId");
     expect(submitted).not.toHaveProperty("lineTypeBeforeNegativeAmount");
+    expect(submitted).not.toHaveProperty("categoryIdBeforeNegativeAmount");
+    expect(submitted).not.toHaveProperty("usesReceiptCategoryBeforeNegativeAmount");
+    expect(submitted).not.toHaveProperty("discountTargetLinksBeforeNegativeAmount");
   });
 
   it("callback保存でも追加行の税確認値を送る", async () => {

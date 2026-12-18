@@ -32,6 +32,24 @@ function canAutoSwitchToDiscount(item: ReviewItemValues) {
   return item.lineType === "item";
 }
 
+function resolveRestoredNegativeAmountCategory(item: ReviewItemValues, receiptCategoryId: string) {
+  const recordedCategoryId = item.categoryIdBeforeNegativeAmount;
+  const recordedUsesReceiptCategory = item.usesReceiptCategoryBeforeNegativeAmount;
+  if (recordedCategoryId === undefined) {
+    return { categoryId: receiptCategoryId, usesReceiptCategory: true };
+  }
+  if (recordedCategoryId === "") {
+    return { categoryId: "", usesReceiptCategory: recordedUsesReceiptCategory };
+  }
+  if (recordedUsesReceiptCategory === true) {
+    return { categoryId: receiptCategoryId, usesReceiptCategory: true };
+  }
+  return {
+    categoryId: recordedCategoryId,
+    usesReceiptCategory: recordedUsesReceiptCategory,
+  };
+}
+
 function reconcileNegativeAmountLineType(
   item: ReviewItemValues,
   amountNum: number,
@@ -42,6 +60,8 @@ function reconcileNegativeAmountLineType(
       ...item,
       lineType: "discount",
       lineTypeBeforeNegativeAmount: item.lineType ?? null,
+      categoryIdBeforeNegativeAmount: item.categoryId,
+      usesReceiptCategoryBeforeNegativeAmount: item.usesReceiptCategory,
       categoryId: "",
       usesReceiptCategory: false,
       discountTargetItemId: undefined,
@@ -49,13 +69,18 @@ function reconcileNegativeAmountLineType(
     };
   }
   if (amountNum >= 0 && hasNegativeAmountLineTypeRecord(item)) {
-    const { lineTypeBeforeNegativeAmount: recordedLineType, ...rest } = item;
+    const rest = { ...item };
+    const recordedLineType = rest.lineTypeBeforeNegativeAmount;
+    const restoredCategory = resolveRestoredNegativeAmountCategory(item, receiptCategoryId);
+    delete rest.lineTypeBeforeNegativeAmount;
+    delete rest.categoryIdBeforeNegativeAmount;
+    delete rest.usesReceiptCategoryBeforeNegativeAmount;
     const originalLineType = recordedLineType === null ? undefined : recordedLineType;
     return {
       ...rest,
       lineType: originalLineType,
-      categoryId: receiptCategoryId,
-      usesReceiptCategory: true,
+      categoryId: restoredCategory.categoryId,
+      usesReceiptCategory: restoredCategory.usesReceiptCategory,
       discountTargetItemId: undefined,
       warnings: reconcileNegativeLineWarnings(item.warnings, originalLineType, amountNum),
     };
@@ -138,10 +163,29 @@ function updateReviewItem(
       ),
     };
     delete updated.lineTypeBeforeNegativeAmount;
+    delete updated.categoryIdBeforeNegativeAmount;
+    delete updated.usesReceiptCategoryBeforeNegativeAmount;
+    delete updated.discountTargetLinksBeforeNegativeAmount;
     return updated;
   }
   if (field !== "itemName") return { ...item, [field]: value };
   return updateItemName(item, value, receiptCategoryId);
+}
+
+function collectDiscountTargetLinksForItem(items: ReviewItemValues[], itemId: string) {
+  return items.flatMap((item) =>
+    item.discountTargetItemId === itemId
+      ? [{ discountItemId: item.id, categoryId: item.categoryId }]
+      : [],
+  );
+}
+
+function recordClearedDiscountTargetLinks(items: ReviewItemValues[], itemId: string) {
+  const links = collectDiscountTargetLinksForItem(items, itemId);
+  if (links.length === 0) return items;
+  return items.map((item) =>
+    item.id === itemId ? { ...item, discountTargetLinksBeforeNegativeAmount: links } : item,
+  );
 }
 
 /** 商品種別の変化に追従して割引参照と税確定状態を更新する。 */
@@ -149,6 +193,7 @@ function reconcileEditedDiscountAndTax(
   items: ReviewItemValues[],
   itemId: string,
   targetItem: ReviewItemValues | undefined,
+  recordClearedDiscountLinks: boolean,
 ) {
   let updated = items;
   const edited = updated.find((item) => item.id === itemId);
@@ -158,6 +203,9 @@ function reconcileEditedDiscountAndTax(
     !isDiscountLine(targetItem.itemName, targetItem.lineType) &&
     isDiscountLine(edited.itemName, edited.lineType)
   ) {
+    if (recordClearedDiscountLinks) {
+      updated = recordClearedDiscountTargetLinks(updated, itemId);
+    }
     updated = clearDiscountTargetsForItem(updated, itemId);
   }
   return updated.map((item) => {
@@ -168,6 +216,32 @@ function reconcileEditedDiscountAndTax(
     return changed
       ? { ...invalidateItemTaxRateConfirmation(item), confirmedTaxRatePercent: undefined }
       : item;
+  });
+}
+
+function restoreNegativeAmountDiscountTargetLinks(items: ReviewItemValues[], itemId: string) {
+  const edited = items.find((item) => item.id === itemId);
+  const links = edited?.discountTargetLinksBeforeNegativeAmount;
+  if (!edited || links === undefined) return items;
+  if (edited.lineTypeBeforeNegativeAmount !== undefined || Number(edited.amountYen) < 0) {
+    return items;
+  }
+  return items.map((item) => {
+    if (item.id === itemId) {
+      const rest = { ...item };
+      delete rest.discountTargetLinksBeforeNegativeAmount;
+      return rest;
+    }
+    const link = links.find((candidate) => candidate.discountItemId === item.id);
+    if (
+      !link ||
+      !isDiscountLine(item.itemName, item.lineType) ||
+      item.discountTargetItemId !== undefined ||
+      item.categoryId !== ""
+    ) {
+      return item;
+    }
+    return { ...item, categoryId: link.categoryId, discountTargetItemId: itemId };
   });
 }
 
@@ -200,7 +274,10 @@ function computeEditedReviewItems({
   );
 
   if (field === "itemName" || field === "lineType" || field === "amountYen") {
-    updated = reconcileEditedDiscountAndTax(updated, itemId, targetItem);
+    updated = reconcileEditedDiscountAndTax(updated, itemId, targetItem, field === "amountYen");
+    if (field === "amountYen") {
+      updated = restoreNegativeAmountDiscountTargetLinks(updated, itemId);
+    }
   }
 
   const editedItem = updated.find((item) => item.id === itemId);

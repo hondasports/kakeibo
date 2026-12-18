@@ -69,12 +69,17 @@ describe("税情報更新時の入力保持", () => {
     });
   });
 
-  it("税応答のマージで負額入力前の行種別記録を落とさない", () => {
+  it("税応答のマージで負額入力前の行種別・カテゴリ・割引リンク記録を落とさない", () => {
     const current: ReviewItemValues = {
       id: "item",
       itemName: "商品",
       lineType: "discount",
       lineTypeBeforeNegativeAmount: null,
+      categoryIdBeforeNegativeAmount: "manual-category",
+      usesReceiptCategoryBeforeNegativeAmount: false,
+      discountTargetLinksBeforeNegativeAmount: [
+        { discountItemId: "discount", categoryId: "manual-category" },
+      ],
       amountYen: "-36",
       categoryId: "",
     };
@@ -85,10 +90,18 @@ describe("税情報更新時の入力保持", () => {
       categoryId: "food",
     };
     delete server.lineTypeBeforeNegativeAmount;
+    delete server.categoryIdBeforeNegativeAmount;
+    delete server.usesReceiptCategoryBeforeNegativeAmount;
+    delete server.discountTargetLinksBeforeNegativeAmount;
 
     expect(mergeReviewTaxItems([current], [server])[0]).toMatchObject({
       lineType: "discount",
       lineTypeBeforeNegativeAmount: null,
+      categoryIdBeforeNegativeAmount: "manual-category",
+      usesReceiptCategoryBeforeNegativeAmount: false,
+      discountTargetLinksBeforeNegativeAmount: [
+        { discountItemId: "discount", categoryId: "manual-category" },
+      ],
     });
   });
 

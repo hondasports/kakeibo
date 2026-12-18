@@ -383,4 +383,85 @@ describe("負額入力による割引行の切替", () => {
     });
     expect(result.current.reviewItems[0].taxReviewReasons).toContain("item_identity_changed");
   });
+
+  it("手で選んだ明細カテゴリは、負額の自動切替を正額へ戻したときも元の扱いへ戻る", () => {
+    const result = setupHook([
+      editableItem({ categoryId: "manual-category", usesReceiptCategory: false }),
+    ]);
+
+    act(() => result.current.handleReviewItemChange("row", "amountYen", "-36"));
+    expect(result.current.reviewItems[0]).toMatchObject({
+      lineType: "discount",
+      categoryId: "",
+      usesReceiptCategory: false,
+    });
+
+    act(() => result.current.handleReviewItemChange("row", "amountYen", "36"));
+
+    expect(result.current.reviewItems[0]).toMatchObject({
+      categoryId: "manual-category",
+      usesReceiptCategory: false,
+    });
+    expect(result.current.reviewItems[0].lineType).toBeUndefined();
+  });
+
+  it("レシートカテゴリを使う行は、負額から正額へ戻すとき現在のレシートカテゴリへ追随する", () => {
+    const result = setupHook([editableItem({ categoryId: "cat", usesReceiptCategory: true })]);
+
+    act(() => result.current.handleReviewItemChange("row", "amountYen", "-36"));
+    act(() => result.current.handleReviewFieldChange("categoryId", "cat2"));
+    act(() => result.current.handleReviewItemChange("row", "amountYen", "36"));
+
+    expect(result.current.reviewItems[0]).toMatchObject({
+      categoryId: "cat2",
+      usesReceiptCategory: true,
+    });
+    expect(result.current.reviewItems[0].lineType).toBeUndefined();
+  });
+
+  it("未分類の行は、負額の自動切替を正額へ戻しても未分類のまま戻る", () => {
+    const result = setupHook([editableItem({ categoryId: "", usesReceiptCategory: false })]);
+
+    act(() => result.current.handleReviewItemChange("row", "amountYen", "-36"));
+    act(() => result.current.handleReviewItemChange("row", "amountYen", "36"));
+
+    expect(result.current.reviewItems[0]).toMatchObject({
+      categoryId: "",
+      usesReceiptCategory: false,
+    });
+    expect(result.current.reviewItems[0].lineType).toBeUndefined();
+  });
+
+  it("割引対象の商品行を負額経由で正額へ戻したとき、既存の割引対象リンクを失わない", () => {
+    const result = setupHook([
+      editableItem({
+        id: "product",
+        categoryId: "food",
+        usesReceiptCategory: false,
+      }),
+      editableItem({
+        id: "discount",
+        itemName: "クーポン",
+        lineType: "discount",
+        amountYen: "-10",
+        categoryId: "food",
+        usesReceiptCategory: false,
+        discountTargetItemId: "product",
+      }),
+    ]);
+
+    act(() => result.current.handleReviewItemChange("product", "amountYen", "-50"));
+    expect(result.current.reviewItems[1]).toMatchObject({
+      categoryId: "",
+      discountTargetItemId: undefined,
+    });
+
+    act(() => result.current.handleReviewItemChange("product", "amountYen", "100"));
+
+    expect(result.current.reviewItems[0].lineType).toBeUndefined();
+    expect(result.current.reviewItems[1]).toMatchObject({
+      discountTargetItemId: "product",
+      categoryId: "food",
+    });
+  });
 });
