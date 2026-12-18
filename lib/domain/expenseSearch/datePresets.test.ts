@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { getHistoryDatePresetForRange, getHistoryDateRangeForPreset } from "./datePresets";
+import {
+  getHistoryDatePresetForRange,
+  getHistoryDateRangeForPreset,
+  HISTORY_DATE_PRESETS,
+} from "./datePresets";
 
 describe("history date presets", () => {
   const today = "2026-08-16";
@@ -34,5 +38,21 @@ describe("history date presets", () => {
     expect(getHistoryDatePresetForRange({ startDate: "2026-08-01", endDate: today }, today)).toBe(
       "thisMonth",
     );
+  });
+
+  it("正本の配列は全プリセットを持ち、カスタム以外は期間から同じプリセットに戻る", () => {
+    expect(HISTORY_DATE_PRESETS).toEqual([
+      "thisWeek",
+      "thisMonth",
+      "lastMonth",
+      "last3Months",
+      "thisYear",
+      "custom",
+    ]);
+    for (const preset of HISTORY_DATE_PRESETS) {
+      if (preset === "custom") continue;
+      const range = getHistoryDateRangeForPreset(preset, today, 1);
+      expect(getHistoryDatePresetForRange(range, today, 1)).toBe(preset);
+    }
   });
 });
