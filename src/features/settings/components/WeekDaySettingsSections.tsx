@@ -177,12 +177,17 @@ export function WeekDaySettingsControls({ settings }: { settings: WeekDaySetting
           >
             {settings.isSaving ? "保存中…" : "変更を保存"}
           </Button>
-          {settings.isDirty && !settings.isSaving ? (
-            <Typography aria-live="polite" color="warning.dark" variant="caption">
-              未保存の変更があります
-            </Typography>
-          ) : null}
         </Stack>
+        {settings.isDirty && !settings.isSaving ? (
+          <Typography
+            aria-live="polite"
+            className="settings-row-note"
+            color="warning.dark"
+            variant="caption"
+          >
+            未保存の変更があります
+          </Typography>
+        ) : null}
       </Box>
       <WeekDayOrderPreview endDay={settings.endDay} startDay={settings.startDay} />
     </>

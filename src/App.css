@@ -222,6 +222,13 @@
   min-width: 0;
 }
 
+/* 操作列（3列目）の下に出す補足。操作列の横並びに入れると、縮めない部品の残りの幅で折り返す。
+   1列の幅（900px未満）では -2 / -1 も1列目を指すので、そのまま下に積まれる */
+.settings-row-note {
+  grid-column: -2 / -1;
+  min-width: 0;
+}
+
 .line-link-settings-action {
   justify-self: end;
   min-width: 0;
