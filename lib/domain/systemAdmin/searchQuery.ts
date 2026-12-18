@@ -2,6 +2,7 @@
  * systemAdmin 検索の純粋ドメイン関数。
  * クエリ正規化・ページ件数検証・SHA-256 ハッシュ・監査 queryType 写像。
  */
+import { parseAppEnvironmentLabel, type AppEnvironment } from "./environment";
 
 const MAX_SEARCH_QUERY_LENGTH = 200;
 const MAX_SEARCH_PAGE_SIZE = 100;
@@ -49,14 +50,10 @@ export function groupAuditQueryType(queryType: GroupSearchType): SearchAuditQuer
   return queryType === "name" ? "group_name" : "group_id";
 }
 
-export type SystemAdminEnvironment = "development" | "preview" | "production";
-
 /** 表示用環境ラベル（APP_DISPLAY_ENV）を systemAdmin 検索の environment 表示値へ解決する。未設定・未知値は失敗（fail-closed）。 */
 export function resolveSystemAdminSearchEnvironment(
   env: string | undefined,
-): { success: true; environment: SystemAdminEnvironment } | { success: false } {
-  if (env === "development" || env === "preview" || env === "production") {
-    return { success: true, environment: env };
-  }
-  return { success: false };
+): { success: true; environment: AppEnvironment } | { success: false } {
+  const environment = parseAppEnvironmentLabel(env);
+  return environment ? { success: true, environment } : { success: false };
 }
