@@ -3,16 +3,21 @@
  * process.env.APP_BASE_URL を基準にする。末尾スラッシュの重複を防ぐ。
  */
 export function getAppBaseUrl(): string {
-  const url = process.env.APP_BASE_URL;
+  const url = process.env.APP_BASE_URL?.trim();
   if (url) {
     return url.replace(/\/$/, "");
   }
-  // 本番でlocalhostのCTAリンクを送るとリンクが全て無効になるため、fail-closedで拒否する。
-  // 非PROD（development・未設定）はローカル開発用にlocalhostフォールバックを残す。
-  if (process.env.APP_ENV === "production") {
-    throw new Error("APP_BASE_URLが正しく設定されていません");
+  // ローカル開発（APP_ENV=development かつ共有デプロイでない場合）のみlocalhostフォールバックを許可し、
+  // Preview（APP_DISPLAY_ENV=preview）・Production・APP_ENV未設定時はfail-closedで拒否する。
+  // APP_DISPLAY_ENVは機能実行モードの切替には使わないが、共有Previewでのlocalhostフォールバック抑止にのみ参照する。
+  if (
+    process.env.APP_ENV === "development" &&
+    process.env.APP_DISPLAY_ENV !== "preview" &&
+    process.env.APP_DISPLAY_ENV !== "production"
+  ) {
+    return "http://localhost:5173";
   }
-  return "http://localhost:5173";
+  throw new Error("APP_BASE_URLが正しく設定されていません");
 }
 
 export function buildEmailUrl(path: string): string {

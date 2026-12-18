@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { gotoAuthenticated } from "./helpers/auth";
 import {
-  cleanupE2eExpenseEntries,
-  cleanupTestReceipts,
-  resetTestWeekSession,
-} from "./helpers/cleanup";
+  expectMinTapTarget,
+  expectVisibleFocusOutline,
+  tabUntilFocused,
+} from "./helpers/accessibility";
+import { gotoAuthenticated } from "./helpers/auth";
+import { cleanupE2eExpenseEntries, resetTestWeekSession } from "./helpers/cleanup";
 import { getCurrentWeekStartDate } from "./helpers/currentPeriod";
 import { saveExpense } from "./helpers/expenseEntry";
 import { expectNoHorizontalOverflow } from "./helpers/viewport";
@@ -13,13 +14,11 @@ test.describe("ダッシュボード", () => {
   test.beforeEach(async ({ page }) => {
     await gotoAuthenticated(page, "/weeks/current/input");
     await cleanupE2eExpenseEntries({ page });
-    await cleanupTestReceipts({ page });
     await resetTestWeekSession(getCurrentWeekStartDate(), { page });
   });
 
   test.afterEach(async ({ page }) => {
     await cleanupE2eExpenseEntries({ page });
-    await cleanupTestReceipts({ page });
     await resetTestWeekSession(getCurrentWeekStartDate(), { page });
   });
 
@@ -73,28 +72,14 @@ test.describe("ダッシュボード", () => {
 
       const bandBox = await band.boundingBox();
       const inputPanelBox = await inputPanel.boundingBox();
-      const inputLinkBox = await inputLink.boundingBox();
       expect(bandBox).not.toBeNull();
       expect(inputPanelBox).not.toBeNull();
-      expect(inputLinkBox).not.toBeNull();
       expect(bandBox!.y).toBeLessThan(inputPanelBox!.y);
-      expect(inputLinkBox!.height).toBeGreaterThanOrEqual(44);
+      await expectMinTapTarget(inputLink);
 
-      for (let index = 0; index < 40; index += 1) {
-        if (
-          await inputLink.evaluate((element) => element.ownerDocument.activeElement === element)
-        ) {
-          break;
-        }
-        await page.keyboard.press("Tab");
-      }
+      await tabUntilFocused(page, inputLink, { label: "inputLink", maxPresses: 40 });
       await expect(inputLink).toBeFocused();
-      const focusOutline = await inputLink.evaluate((element) => {
-        const style = window.getComputedStyle(element);
-        return { style: style.outlineStyle, width: style.outlineWidth };
-      });
-      expect(focusOutline.style).not.toBe("none");
-      expect(focusOutline.width).not.toBe("0px");
+      await expectVisibleFocusOutline(inputLink);
 
       if (viewport.width < 900) {
         const summaryPanel = page.locator(".dashboard-summary-panel");
@@ -108,9 +93,7 @@ test.describe("ダッシュボード", () => {
         name: "今週のサマリーを見る",
       });
       await expect(weeklySummaryLink).toHaveCount(1);
-      const weeklySummaryLinkBox = await weeklySummaryLink.boundingBox();
-      expect(weeklySummaryLinkBox).not.toBeNull();
-      expect(weeklySummaryLinkBox!.height).toBeGreaterThanOrEqual(44);
+      await expectMinTapTarget(weeklySummaryLink);
       await expect(
         page.getByRole("link", { exact: true, name: "今月の月次サマリーを見る" }),
       ).toHaveCount(1);

@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 import { Box, Button, Skeleton, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
+import { designTokens } from "../../../designTokens";
+import { focusVisibleOutline } from "../../ui";
 
 type DashboardInputPanelProps = {
   isLoading?: boolean;
@@ -41,7 +43,7 @@ export function DashboardInputPanel(props: DashboardInputPanelProps) {
     >
       {state.isLoading ? (
         <Skeleton
-          height={44}
+          height={designTokens.size.buttonMinHeightSp}
           sx={{ borderRadius: 1 }}
           variant="rectangular"
           width={isCompact ? "100%" : 240}
@@ -49,17 +51,12 @@ export function DashboardInputPanel(props: DashboardInputPanelProps) {
       ) : (
         <Button
           component={Link}
-          disableRipple
           fullWidth={isCompact}
           size="large"
           sx={{
-            minHeight: 44,
+            minHeight: designTokens.size.buttonMinHeightSp,
             px: 3,
-            "&:focus-visible": {
-              outline: "2px solid",
-              outlineColor: "primary.main",
-              outlineOffset: "2px",
-            },
+            "&:focus-visible": focusVisibleOutline,
           }}
           to={state.primaryHref}
           variant="contained"

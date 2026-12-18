@@ -1,10 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LINE_IMAGE_INVALID_MESSAGE, LINE_IMAGE_TOO_LARGE_MESSAGE } from "../lineImage/reply";
 import {
   LINE_UNLINKED_GUIDANCE_MESSAGE,
   replyForCompletedImageJob,
   replyForImageSkipReason,
 } from "./reply";
+
+beforeEach(() => {
+  vi.stubEnv("APP_BASE_URL", "https://suzumemo.test");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe("replyForImageSkipReason", () => {
   it("全てのskip理由に対応する応答文を返す", () => {
@@ -38,6 +46,19 @@ describe("replyForCompletedImageJob", () => {
   it("skipReasonなし・未知状態はfetch失敗文へフォールバックする", () => {
     expect(replyForCompletedImageJob({ status: "skipped" })).toBe(
       replyForImageSkipReason("fetch_failed"),
+    );
+    expect(replyForCompletedImageJob({ status: "pending" })).toBe(
+      replyForImageSkipReason("fetch_failed"),
+    );
+  });
+
+  it("APP_BASE_URL 未設定の Preview 相当でも URL 不要な skipped / pending 応答は失敗しない", () => {
+    vi.stubEnv("APP_BASE_URL", "");
+    vi.stubEnv("APP_ENV", "development");
+    vi.stubEnv("APP_DISPLAY_ENV", "preview");
+
+    expect(replyForCompletedImageJob({ status: "skipped", skipReason: "unlinked" })).toBe(
+      LINE_UNLINKED_GUIDANCE_MESSAGE,
     );
     expect(replyForCompletedImageJob({ status: "pending" })).toBe(
       replyForImageSkipReason("fetch_failed"),

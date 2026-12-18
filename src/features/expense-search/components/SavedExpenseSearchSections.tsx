@@ -16,6 +16,7 @@ import {
   Typography,
 } from "@mui/material";
 import { MAX_SAVED_SEARCH_NAME_LENGTH } from "../../../../lib/domain/savedExpenseSearches/savedExpenseSearch";
+import { designTokens } from "../../../designTokens";
 import { focusVisibleOutlineSx } from "../../ui";
 import { summarizeSearchQuery } from "../lib/searchFilterLabels";
 import type {
@@ -38,9 +39,12 @@ export function SaveCurrentSearchButton({
     <Stack>
       <Button
         disabled={!canSave}
-        disableRipple
         onClick={onOpen}
-        sx={{ alignSelf: "flex-start", minHeight: 44, ...focusVisibleOutlineSx }}
+        sx={{
+          alignSelf: "flex-start",
+          minHeight: designTokens.size.buttonMinHeightSp,
+          ...focusVisibleOutlineSx,
+        }}
         variant="outlined"
       >
         この条件を保存
@@ -91,10 +95,13 @@ export function SavedSearchEntriesSection({
               onDelete ? (
                 <IconButton
                   aria-label={`${entry.name ?? "保存した検索"}を保存した検索から削除`}
-                  disableRipple
                   edge="end"
                   onClick={() => void onDelete(entry)}
-                  sx={{ width: 44, height: 44, ...focusVisibleOutlineSx }}
+                  sx={{
+                    width: designTokens.size.buttonMinHeightSp,
+                    height: designTokens.size.buttonMinHeightSp,
+                    ...focusVisibleOutlineSx,
+                  }}
                 >
                   <DeleteIcon />
                 </IconButton>
@@ -102,9 +109,8 @@ export function SavedSearchEntriesSection({
             }
           >
             <ListItemButton
-              disableRipple
               onClick={() => onApply(entry)}
-              sx={{ minHeight: 44, ...focusVisibleOutlineSx }}
+              sx={{ minHeight: designTokens.size.buttonMinHeightSp, ...focusVisibleOutlineSx }}
             >
               <ListItemText
                 primary={
@@ -162,9 +168,8 @@ export function SaveExpenseSearchDialog({ controller }: { controller: Controller
       <DialogActions>
         <Button
           disabled={controller.saving}
-          disableRipple
           onClick={() => controller.setDialogOpen(false)}
-          sx={{ minHeight: 44, ...focusVisibleOutlineSx }}
+          sx={{ minHeight: designTokens.size.buttonMinHeightSp, ...focusVisibleOutlineSx }}
           type="button"
         >
           キャンセル
@@ -173,9 +178,8 @@ export function SaveExpenseSearchDialog({ controller }: { controller: Controller
           disabled={
             controller.saving || controller.trimmedName.length === 0 || controller.nameTooLong
           }
-          disableRipple
           onClick={() => void controller.handleSave()}
-          sx={{ minHeight: 44, ...focusVisibleOutlineSx }}
+          sx={{ minHeight: designTokens.size.buttonMinHeightSp, ...focusVisibleOutlineSx }}
           type="button"
           variant="contained"
         >

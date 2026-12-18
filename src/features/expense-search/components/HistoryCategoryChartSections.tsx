@@ -10,6 +10,7 @@ import {
   formatYenCompact,
 } from "../../../../lib/domain/common/currency";
 import { valueAxisEndMargin } from "../../../utils/chartAxisLayout";
+import { designTokens } from "../../../designTokens";
 import { focusVisibleOutlineSx } from "../../ui";
 
 type HistoryChartCategory = ReturnType<typeof buildHistoryCategoryBreakdown>[number];
@@ -103,11 +104,10 @@ function SelectableHistoryCategoryRow({
   return (
     <Button
       aria-label={`カテゴリ「${category.categoryName}」で絞り込む。${amountText}`}
-      disableRipple
       onClick={() => onCategorySelect(category.categoryId)}
       sx={{
         justifyContent: "space-between",
-        minHeight: 44,
+        minHeight: designTokens.size.buttonMinHeightSp,
         textAlign: "left",
         textTransform: "none",
         ...focusVisibleOutlineSx,
@@ -143,7 +143,7 @@ function StaticHistoryCategoryRow({
       sx={{
         alignItems: "center",
         justifyContent: "space-between",
-        minHeight: 44,
+        minHeight: designTokens.size.buttonMinHeightSp,
       }}
     >
       <Typography sx={{ minWidth: 0, overflowWrap: "anywhere" }} variant="body2">

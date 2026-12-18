@@ -38,6 +38,11 @@ export function mergeReviewTaxItems(
       usesReceiptCategory: item.usesReceiptCategory,
       discountTargetItemId: item.discountTargetItemId,
       confirmedTaxRatePercent: item.confirmedTaxRatePercent,
+      confirmedAmountBasis: item.confirmedAmountBasis,
+      lineTypeBeforeNegativeAmount: item.lineTypeBeforeNegativeAmount,
+      categoryIdBeforeNegativeAmount: item.categoryIdBeforeNegativeAmount,
+      usesReceiptCategoryBeforeNegativeAmount: item.usesReceiptCategoryBeforeNegativeAmount,
+      discountTargetLinksBeforeNegativeAmount: item.discountTargetLinksBeforeNegativeAmount,
     };
     if (item.taxReviewReasons?.includes(ITEM_IDENTITY_CHANGED)) {
       merged = invalidateItemTaxRateConfirmation(merged);

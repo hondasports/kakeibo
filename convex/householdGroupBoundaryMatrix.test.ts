@@ -1514,6 +1514,8 @@ function isBoundaryRejection(error: unknown): boolean {
     /not found/i,
     /見つかりません/,
     /削除ジョブが見つかりません/,
+    /削除済みのグループにはアクセスできません/,
+    /このグループは削除処理中です/,
     /does not belong to the current (group|draft)/i,
     /現在選択中のグループでのみ実行できます/,
     /利用グループが変更されました/,
@@ -1554,6 +1556,62 @@ async function expectRejected(
     expect(changedDocuments(before, after), `${row.endpoint} wrote to the database`).toEqual([]);
   }
 }
+
+const OWNER_ONLY_MESSAGE = "グループオーナーのみ実行できます";
+
+// owner ロールだけが呼べる household 関数。member ロールでは OWNER_ONLY_MESSAGE で拒否する。
+// owner 専用の関数を足したらここにも足す（足さないと member ロールの検査が失敗する）。
+const OWNER_ONLY_ENDPOINTS = new Set([
+  "groups/auditLogs:listManagementAuditLogs",
+  "groups/clerkInvitations:cancelPendingGroupInvitation",
+  "groups/clerkInvitations:inviteMember",
+  "groups/deletion:getGroupDeletionPreview",
+  "groups/deletion:requestGroupDeletion",
+  "groups/members:changeMemberRole",
+  "groups/members:removeMember",
+  "groups/members:transferGroupOwnership",
+  "groups/mutations:setMonthlyBudget",
+  "groups/mutations:updateGroupName",
+  "groups/queries:listPendingGroupInvitations",
+]);
+
+// 削除ジョブの作成者（actorUserIdSnapshot）で本人を確かめ、利用中のグループの状態に依存しない関数。
+// 削除処理中・アーカイブ済みのグループでも、削除を始めた本人が進み具合を見て、失敗したら再開する。
+const ACTIVE_GROUP_INDEPENDENT_ENDPOINTS = new Set([
+  "groups/deletion:getGroupDeletionStatus",
+  "groups/deletion:resumeGroupDeletion",
+]);
+
+// 認証済み本人のデータだけを扱う（self 区分の）関数を、妥当な形の引数で呼ぶための引数。
+const SELF_ARGS: Record<string, Record<string, unknown>> = {
+  "accountDeletion:getAccountDeletionPreview": {},
+  "accountDeletion:getMyAccountDeletionStatus": {},
+  "accountDeletion:retryAccountDeletion": {},
+  "accountDeletionActions:requestAccountDeletion": {
+    confirmationText: "削除",
+    sessionToken: "session-token",
+  },
+  "groups/clerkInvitations:acceptInvitation": { token: "invitation-token" },
+  "groups/clerkInvitations:previewInvitation": { token: "invitation-token" },
+  "groups/mutations:createGroup": { name: "matrix new group" },
+  "lineLink/actions:complete": { state: "line-state", code: "line-code" },
+  "lineLink/actions:start": {},
+  "lineLink/mutations:unlink": {},
+  "lineLink/queries:getStatus": {},
+  "notifications/mutations:updateMyNotificationPreference": {
+    type: "ai_review_required",
+    channel: "email",
+    enabled: true,
+  },
+  "notifications/queries:getMyNotificationSettings": {},
+  "users/mutations:acceptReceiptImageExternalApiConsent": {},
+  "users/mutations:updateMonthlyIncome": { monthlyIncome: 300000 },
+  "users/mutations:updateWeeklyDays": { weeklyStartDay: 1, weeklyEndDay: 0 },
+  "users/mutations:upsertUser": {},
+  "users/queries:getAuthenticatedUserId": {},
+  "users/queries:getReceiptImageConsent": {},
+  "users/queries:getUserProfile": {},
+};
 
 const matrixEntries = Object.keys(HOUSEHOLD_MATRIX).map((endpoint) => ({ endpoint }));
 
@@ -1703,4 +1761,76 @@ describe("household group boundary matrix", () => {
     const args = { ...validArgs(endpoint, ids), targetUserId: OTHER_MEMBER_USER_ID };
     await expectRejected(t, row!, args, t.withIdentity(identity(MEMBER_USER_ID)));
   });
+
+  it.each(matrixEntries)(
+    "member ロールでの $endpoint は owner 専用の一覧どおりに拒否する",
+    async ({ endpoint }) => {
+      const rows = await listPublicFunctions();
+      const row = rows.find((candidate) => candidate.endpoint === endpoint);
+      expect(row, `missing public function: ${endpoint}`).toBeDefined();
+      const t = convexTest(schema, convexTestModules);
+      const ids = await seedBoundaryFixture(t);
+      const args = validArgs(endpoint, ids);
+      const memberCaller = t.withIdentity(identity(HOME_MEMBER_USER_ID));
+      const before = row!.kind === "query" ? null : await tableSnapshot(t);
+      let rejection: string | null = null;
+      try {
+        await memberCaller[row!.kind](reference(endpoint, row!.kind) as never, args);
+      } catch (error) {
+        rejection = rejectionText(error);
+      }
+      if (OWNER_ONLY_ENDPOINTS.has(endpoint)) {
+        expect(rejection, `${endpoint} must reject the member role`).toBe(OWNER_ONLY_MESSAGE);
+        if (before !== null) {
+          expect(changedDocuments(before, await tableSnapshot(t)), endpoint).toEqual([]);
+        }
+      } else {
+        expect(rejection, `${endpoint} is not in OWNER_ONLY_ENDPOINTS`).not.toBe(
+          OWNER_ONLY_MESSAGE,
+        );
+      }
+    },
+  );
+
+  for (const status of ["deleting", "archived", "deleted"] as const) {
+    it.each(
+      matrixEntries.filter(({ endpoint }) => !ACTIVE_GROUP_INDEPENDENT_ENDPOINTS.has(endpoint)),
+    )(`${status} のグループでは $endpoint がデータを返さず書き込まない`, async ({ endpoint }) => {
+      const rows = await listPublicFunctions();
+      const row = rows.find((candidate) => candidate.endpoint === endpoint);
+      expect(row, `missing public function: ${endpoint}`).toBeDefined();
+      const t = convexTest(schema, convexTestModules);
+      const ids = await seedBoundaryFixture(t);
+      // 引数は自分のグループの記録のまま、グループの状態だけを変える（別の理由で拒否されないように）
+      await t.run(async (ctx) => {
+        await ctx.db.patch(ids.homeGroupId, { status });
+      });
+      await expectRejected(
+        t,
+        row!,
+        validArgs(endpoint, ids),
+        t.withIdentity(identity(MEMBER_USER_ID)),
+      );
+    });
+  }
+
+  it("self 区分の関数をすべて未認証の検査に入れる", async () => {
+    const rows = await listPublicFunctions();
+    const selfEndpoints = rows
+      .map((row) => row.endpoint)
+      .filter((endpoint) => PUBLIC_FUNCTION_COVERAGE[endpoint]?.classification === "self");
+    expect(selfEndpoints.toSorted()).toEqual(Object.keys(SELF_ARGS).toSorted());
+  });
+
+  it.each(Object.keys(SELF_ARGS).map((endpoint) => ({ endpoint })))(
+    "未認証では self 区分の $endpoint がデータを返さず書き込まない",
+    async ({ endpoint }) => {
+      const rows = await listPublicFunctions();
+      const row = rows.find((candidate) => candidate.endpoint === endpoint);
+      expect(row, `missing public function: ${endpoint}`).toBeDefined();
+      const t = convexTest(schema, convexTestModules);
+      await seedBoundaryFixture(t);
+      await expectRejected(t, row!, SELF_ARGS[endpoint], t);
+    },
+  );
 });

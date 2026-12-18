@@ -34,7 +34,6 @@ export function WeekNavigator({
     >
       <Button
         aria-label="前の週へ"
-        disableRipple
         onClick={onPreviousWeek}
         startIcon={compactOnMobile ? <ChevronLeftIcon /> : undefined}
         sx={
@@ -57,7 +56,6 @@ export function WeekNavigator({
       </Typography>
       <Button
         aria-label="次の週へ"
-        disableRipple
         disabled={isCurrentWeek}
         endIcon={compactOnMobile ? <ChevronRightIcon /> : undefined}
         onClick={onNextWeek}

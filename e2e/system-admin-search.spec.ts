@@ -1,4 +1,5 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { expectMinTapTarget } from "./helpers/accessibility";
 import { gotoAuthenticated } from "./helpers/auth";
 import { cleanupSystemAdminSearchFixture, seedSystemAdminSearchFixture } from "./helpers/cleanup";
 import { expectNoHorizontalOverflow } from "./helpers/viewport";
@@ -9,13 +10,6 @@ const fixtureEnabled = Boolean(
   process.env.APP_ENV !== "production" &&
   process.env.E2E_SYSTEM_ADMIN_SEARCH_FIXTURE === "true",
 );
-
-async function expectTapTargetAtLeast44px(locator: Locator) {
-  const box = await locator.boundingBox();
-  expect(box).not.toBeNull();
-  expect(box?.width).toBeGreaterThanOrEqual(44);
-  expect(box?.height).toBeGreaterThanOrEqual(44);
-}
 
 test.describe("system admin conditionless search", () => {
   test("@smoke 未入力のユーザー・グループ・管理者候補検索を実行できる", async ({ page }) => {
@@ -32,8 +26,10 @@ test.describe("system admin conditionless search", () => {
       await page.goto("/admin/users");
       await expect(page.getByRole("heading", { name: "ユーザー検索" })).toBeVisible();
       await expectNoHorizontalOverflow(page);
-      await expectTapTargetAtLeast44px(page.getByRole("button", { name: "管理メニューを開く" }));
-      await expectTapTargetAtLeast44px(page.getByRole("button", { name: "検索" }));
+      await expectMinTapTarget(page.getByRole("button", { name: "管理メニューを開く" }), {
+        width: true,
+      });
+      await expectMinTapTarget(page.getByRole("button", { name: "検索" }), { width: true });
       await expect(page.getByRole("button", { name: "検索" })).toBeEnabled();
       await page.getByRole("button", { name: "検索" }).click();
       await expect(page.getByRole("heading", { name: `${prefix}-user-24` })).toBeVisible();

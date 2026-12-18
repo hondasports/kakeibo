@@ -18,7 +18,7 @@ Honoは初期構成には含めない。Convexはquery、mutation、action、HTT
 | レイアウトCSS      | Tailwind CSS                          | 画面骨格、余白、レスポンシブ、表示切替を素早く実装するため。MUIコンポーネントの見た目制御には使いすぎない |
 | 認証               | Clerk Google OAuth                    | Googleアカウントで素早く開始でき、Convex連携も用意されているため                                          |
 | バックエンド/DB    | Convex                                | Reactから型安全にquery/mutationを呼べ、リアクティブ同期が標準で使えるため                                 |
-| 入力バリデーション | Valibot                               | 軽量でTypeScriptとの相性がよく、ユーザー希望にも合うため                                                  |
+| 入力バリデーション | 純粋 TypeScript の検証関数（`lib/domain/**`）+ Convex validators。メール payload のみ Valibot | 画面と Convex で同じ検証関数を共有でき、Convex 側は引数 validator と認可チェックで守れるため。Valibot はメールテンプレートの payload schema に限って使う |
 | テスト             | Vitest + Testing Library + Playwright | ロジック、UI、主要フローを段階的に検証できるため                                                          |
 | ホスティング       | Vercel                                | Vite SPAの配信、Preview/Production環境、MCP連携を単純に扱えるため                                         |
 
@@ -160,8 +160,8 @@ src/
       hooks/                   # useCategorySettings
       pages/
       index.ts
-    ui/                        # 横断 UI（アニメーション等）
-      components/              # SuzumemoLoadingState, AnimatedButton, PageTransition, CollapsibleHelp, ...
+    ui/                        # 横断 UI（アニメーション・状態画面・ナビ等）
+      components/              # SuzumemoLoadingState, StatusPageShell, SuzumemoLogoLockup, NavigationBrandLink, NavigationListItemButton, ...
       index.ts
     week/                      # 週ナビ・日付ユーティリティ
       components/
@@ -176,6 +176,11 @@ src/
       utils/                   # weeklyExpenseChartData
     account-deletion/          # アカウント削除リクエスト・status UI
       pages/
+      index.ts
+    first-run/                 # 初回体験の最後の「最初の1件」（`/welcome`）
+      components/              # FirstEntryForm, FirstRunSteps
+      hooks/                   # useFirstEntryDate, useFirstEntrySubmit
+      pages/                   # FirstEntryPage
       index.ts
     system-admin/                # `/admin` システム管理者 UI
       components/
@@ -257,9 +262,14 @@ convex/
   notificationSettings.ts     # 通知設定 query/mutation
   crons.ts                    # 定期 cleanup ジョブ
   systemAdmins.ts             # システム管理者認可・管理 API
+  systemAdminEntry.ts         # action の公開入口で使う権限確認（internalQuery）
+  systemAdminWriteActions.ts  # 付与・剥奪・メンバー/ロール操作・復旧・削除再開の action
+  systemAdminReverification.ts # Clerk の再認証要求の validator
   systemAdminSearch.ts
   systemAdminMembership.ts
   systemAdminRoleOperations.ts
+  systemAdminInvitation.ts     # システム招待の準備・確定（internal）
+  systemAdminInvitationAction.ts # システム招待の一覧・送信・取り消し・再送 action
   systemAdminPendingInvitation.ts
   systemAdminPendingInvitationAction.ts
   systemAdminOwnerlessGroupRecovery.ts
@@ -325,17 +335,24 @@ feature（例: `summary-shared`、`receipt-review`）へ分離し、特定の表
 - テスト以外のファイルがこの方針に沿うことは `src/featureImportBoundary.test.ts` が検査する。
   barrel に無いものを別 feature から使うときは、直接 import せず barrel に export を足す。
 
-現行の feature 間依存（例）:
+現行の主な feature 間依存（テスト以外のファイル。網羅ではなく、向きを把握するための一覧）:
 
 | 依存元 | 依存先 | 用途 |
 | --- | --- | --- |
-| `app-shell` | `week`, `auth`, `ui`, `expense-search` | レイアウト・ナビ・ユーザー表示・検索ボックス |
-| `settings` | `group-admin` | グループ設定パネル |
+| `app-shell` | `week`, `auth`, `ui`, `expense-search` | レイアウト・ナビ・ユーザー表示・検索ボックス（`ExpenseSearchBox`） |
+| `account-deletion` | `app-shell` | 状態画面（`PublicStatusPage`）・問い合わせ先 |
+| `group-admin` | `app-shell`, `first-run`, `auth`, `ui` | OAuth callback パス・初回体験のステップ表示（`FirstRunSteps`） |
+| `first-run` | `dashboard`, `expense-entry`, `week`, `ui` | 週セッション（`useWeekSession`）・入力欄の下部固定バー |
+| `settings` | `group-admin`, `expense-entry`, `week`, `auth`, `ui` | グループ設定パネル・定期ルールの表示・週設定 |
 | `expense-entry` | `ai-expense-queue`, `ui`, `week` | AI キュー UI・共通 UI・週選択 |
-| `ai-expense-queue` | `receipt-review`, `src/types` | レビューダイアログ・受け渡し型 |
-| `weekly-summary`, `monthly-summary`, `yearly-summary`, `dashboard`, `expense-search` | `summary-shared`, `week`, `ui` | 集計表示部品・週ユーティリティ |
+| `ai-expense-queue` | `receipt-review`, `ui`, `src/types` | レビューダイアログ・受け渡し型 |
+| `summary-shared` | `receipt-review`, `expense-entry`, `ui` | 明細の確認部品・入力への複写データ型 |
+| `weekly-summary`, `monthly-summary`, `yearly-summary`, `dashboard`, `expense-search` | `summary-shared`, `week`, `ui` | 集計表示部品・履歴ナビ（`HistoryNavigation`）・週ユーティリティ |
+| `system-admin` | `auth`, `ui` | ユーザー表示名・エラー文言・サインアウト・共通 UI |
 
-`CategoriesPage.tsx` は存在するが、現行ルーターでは `/categories` も `SettingsPage` へ向ける。
+feature 間の import に循環は無い（`src/featureImportBoundary.test.ts` が検査する）。`app-shell` → `expense-search`（`AppLayout` → `ExpenseSearchBox`）の1方向で、履歴ナビは `summary-shared` に置く。公開状態画面のfeature側APIは `app-shell` に置き、状態画面レイアウトとブランド・ナビ共通部品は `ui` に置く。`account-deletion` などから `app-shell` へ向かう依存がある。
+
+`/categories` は互換のため残したパスで、`SettingsPage` を表示する。
 
 ### 5.2 Convex モジュール分割方針
 
@@ -1002,9 +1019,12 @@ active record が確認できない場合は fail closed にする。
 
 ## 7. 画面とルーティング
 
+ルート定義の正本は `src/router.tsx`（E2E専用ルートは `src/routing/e2eRoutes.tsx`）。
+
 | パス                           | 画面               | 目的                                       |
 | ------------------------------ | ------------------ | ------------------------------------------ |
 | `/`                            | ダッシュボード     | 今週の支出、カテゴリ別支出、入力状態を確認する |
+| `/welcome` | 最初の1件 | グループ作成後の初回体験として最初の支出を1件記録する |
 | `/weeks/current/input`         | 今週のレシート入力 | レシートを連続入力する                     |
 | `/weeks/:weekStartDate`        | 週次サマリー       | 指定週の集計、支出一覧を確認する           |
 | `/months/:month` | 月次サマリー | 月間収支、カテゴリ別支出、カレンダーと明細を確認する |
@@ -1017,6 +1037,7 @@ active record が確認できない場合は fail closed にする。
 | `/group/setup`                 | グループ作成       | グループ未所属ユーザーが家族グループを作成する |
 | `/group/select`                | グループ選択       | 複数所属ユーザーが表示対象グループを選ぶ     |
 | `/group/invitations/accept`    | 招待受け入れ       | Clerk招待後にアプリ側の所属追加を完了する   |
+| `/invitations/accept` | システム招待受け入れ | システム管理者からの招待を受け入れる（`GroupRouteGuard` の外） |
 | `/group/delete/status/:jobId`  | グループ削除状況   | original requesterが非同期削除の状態確認・再開を行う |
 | `/privacy`                     | プライバシーポリシー | 認証不要で閲覧する                         |
 | `/terms`                       | 利用規約           | 認証不要で閲覧する                         |
@@ -1048,10 +1069,12 @@ active record が確認できない場合は fail closed にする。
 | userId                                    | string            | `UserIdentity.tokenIdentifier`                 |
 | displayName                               | string            | 表示名                                         |
 | email                                     | string (optional) | メールアドレス                                 |
+| activeGroupId                             | Id<"groups"> (optional) | 表示対象のグループ。複数所属時の選択に使い、そのグループの削除時は解除する |
 | monthlyIncome                             | number (optional) | 月収入。実装状況は `docs/current-implementation.md` 10節を参照する |
 | weeklyStartDay                            | number (optional) | 週の開始曜日（0=日曜、1=月曜）。未設定は月曜   |
 | weeklyEndDay                              | number (optional) | 週の終了曜日（0=日曜、1=月曜）。weeklyStartDay の6日後として自動算出・保存。未設定は weeklyStartDay 未設定時の日曜 |
 | receiptImageExternalApiConsentAcceptedAt  | number (optional) | レシート画像を外部APIへ送信することへの承認時刻 |
+| notificationPreferences                   | object (optional) | ユーザーごとの通知設定（validator は `convex/notifications/model.ts` の `notificationPreferencesValidator`） |
 | createdAt                                 | number            | 作成日時                                       |
 | updatedAt                                 | number            | 更新日時                                       |
 
@@ -1199,16 +1222,28 @@ MVPの画面で全明細を常時表示しない場合でも、将来の複数�
 
 ## 9. Convex index設計
 
+全テーブルの index の正本は `convex/schema.ts`。この表は、ユーザー・グループ・家計データのテーブルについて index と用途の対応を示す。LINE連携・メール・通知・アカウント削除・グループ削除ジョブ・システム管理者のテーブルは `convex/schema.ts` を参照する（システム管理者の監査ログは `docs/system-admin-authorization.md` にも載せている）。グループ削除の purge が各テーブルで使う index は `lib/convex/groupDeletion/convexGroupPurgeStore.ts` にある。
+
 | テーブル     | index                                     | 用途                                               |
 | ------------ | ----------------------------------------- | -------------------------------------------------- |
 | users        | `by_token_identifier`                     | `UserIdentity.tokenIdentifier`からユーザーを取得   |
+| users        | `by_email` | メールアドレスからユーザーを取得（招待・システム管理者の検索等） |
+| users        | `by_created_at` | 作成日時順の一覧（システム管理者のユーザー検索） |
+| groups       | `by_created_at` | 作成日時順の一覧（システム管理者のグループ検索） |
 | groupMembers | `by_user_id` | ログイン中ユーザーの所属グループ取得 |
 | groupMembers | `by_group_id` | グループのメンバー一覧取得 |
 | groupMembers | `by_group_id_and_user_id` | 所属重複確認・削除対象確認 |
+| groupMembers | `by_user_id_and_role` | ユーザーのロール別の所属取得（owner として持てるグループ数の確認） |
+| groupMembers | `by_group_id_and_role` | グループ内のロール別メンバー取得 |
 | groupInvitations | `by_token` | 招待受け入れ時のトークン検証 |
+| groupInvitations | `by_group_id` | グループの招待一覧（グループ削除の purge） |
+| groupInvitations | `by_email` | メールアドレス宛ての招待取得（システム管理者の検索） |
+| groupInvitations | `by_group_id_and_email` | 同じグループ・同じメールの招待の重複確認・掃除 |
+| groupInvitations | `by_group_id_and_status` | pending 招待の一覧・取り消し |
 | receipts     | `by_group_id_and_week_start_date`          | 指定グループ、指定週の支出取得                     |
 | receipts     | `by_group_id_and_date`                     | 指定グループ、期間指定の支出取得                   |
 | receipts     | `by_group_id_and_shop_name`                | 店名候補、カテゴリ推定                             |
+| receipts     | `by_group_id_and_created_by_user_id` | 作成者別の取得（E2Eテストデータの掃除） |
 | weekSessions | `by_group_id_and_week_start_date`          | 指定グループ、指定週のセッション取得               |
 | categories   | `by_group_id_and_is_active_and_sort_order` | 有効カテゴリの表示                                 |
 | categories   | `by_group_id_and_sort_order`               | カテゴリ設定画面、無効化済みカテゴリを含む履歴表示 |
@@ -1216,6 +1251,7 @@ MVPの画面で全明細を常時表示しない場合でも、将来の複数�
 | aiExpenseDrafts | `by_group_id_and_status_and_registered_at` | 指定グループの登録済み下書きを登録日時降順で取得   |
 | aiExpenseDrafts | `by_group_id_and_created_at` | 指定グループの下書き一覧を作成順で取得             |
 | aiExpenseDrafts | `by_group_id_and_registered_receipt_id` | receipt登録済み下書きの参照・重複登録防止          |
+| aiExpenseDrafts | `by_group_id_and_created_by_user_id` | 作成者別の下書き取得（E2E用の下書きfixture） |
 | aiExpenseDraftItems | `by_group_id_and_draft_id` | 所属グループ確認済みの明細取得                     |
 | aiExpenseDraftItems | `by_draft_id` | 下書きに紐づく明細取得（グループ確認は呼び出し側で実施） |
 | sourceDocuments | `by_group_id_and_status_and_created_at` | 入力元の状態別一覧 |
@@ -1224,13 +1260,23 @@ MVPの画面で全明細を常時表示しない場合でも、将来の複数�
 | expenseEntries | `by_group_id_and_category_id_and_date` | カテゴリ別期間集計 |
 | expenseEntries | `by_group_id_and_source_document_id` | 入力元に紐づく支出項目 |
 | expenseEntries | `by_group_id_and_ai_expense_draft_id` | AI下書きに紐づく支出項目 |
+| expenseEntries | `by_group_id_and_created_by_user_id` | 作成者別の支出項目取得（E2Eテストデータの掃除） |
+| entryFavorites | `by_user_id_and_group_id` | ログイン中ユーザーのお気に入り一覧 |
+| entryFavorites | `by_group_id` | グループ単位の取得（グループ削除の purge） |
+| savedExpenseSearches | `by_user_id_and_group_id_and_kind` | 保存検索・最近の検索の一覧 |
+| savedExpenseSearches | `by_group_id` | グループ単位の取得（グループ削除の purge） |
+| recurringEntryRules | `by_group_id` | グループの定期定義一覧 |
 | receiptAnalysisBatches | `by_group_id_and_status` | バッチ状態別取得 |
 | receiptAnalysisBatches | `by_group_id_and_created_at` | バッチ一覧 |
+| receiptAnalysisBatches | `by_group_id_and_created_by_user_id` | 作成者別のバッチ取得 |
 | receiptAnalysisImageJobs | `by_batch_id` | バッチ内ジョブ取得 |
 | receiptAnalysisImageJobs | `by_group_id_and_status` | グループ・状態別ジョブ取得 |
 | receiptAnalysisImageJobs | `by_group_id_and_created_at` | ジョブ一覧（作成日時の新しい順） |
 | receiptAnalysisImageJobs | `by_draft_id` | 下書きに紐づく解析ジョブ |
+| receiptAnalysisImageJobs | `by_status_and_updated_at` | 指定状態で一定時刻より前に更新されたジョブの取得 |
 | managementAuditLogs | `by_group_id_and_created_at` | グループ管理操作ログ |
+| managementAuditLogs | `by_group_id_and_target_id_and_action` | 対象・操作別のログ取得（招待の掃除等） |
+| managementAuditLogs | `by_action_and_created_at` | 操作種別・期間での取得。2026-12-17 時点でテスト以外の呼び出しは無い |
 
 ## 10. Convex function設計
 
@@ -1448,17 +1494,18 @@ active group を解決する。`draftId` や `categoryId` を受け取る処理�
 既存 `receipts`、`categories`、`weekSessions` の必須項目は変更しないため、既存データの読み取りは
 維持される。
 
-## 11. Valibotバリデーション
+## 11. 入力バリデーション
 
-フォーム入力とConvex mutation引数の前処理でValibotを使う。
+画面入力と家計データの登録は、`lib/domain/**` の純粋 TypeScript の検証関数で検証する（支出項目は `lib/domain/expenseEntries/expenseEntryItem.ts`）。同じ関数を画面と Convex の usecase から使い、Convex function では引数 validator（`v.*`）と認可チェックを併用する。Valibot は使わない。
 
-Convexにも引数validatorがあるため、Valibotだけに依存しない。フロントではValibot、Convex functionではConvex validatorsと認可チェックを併用する。
+Valibot を使うのはメールテンプレートの payload 検証だけである（`lib/email/templateDefinitions.ts`・`lib/email/templateFactory.ts`）。
 
 | 対象     | ルール                       |
 | -------- | ---------------------------- |
 | 種別     | `expense` または `income`    |
-| 店名     | 支出では空文字不可。前後の空白は除去 |
-| 銀行名   | 収入では空文字不可。前後の空白は除去 |
+| 店名（支出） | 入力画面（`/weeks/current/input`）では必須。前後の空白は除去。`/welcome` の最初の1件では任意で、空なら項目名にカテゴリ名を使う。Convex mutation の `shopName` は optional |
+| 項目名   | 必須。前後の空白を除去して100文字以下。収入は入力フォームの「内容」を項目名として保存する |
+| 銀行名   | 入力フォームに欄はない（収入は項目名で登録する） |
 | 金額     | 1円以上9,999,999円以下の整数 |
 | カテゴリ | 有効なカテゴリIDのみ         |
 | 日付     | `YYYY-MM-DD` として扱える値  |
@@ -1631,22 +1678,11 @@ DEV / PREVIEW / PROD の3環境を分けて構築する。
 
 ### 16.2 必要な環境変数
 
-フロントエンド:
+変数の一覧・環境ごとの要否・設定場所は `docs/environment-variables.md` を正本とし、ここには複製しない。設計上の要点だけを書く。
 
-```text
-VITE_CLERK_PUBLISHABLE_KEY=
-VITE_CONVEX_URL=
-VITE_CONVEX_SITE_URL=
-```
-
-Convex:
-
-```text
-CONVEX_DEPLOYMENT=
-CLERK_JWT_ISSUER_DOMAIN=
-```
-
-`CLERK_JWT_ISSUER_DOMAIN` は、DEV/PREVIEW/PRODそれぞれのClerk Frontend API URLに合わせる。
+- フロントエンドは `VITE_` 付きの公開値（Clerk publishable key・Convex URL）だけを持つ。秘密鍵を `VITE_` 付きにしない
+- `CONVEX_DEPLOYMENT` は Convex CLI の deployment 選択に使う（Convex deployment の環境変数ではない）。通常のローカル開発では `.env.local` に置き、`e2e:isolated` や CI の分離 E2E では `scripts/lib/ci-convex-env-boundary.mjs` が一時ファイル `deployment.env` に書いて `--env-file` で Convex CLI へ渡す
+- `CLERK_JWT_ISSUER_DOMAIN` は Convex deployment の環境変数で、DEV/PREVIEW/PRODそれぞれのClerk Frontend API URLに合わせる
 
 ローカルではClerk CLIとConvex CLIにより `.env.local` が生成される。`.env.local`、`.vercel/`、`.agents/`、`.pnpm-store/`、`.npmrc` はGit管理外にする。
 
@@ -1734,7 +1770,7 @@ MVPでは自動migrationを最小限にする。Convex schema変更時は、以�
 ### 17.1 Unit test
 
 - 週開始日、週終了日の計算
-- Valibot schema
+- 入力検証の純粋関数（`lib/domain/**`）と、メールテンプレートの Valibot schema
 - 金額バリデーション
 - カテゴリ別集計
 - 前週比計算

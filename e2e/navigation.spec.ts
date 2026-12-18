@@ -1,4 +1,9 @@
 import { test, expect, type Locator } from "@playwright/test";
+import {
+  MIN_TAP_TARGET_PX,
+  expectMinTapTarget,
+  expectVisibleFocusOutline,
+} from "./helpers/accessibility";
 import { gotoAuthenticated } from "./helpers/auth";
 import { cleanupE2eExpenseEntries } from "./helpers/cleanup";
 import { getCurrentMonth, getCurrentWeekStartDate } from "./helpers/currentPeriod";
@@ -112,8 +117,7 @@ test.describe("ナビゲーション（Issue #49）", () => {
     const navLinks = await bottomNav.getByRole("link").all();
     expect(navLinks).toHaveLength(5);
     for (const link of navLinks) {
-      const box = await link.boundingBox();
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await expectMinTapTarget(link);
     }
 
     await selectedItem.evaluate((element) => element.focus());
@@ -121,13 +125,7 @@ test.describe("ナビゲーション（Issue #49）", () => {
     await page.keyboard.press("Tab");
     const keyboardFocusedItem = bottomNav.getByRole("link", { name: "入力", exact: true });
     await expect(keyboardFocusedItem).toBeFocused();
-    await expect
-      .poll(() =>
-        keyboardFocusedItem.evaluate((element) =>
-          Number.parseFloat(getComputedStyle(element).outlineWidth),
-        ),
-      )
-      .toBeGreaterThan(0);
+    await expectVisibleFocusOutline(keyboardFocusedItem);
   });
 
   test("@smoke @navigation [Issue #1738] /exportではSPヘッダーとナビ、PCドロワーが設定配下になる", async ({
@@ -205,12 +203,7 @@ test.describe("ナビゲーション（Issue #49）", () => {
         header.getByRole("button", { name: "検索する" }),
         header.getByRole("button", { name: "ユーザーメニューを開く" }),
       ]) {
-        const buttonBox = await button.boundingBox();
-        if (!buttonBox) {
-          throw new Error("ヘッダーボタンの描画範囲を取得できません");
-        }
-        expect(buttonBox.width).toBeGreaterThanOrEqual(44);
-        expect(buttonBox.height).toBeGreaterThanOrEqual(44);
+        await expectMinTapTarget(button, { width: true });
       }
     }
   });
@@ -283,13 +276,7 @@ test.describe("ナビゲーション（Issue #49）", () => {
     await page.keyboard.press("Tab");
     const keyboardFocusedInputLink = drawer.getByRole("link", { name: "入力", exact: true });
     await expect(keyboardFocusedInputLink).toBeFocused();
-    await expect
-      .poll(() =>
-        keyboardFocusedInputLink.evaluate((element) =>
-          Number.parseFloat(getComputedStyle(element).outlineWidth),
-        ),
-      )
-      .toBeGreaterThan(0);
+    await expectVisibleFocusOutline(keyboardFocusedInputLink);
 
     await keyboardFocusedInputLink.click();
     await expect(page).toHaveURL("/weeks/current/input");
@@ -358,7 +345,7 @@ test.describe("ナビゲーション（Issue #49）", () => {
 
       const boxes = await measureHistoryLinkBoxes(historyMenu);
       for (const box of boxes) {
-        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(MIN_TAP_TARGET_PX);
       }
       await expectNoHorizontalOverflow(page);
       await expect(historyMenu.getByRole("heading", { name: "履歴", exact: true })).toBeHidden();
@@ -457,11 +444,7 @@ test.describe("ナビゲーション（Issue #49）", () => {
     await expect(monthlyLink).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(searchLink).toBeFocused();
-    await expect
-      .poll(() =>
-        searchLink.evaluate((element) => Number.parseFloat(getComputedStyle(element).outlineWidth)),
-      )
-      .toBeGreaterThan(0);
+    await expectVisibleFocusOutline(searchLink);
     await searchLink.press("Enter");
     await expect(page).toHaveURL(`/search?q=${encodeURIComponent("店")}&from=${currentMonth}-01`);
   });

@@ -13,19 +13,13 @@ import {
   Typography,
 } from "@mui/material";
 import { designTokens } from "../../../designTokens";
+import {
+  focusVisibleOutline,
+  focusVisibleOutlineSx,
+  reducedMotionTransitionNoneSx,
+  SuzumemoLogoLockup,
+} from "../../ui";
 import { firstNameFieldNames, lastNameFieldNames } from "../lib/groupInvitationClerk";
-
-const focusVisibleOutline = {
-  outline: "2px solid",
-  outlineColor: "primary.main",
-  outlineOffset: "2px",
-} as const;
-
-const reducedMotionControlSx = {
-  "@media (prefers-reduced-motion: reduce)": {
-    transition: "none",
-  },
-} as const;
 
 const actionButtonSx = {
   width: "100%",
@@ -33,9 +27,13 @@ const actionButtonSx = {
     xs: designTokens.size.buttonMinHeightSp,
     md: designTokens.size.buttonMinHeight,
   },
-  "&:focus-visible": focusVisibleOutline,
-  "&.Mui-focusVisible": focusVisibleOutline,
-  ...reducedMotionControlSx,
+  ...focusVisibleOutlineSx,
+  ...reducedMotionTransitionNoneSx,
+} as const;
+
+const centeredAccountSwitchActionSx = {
+  width: { xs: "100%", sm: "auto" },
+  ...focusVisibleOutlineSx,
 } as const;
 
 const checkboxSx = {
@@ -43,33 +41,11 @@ const checkboxSx = {
   height: designTokens.size.buttonMinHeightSp,
   "&:has(input:focus-visible)": focusVisibleOutline,
   "&.Mui-focusVisible": focusVisibleOutline,
-  ...reducedMotionControlSx,
+  ...reducedMotionTransitionNoneSx,
 } as const;
 
-const textFieldInputSx = {
-  minHeight: {
-    xs: designTokens.size.buttonMinHeightSp,
-    md: designTokens.size.inputMinHeight,
-  },
-  "& .MuiInputBase-input": {
-    minHeight: {
-      xs: designTokens.size.buttonMinHeightSp,
-      md: designTokens.size.inputMinHeight,
-    },
-    boxSizing: "border-box",
-    py: 0,
-  },
-} as const;
-
-export function GroupInvitationAcceptBrand() {
-  return (
-    <Box
-      alt="Suzumemo スズメモ"
-      component="img"
-      src="/suzumemo-logo-lockup.svg"
-      sx={{ display: "block", height: "auto", mx: "auto", width: "min(220px, 72vw)" }}
-    />
-  );
+export function InvitationAcceptBrand() {
+  return <SuzumemoLogoLockup centered width="min(220px, 72vw)" />;
 }
 
 export function GroupInvitationProgress({ label, message }: { label: string; message: string }) {
@@ -84,6 +60,48 @@ export function GroupInvitationProgress({ label, message }: { label: string; mes
   );
 }
 
+export function InvitationAcceptHeader({
+  defaultDescription,
+  defaultHeading,
+  missingToken = false,
+  missingTokenDescription,
+  needsAccountSwitch,
+  needsProfileDetails,
+  profileDetailsDescription,
+}: {
+  defaultDescription: string;
+  defaultHeading: string;
+  missingToken?: boolean;
+  missingTokenDescription?: string;
+  needsAccountSwitch: boolean;
+  needsProfileDetails: boolean;
+  profileDetailsDescription: string;
+}) {
+  const heading = needsAccountSwitch
+    ? "招待先のアカウントで続ける"
+    : needsProfileDetails
+      ? "招待を完了する"
+      : defaultHeading;
+  const description = missingToken
+    ? (missingTokenDescription ?? defaultDescription)
+    : needsAccountSwitch
+      ? "招待先のアカウントで続けるには、現在のアカウントからサインアウトしてください。"
+      : needsProfileDetails
+        ? profileDetailsDescription
+        : defaultDescription;
+
+  return (
+    <Box>
+      <Typography component="h1" sx={{ fontWeight: 700 }} variant="h4">
+        {heading}
+      </Typography>
+      <Typography color="text.secondary" sx={{ mt: 0.75 }} variant="body2">
+        {description}
+      </Typography>
+    </Box>
+  );
+}
+
 /** 招待確認画面の見出しと説明を表示する。 */
 export function GroupInvitationAcceptHeader({
   needsAccountSwitch,
@@ -95,24 +113,15 @@ export function GroupInvitationAcceptHeader({
   missingToken?: boolean;
 }) {
   return (
-    <Box>
-      <Typography component="h1" sx={{ fontWeight: 700 }} variant="h4">
-        {needsAccountSwitch
-          ? "招待先のアカウントで続ける"
-          : needsProfileDetails
-            ? "招待を完了する"
-            : "グループ招待の確認"}
-      </Typography>
-      <Typography color="text.secondary" sx={{ mt: 0.75 }} variant="body2">
-        {missingToken
-          ? "招待リンクを確認できませんでした。招待メールのリンクを開き直してください。"
-          : needsAccountSwitch
-            ? "招待先のアカウントで続けるには、現在のアカウントからサインアウトしてください。"
-            : needsProfileDetails
-              ? "認証を完了するため、名前を入力してください。参加は認証後に確認できます。"
-              : "招待先と表示するグループを確認してから、参加してください。"}
-      </Typography>
-    </Box>
+    <InvitationAcceptHeader
+      defaultDescription="招待先と表示するグループを確認してから、参加してください。"
+      defaultHeading="グループ招待の確認"
+      missingToken={missingToken}
+      missingTokenDescription="招待リンクを確認できませんでした。招待メールのリンクを開き直してください。"
+      needsAccountSwitch={needsAccountSwitch}
+      needsProfileDetails={needsProfileDetails}
+      profileDetailsDescription="認証を完了するため、名前を入力してください。参加は認証後に確認できます。"
+    />
   );
 }
 
@@ -121,20 +130,21 @@ export function GroupInvitationPreviewLoading() {
   return <GroupInvitationProgress label="招待内容を確認中" message="招待内容を確認しています。" />;
 }
 
-export function GroupInvitationAccountSwitchAction({
+export function InvitationAccountSwitchAction({
   isCompletingInvitation,
+  layout,
   onAccountSwitch,
 }: {
   isCompletingInvitation: boolean;
+  layout: "centered" | "form";
   onAccountSwitch: () => void;
 }) {
   return (
     <Button
       disabled={isCompletingInvitation}
-      disableRipple
       onClick={onAccountSwitch}
       size="large"
-      sx={actionButtonSx}
+      sx={layout === "form" ? actionButtonSx : centeredAccountSwitchActionSx}
       variant="contained"
     >
       アカウントを切り替える
@@ -234,7 +244,6 @@ export function GroupInvitationDetails({
             <Checkbox
               checked={switchActiveGroup}
               disabled={isCompletingInvitation}
-              disableRipple
               onChange={(event) => onSwitchActiveGroupChange(event.target.checked)}
               sx={checkboxSx}
             />
@@ -245,7 +254,6 @@ export function GroupInvitationDetails({
       ) : null}
       <Button
         disabled={isCompletingInvitation || (needsGroupSwitch && !switchActiveGroup)}
-        disableRipple
         onClick={onAcceptInvitation}
         size="large"
         sx={actionButtonSx}
@@ -291,7 +299,6 @@ export function GroupInvitationProfileForm({
           label="名"
           onChange={(event) => onFirstNameChange(event.target.value)}
           required={missingProfileFields.some((field) => firstNameFieldNames.has(field))}
-          slotProps={{ input: { sx: textFieldInputSx } }}
           value={firstName}
         />
         <TextField
@@ -303,12 +310,10 @@ export function GroupInvitationProfileForm({
           label="姓"
           onChange={(event) => onLastNameChange(event.target.value)}
           required={missingProfileFields.some((field) => lastNameFieldNames.has(field))}
-          slotProps={{ input: { sx: textFieldInputSx } }}
           value={lastName}
         />
         <Button
           disabled={isCompletingInvitation}
-          disableRipple
           size="large"
           sx={actionButtonSx}
           type="submit"

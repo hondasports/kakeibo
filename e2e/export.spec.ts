@@ -1,41 +1,25 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { getTodayDateStringInJapan } from "../lib/domain/common/date";
+import {
+  expectInputRootHeight,
+  expectMinTapTarget,
+  expectVisibleFocusOutline,
+  tabUntilFocused,
+} from "./helpers/accessibility";
 import { gotoAuthenticated } from "./helpers/auth";
 import { cleanupE2eExpenseEntries } from "./helpers/cleanup";
 import { saveExpense } from "./helpers/expenseEntry";
 import { expectNoHorizontalOverflow } from "./helpers/viewport";
 
-async function expectVisibleFocusRing(locator: Locator, target: "input-root" | "self") {
-  const outline = await locator.evaluate((element, measureTarget) => {
-    const focusTarget =
-      measureTarget === "input-root" ? element.closest(".MuiInputBase-root") : element;
-    if (!focusTarget) return { style: "none", width: 0 };
-    const style = getComputedStyle(focusTarget);
-    return { style: style.outlineStyle, width: Number.parseFloat(style.outlineWidth) };
-  }, target);
-  expect(outline.width).toBeGreaterThan(0);
-  expect(outline.style).not.toBe("none");
-}
-
 async function expectTapTargetInsideViewport(locator: Locator, viewportWidth: number) {
+  await expectMinTapTarget(locator);
   const box = await locator.boundingBox();
   if (!box) {
     throw new Error("タップ対象の描画範囲を取得できません");
   }
-  expect(box.height).toBeGreaterThanOrEqual(44);
   expect(box.x).toBeGreaterThanOrEqual(-1);
   expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth + 1);
-}
-
-async function tabToTarget(page: Page, locator: Locator, targetName: string, maxPresses = 8) {
-  let reached = false;
-  for (let pressCount = 0; pressCount < maxPresses; pressCount += 1) {
-    await page.keyboard.press("Tab");
-    reached = await locator.evaluate((element) => element === document.activeElement);
-    if (reached) break;
-  }
-  expect(reached, `${targetName}へTabキー${maxPresses}回以内に到達できませんでした`).toBe(true);
 }
 
 // Issue #1559: ブラウザのダウンロードに固有の動作なのでE2Eで確認する。
@@ -104,7 +88,7 @@ test("@smoke 登録した明細が /export からCSVとしてダウンロード�
 });
 
 // Issue #1781: 表示幅とフォーカス表示は実ブラウザでないと確かめられない。
-test("@smoke [Issue #1781] /exportはSP幅で横スクロールせず、キーボード操作と44pxのタップ領域を保つ", async ({
+test("@smoke [Issue #1781] /exportはSP幅で横スクロールせず、キーボード操作・入力欄の高さ・44pxのタップ領域を保つ", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -119,19 +103,19 @@ test("@smoke [Issue #1781] /exportはSP幅で横スクロールせず、キー�
 
   await startInput.focus();
   await expect(startInput).toBeFocused();
-  await expectVisibleFocusRing(startInput, "input-root");
-  await tabToTarget(page, endInput, "終了日");
+  await expectVisibleFocusOutline(startInput, { measure: "input-root" });
+  await tabUntilFocused(page, endInput, { label: "終了日", maxPresses: 8 });
   await expect(endInput).toBeFocused();
-  await expectVisibleFocusRing(endInput, "input-root");
-  await tabToTarget(page, entryTypeSelect, "対象データ");
+  await expectVisibleFocusOutline(endInput, { measure: "input-root" });
+  await tabUntilFocused(page, entryTypeSelect, { label: "対象データ", maxPresses: 8 });
   await expect(entryTypeSelect).toBeFocused();
-  await expectVisibleFocusRing(entryTypeSelect, "input-root");
-  await tabToTarget(page, downloadButton, "CSVをダウンロード");
+  await expectVisibleFocusOutline(entryTypeSelect, { measure: "input-root" });
+  await tabUntilFocused(page, downloadButton, { label: "CSVをダウンロード", maxPresses: 8 });
   await expect(downloadButton).toBeFocused();
-  await expectVisibleFocusRing(downloadButton, "self");
-  await tabToTarget(page, settingsLink, "設定へ戻る");
+  await expectVisibleFocusOutline(downloadButton);
+  await tabUntilFocused(page, settingsLink, { label: "設定へ戻る", maxPresses: 8 });
   await expect(settingsLink).toBeFocused();
-  await expectVisibleFocusRing(settingsLink, "self");
+  await expectVisibleFocusOutline(settingsLink);
 
   for (const viewport of [
     { width: 390, height: 844 },
@@ -142,5 +126,13 @@ test("@smoke [Issue #1781] /exportはSP幅で横スクロールせず、キー�
     for (const target of [startInput, endInput, entryTypeSelect, downloadButton, settingsLink]) {
       await expectTapTargetInsideViewport(target, viewport.width);
     }
+    for (const input of [startInput, endInput, entryTypeSelect]) {
+      await expectInputRootHeight(input, 44);
+    }
+  }
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const input of [startInput, endInput, entryTypeSelect]) {
+    await expectInputRootHeight(input, 36);
   }
 });

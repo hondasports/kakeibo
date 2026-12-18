@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Alert, Button } from "@mui/material";
 import type { ExpenseSearchResult } from "../../../../lib/convex/expenseSearch/searchExpenses";
+import { designTokens } from "../../../designTokens";
 import { focusVisibleOutlineSx, SuzumemoLoadingState } from "../../ui";
 import type { ExpenseSearchFormValidation } from "../lib/searchParams";
 
@@ -40,10 +41,9 @@ export function ExpenseSearchResultGate({
         action={
           <Button
             color="inherit"
-            disableRipple
             onClick={retrySearch}
             size="small"
-            sx={{ minHeight: 44, ...focusVisibleOutlineSx }}
+            sx={{ minHeight: designTokens.size.buttonMinHeightSp, ...focusVisibleOutlineSx }}
           >
             再試行
           </Button>

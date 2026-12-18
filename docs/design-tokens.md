@@ -20,11 +20,11 @@ UI/UX コンセプトを両立するため、色・余白・角丸・タイポ�
 
 | グループ | 例 | 用途 |
 | --- | --- | --- |
-| `color.brand.sparrow` / `paper` / `leaf` / `coral` / `mist` | `#8B5E3C`, `#F7EDE2`, `#A6B28B`, `#F4A27A`, `#AAB7C4` | Suzumemo ブランドパレット |
+| `color.brand.sparrow` / `leaf` / `coral` / `mist` | `#8B5E3C`, `#A6B28B`, `#F4A27A`, `#AAB7C4` | Suzumemo ブランドパレット |
 | `color.primary` | `light` / `main` `#8B5E3C` / `dark` / `contrastText` | 主要ボタン、フォーカス、選択状態 |
 | `color.secondary` | `light` / `main` `#6F7F55` / `dark` / `contrastText` | 補助操作、補助情報 |
 | `color.success` / `warning` / `error` | `#5F7D4A` / `#C9734B` / `#B85A4C` | 成功・警告・エラー |
-| `color.text` | `primary` `#3D2C22` / `secondary` `#765F4F` / `muted` `#9E9288` | テキスト色 |
+| `color.text` | `primary` `#3D2C22` / `secondary` `#765F4F` | テキスト色 |
 | `color.surface` | `canvas` `#FBF8F2`, `panel` `#FFFDF8`, `sunken` `#F7EDE2`, `accent` `#F2F5EA` | 画面背景、パネル、補助面 |
 | `color.border` | `subtle`, `emphasis`, `track` | 区切り線、強調枠、進捗バー下地 |
 | `color.category.default` | `#8B5E3C` | カテゴリ未設定時のデフォルト色 |
@@ -47,13 +47,11 @@ UI/UX コンセプトを両立するため、色・余白・角丸・タイポ�
 | --- | --- | --- |
 | `radius.sm` | `4px` | 小さな要素 |
 | `radius.md` | `8px` | ボタン、パネル、入力欄 |
-| `radius.brandMark` | `12px` | ブランドロゴの枠 |
-| `radius.lg` | `16px` | 大きな面・強調パネル |
-| `radius.pill` | `999px` | Progress, indicator |
-| `shadow.panel` | `0 12px 40px rgba(61, 44, 34, 0.08)` | 浮いたパネル |
+| `radius.pill` | `999px` | Progress, indicator, pill状のチップ |
 | `size.buttonMinHeight` | `40px` | PC幅の主要ボタン |
-| `size.buttonMinHeightSp` | `44px` | 900px未満のボタン・タブ・アイコンボタンのタップ対象 |
+| `size.buttonMinHeightSp` | `44px` | 900px未満のボタン・タブ・アイコンボタンと単行入力欄のタップ対象 |
 | `size.inputMinHeight` | `36px` | 入力欄 |
+| `size.iconAction` | `22px` | ナビゲーションやチップの操作アイコン |
 | `size.bottomNavHeight` | `56px` | ボトムナビゲーション |
 
 ### レイアウト
@@ -62,7 +60,6 @@ UI/UX コンセプトを両立するため、色・余白・角丸・タイポ�
 | --- | --- | --- |
 | `layout.contentMaxWidth` | `1120px` | 画面本文の最大幅 |
 | `layout.shellInsetLg` / `md` / `sm` / `xs` | `32px` / `24px` / `16px` / `12px` | アプリシェル内側の余白 |
-| `layout.workbenchSidebarMinWidth` | `320px` | 入力ワークベンチのサイドバー最小幅 |
 
 ### タイポグラフィ
 

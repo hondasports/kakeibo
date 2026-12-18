@@ -23,6 +23,7 @@ export const theme = createTheme({
   shape: {
     borderRadius: Number.parseInt(designTokens.radius.md, 10),
   },
+  focusVisible: true,
   typography: {
     fontFamily: designTokens.typography.fontFamily,
     h4: {
@@ -56,6 +57,16 @@ export const theme = createTheme({
     },
   },
   components: {
+    MuiButtonBase: {
+      defaultProps: {
+        disableRipple: true,
+      },
+    },
+    MuiSwitch: {
+      defaultProps: {
+        disableRipple: true,
+      },
+    },
     MuiCssBaseline: {
       styleOverrides: {
         ":root": rootCssVariables,
@@ -66,6 +77,9 @@ export const theme = createTheme({
       },
     },
     MuiButton: {
+      defaultProps: {
+        disableElevation: true,
+      },
       styleOverrides: {
         root: () => ({
           minHeight: designTokens.size.buttonMinHeight,
@@ -177,9 +191,27 @@ export const theme = createTheme({
     MuiOutlinedInput: {
       styleOverrides: {
         root: {
-          minHeight: designTokens.size.inputMinHeight,
           borderRadius: designTokens.radius.md,
           backgroundColor: designTokens.color.surface.panel,
+          "&.MuiInputBase-sizeSmall:not(.MuiInputBase-multiline):not(.input-height-natural)": {
+            minHeight: designTokens.size.inputMinHeight,
+            "@media not all and (min-width: 900px)": {
+              minHeight: designTokens.size.buttonMinHeightSp,
+            },
+            "& .MuiInputBase-input": {
+              boxSizing: "border-box",
+              minHeight: designTokens.size.inputMinHeight,
+              paddingBottom: 0,
+              paddingTop: 0,
+              "&.MuiSelect-select:not(select)": {
+                alignItems: "center",
+                display: "flex",
+              },
+              "@media not all and (min-width: 900px)": {
+                minHeight: designTokens.size.buttonMinHeightSp,
+              },
+            },
+          },
         },
       },
     },

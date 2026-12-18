@@ -44,6 +44,67 @@ describe("税情報更新時の入力保持", () => {
     expect(result[0].allocatedTaxYen).toBeUndefined();
     expect(result[0].taxResolutionStatus).toBe("unresolved");
   });
+  it("税応答のマージで今回選択した表示価格の確認を落とさない", () => {
+    const current: ReviewItemValues = {
+      id: "item",
+      itemName: "パン",
+      amountYen: "100",
+      categoryId: "food",
+      confirmedTaxRatePercent: 8,
+      confirmedAmountBasis: "tax_excluded",
+    };
+    const server: ReviewItemValues = {
+      ...current,
+      amountBasis: "tax_excluded",
+      taxRatePercent: 8,
+      taxConfirmedFields: ["amountBasis", "taxRatePercent"],
+      taxResolutionStatus: "resolved",
+    };
+    delete server.confirmedTaxRatePercent;
+    delete server.confirmedAmountBasis;
+
+    expect(mergeReviewTaxItems([current], [server])[0]).toMatchObject({
+      confirmedTaxRatePercent: 8,
+      confirmedAmountBasis: "tax_excluded",
+    });
+  });
+
+  it("税応答のマージで負額入力前の行種別・カテゴリ・割引リンク記録を落とさない", () => {
+    const current: ReviewItemValues = {
+      id: "item",
+      itemName: "商品",
+      lineType: "discount",
+      lineTypeBeforeNegativeAmount: null,
+      categoryIdBeforeNegativeAmount: "manual-category",
+      usesReceiptCategoryBeforeNegativeAmount: false,
+      discountTargetLinksBeforeNegativeAmount: [
+        { discountItemId: "discount", categoryId: "manual-category" },
+      ],
+      amountYen: "-36",
+      categoryId: "",
+    };
+    const server: ReviewItemValues = {
+      ...current,
+      lineType: "item",
+      amountYen: "100",
+      categoryId: "food",
+    };
+    delete server.lineTypeBeforeNegativeAmount;
+    delete server.categoryIdBeforeNegativeAmount;
+    delete server.usesReceiptCategoryBeforeNegativeAmount;
+    delete server.discountTargetLinksBeforeNegativeAmount;
+
+    expect(mergeReviewTaxItems([current], [server])[0]).toMatchObject({
+      lineType: "discount",
+      lineTypeBeforeNegativeAmount: null,
+      categoryIdBeforeNegativeAmount: "manual-category",
+      usesReceiptCategoryBeforeNegativeAmount: false,
+      discountTargetLinksBeforeNegativeAmount: [
+        { discountItemId: "discount", categoryId: "manual-category" },
+      ],
+    });
+  });
+
   it("印字額が同じならサーバーで再計算した税額を反映する", () => {
     const current: ReviewItemValues = {
       id: "food",

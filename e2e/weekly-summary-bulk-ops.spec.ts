@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { gotoAuthenticated } from "./helpers/auth";
-import { cleanupE2eExpenseEntries, cleanupTestReceipts } from "./helpers/cleanup";
+import { cleanupE2eExpenseEntries } from "./helpers/cleanup";
 import { saveExpense } from "./helpers/expenseEntry";
 import { getTodayDateStringInJapan } from "../lib/domain/common/date";
 import { getWeekStartDateForDate } from "./helpers/currentPeriod";
@@ -18,12 +18,10 @@ test.describe("週次サマリーの一括操作（Issue #550）", () => {
   test.beforeEach(async ({ page }) => {
     await gotoAuthenticated(page, "/weeks/current/input");
     await cleanupE2eExpenseEntries({ page });
-    await cleanupTestReceipts({ page });
   });
 
   test.afterEach(async ({ page }) => {
     await cleanupE2eExpenseEntries({ page });
-    await cleanupTestReceipts({ page });
   });
 
   test("@smoke [Issue #1775] 週間天気の帯から今日の支出行へキーボードで移る", async ({ page }) => {

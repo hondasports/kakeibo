@@ -16,6 +16,7 @@ import {
   Typography,
 } from "@mui/material";
 import { ENTRY_KIND_LABELS } from "../../../../lib/domain/common/entryKind";
+import { designTokens } from "../../../designTokens";
 import { MemoExpandableText } from "./MemoExpandableText";
 import type { ReceiptItem } from "../types/types";
 import type { resolveReceiptRowView } from "./receiptRowModel";
@@ -44,7 +45,10 @@ export function ReceiptRowSelectionCell({
         slotProps={{
           input: { "aria-label": `${view.actionLabelSuffix}を選択` },
         }}
-        sx={{ minHeight: 44, minWidth: 44 }}
+        sx={{
+          minHeight: designTokens.size.buttonMinHeightSp,
+          minWidth: designTokens.size.buttonMinHeightSp,
+        }}
       />
     </Box>
   );
@@ -166,7 +170,10 @@ function ReceiptRowMoreActions({
         aria-label={`${actionLabelSubject}のその他の操作`}
         onClick={(event) => setAnchorEl(event.currentTarget)}
         size="small"
-        sx={{ minHeight: 44, minWidth: 44 }}
+        sx={{
+          minHeight: designTokens.size.buttonMinHeightSp,
+          minWidth: designTokens.size.buttonMinHeightSp,
+        }}
       >
         <MoreVertIcon fontSize="small" />
       </IconButton>
@@ -182,7 +189,7 @@ function ReceiptRowMoreActions({
           <MenuItem
             aria-label={`${actionLabelSubject}の内容で新規入力`}
             onClick={() => select(onCopy)}
-            sx={{ minHeight: 44 }}
+            sx={{ minHeight: designTokens.size.buttonMinHeightSp }}
           >
             <ListItemIcon>
               <ContentCopyIcon fontSize="small" />
@@ -194,7 +201,7 @@ function ReceiptRowMoreActions({
           <MenuItem
             aria-label={`${actionLabelSubject}を削除`}
             onClick={() => select(onDelete)}
-            sx={{ color: "error.main", minHeight: 44 }}
+            sx={{ color: "error.main", minHeight: designTokens.size.buttonMinHeightSp }}
           >
             <ListItemIcon sx={{ color: "inherit" }}>
               <DeleteIcon fontSize="small" />
@@ -231,7 +238,7 @@ export function ReceiptRowActionsCell({
               onClick={() => onEdit(receipt)}
               size="small"
               startIcon={<EditIcon fontSize="small" />}
-              sx={{ minHeight: 44 }}
+              sx={{ minHeight: designTokens.size.buttonMinHeightSp }}
               type="button"
               variant="text"
             >

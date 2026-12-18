@@ -2,6 +2,7 @@ import type { AmountBasis } from "../../../../lib/domain/receipt/tax/types";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import DeleteIcon from "@mui/icons-material/Delete";
+import { designTokens } from "../../../designTokens";
 import {
   Button,
   Chip,
@@ -19,7 +20,7 @@ import type {
 import {
   isDiscountLine,
   isValidSignedLineItemAmount,
-  sanitizeSignedYenInput,
+  sanitizeSignedYenInputAllowingNegative,
 } from "../../../../lib/domain/receipt/discountItems";
 import { formatYen } from "../../../../lib/domain/common/currency";
 import {
@@ -70,7 +71,10 @@ export function ReviewItemHeader({
         aria-label={`${item.itemName || `明細 ${index + 1}`}を削除`}
         onClick={() => onRemoveItem(item.id)}
         size="small"
-        sx={{ minHeight: 44, minWidth: 44 }}
+        sx={{
+          minHeight: designTokens.size.buttonMinHeightSp,
+          minWidth: designTokens.size.buttonMinHeightSp,
+        }}
       >
         <DeleteIcon fontSize="small" />
       </IconButton>
@@ -115,14 +119,16 @@ export function ReviewItemBasicFields({
             onItemChange(
               item.id,
               "amountYen",
-              sanitizeSignedYenInput(item.itemName, event.target.value, item.lineType),
+              sanitizeSignedYenInputAllowingNegative(event.target.value),
             )
           }
           slotProps={{
             htmlInput: {
               autoComplete: "off",
               inputMode:
-                isDiscountLine(item.itemName, item.lineType) || item.lineType === "unknown"
+                isDiscountLine(item.itemName, item.lineType) ||
+                item.lineType === "unknown" ||
+                !item.persistedItemId
                   ? "text"
                   : "numeric",
               name: `item-amount-${index}`,
@@ -135,7 +141,9 @@ export function ReviewItemBasicFields({
               ? "割引額はマイナスで入力"
               : showRegistrationAmount
                 ? "税抜の印字額です。登録は下の税込額を使います"
-                : undefined
+                : !item.persistedItemId
+                  ? "割引額はマイナスで入力"
+                  : undefined
           }
         />
       </Stack>
@@ -228,7 +236,9 @@ export function ReviewItemInlineTaxEditor({
           </TextField>
         </Stack>
         <Typography color="text.secondary" variant="caption">
-          税率・税込／税抜の変更は、その都度下書きに保存されます
+          {item.persistedItemId
+            ? "税率・税込／税抜の変更は、その都度下書きに保存されます"
+            : "税率・税込／税抜は「下書きを保存」で保存されます"}
         </Typography>
       </Stack>
       {canConfirm && onConfirmItemTax && (

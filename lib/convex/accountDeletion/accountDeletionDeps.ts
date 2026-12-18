@@ -22,6 +22,7 @@ import { createGroupReadRepository } from "../groups/convexGroupRepository";
 import { createUserDirectory, createUserDirectoryRead } from "../groups/convexUserDirectory";
 import { createGroupInvitationCleanupService } from "../groups/convexGroupInvitationCleanup";
 import { createTransactionalEmailQueue } from "../email/convexTransactionalEmailQueue";
+import { createSystemAdminReadStore } from "../systemAdmin/convexSystemAdminStore";
 
 export function createAccountDeletionMutationDeps(ctx: MutationCtx) {
   return {
@@ -32,6 +33,7 @@ export function createAccountDeletionMutationDeps(ctx: MutationCtx) {
     memberships: createGroupMembershipRepository(ctx),
     groups: createGroupReadRepository(ctx),
     users: createUserDirectory(ctx),
+    systemAdmins: createSystemAdminReadStore(ctx),
     groupDeletionJobs: createGroupDeletionJobStore(ctx),
     groupDeletionWorkflow: createGroupDeletionWorkflowService(ctx),
     invitationCleanup: createGroupInvitationCleanupService(ctx),
@@ -46,5 +48,6 @@ export function createAccountDeletionQueryDeps(ctx: Pick<QueryCtx, "db">) {
     memberships: createGroupMembershipReadRepository(ctx),
     groups: createGroupReadRepository(ctx),
     users: createUserDirectoryRead(ctx),
+    systemAdmins: createSystemAdminReadStore(ctx),
   };
 }

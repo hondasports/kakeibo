@@ -43,6 +43,15 @@ export function isValidSignedLineItemAmount(
   return amountYen > 0 || isDiscountLine(itemName, lineType);
 }
 
+/** 金額入力から数字だけを残し、先頭の負符号を保持する。 */
+export function sanitizeSignedYenInputAllowingNegative(value: string): string {
+  const digits = value.replace(/[^\d]/g, "");
+  if (!digits) {
+    return value.trim() === "-" ? "-" : "";
+  }
+  return value.trimStart().startsWith("-") ? `-${digits}` : digits;
+}
+
 /**
  * ユーザー入力された金額文字列を正規化する。
  * 割引明細で先頭が "-" の場合は負数を維持し、それ以外は数字のみを残す。
@@ -52,10 +61,9 @@ export function sanitizeSignedYenInput(
   value: string,
   lineType?: ReceiptItemLineType,
 ): string {
-  const digits = value.replace(/[^\d]/g, "");
   const acceptsNegativeInput = lineType === "unknown" || isDiscountLine(itemName, lineType);
-  if (!digits) {
-    return value.trim() === "-" && acceptsNegativeInput ? "-" : "";
+  if (acceptsNegativeInput) {
+    return sanitizeSignedYenInputAllowingNegative(value);
   }
-  return value.trimStart().startsWith("-") && acceptsNegativeInput ? `-${digits}` : digits;
+  return value.replace(/[^\d]/g, "");
 }

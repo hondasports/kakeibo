@@ -3,7 +3,7 @@ import { Box, Skeleton, Stack, ToggleButton, ToggleButtonGroup, Typography } fro
 import { useReducedMotion } from "framer-motion";
 import { formatYenAxisTick } from "../../../../lib/domain/common/currency";
 import { designTokens } from "../../../designTokens";
-import { focusVisibleOutlineSx } from "../../ui";
+import { focusVisibleOutlineSx, motionTransitions, resolveMotionTransition } from "../../ui";
 import {
   buildYearlyChartAriaLabel,
   buildYearlyLineSeries,
@@ -35,9 +35,10 @@ export function YearlyTrendModeToggle({
   onModeChange: (mode: YearlyChartMode) => void;
 }) {
   const shouldReduceMotion = useReducedMotion() ?? false;
-  const stateTransition = shouldReduceMotion
-    ? "none"
-    : `color ${designTokens.motion.duration.short}ms var(--motion-easing-standard), background-color ${designTokens.motion.duration.short}ms var(--motion-easing-standard)`;
+  const stateTransition = resolveMotionTransition(
+    motionTransitions.colorAndBackground,
+    shouldReduceMotion,
+  );
   const toggleButtonSx = (selected: boolean) => ({
     ...focusVisibleOutlineSx,
     backgroundColor: "transparent",

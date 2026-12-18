@@ -21,6 +21,7 @@ import {
   type HistorySortOrder,
 } from "../../../../lib/domain/expenseSearch/filter";
 import { extractAmountDigits } from "../../../utils/currency";
+import { designTokens } from "../../../designTokens";
 import { focusVisibleOutlineSx } from "../../ui";
 import {
   dateFromIso,
@@ -34,7 +35,7 @@ import type { ExpenseSearchFiltersProps } from "./expenseSearchFilterTypes";
 type SectionProps = Pick<ExpenseSearchFiltersProps, "state" | "onChange">;
 
 const filterControlSx = {
-  minHeight: 44,
+  minHeight: designTokens.size.buttonMinHeightSp,
   ...focusVisibleOutlineSx,
   "&.Mui-selected": { fontWeight: 700 },
 };
@@ -61,13 +62,13 @@ export function EntryTypeFilterSection({ state, onChange }: SectionProps) {
         }}
         value={state.entryType}
       >
-        <ToggleButton disableRipple sx={filterControlSx} value="all">
+        <ToggleButton sx={filterControlSx} value="all">
           すべて
         </ToggleButton>
-        <ToggleButton disableRipple sx={filterControlSx} value="expense">
+        <ToggleButton sx={filterControlSx} value="expense">
           支出
         </ToggleButton>
-        <ToggleButton disableRipple sx={filterControlSx} value="income">
+        <ToggleButton sx={filterControlSx} value="income">
           収入
         </ToggleButton>
       </ToggleButtonGroup>
@@ -94,13 +95,13 @@ export function SortOrderFilterSection({ state, onChange }: SectionProps) {
         orientation={isCompact ? "vertical" : "horizontal"}
         value={state.sortOrder}
       >
-        <ToggleButton disableRipple sx={filterControlSx} value="dateDesc">
+        <ToggleButton sx={filterControlSx} value="dateDesc">
           日付が新しい順
         </ToggleButton>
-        <ToggleButton disableRipple sx={filterControlSx} value="dateAsc">
+        <ToggleButton sx={filterControlSx} value="dateAsc">
           日付が古い順
         </ToggleButton>
-        <ToggleButton disableRipple sx={filterControlSx} value="amountDesc">
+        <ToggleButton sx={filterControlSx} value="amountDesc">
           金額が大きい順
         </ToggleButton>
       </ToggleButtonGroup>
@@ -190,7 +191,6 @@ export function DatePresetFilterSection({
       >
         {datePresetOptions.map((option) => (
           <Button
-            disableRipple
             key={option.value}
             onClick={() => handlePresetChange(option.value)}
             sx={{ ...filterControlSx, fontWeight: selectedPreset === option.value ? 700 : 400 }}
@@ -200,7 +200,6 @@ export function DatePresetFilterSection({
           </Button>
         ))}
         <Button
-          disableRipple
           onClick={() => onChange({ ...state, startDate: "", endDate: "" })}
           sx={{ ...filterControlSx, fontWeight: hasDateRange ? 400 : 700 }}
           variant={hasDateRange ? "outlined" : "contained"}
@@ -311,11 +310,11 @@ export function ExpenseSearchFilterActions({
 }) {
   return (
     <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }} useFlexGap>
-      <Button disableRipple sx={filterControlSx} type="submit" variant="contained">
+      <Button sx={filterControlSx} type="submit" variant="contained">
         絞り込む
       </Button>
       {hasFilter ? (
-        <Button disableRipple onClick={onClear} sx={filterControlSx} type="button">
+        <Button onClick={onClear} sx={filterControlSx} type="button">
           すべてクリア
         </Button>
       ) : null}

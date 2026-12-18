@@ -4,7 +4,7 @@
 
 要件・設計ドキュメントには将来方針や互換性維持のための記述も含まれるため、実装済みかどうかを判断するときは本書とコードを参照する。コードと本書が食い違う場合はコードを正とし、変更したPRで本書も追随させる。
 
-更新基準: `preview` branch のコード（2026-12-11確認）
+更新基準: `preview` branch のコード（2026-12-17確認、`4822c20c`）
 
 ## 1. 技術スタック
 
@@ -17,7 +17,7 @@
 | UI | MUI / MUI X Charts / MUI X Date Pickers |
 | バックエンド・DB | Convex |
 | 認証 | Clerk |
-| 入力バリデーション | Valibot |
+| 入力バリデーション | `lib/domain/**` の純粋 TypeScript 検証関数 + Convex validators（Valibot はメールテンプレートの payload 検証だけ） |
 | メール | Resend + React Email |
 | テスト | Vitest + Testing Library + Playwright |
 | ホスティング | Vercel |
@@ -38,6 +38,7 @@
 - `expense-entry`
 - `expense-search`
 - `export`
+- `first-run`
 - `group-admin`
 - `monthly-summary`
 - `receipt-review`
@@ -102,11 +103,16 @@
 
 ### 4.1 週次サマリー
 
-`/weeks/:weekStartDate` で週単位の支出・収入とカテゴリ別集計を確認する。既存の週次サマリー機能に加え、履歴ナビゲーションから月次サマリーと履歴検索へ移動できる。支出明細の一括カテゴリ変更・一括削除はグループ管理監査ログへ記録する。
+`/weeks/:weekStartDate` で週単位の支出・収入とカテゴリ別集計を確認する。画面仕様の正本は `docs/ui-ux-design.md` 5.3節で、ここでは実装の構成だけを書く。
+
+- 先頭に週間天気の帯（`WeekWeatherBand`）を置き、支出のある日を選ぶとその日に最初に表示される支出グループの親行（複数明細のレシートではグループ見出し行）へスクロール・フォーカスする
+- カテゴリ別集計は共有部品（`CategoryBreakdownCard`）を枠のない面（`surface="flat"`）で表示し、カテゴリごとの件数・金額・割合を示す。支出・収入一覧は共有部品（`ReceiptListCard`・`IncomeListCard`）を同じく `surface="flat"` で表示する。波紋を止める設定とキーボードフォーカスの輪郭はアプリ全体の theme で制御し、パネル全体を `QuietInteractionThemeProvider` で包んで reduced motion と動きの時間を揃える
+- 履歴ナビゲーション（`HistoryNavigation`）から月次サマリーと履歴検索へ、週ナビゲーターの下のボタンから対象年の年次サマリーへ移動できる
+- 支出明細の一括カテゴリ変更・一括削除はグループ管理監査ログへ記録する
 
 ### 4.2 月次サマリー
 
-`/months/:month` で次を実装している。
+`/months/:month` で次を実装している。画面仕様の正本は `docs/ui-ux-design.md` 5.12節。
 
 - 月移動と当月への復帰
 - 月間の支出・収入・収支
@@ -119,7 +125,7 @@
 
 不正な月または未来月は現在月へ正規化する。
 
-- グループ月予算（#1523）: 範囲はグループ全体の月額のみ（カテゴリ別予算・月末予測なし）。設定は `/settings` の月予算パネルからオーナーのみが変更し、閲覧はメンバー全員。変更は監査ログ `group_monthly_budget_changed` に記録する。消化率・残額は「今月」を表示しているときだけ月次サマリーに出す（過去の月には出さない）。ダッシュボードではPC・SPともに当月の残額を表示する（SPでは「今月の月次サマリーを見る」リンクに併記する）。
+- グループ月予算（#1523）: 範囲はグループ全体の月額のみ（カテゴリ別予算・月末予測なし）。設定は `/settings` の月予算パネルからオーナーのみが変更し、閲覧はメンバー全員。変更は監査ログ `group_monthly_budget_changed` に記録する。消化率・残額は「今月」を表示しているときだけ月次サマリーに出す（過去の月には出さない）。ダッシュボードではPC・SPとも同じ部品（`DashboardMonthlySummaryLink`）で、「今月の月次サマリーを見る」リンクの直下に当月の残額（超過時は超過額）を表示する（幅で変わるのは文字の寄せだけ）。
 
 ### 4.3 年次サマリー
 
@@ -383,4 +389,4 @@ E2Eは `scripts/sync-e2e-env.mjs` を経由して `.env.local` を同期する�
 - LINE / Resend / OpenAI等の外部サービス境界変更
 - 現在「未実装」と記載している機能の実装
 
-要件の背景・将来方針は `docs/requirements.md`、アーキテクチャの詳細は `docs/technical-design.md`、環境変数は `docs/environment-variables.md` を参照する。本書はそれらを置き換えるものではなく、**コードから確認できる現在地を明示するための索引兼スナップショット**である。
+要件の背景・将来方針は `docs/requirements.md`、アーキテクチャの詳細は `docs/technical-design.md`、画面ごとの表示・操作・文言の仕様は `docs/ui-ux-design.md`、環境変数は `docs/environment-variables.md` を参照する。画面仕様は本書に複製せず、構成の要約と正本への参照にとどめる。本書はそれらを置き換えるものではなく、**コードから確認できる現在地を明示するための索引兼スナップショット**である。

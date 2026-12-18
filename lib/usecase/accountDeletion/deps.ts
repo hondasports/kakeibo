@@ -16,6 +16,7 @@ import type { GroupReadRepository } from "../../domain/groups/groupRepository";
 import type { UserDirectory, UserDirectoryRead } from "../../domain/groups/userDirectory";
 import type { GroupInvitationCleanupService } from "../../domain/groups/groupServices";
 import type { TransactionalEmailQueue } from "../../domain/email/emailQueue";
+import type { SystemAdminReadStore } from "../../domain/systemAdmin/systemAdminStore";
 
 export type AccountDeletionMutationDeps = {
   requests: AccountDeletionRequestStore;
@@ -25,6 +26,7 @@ export type AccountDeletionMutationDeps = {
   memberships: GroupMembershipRepository;
   groups: GroupReadRepository;
   users: UserDirectory;
+  systemAdmins: Pick<SystemAdminReadStore, "findByUserDocId">;
   groupDeletionJobs: GroupDeletionJobStore;
   groupDeletionWorkflow: GroupDeletionWorkflowService;
   invitationCleanup: GroupInvitationCleanupService;
@@ -36,4 +38,5 @@ export type AccountDeletionQueryDeps = {
   memberships: GroupMembershipReadRepository;
   groups: GroupReadRepository;
   users: UserDirectoryRead;
+  systemAdmins: Pick<SystemAdminReadStore, "findByUserDocId">;
 };

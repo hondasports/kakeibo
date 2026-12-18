@@ -2,7 +2,7 @@ import { api } from "../../../../convex/_generated/api";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "convex/react";
 import { Box, Stack, Typography } from "@mui/material";
-import { HistoryNavigation } from "../../app-shell";
+import { HistoryNavigation } from "../../summary-shared/components/HistoryNavigation";
 import { receiptItemToEntryPrefill } from "../../summary-shared/lib/receiptToEntryPrefill";
 import { QuietInteractionThemeProvider } from "../../ui";
 import { AppliedSearchFilters } from "../components/AppliedSearchFilters";

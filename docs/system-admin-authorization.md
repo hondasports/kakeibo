@@ -144,14 +144,18 @@ systemAdminAuditLogs: defineTable({
     "createdAt",
   ])
   .index("by_target_kind_and_target_id_and_created_at", ["targetKind", "targetId", "createdAt"])
+  .index("by_source_group_id_and_created_at", ["sourceGroupId", "createdAt"])
+  .index("by_target_group_id_and_created_at", ["targetGroupId", "createdAt"])
 ```
+
+schema の正本は `convex/schema.ts`。上の validator は値集合を展開して書いている（実装は `systemAdminAuditActorTypeValidator` 等の共有 validator を使う）。
 
 検索・閲覧のactionと最小metadata（検索種別、検索語hash、結果件数）は#289で追加済み。
 監査ログにはJWT、秘密情報、検索語の平文、金額、店名、メモ、レシート画像、AI解析結果などを保存しない。
 
 ### 3.3 `systemAdminNotifications`
 
-システム管理者向けの操作通知を管理する。`convex/email` 経由でトランザクションメールをenqueueする。
+システム管理者向けの操作通知レコードを保存する（現行実装は `systemAdminNotifications` へのレコード挿入のみで、このテーブルからのトランザクションメール enqueue は行っていない）。
 
 ```ts
 systemAdminNotifications: defineTable({
@@ -298,7 +302,16 @@ Convex のトランザクション競合時の再試行後にも不変条件を�
 
 システム管理者権限は家計データの閲覧権限ではない。管理 API が読み書きできるテーブルは原則として
 `users`、`groups`、`groupMembers`、`groupInvitations`、`systemAdmins`、
-`systemAdminAuditLogs` に限定する。
+`systemAdminAuditLogs` と、家計データを持たない次の運用テーブルに限定する。
+
+| テーブル | 管理 API での用途 |
+| --- | --- |
+| `systemAdminNotifications` | 管理操作の通知レコードの記録（メール enqueue は行わない） |
+| `systemAdminInvitationOperations` | システム招待の取り消し（`revoke`）操作の記録（冪等性。送信・再送は採番テーブルと `transactionalEmailJobs` を使う） |
+| `systemAdminInvitationEmailJobCounters` | 招待メール送信ジョブの採番 |
+| `transactionalEmailJobs` | 招待メール送信ジョブの件数確認・取り消し |
+| `notificationSettings` | 管理通知設定の参照・変更（`/admin/notifications`） |
+| `groupDeletionJobs` | グループ削除ジョブの一覧・失敗からの再開 |
 
 管理 API では次を取得・返却・監査記録しない。
 

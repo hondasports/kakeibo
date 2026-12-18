@@ -3,7 +3,7 @@ import { Box, Stack, Typography } from "@mui/material";
 import { designTokens } from "../../../designTokens";
 import generatedUpdates from "../../../generated/product-updates.json?raw";
 import { ProductUpdateList } from "../components/ProductUpdateList";
-import { SiteCreditsFooter } from "../components/SiteCreditsFooter";
+import { SiteCreditsFooter, siteCreditsFooterTouchTargetSx } from "../components/SiteCreditsFooter";
 
 const productUpdates = JSON.parse(generatedUpdates) as ProductUpdate[];
 
@@ -43,21 +43,7 @@ export function UpdatesPage() {
               Version {appVersion}
             </Typography>
           </Box>
-          <Box
-            sx={{
-              "& a": {
-                alignItems: "center",
-                borderRadius: designTokens.radius.sm,
-                display: "inline-flex",
-                justifyContent: "center",
-                minHeight: designTokens.size.buttonMinHeightSp,
-                minWidth: designTokens.size.buttonMinHeightSp,
-              },
-              "@media (prefers-reduced-motion: reduce)": {
-                "& a": { transition: "none" },
-              },
-            }}
-          >
+          <Box sx={siteCreditsFooterTouchTargetSx}>
             <SiteCreditsFooter variant="ja" />
           </Box>
         </Stack>

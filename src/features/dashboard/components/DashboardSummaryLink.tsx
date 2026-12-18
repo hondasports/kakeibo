@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 import { Button } from "@mui/material";
+import { designTokens } from "../../../designTokens";
+import { focusVisibleOutline } from "../../ui";
 
 type DashboardSummaryLinkProps = {
   weekStartDate: string;
@@ -9,17 +11,12 @@ export function DashboardSummaryLink({ weekStartDate }: DashboardSummaryLinkProp
   return (
     <Button
       component={Link}
-      disableRipple
       sx={{
         justifyContent: "flex-start",
-        minHeight: 44,
+        minHeight: designTokens.size.buttonMinHeightSp,
         px: { xs: 0, sm: 1 },
         width: { xs: "100%", sm: "auto" },
-        "&:focus-visible": {
-          outline: "2px solid",
-          outlineColor: "primary.main",
-          outlineOffset: "2px",
-        },
+        "&:focus-visible": focusVisibleOutline,
       }}
       to={`/weeks/${weekStartDate}`}
       variant="text"

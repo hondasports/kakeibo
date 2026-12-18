@@ -4,18 +4,21 @@
 import { ACCOUNT_DELETION_GROUP_MEMBERSHIP_INVARIANT_MESSAGE } from "../../domain/accountDeletion/classification";
 import { getAccountDeletionErrorCategory } from "../../domain/accountDeletion/errorCategory";
 import type { AccountDeletionQueryDeps } from "./deps";
-import { loadAccountDeletionClassification } from "./classification";
+import { isBlockedByActiveSystemAdmin, loadAccountDeletionClassification } from "./classification";
 
 const DEFAULT_BATCH_LIMIT = 25;
 
 export async function getAccountDeletionPreview(
-  deps: Pick<AccountDeletionQueryDeps, "memberships" | "groups">,
+  deps: Pick<AccountDeletionQueryDeps, "memberships" | "groups" | "users" | "systemAdmins">,
   userId: string,
 ) {
+  const user = await deps.users.findByUserId(userId);
+  const blockedBySystemAdmin = user ? await isBlockedByActiveSystemAdmin(deps, user.docId) : false;
   try {
     const { classification } = await loadAccountDeletionClassification(deps, userId);
     return {
-      canDelete: classification.blockingGroups.length === 0,
+      canDelete: !blockedBySystemAdmin && classification.blockingGroups.length === 0,
+      blockedBySystemAdmin,
       errorCode: null,
       ...classification,
     };
@@ -28,6 +31,7 @@ export async function getAccountDeletionPreview(
     }
     return {
       canDelete: false,
+      blockedBySystemAdmin,
       errorCode: "GROUP_MEMBERSHIP_INVARIANT",
       groupsToLeave: [],
       groupsToDelete: [],

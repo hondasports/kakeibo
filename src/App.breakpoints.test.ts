@@ -2,6 +2,12 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { theme } from "./theme";
+import {
+  atRuleBlockBodies,
+  declarationsOf,
+  readCssSource,
+  stripAtRuleBlocks,
+} from "./test/cssSource";
 
 describe("App.css のレスポンシブ境界", () => {
   const css = readFileSync(resolve(process.cwd(), "src/App.css"), "utf8");
@@ -52,59 +58,25 @@ describe("App.css のレスポンシブ境界", () => {
   });
 });
 
-describe("週次サマリーのカテゴリ別表の列幅（PC・2列カード内に収める）", () => {
-  const css = readFileSync(resolve(process.cwd(), "src/App.css"), "utf8");
-  const rowRule = css.match(/\.weekly-category-header,\s*\.weekly-category-row\s*\{([^}]*)\}/);
-  const columns = rowRule?.[1].match(/grid-template-columns:\s*([^;]+);/)?.[1].trim() ?? "";
-  const tracks = columns.match(/minmax\([^)]*\)|\S+/g) ?? [];
-
-  it("名前の列は0pxから縮められる（minmax(0, …)）", () => {
-    expect(tracks[0]).toMatch(/^minmax\(\s*0(px)?\s*,/);
-  });
-
-  it("固定幅の列と列間隔の合計が、PC側の2列カードの最小内幅（約316px）の中で名前の列を残せる（240px以下）", () => {
-    const toPx = (track: string) => {
-      const match = track.match(/^(\d+(?:\.\d+)?)(px|rem)$/);
-      if (!match) return null;
-      return Number(match[1]) * (match[2] === "rem" ? 16 : 1);
-    };
-    const fixedPx = tracks.slice(1).map(toPx);
-    expect(fixedPx.every((px) => px !== null)).toBe(true);
-    const gapPx = 3 * 12; // var(--space-sm) = 12px、列は4つ
-    expect(fixedPx.reduce<number>((sum, px) => sum + (px ?? 0), 0) + gapPx).toBeLessThanOrEqual(
-      240,
-    );
-  });
-});
-
 describe("設定台帳の行レイアウト", () => {
-  const css = readFileSync(resolve(process.cwd(), "src/App.css"), "utf8");
-  const rowRule = css.match(/\.settings-row\s*\{([^}]*)\}/)?.[1] ?? "";
+  const css = readCssSource("src/App.css");
+  const rowRule = declarationsOf(stripAtRuleBlocks(css), ".settings-row");
 
   it("PC境界の900pxでサイドバーがある内幅でも、settings-rowの固定最小幅がはみ出さない", () => {
-    expect(rowRule).toContain(
-      "grid-template-columns: minmax(96px, 0.45fr) minmax(140px, 0.8fr) minmax(0, 1.5fr)",
+    expect(rowRule).toMatch(
+      /grid-template-columns:\s*minmax\(96px, 0\.45fr\) minmax\(140px, 0\.8fr\) minmax\(0, 1\.5fr\)/,
     );
   });
 
   it("900〜1199pxでは操作列のStackを折り返せる", () => {
-    const mediaHeader = "@media (min-width: 900px) and (max-width: 1199px)";
-    const mediaStart = css.indexOf(mediaHeader);
-    expect(mediaStart).toBeGreaterThanOrEqual(0);
-
-    const bodyStart = css.indexOf("{", mediaStart) + 1;
-    let depth = 1;
-    let bodyEnd = -1;
-    for (let index = bodyStart; index < css.length; index += 1) {
-      if (css[index] === "{") depth += 1;
-      if (css[index] === "}") depth -= 1;
-      if (depth === 0) {
-        bodyEnd = index;
-        break;
-      }
-    }
-    const mediaBody = css.slice(bodyStart, bodyEnd);
-
-    expect(mediaBody).toContain(".settings-row > .MuiStack-root");
+    const bandCss = atRuleBlockBodies(
+      css,
+      "@media (min-width: 900px) and (max-width: 1199px)",
+    ).join("\n");
+    expect(declarationsOf(bandCss, ".settings-row > .MuiStack-root")).toMatch(/flex-wrap:\s*wrap/);
+    // 帯の外（1200px以上を含む）では操作列を折り返さない
+    expect(declarationsOf(stripAtRuleBlocks(css), ".settings-row > .MuiStack-root")).not.toMatch(
+      /flex-wrap:\s*wrap/,
+    );
   });
 });

@@ -116,7 +116,7 @@ export function CategorySettingsRowEditor({
             disabled={editSaving}
             onClick={onUpdate}
             size="small"
-            sx={{ fontSize: "0.8125rem", lineHeight: 1.4, whiteSpace: "nowrap" }}
+            sx={{ lineHeight: 1.4, whiteSpace: "nowrap" }}
             variant="contained"
           >
             {editSaving ? "保存中…" : "変更を保存"}
@@ -125,7 +125,7 @@ export function CategorySettingsRowEditor({
             disabled={editSaving}
             onClick={onCancelEdit}
             size="small"
-            sx={{ fontSize: "0.8125rem", lineHeight: 1.4, whiteSpace: "nowrap" }}
+            sx={{ lineHeight: 1.4, whiteSpace: "nowrap" }}
           >
             キャンセル
           </Button>

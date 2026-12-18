@@ -444,12 +444,16 @@ describe("AiExpenseQueuePanel（明細編集）", () => {
     const amountInputs = within(dialog).getAllByLabelText("レシートの金額");
     await user.type(itemNameInputs[1], "牛乳");
     await user.type(amountInputs[1], "980");
+    await user.click(within(dialog).getByRole("combobox", { name: "牛乳の税率" }));
+    await user.click(screen.getByRole("option", { name: "10%" }));
+    await user.click(within(dialog).getByRole("combobox", { name: "牛乳の表示価格" }));
+    await user.click(screen.getByRole("option", { name: "税抜" }));
     const categoryInputs = within(dialog).getAllByLabelText("明細カテゴリ");
     await user.click(categoryInputs[0]);
     await user.click(screen.getByRole("option", { name: "食費" }));
     await user.click(categoryInputs[1]);
     await user.click(screen.getByRole("option", { name: "食費" }));
-    await user.click(within(dialog).getByRole("button", { name: "この内容で保存" }));
+    await user.click(within(dialog).getByRole("button", { name: "下書きを保存" }));
 
     expect(updateForReviewMock).toHaveBeenCalledWith({
       draftId: "draft-review",
@@ -469,6 +473,8 @@ describe("AiExpenseQueuePanel（明細編集）", () => {
           itemName: "牛乳",
           amountYen: 980,
           categoryId: "cat-food",
+          confirmedTaxRatePercent: 10,
+          confirmedAmountBasis: "tax_excluded",
         }),
       ],
     });

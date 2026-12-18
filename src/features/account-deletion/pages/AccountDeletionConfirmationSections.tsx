@@ -1,36 +1,27 @@
 import { Box, Button, List, ListItem, TextField, Typography } from "@mui/material";
 import { designTokens } from "../../../designTokens";
 import {
+  focusVisibleOutline,
+  focusVisibleOutlineSx,
+  motionTransitions,
+  reducedMotionTransitionNoneSx,
+} from "../../ui";
+import {
   AccountDeletionBackToSettingsButton,
   AccountDeletionSupportNote,
 } from "./AccountDeletionStatePanels";
 
 type DeletionGroup = { groupId: string; groupName: string };
 
-const focusRingSx = {
-  outline: `2px solid ${designTokens.color.primary.main}`,
-  outlineOffset: 2,
-} as const;
-
 const quietButtonSx = {
-  "&.Mui-focusVisible, &:focus-visible": focusRingSx,
-  "@media (prefers-reduced-motion: reduce)": {
-    transition: "none",
-  },
+  ...focusVisibleOutlineSx,
+  ...reducedMotionTransitionNoneSx,
 } as const;
 
 const inputSx = {
-  minHeight: { xs: designTokens.size.buttonMinHeightSp, md: designTokens.size.inputMinHeight },
-  transition: "border-color 150ms ease, box-shadow 150ms ease",
-  "&.Mui-focused": focusRingSx,
-  "& .MuiInputBase-input": {
-    boxSizing: "border-box",
-    minHeight: { xs: designTokens.size.buttonMinHeightSp, md: designTokens.size.inputMinHeight },
-    py: 0,
-  },
-  "@media (prefers-reduced-motion: reduce)": {
-    transition: "none",
-  },
+  transition: motionTransitions.borderColorAndBoxShadow,
+  "&.Mui-focused": focusVisibleOutline,
+  ...reducedMotionTransitionNoneSx,
 } as const;
 
 function AccountDeletionGroupList({ groups }: { groups: DeletionGroup[] }) {
@@ -179,7 +170,6 @@ export function AccountDeletionConfirmationForm({
         >
           <Button
             color="error"
-            disableRipple
             disabled={!canSubmit || submitting}
             onClick={onSubmit}
             sx={{ justifySelf: "start", width: { xs: "100%", sm: "auto" }, ...quietButtonSx }}

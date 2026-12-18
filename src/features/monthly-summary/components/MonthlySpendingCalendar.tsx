@@ -1,6 +1,6 @@
 import { Box, Stack } from "@mui/material";
 import { getTodayDateStringInJapan } from "../../../../lib/domain/common/date";
-import { formatMonthLabel } from "../lib/monthNavigation";
+import { formatMonthLabel } from "../../../../lib/domain/common/month";
 import { buildMonthlySpendingCalendarData } from "../utils/monthlySpendingCalendar";
 import {
   MonthlySpendingCalendarHeader,

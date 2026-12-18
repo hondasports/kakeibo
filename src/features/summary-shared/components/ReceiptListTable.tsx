@@ -1,5 +1,6 @@
 import type { Ref } from "react";
 import { Box, Checkbox, Skeleton, Typography } from "@mui/material";
+import { designTokens } from "../../../designTokens";
 import { ReceiptGroupRow } from "./ReceiptGroupRow";
 import type { CategoryPreview } from "./ReceiptRow";
 import type { ReceiptDateFormat, ReceiptGroup, ReceiptItem } from "../types/types";
@@ -95,7 +96,10 @@ export function ReceiptListTable({
                   slotProps={{
                     input: { "aria-label": "表示中の明細をすべて選択" },
                   }}
-                  sx={{ minHeight: 44, minWidth: 44 }}
+                  sx={{
+                    minHeight: designTokens.size.buttonMinHeightSp,
+                    minWidth: designTokens.size.buttonMinHeightSp,
+                  }}
                 />
               </span>
             )}

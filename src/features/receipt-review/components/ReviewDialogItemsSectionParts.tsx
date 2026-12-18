@@ -175,7 +175,7 @@ export function ReviewItemsRows(props: ReviewDialogItemsSectionProps) {
                 isExpanded={taxDetails[item.id] ?? false}
                 taxUpdatingItemId={taxUpdatingItemId}
                 disabled={busy}
-                enableItemTaxEditing={!!item.persistedItemId}
+                enableItemTaxEditing
                 inlineTaxEditing
                 taxModelActive={taxModelActive}
                 onAmountBasisChange={onAmountBasisChange}

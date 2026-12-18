@@ -1,8 +1,9 @@
 import {
+  confirmItemAmountBasis,
   confirmItemTaxRate,
   invalidateItemTaxRateConfirmation,
 } from "../receipt/tax/itemTaxConfirmation";
-import { hasReceiptTaxMetadata } from "../receipt/tax/draftTaxMapping";
+import { hasReceiptTaxMetadata, type DraftItemTaxFields } from "../receipt/tax/draftTaxMapping";
 /**
  * レビュー入力で下書き明細を置き換える際の純粋ルール。
  * 上限・itemId 検証・置換明細フィールドの構築を担い、永続化は infra に委ねる。
@@ -97,8 +98,8 @@ function resolveReplacementTaxItem(
   item: DraftReviewItemInput,
   itemName: string,
   lineType: AiExpenseDraftItemFields["lineType"] | undefined,
-): AiExpenseDraftItemFields | undefined {
-  let taxItem = previous;
+): DraftItemTaxFields | undefined {
+  let taxItem: DraftItemTaxFields | undefined = previous;
   if (
     taxItem &&
     replacementIdentityChanged(itemName, lineType, previous) &&
@@ -106,15 +107,21 @@ function resolveReplacementTaxItem(
   ) {
     taxItem = invalidateItemTaxRateConfirmation(taxItem);
   }
+  if (item.confirmedTaxRatePercent !== undefined || item.confirmedAmountBasis !== undefined) {
+    taxItem ??= { itemName, lineType };
+  }
   if (taxItem && item.confirmedTaxRatePercent !== undefined) {
     taxItem = confirmItemTaxRate(taxItem, item.confirmedTaxRatePercent);
+  }
+  if (taxItem && item.confirmedAmountBasis !== undefined) {
+    taxItem = confirmItemAmountBasis(taxItem, item.confirmedAmountBasis);
   }
   return taxItem;
 }
 
 /** 新旧形式の税率マーカーを保存形式へ正規化する。 */
 function resolveReplacementMarkers(
-  taxItem: AiExpenseDraftItemFields | undefined,
+  taxItem: DraftItemTaxFields | undefined,
 ): AiExpenseDraftItemFields["markers"] {
   if (taxItem?.markers?.length) return taxItem.markers;
   if (taxItem?.taxMarker) return [taxItem.taxMarker];
@@ -139,7 +146,7 @@ function assembleReplacementDraftItemFields(args: {
   itemName: string;
   lineType: AiExpenseDraftItemFields["lineType"] | undefined;
   previous: AiExpenseDraftItemFields | undefined;
-  taxItem: AiExpenseDraftItemFields | undefined;
+  taxItem: DraftItemTaxFields | undefined;
   amounts: ReturnType<typeof resolveReviewItemAmountsForReplace>;
   now: number;
 }): AiExpenseDraftItemFields {

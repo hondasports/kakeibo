@@ -1,8 +1,11 @@
-import { OTHER_SERIES_DATA_KEY, toSeriesDataKey } from "../../../utils/chartSeries";
+import {
+  MAX_STACKED_CATEGORIES,
+  OTHER_SERIES_DATA_KEY,
+  toSeriesDataKey,
+} from "../../../utils/chartSeries";
 import { describe, expect, it } from "vitest";
 import { summarizeYearlyTrend } from "../../../../lib/domain/receipt/yearlySummary";
 import {
-  MAX_STACKED_CATEGORIES,
   buildYearlyLineSeries,
   buildYearlyTrendChartData,
   formatYearlyBalanceSeriesValue,

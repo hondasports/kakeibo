@@ -12,9 +12,11 @@ import { convexTestModules } from "../test.setup";
 // finalizeAnalysisAttempt が予約する60分後の確認を、テスト中に勝手に走らせない。
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.stubEnv("APP_BASE_URL", "https://suzumemo.test");
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.clearAllTimers();
   vi.useRealTimers();
 });

@@ -45,7 +45,7 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
               component="pre"
               sx={{
                 color: designTokens.color.error.main,
-                fontSize: 12,
+                fontSize: designTokens.typography.caption.fontSize,
                 maxWidth: "100%",
                 overflow: "auto",
                 textAlign: "left",

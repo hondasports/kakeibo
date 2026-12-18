@@ -2,6 +2,7 @@ import { Box, Typography } from "@mui/material";
 import { useRef, type KeyboardEvent } from "react";
 import { getListboxTargetIndex } from "../../../utils/listboxNavigation";
 import { designTokens } from "../../../designTokens";
+import { focusVisibleOutline } from "../../ui";
 import type { ExpenseEntryCategory } from "../types/types";
 
 /** カテゴリgrid内で矢印キー移動とEnter/Space選択を処理する。 */
@@ -88,11 +89,7 @@ export function CategoryGridOption({
         textAlign: "center",
         ...(compact && { display: "flex", flexDirection: "column", justifyContent: "center" }),
         cursor: "pointer",
-        "&:focus-visible": {
-          outline: "2px solid",
-          outlineColor: "primary.main",
-          outlineOffset: "2px",
-        },
+        "&:focus-visible": focusVisibleOutline,
       }}
     >
       <CategoryGridOptionLabel compact={compact} name={category.name} />

@@ -14,6 +14,7 @@ import {
 } from "@mui/material";
 import { motion, useReducedMotion } from "framer-motion";
 import { designTokens } from "../../../designTokens";
+import { WEEKDAY_LABELS } from "../../../utils/date";
 import { useJapanToday } from "../../week";
 import type { useWeekDaySettings } from "./useWeekDaySettings";
 
@@ -52,8 +53,6 @@ export function WeekDaySettingsHeading() {
     </Box>
   );
 }
-
-const WEEKDAY_SHORT_LABELS = ["日", "月", "火", "水", "木", "金", "土"] as const;
 
 const reorderTransition = {
   duration: designTokens.motion.duration.short / 1000,
@@ -101,7 +100,7 @@ function WeekDayOrderPreview({ startDay, endDay }: { startDay: number; endDay: n
               layout={!shouldReduceMotion}
               transition={reorderTransition}
             >
-              <span className="weekday-order-preview-day">{WEEKDAY_SHORT_LABELS[day]}</span>
+              <span className="weekday-order-preview-day">{WEEKDAY_LABELS[day]}</span>
               <span className="weekday-order-preview-marks">
                 {isStart ? <span>開始</span> : null}
                 {isEnd ? <span>終了</span> : null}

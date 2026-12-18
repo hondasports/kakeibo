@@ -3,9 +3,10 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery_experimental } from "convex/react";
 import { Box, Button, Stack, Typography } from "@mui/material";
+import { designTokens } from "../../../designTokens";
 import { CategoryBreakdownCard } from "../../summary-shared/components/CategoryBreakdownCard";
 import { receiptItemToEntryPrefill } from "../../summary-shared/lib/receiptToEntryPrefill";
-import { HistoryNavigation } from "../../app-shell";
+import { HistoryNavigation } from "../../summary-shared/components/HistoryNavigation";
 import { SummarySectionErrorBoundary } from "../../summary-shared/components/SummarySectionErrorBoundary";
 import { focusVisibleOutlineSx, QuietInteractionThemeProvider } from "../../ui";
 import { getCurrentWeekStartDate } from "../../week";
@@ -13,7 +14,12 @@ import { MonthlySpendingCalendar } from "../components/MonthlySpendingCalendar";
 import { MonthNavigator } from "../components/MonthNavigator";
 import { MonthlyMetricsPanel } from "../../summary-shared/components/MonthlyMetricsPanel";
 import { formatYearLabel } from "../../../../lib/domain/common/year";
-import { addMonths, getCurrentMonth, isFutureMonth, normalizeMonth } from "../lib/monthNavigation";
+import {
+  addMonths,
+  getCurrentMonth,
+  isFutureMonth,
+  normalizeMonth,
+} from "../../../../lib/domain/common/month";
 import { isDateInMonth } from "../utils/monthlySpendingCalendar";
 import { useMonthlyDateSelection } from "../hooks/useMonthlyDateSelection";
 import { useMonthlyRecordActions } from "../hooks/useMonthlyRecordActions";
@@ -195,11 +201,10 @@ export function MonthlySummaryPage() {
 
           <Button
             component={Link}
-            disableRipple
             sx={{
               ...focusVisibleOutlineSx,
               alignSelf: { xs: "stretch", sm: "flex-start" },
-              minHeight: 44,
+              minHeight: designTokens.size.buttonMinHeightSp,
             }}
             to={`/years/${month.slice(0, 4)}`}
             variant="outlined"

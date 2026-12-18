@@ -6,6 +6,7 @@ import type { SxProps, Theme } from "@mui/material/styles";
 import { useReducedMotion } from "framer-motion";
 import { designTokens } from "../../../designTokens";
 import { getClerkUserFriendlyDisplayName, useSignOutWithState } from "../../auth";
+import { focusVisibleInnerOutline, focusVisibleOutline } from "../../ui";
 
 const menuItemSx: SxProps<Theme> = {
   minHeight: designTokens.size.buttonMinHeightSp,
@@ -14,8 +15,7 @@ const menuItemSx: SxProps<Theme> = {
   fontSize: designTokens.typography.body2.fontSize,
   "&.Mui-focusVisible": {
     backgroundColor: "var(--color-surface-sunken)",
-    outline: `2px solid ${designTokens.color.primary.main}`,
-    outlineOffset: -2,
+    ...focusVisibleInnerOutline,
   },
 };
 
@@ -59,7 +59,6 @@ export function UserMenu() {
         aria-haspopup="menu"
         className="user-menu-button"
         disabled={isSigningOut}
-        disableRipple
         onClick={(event) => setAnchorEl(event.currentTarget)}
         sx={{
           flexShrink: 0,
@@ -75,8 +74,7 @@ export function UserMenu() {
           },
           "&.Mui-focusVisible": {
             backgroundColor: "var(--color-surface-sunken)",
-            outline: `2px solid ${designTokens.color.primary.main}`,
-            outlineOffset: 2,
+            ...focusVisibleOutline,
           },
         }}
         variant="text"
@@ -108,27 +106,18 @@ export function UserMenu() {
             sx: {
               border: "1px solid",
               borderColor: "divider",
-              borderRadius: designTokens.radius.md,
-              boxShadow: "none",
-              backgroundImage: "none",
             },
           },
         }}
         transitionDuration={shouldReduceMotion ? 0 : designTokens.motion.duration.short}
       >
-        <MenuItem
-          component={Link}
-          disableRipple
-          onClick={handleClose}
-          sx={menuItemSx}
-          to="/updates"
-        >
+        <MenuItem component={Link} onClick={handleClose} sx={menuItemSx} to="/updates">
           更新履歴
         </MenuItem>
-        <MenuItem disableRipple disabled={isSigningOut} onClick={handleOpenProfile} sx={menuItemSx}>
+        <MenuItem disabled={isSigningOut} onClick={handleOpenProfile} sx={menuItemSx}>
           アカウント設定
         </MenuItem>
-        <MenuItem disableRipple disabled={isSigningOut} onClick={handleSignOut} sx={menuItemSx}>
+        <MenuItem disabled={isSigningOut} onClick={handleSignOut} sx={menuItemSx}>
           ログアウト
         </MenuItem>
       </Menu>

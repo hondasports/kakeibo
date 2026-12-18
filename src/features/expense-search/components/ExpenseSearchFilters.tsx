@@ -1,6 +1,7 @@
 import { Box, Button, Collapse, Stack, Typography, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { useState } from "react";
+import { designTokens } from "../../../designTokens";
 import { focusVisibleOutlineSx } from "../../ui";
 import { ExpenseSearchSection } from "./ExpenseSearchSection";
 import {
@@ -82,9 +83,8 @@ export function ExpenseSearchFilters(props: ExpenseSearchFiltersProps) {
           >
             <Button
               aria-expanded={filtersOpen}
-              disableRipple
               onClick={() => setFiltersOpen((open) => !open)}
-              sx={{ minHeight: 44, ...focusVisibleOutlineSx }}
+              sx={{ minHeight: designTokens.size.buttonMinHeightSp, ...focusVisibleOutlineSx }}
               variant="outlined"
             >
               {filtersOpen ? "絞り込み条件を閉じる" : "絞り込み条件を開く"}

@@ -65,26 +65,22 @@ preflight・リリース候補E2E
 
 ## PREVIEW に必要な設定
 
-GitHub Environment `Preview` に以下を設定する。
+GitHub Environment `Preview` の設定一覧の正本は `docs/environment-variables.md` の「Vercel Preview / PREVIEW環境」（主な項目は以下）。
 
-| 種類     | 名前                | 用途                                  |
-| -------- | ------------------- | ------------------------------------- |
-| Secret   | `VERCEL_TOKEN`      | GitHub Actions から Vercel CLI を実行する |
-| Secret   | `CONVEX_DEPLOY_KEY` | 固定 Convex staging deployment へ反映する |
-| Variable | `VERCEL_ORG_ID`     | Vercel project の所属ID               |
-| Variable | `VERCEL_PROJECT_ID` | Vercel project ID                     |
+| 種類     | 名前                 | 用途                                       |
+| -------- | -------------------- | ------------------------------------------ |
+| Secret   | `VERCEL_TOKEN`       | GitHub Actions から Vercel CLI を実行する  |
+| Secret   | `CONVEX_DEPLOY_KEY`  | 固定 Convex staging deployment へ反映する  |
+| Secret   | `E2E_CLEANUP_SECRET` | staging E2E API の認証シークレット         |
+| Variable | `VERCEL_ORG_ID`      | Vercel project の所属ID                    |
+| Variable | `VERCEL_PROJECT_ID`  | Vercel project ID                          |
 
 `CONVEX_DEPLOY_KEY` は、固定 staging deployment 用の deploy key を設定する。
 `preview-deploy.yml` は、この key で staging functions / schema を更新してから Vercel Preview を作成する。
 
 Vercel Preview Environment には `VITE_CLERK_PUBLISHABLE_KEY` を Clerk Development instance の公開鍵で設定する。
 
-Convex staging deployment には、少なくとも以下を設定する。
-
-- `CLERK_JWT_ISSUER_DOMAIN`
-- `CLERK_SECRET_KEY`
-- `RECEIPT_IMAGE_EXTRACTOR_MODE=mock`
-- `APP_ENV=development`
+Convex staging deployment に設定する環境変数は `docs/environment-variables.md` の「Vercel Preview / PREVIEW環境」を正本とする。`APP_DISPLAY_ENV=preview` を含め、未設定だと管理機能が fail-closed で止まる変数がある。`APP_ENV=development`・`APP_DISPLAY_ENV=preview`・`RECEIPT_IMAGE_EXTRACTOR_MODE=mock` は `preview-deploy.yml`・`production-release.yml` が反映のたびに設定し直す。
 
 `OPENAI_API_KEY` は PREVIEW に設定しない。通常検証で実OpenAI APIを呼ばない。
 

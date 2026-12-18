@@ -1,6 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { tabUntilFocused } from "./helpers/accessibility";
 import { gotoAuthenticated } from "./helpers/auth";
-import { cleanupE2eExpenseEntries, cleanupTestReceipts } from "./helpers/cleanup";
+import { cleanupE2eExpenseEntries } from "./helpers/cleanup";
 import { saveExpense } from "./helpers/expenseEntry";
 import { expectNoContentOverflow, expectNoOverlapWithin } from "./helpers/viewport";
 
@@ -43,12 +44,10 @@ test.describe("月次サマリー（Issue #87）", () => {
     await gotoAuthenticated(page);
     // 日付別の支出・収入をテストで保存する前に、共有E2Eグループのデータを片付ける。
     await cleanupE2eExpenseEntries({ page });
-    await cleanupTestReceipts({ page });
   });
 
   test.afterEach(async ({ page }) => {
     await cleanupE2eExpenseEntries({ page });
-    await cleanupTestReceipts({ page });
   });
 
   test("@smoke 週の帯からその日の明細へ遷移して月全体へ戻れる", async ({ page }) => {
@@ -132,13 +131,7 @@ test.describe("月次サマリー（Issue #87）", () => {
     }
 
     await page.setViewportSize({ width: 390, height: 844 });
-    let dayButtonFocused = false;
-    for (let index = 0; index < 80; index += 1) {
-      dayButtonFocused = await dayButton.evaluate((element) => document.activeElement === element);
-      if (dayButtonFocused) break;
-      await page.keyboard.press("Tab");
-    }
-    expect(dayButtonFocused).toBe(true);
+    await tabUntilFocused(page, dayButton, { label: "日付のマス", maxPresses: 80 });
     const focusOutline = await dayButton.evaluate((element) => {
       const computedStyle = window.getComputedStyle(element);
       return {

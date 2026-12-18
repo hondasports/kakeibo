@@ -2,25 +2,12 @@ import { Box, ButtonBase, Skeleton, Stack, Typography } from "@mui/material";
 import { formatYen } from "../../../../lib/domain/common/currency";
 import { designTokens } from "../../../designTokens";
 import { formatJapaneseDate } from "../../../utils/date";
-import { focusVisibleInnerOutlineSx } from "../../ui";
+import { focusVisibleInnerOutline, focusVisibleInnerOutlineSx, visuallyHiddenSx } from "../../ui";
 import type { MonthlyCalendarDay, MonthlyCalendarWeek } from "../utils/monthlySpendingCalendar";
 
-const visuallyHiddenSx = {
-  position: "absolute",
-  width: "1px",
-  height: "1px",
-  padding: 0,
-  margin: "-1px",
-  overflow: "hidden",
-  clip: "rect(0, 0, 0, 0)",
-  whiteSpace: "nowrap",
-  border: 0,
-} as const;
-
 const todayFocusVisibleInnerOutline = {
-  outline: "2px solid",
+  ...focusVisibleInnerOutline,
   outlineColor: designTokens.color.primary.contrastText,
-  outlineOffset: "-2px",
 } as const;
 
 const todayFocusVisibleInnerOutlineSx = {
@@ -132,7 +119,6 @@ function MonthlyWeekBandDayCell({
         data-date={day.isoDate}
         data-in-month={day.isInMonth ? "true" : "false"}
         disabled={!canSelect}
-        disableRipple
         onClick={() => {
           if (canSelect) {
             onDateSelect(day.isoDate);

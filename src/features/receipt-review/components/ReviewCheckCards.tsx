@@ -69,7 +69,7 @@ export function CheckCard({
   );
 }
 
-export const numericSx = {
+const numericSx = {
   fontVariantNumeric: "tabular-nums",
   whiteSpace: "nowrap",
   textAlign: "right",

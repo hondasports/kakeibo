@@ -15,6 +15,7 @@ const item: ReviewItemValues = {
   taxResolutionSource: "item_explicit",
 };
 
+/** 本番の ReviewDialogItemsSectionParts.tsx と同じ props で描画する（割引でない明細なので targetName は無し）。 */
 function renderRow(overrides: Partial<Parameters<typeof ReviewItemRow>[0]> = {}) {
   const props = {
     item,
@@ -26,6 +27,8 @@ function renderRow(overrides: Partial<Parameters<typeof ReviewItemRow>[0]> = {})
     onOpen: vi.fn(),
     busy: false,
     categoryName: "食費",
+    targetName: undefined,
+    taxModelActive: true,
     children: <input aria-label="明細名" />,
     ...overrides,
   };

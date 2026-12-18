@@ -4,8 +4,9 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { Box, Button, Stack } from "@mui/material";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import dayjs, { type Dayjs } from "dayjs";
+import { designTokens } from "../../../designTokens";
 import { focusVisibleOutlineSx } from "../../ui";
-import { formatMonthLabel, normalizeMonth } from "../lib/monthNavigation";
+import { formatMonthLabel, normalizeMonth } from "../../../../lib/domain/common/month";
 
 type MonthNavigatorProps = {
   month: string;
@@ -31,7 +32,7 @@ function MonthNavigationButton({
   disabled?: boolean;
   endIcon?: React.ReactNode;
   label: string;
-  minWidth: { xs: number; sm: number };
+  minWidth: { xs: number | string; sm: number };
   onClick: () => void;
   showLabelOnXs?: boolean;
   startIcon?: React.ReactNode;
@@ -40,7 +41,6 @@ function MonthNavigationButton({
     <Button
       aria-label={ariaLabel}
       disabled={disabled}
-      disableRipple
       endIcon={endIcon}
       onClick={onClick}
       startIcon={startIcon}
@@ -151,7 +151,7 @@ export function MonthNavigator({
       <MonthNavigationButton
         ariaLabel="前月へ"
         label="前月"
-        minWidth={{ xs: 44, sm: 112 }}
+        minWidth={{ xs: designTokens.size.buttonMinHeightSp, sm: 112 }}
         onClick={onPreviousMonth}
         startIcon={<ChevronLeftIcon />}
       />
@@ -169,7 +169,7 @@ export function MonthNavigator({
         ariaLabel="今月へ"
         disabled={month === currentMonth}
         label="今月"
-        minWidth={{ xs: 44, sm: 80 }}
+        minWidth={{ xs: designTokens.size.buttonMinHeightSp, sm: 80 }}
         onClick={onCurrentMonth}
         showLabelOnXs
       />
@@ -179,7 +179,7 @@ export function MonthNavigator({
         disabled={month === currentMonth}
         endIcon={<ChevronRightIcon />}
         label="次月"
-        minWidth={{ xs: 44, sm: 112 }}
+        minWidth={{ xs: designTokens.size.buttonMinHeightSp, sm: 112 }}
         onClick={onNextMonth}
       />
     </Stack>

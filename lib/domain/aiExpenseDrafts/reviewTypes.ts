@@ -142,6 +142,14 @@ export type ReviewFormValues = {
 
 export type ReviewItemValues = AiExpenseItemTaxDetails & {
   confirmedTaxRatePercent?: 0 | 8 | 10 | null;
+  confirmedAmountBasis?: AmountBasis;
+  lineTypeBeforeNegativeAmount?: ReceiptItemLineType | null;
+  categoryIdBeforeNegativeAmount?: string;
+  usesReceiptCategoryBeforeNegativeAmount?: boolean;
+  discountTargetLinksBeforeNegativeAmount?: Array<{
+    discountItemId: string;
+    categoryId: string;
+  }>;
   id: string;
   persistedItemId?: string;
   itemName: string;

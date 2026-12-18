@@ -78,7 +78,6 @@ export function RecurringDueSection() {
               key={rule._id}
               secondaryAction={
                 <Button
-                  disableRipple
                   disabled={registeringId === rule._id}
                   onClick={() =>
                     handleRegister(rule._id, `${ENTRY_KIND_LABELS[rule.kind]}「${rule.title}」`)

@@ -1,4 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
+import {
+  expectInputRootHeight,
+  expectMinTapTarget,
+  expectNoTransitionWhenReducedMotion,
+  expectVisibleFocusOutline,
+  tabUntilFocused,
+} from "./helpers/accessibility";
 import { getCurrentClerkTokenIdentifier, gotoAuthenticated } from "./helpers/auth";
 import {
   cleanupE2eExpenseEntriesByUser,
@@ -218,8 +225,7 @@ test.describe("グループアクセス", () => {
       for (const width of [390, 320]) {
         await page.setViewportSize({ width, height: 844 });
         for (const button of await selectButtons.all()) {
-          const box = await button.boundingBox();
-          expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+          await expectMinTapTarget(button);
         }
         await expectNoHorizontalOverflow(page);
       }
@@ -233,21 +239,9 @@ test.describe("グループアクセス", () => {
         .getByRole("listitem")
         .filter({ hasText: "切替先の家計" })
         .getByRole("button", { name: "このグループを使う" });
-      for (let index = 0; index < 40; index += 1) {
-        if (
-          await targetButton.evaluate((element) => element.ownerDocument.activeElement === element)
-        ) {
-          break;
-        }
-        await page.keyboard.press("Tab");
-      }
+      await tabUntilFocused(page, targetButton, { label: "targetButton", maxPresses: 40 });
       await expect(targetButton).toBeFocused();
-      const focusOutline = await targetButton.evaluate((element) => {
-        const style = window.getComputedStyle(element);
-        return { style: style.outlineStyle, width: style.outlineWidth };
-      });
-      expect(focusOutline.style).not.toBe("none");
-      expect(focusOutline.width).not.toBe("0px");
+      await expectVisibleFocusOutline(targetButton);
 
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL("/", { timeout: 15_000 });
@@ -314,8 +308,7 @@ test.describe("グループアクセス", () => {
           await page.setViewportSize({ width, height: 844 });
           await expect(page.getByRole("img", { name: "Suzumemo スズメモ" })).toBeVisible();
           await expect(displayGroupButton).toBeVisible();
-          const box = await displayGroupButton.boundingBox();
-          expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+          await expectMinTapTarget(displayGroupButton);
           await expectNoHorizontalOverflow(page);
         }
         if (originalViewport) await page.setViewportSize(originalViewport);
@@ -350,6 +343,29 @@ test.describe("グループアクセス", () => {
         throw error;
       }
     });
+  });
+
+  test("@smoke @group-access 招待受諾の姓名入力はSPで44px・PCで36pxの高さを持つ", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await gotoAuthenticated(page, "/__e2e__/group-invitation-profile-form");
+    currentUserIdForCleanup = await getCurrentClerkTokenIdentifier(page);
+
+    const firstNameInput = page.getByRole("textbox", { name: "名", exact: true });
+    const lastNameInput = page.getByRole("textbox", { name: "姓", exact: true });
+    await expect(firstNameInput).toBeVisible();
+    await expect(lastNameInput).toBeVisible();
+
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expectInputRootHeight(firstNameInput, 44);
+      await expectInputRootHeight(lastNameInput, 44);
+    }
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expectInputRootHeight(firstNameInput, 36);
+    await expectInputRootHeight(lastNameInput, 36);
   });
 
   test("@smoke @group-access owner は pending 招待を確認ダイアログ経由で取り消せる", async ({
@@ -561,37 +577,18 @@ test.describe("グループアクセス", () => {
     // SPでは完了後の導線が44px以上で、PC/SPのどちらでも横スクロールが出ない
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
-      const box = await nextButton.boundingBox();
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await expectMinTapTarget(nextButton);
       await expectNoHorizontalOverflow(page);
     }
     await page.setViewportSize({ width: 1280, height: 800 });
     await expectNoHorizontalOverflow(page);
 
     // キーボードだけで完了後の導線へ移れ、フォーカスが見える
-    for (let index = 0; index < 20; index += 1) {
-      if (await nextButton.evaluate((element) => element.ownerDocument.activeElement === element)) {
-        break;
-      }
-      await page.keyboard.press("Tab");
-    }
+    await tabUntilFocused(page, nextButton, { label: "nextButton", maxPresses: 20 });
     await expect(nextButton).toBeFocused();
-    const focusOutline = await nextButton.evaluate((element) => {
-      const style = window.getComputedStyle(element);
-      return { style: style.outlineStyle, width: style.outlineWidth };
-    });
-    expect(focusOutline.style).not.toBe("none");
-    expect(focusOutline.width).not.toBe("0px");
+    await expectVisibleFocusOutline(nextButton);
 
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    const transitionDurations = await nextButton.evaluate((element) =>
-      window
-        .getComputedStyle(element)
-        .transitionDuration.split(",")
-        .map((value) => value.trim()),
-    );
-    expect(transitionDurations.every((duration) => duration === "0s")).toBe(true);
-    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await expectNoTransitionWhenReducedMotion(page, [nextButton]);
     await page.keyboard.press("Enter");
 
     await expect(page).toHaveURL(/\/group\/(setup|select)/, { timeout: 15_000 });

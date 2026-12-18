@@ -58,7 +58,6 @@ export function MultiEntryFields({
       ))}
 
       <Button
-        disableRipple
         variant="outlined"
         size="small"
         onClick={onAddItem}
@@ -70,7 +69,6 @@ export function MultiEntryFields({
       </Button>
 
       <Button
-        disableRipple
         variant="text"
         size="small"
         onClick={onExitMultiMode}

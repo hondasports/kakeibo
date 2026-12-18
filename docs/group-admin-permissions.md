@@ -146,7 +146,7 @@ group admin から他ユーザーの Clerk アカウントを削除する機能�
 | ルール | 内容 |
 | --- | --- |
 | 実行権限 | `owner` のみ（`requireGroupOwner`） |
-| 削除方式 | 削除リクエストを受け付けると `groupDeletionJobs` を作成し、バックグラウンド worker が順次物理削除する。対象テーブル: `groups`, `groupMembers`, `groupInvitations`, `expenseEntries`, `receipts`, `categories`, `sourceDocuments`（添付画像ストレージ含む）, `weekSessions`, `aiExpenseDrafts`, `aiExpenseDraftItems`, `receiptAnalysisBatches`, `receiptAnalysisImageJobs`, `managementAuditLogs` |
+| 削除方式 | 削除リクエストを受け付けると `groupDeletionJobs` を作成し、バックグラウンド worker が順次物理削除する。purge 対象テーブルと削除順の正本は `lib/domain/groupDeletion/stages.ts` の `GROUP_DELETION_PURGE_STAGES` を参照し、この文書には一覧を複製しない（`sourceDocuments` は添付画像ストレージを含めて削除）。`groups` 本体は purge 後の `finalSweep` で削除する |
 | 削除しない | `users`, Clerk アカウント |
 | activeGroupId | 削除依頼者と、削除対象を active にしていたメンバーの `activeGroupId` を解除する。別グループの自動選択は行わない |
 | 監査ログ | 当該グループの `managementAuditLogs` は purge 対象で、削除件数はジョブへ記録する。現行の削除経路では `group_deleted` の監査ログを作成せず、同名の完了メールテンプレートを使う |

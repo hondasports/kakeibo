@@ -1,4 +1,5 @@
 import { test, expect, type Locator } from "@playwright/test";
+import { expectMinTapTarget } from "./helpers/accessibility";
 import { barClasses } from "@mui/x-charts/BarChart";
 import { chartsTooltipClasses } from "@mui/x-charts/ChartsTooltip";
 import { gotoAuthenticated } from "./helpers/auth";
@@ -16,6 +17,17 @@ import {
 } from "./helpers/currentPeriod";
 import { saveExpense } from "./helpers/expenseEntry";
 import { getTodayDateStringInJapan } from "../lib/domain/common/date";
+import { designTokens } from "../src/designTokens";
+
+function hexToRgbCssColor(hexColor: string) {
+  const normalizedHex = hexColor.replace("#", "");
+  const red = Number.parseInt(normalizedHex.slice(0, 2), 16);
+  const green = Number.parseInt(normalizedHex.slice(2, 4), 16);
+  const blue = Number.parseInt(normalizedHex.slice(4, 6), 16);
+  return `rgb(${red}, ${green}, ${blue})`;
+}
+
+const textSecondaryCssColor = hexToRgbCssColor(designTokens.color.text.secondary);
 
 async function expectChartLabelsWithinBounds(graph: Locator) {
   await expect
@@ -131,7 +143,6 @@ test.describe("支出項目保存フロー（Issue #13 / #181 受け入れ確認
 
   // テスト中に作成した支出項目を Dev DB から削除してゴミを防ぐ
   test.afterEach(async () => {
-    await cleanupTestReceipts();
     await cleanupE2eExpenseEntries();
     await cleanupTestCategories();
   });
@@ -143,8 +154,7 @@ test.describe("支出項目保存フロー（Issue #13 / #181 受け入れ確認
     // 2件目を保存
     await saveExpense(page, "ドラッグストア", "1540");
 
-    // Issue #77: InputPage から WeekStatusPanel（直近の入力一覧）が削除されたため、
-    // SummaryPage（週次サマリー）で支出一覧を確認する
+    // 入力画面には保存した支出の一覧が無いため、週次サマリーで支出一覧を確認する
     await page.getByRole("link", { name: "履歴" }).click();
     await expect(page).toHaveURL(/\/weeks\/\d{4}-\d{2}-\d{2}$/, { timeout: 10_000 });
     await expect(page.getByRole("heading", { name: "週次サマリー", level: 1 })).toBeVisible();
@@ -191,14 +201,12 @@ test.describe("支出項目保存フロー（Issue #13 / #181 受け入れ確認
 test.describe("[Issue #1730] 保存直後の取り消し", () => {
   test.beforeEach(async ({ page }) => {
     await gotoAuthenticated(page, "/weeks/current/input");
-    await cleanupTestReceipts({ page });
     await cleanupE2eExpenseEntries({ page });
     await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
   });
 
   test.afterEach(async ({ page }) => {
     await cleanupE2eExpenseEntries({ page });
-    await cleanupTestReceipts({ page });
   });
 
   test("@smoke [Issue #1730] 保存直後に金額欄をクリックしても元に戻すと週間天気の帯が保存前に戻る", async ({
@@ -280,7 +288,6 @@ test.describe("[Issue #17] カテゴリ管理の反映確認（P1 / regression�
   });
 
   test.afterEach(async () => {
-    await cleanupTestReceipts();
     await cleanupE2eExpenseEntries();
     await cleanupTestCategories();
   });
@@ -369,7 +376,6 @@ test.describe("[Issue #14] 保存後のリアルタイム更新確認（P0 / 完
 
   test.beforeEach(async ({ page }) => {
     await gotoAuthenticated(page, "/weeks/current/input");
-    await cleanupTestReceipts({ page });
     await cleanupE2eExpenseEntries({ page });
     await resetTestWeekSession(getCurrentWeekStartDate(), { page });
     await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
@@ -379,7 +385,6 @@ test.describe("[Issue #14] 保存後のリアルタイム更新確認（P0 / 完
 
   // テスト中に作成したレシートを Dev DB から削除してゴミを防ぐ
   test.afterEach(async ({ page }) => {
-    await cleanupTestReceipts({ page });
     await cleanupE2eExpenseEntries({ page });
     await cleanupTestCategories({ page });
   });
@@ -442,7 +447,6 @@ test.describe("[Issue #14] 保存後のリアルタイム更新確認（P0 / 完
 
 test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", () => {
   test.afterEach(async () => {
-    await cleanupTestReceipts();
     await cleanupE2eExpenseEntries();
   });
 
@@ -469,13 +473,12 @@ test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", (
     await expect(targetDayButton).toBeEnabled();
     await expect(targetDayButton).toContainText(/件/);
     await expect(targetDayButton).toContainText(/円/);
-    const [bandBounds, metricsBounds, targetDayButtonBounds] = await Promise.all([
+    const [bandBounds, metricsBounds] = await Promise.all([
       band.boundingBox(),
       page.getByTestId("weekly-summary-metrics").boundingBox(),
-      targetDayButton.boundingBox(),
     ]);
     expect(bandBounds?.y ?? 0).toBeLessThan(metricsBounds?.y ?? 0);
-    expect(targetDayButtonBounds?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await expectMinTapTarget(targetDayButton);
 
     const analysisGrid = page.locator(".weekly-summary-analysis-grid");
     const chartPanel = analysisGrid.locator(".weekly-trend-panel").first();
@@ -499,16 +502,20 @@ test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", (
     }
     await expect(expenseHeader.getByText("カテゴリ")).toHaveCount(0);
     await expect(expenseHeader.getByText("メモ")).toHaveCount(0);
+    await expect(expenseHeader.getByText("日付")).toHaveCSS("color", textSecondaryCssColor);
 
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       await expect(page.locator(".receipt-list-header")).toBeHidden();
+      const firstCategoryItem = categoryPanel.getByRole("listitem").first();
+      await expect(firstCategoryItem).toBeVisible();
+      await expect(firstCategoryItem).toContainText(/\d+件/);
+      await expect(firstCategoryItem).toContainText(/\(\d+%\)/);
       await expectNoHorizontalOverflow(page);
       await expect(band).toBeVisible();
       await expect(targetDayButton).toContainText(/件/);
       await expect(targetDayButton).not.toContainText(/円/);
-      const mobileTargetDayButtonBounds = await targetDayButton.boundingBox();
-      expect(mobileTargetDayButtonBounds?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await expectMinTapTarget(targetDayButton);
 
       const mobileChartBounds = await chartPanel.boundingBox();
       const mobileCategoryBounds = await categoryPanel.boundingBox();
@@ -524,8 +531,7 @@ test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", (
       name: new RegExp(`${shopName}.*のその他の操作`),
     });
     for (const button of [editButton, moreButton]) {
-      const bounds = await button.boundingBox();
-      expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await expectMinTapTarget(button);
     }
     await expect(receiptRow.getByRole("button", { name: "もっと見る", exact: true })).toBeVisible();
   });
@@ -564,7 +570,6 @@ test.describe("週別支出推移グラフ（Issue #47, #232）", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
   test.afterEach(async ({ page }) => {
-    await cleanupTestReceipts({ page });
     await cleanupE2eExpenseEntries({ page });
     await cleanupTestCategories({ page });
     await resetTestWeekSession(getCurrentWeekStartDate(), { page });
@@ -593,7 +598,6 @@ test.describe("週別支出推移グラフ（Issue #47, #232）", () => {
     // グラフ描画に必要な支出を今週分として保存する
     await gotoAuthenticated(page, "/weeks/current/input");
     await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
-    await cleanupTestReceipts({ page });
     await cleanupE2eExpenseEntries({ page });
     await saveExpense(page, "週別推移用スーパー", "3000", { categoryName: "食費" });
     await saveExpense(page, "週別推移用薬局", "1200", { categoryName: "日用品" });
@@ -651,7 +655,6 @@ test.describe("入力画面リニューアル（Issue #77 受け入れ確認）"
 
   test.afterEach(async ({ page }) => {
     await cleanupE2eExpenseEntries({ page });
-    await cleanupTestReceipts({ page });
   });
 
   // バリデーションと編集導線はviewport非依存のDOM挙動なので下位層テストで担保し、
@@ -770,14 +773,12 @@ function formatMonthDayLabel(isoDate: string): string {
 test.describe("入力画面の週間天気帯（Issue #1769 受け入れ確認）", () => {
   test.beforeEach(async ({ page }) => {
     await gotoAuthenticated(page, "/weeks/current/input");
-    await cleanupTestReceipts({ page });
     await cleanupE2eExpenseEntries({ page });
     await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
   });
 
   test.afterEach(async ({ page }) => {
     await cleanupE2eExpenseEntries({ page });
-    await cleanupTestReceipts({ page });
   });
 
   test("@smoke [Issue #1769] 今日を入力対象に示し、保存でそのマスが埋まり次の編集で目印が外れる", async ({
@@ -900,7 +901,6 @@ test.describe("複数カテゴリ別支出項目入力フロー（Issue #102 受
 
   test.afterEach(async () => {
     await cleanupE2eExpenseEntries();
-    await cleanupTestReceipts();
   });
 
   test("@smoke [Issue #102] 複数カテゴリ別支出がカテゴリ別集計と支出一覧に反映される", async ({
@@ -934,18 +934,23 @@ test.describe("複数カテゴリ別支出項目入力フロー（Issue #102 受
     await expect(page).toHaveURL(/\/weeks\/\d{4}-\d{2}-\d{2}$/, { timeout: 10_000 });
     await expect(page.getByRole("heading", { name: "週次サマリー", level: 1 })).toBeVisible();
 
-    // カテゴリ別集計: 行内の金額・割合・件数セルが完全一致する（toContainText だと 13,000円・11件 などに部分一致してしまう）
+    // カテゴリ別集計: 共有カードの項目ごとに金額・割合・件数が完全一致する（toContainText だと 13,000円・11件 などに部分一致してしまう）
     const breakdown = page.getByTestId("weekly-category-breakdown");
-    const foodCategoryRow = breakdown.getByRole("row").filter({ hasText: "食費" });
-    const dailyCategoryRow = breakdown.getByRole("row").filter({ hasText: "日用品" });
-    await expect(foodCategoryRow.getByRole("cell").nth(1)).toHaveText("3,000円", {
+    const foodCategoryItem = breakdown.getByRole("listitem").filter({ hasText: "食費" });
+    const dailyCategoryItem = breakdown.getByRole("listitem").filter({ hasText: "日用品" });
+    await expect(foodCategoryItem.getByText("3,000円 (60%)", { exact: true })).toBeVisible({
       timeout: 15_000,
     });
-    await expect(foodCategoryRow.getByRole("cell").nth(2)).toHaveText("60%");
-    await expect(foodCategoryRow.getByRole("cell").nth(3)).toHaveText("1件");
-    await expect(dailyCategoryRow.getByRole("cell").nth(1)).toHaveText("2,000円");
-    await expect(dailyCategoryRow.getByRole("cell").nth(2)).toHaveText("40%");
-    await expect(dailyCategoryRow.getByRole("cell").nth(3)).toHaveText("1件");
+    await expect(foodCategoryItem.getByText("1件", { exact: true })).toBeVisible();
+    await expect(foodCategoryItem.getByRole("progressbar", { name: "食費の割合" })).toHaveAttribute(
+      "aria-valuenow",
+      "60",
+    );
+    await expect(dailyCategoryItem.getByText("2,000円 (40%)", { exact: true })).toBeVisible();
+    await expect(dailyCategoryItem.getByText("1件", { exact: true })).toBeVisible();
+    await expect(
+      dailyCategoryItem.getByRole("progressbar", { name: "日用品の割合" }),
+    ).toHaveAttribute("aria-valuenow", "40");
 
     // 支出一覧: 各項目行が項目名とカテゴリ名を表示する
     const receiptGroup = page.getByTestId("receipt-group").filter({ hasText: "テストスーパー" });

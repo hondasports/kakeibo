@@ -4,6 +4,7 @@ import {
   canAnalyzeReceiptAnalysisJob,
   ReceiptAnalysisJobDomainError,
 } from "../../domain/receiptAnalysisJobs/rules";
+import { assertValidImageDataUrl } from "../../domain/receiptImageExtraction/rules";
 
 type AnalysisDraftOutcome = Awaited<ReturnType<ReceiptAnalysisActionRunner["analyzeImage"]>>;
 
@@ -101,6 +102,7 @@ export async function analyzeReceiptImageJob(
 ): Promise<void> {
   const target = await loadAnalyzableJob(runner, args.jobId);
   if (!target) return;
+  assertValidImageDataUrl(args.imageDataUrl);
   const { group, job } = target;
   const preserved = await loadPreservedOverrideForRetry(runner, job, group.id);
   if (!(await startAnalysisAttempt(runner, job))) return;

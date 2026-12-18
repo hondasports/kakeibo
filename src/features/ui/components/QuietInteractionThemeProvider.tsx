@@ -8,9 +8,6 @@ const quietInteractionThemeOverrides = {
   motion: {
     reducedMotion: "system" as const,
   },
-  // 波紋を消した分、キーボードフォーカスはtheme標準の輪で必ず示す。
-  // 確認dialogはbody直下にportalされても、theme側で有効化しておけばportal内へ適用される。
-  focusVisible: true,
   transitions: {
     duration: {
       shortest: designTokens.motion.duration.short,
@@ -32,21 +29,6 @@ const quietInteractionThemeOverrides = {
     MuiCollapse: {
       defaultProps: {
         easing: standardEasing,
-      },
-    },
-    MuiButton: {
-      defaultProps: {
-        disableElevation: true,
-      },
-    },
-    MuiButtonBase: {
-      defaultProps: {
-        disableRipple: true,
-      },
-    },
-    MuiSwitch: {
-      defaultProps: {
-        disableRipple: true,
       },
     },
   },

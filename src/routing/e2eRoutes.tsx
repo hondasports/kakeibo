@@ -20,6 +20,7 @@ import {
   devAiExpenseSecondReviewQueueItem,
   devAiExpenseTotalOnlyQueueItem,
 } from "./e2eFixtures";
+import { GroupInvitationProfileForm } from "../features/group-admin";
 
 export function shouldEnableE2eRoutes() {
   // Vercel release candidate E2E は Clerk サインインのため最初に `/` を開き、
@@ -112,6 +113,29 @@ function E2eInputWorkbenchPage() {
           </Box>
         </Box>
       </AiExpenseQueuePanelProvider>
+    </Box>
+  );
+}
+
+function E2eGroupInvitationProfileFormPage() {
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+
+  return (
+    <Box className="app-main" sx={{ minWidth: 0, maxWidth: "100%" }}>
+      <GroupInvitationProfileForm
+        firstName={firstName}
+        firstNameError=""
+        isCompletingInvitation={false}
+        lastName={lastName}
+        lastNameError=""
+        missingProfileFields={["firstName", "lastName"]}
+        onFirstNameChange={setFirstName}
+        onLastNameChange={setLastName}
+        onProfileDetailsSubmit={(event) => {
+          event.preventDefault();
+        }}
+      />
     </Box>
   );
 }
@@ -257,6 +281,10 @@ export const e2eRoutes: RouteObject[] = [
   {
     path: "/__e2e__/input-workbench",
     element: <E2eInputWorkbenchPage />,
+  },
+  {
+    path: "/__e2e__/group-invitation-profile-form",
+    element: <E2eGroupInvitationProfileFormPage />,
   },
   {
     path: "/__e2e__/ai-expense-queue-expense-entries",

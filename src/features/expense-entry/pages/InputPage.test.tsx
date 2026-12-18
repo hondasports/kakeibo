@@ -1,15 +1,15 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderWithProviders } from "../../../test/render";
 import { DEFAULT_TEST_VIEWPORT_WIDTH, stubViewportWidth } from "../../../test/viewport";
+import type { ExpenseEntryPrefill } from "../types/prefill";
 import { InputPage } from "./InputPage";
 
 const useQueryMock = vi.fn();
 const useInputPageWeekMock = vi.fn();
 const retrySessionMock = vi.fn();
-const weekNavigatorPropsMock = vi.fn();
-const weekWeatherBandPropsMock = vi.fn();
 const expenseEntryFormPropsMock = vi.fn();
 
 vi.mock("../../../../convex/_generated/api", () => ({
@@ -31,22 +31,15 @@ vi.mock("../hooks/useInputPageWeek", () => ({
   useInputPageWeek: () => useInputPageWeekMock(),
 }));
 
+// 週ナビゲーターと週間天気の帯は本物を描画し、ページが渡す値を画面の表示で確かめる。今日だけ固定する。
 vi.mock("../../week", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../week")>();
-  return {
-    ...actual,
-    useJapanToday: () => "2026-06-18",
-    WeekNavigator: (props: Record<string, unknown>) => {
-      weekNavigatorPropsMock(props);
-      return <div data-testid="week-navigator" />;
-    },
-    WeekWeatherBand: (props: Record<string, unknown>) => {
-      weekWeatherBandPropsMock(props);
-      return <div data-testid="week-weather-band" />;
-    },
-  };
+  return { ...actual, useJapanToday: () => "2026-06-18" };
 });
 
+// 定期の支出とフォームは Convex の query・mutation を自分で呼ぶため、それぞれのテスト
+// （RecurringDueSection.test.tsx・ExpenseEntryForm.*.test.tsx）で確かめる。ここではページが
+// フォームへ渡す値と、フォームからの通知で帯が変わることだけを見る。
 vi.mock("../components/RecurringDueSection", () => ({
   RecurringDueSection: () => null,
 }));
@@ -56,10 +49,6 @@ vi.mock("../components/ExpenseEntryForm", () => ({
     expenseEntryFormPropsMock(props);
     return <div data-testid="expense-entry-form" />;
   },
-}));
-
-vi.mock("../../ui", () => ({
-  SuzumemoLoadingState: () => <div data-testid="loading" />,
 }));
 
 const defaultWeek = {
@@ -92,12 +81,27 @@ function mockQueryResults({
   );
 }
 
-function renderInputPage() {
-  return render(
-    <MemoryRouter>
+function renderInputPage(prefill?: ExpenseEntryPrefill) {
+  return renderWithProviders(
+    <MemoryRouter
+      initialEntries={[{ pathname: "/weeks/current/input", state: prefill ? { prefill } : null }]}
+    >
       <InputPage />
     </MemoryRouter>,
   );
+}
+
+function getBand() {
+  return screen.getByRole("list", { name: "今週の記録" });
+}
+
+function getBandDay(isoDate: string) {
+  const [, month, day] = isoDate.split("-").map(Number);
+  const cell = within(getBand())
+    .getAllByRole("listitem")
+    .find((item) => item.textContent?.includes(`${month}/${day}`));
+  if (!cell) throw new Error(`${isoDate} のマスがありません`);
+  return cell;
 }
 
 function expectInDocumentOrder(earlier: Element, later: Element) {
@@ -105,6 +109,7 @@ function expectInDocumentOrder(earlier: Element, later: Element) {
 }
 
 type ExpenseEntryFormCapturedProps = {
+  initialPrefill?: ExpenseEntryPrefill;
   todayDate?: string;
   onDateChange?: (date: string) => void;
   onEditStart?: () => void;
@@ -117,26 +122,12 @@ function latestExpenseEntryFormProps(): ExpenseEntryFormCapturedProps {
   return (calls[calls.length - 1]?.[0] ?? {}) as ExpenseEntryFormCapturedProps;
 }
 
-type WeekWeatherBandCapturedProps = {
-  days?: Array<{ isoDate: string; expenseCount: number; expenseTotalYen: number }>;
-  inputDate?: string | null;
-  markedDate?: string | null;
-  showTotals?: boolean;
-};
-
-function latestWeekWeatherBandProps(): WeekWeatherBandCapturedProps {
-  const calls = weekWeatherBandPropsMock.mock.calls;
-  return (calls[calls.length - 1]?.[0] ?? {}) as WeekWeatherBandCapturedProps;
-}
-
 describe("InputPage", () => {
   beforeEach(() => {
     stubViewportWidth(DEFAULT_TEST_VIEWPORT_WIDTH);
     useQueryMock.mockReset();
     useInputPageWeekMock.mockReset();
     retrySessionMock.mockReset();
-    weekNavigatorPropsMock.mockReset();
-    weekWeatherBandPropsMock.mockReset();
     expenseEntryFormPropsMock.mockReset();
     useInputPageWeekMock.mockReturnValue(defaultWeek);
     mockQueryResults({ categories: [], weekSummary: undefined });
@@ -149,7 +140,7 @@ describe("InputPage", () => {
   it("週集計の読み込み中は帯を0件で表示しない", () => {
     renderInputPage();
 
-    expect(screen.queryByTestId("week-weather-band")).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "今週の記録" })).not.toBeInTheDocument();
     expect(screen.getByLabelText("今週の記録を読み込み中")).toBeInTheDocument();
   });
 
@@ -170,28 +161,15 @@ describe("InputPage", () => {
     expect(useQueryMock).toHaveBeenCalledWith("receipts.summaries.getWeekSummaryWithCategories", {
       weekStartDate: "2026-06-15",
     });
-    expect(screen.getByTestId("week-weather-band")).toBeInTheDocument();
-    expectInDocumentOrder(
-      screen.getByTestId("week-navigator"),
-      screen.getByTestId("week-weather-band"),
-    );
-    expectInDocumentOrder(
-      screen.getByTestId("week-weather-band"),
-      screen.getByTestId("expense-entry-form"),
-    );
-    const bandProps = latestWeekWeatherBandProps();
-    expect(bandProps.days).toHaveLength(7);
-    expect(bandProps.days?.[0]).toMatchObject({
-      isoDate: "2026-06-15",
-      expenseCount: 2,
-      expenseTotalYen: 1700,
-    });
-    expect(bandProps.days?.[3]).toMatchObject({
-      isoDate: "2026-06-18",
-      expenseCount: 1,
-      expenseTotalYen: 98_000,
-    });
-    expect(bandProps.showTotals).toBe(true);
+    const band = getBand();
+    expectInDocumentOrder(screen.getByRole("button", { name: "前の週へ" }), band);
+    expectInDocumentOrder(band, screen.getByTestId("expense-entry-form"));
+    expect(within(band).getAllByRole("listitem")).toHaveLength(7);
+    expect(getBandDay("2026-06-15")).toHaveTextContent("2件");
+    expect(getBandDay("2026-06-15")).toHaveTextContent("1,700円");
+    expect(getBandDay("2026-06-18")).toHaveTextContent("1件");
+    expect(getBandDay("2026-06-18")).toHaveTextContent("98,000円");
+    expect(getBandDay("2026-06-16")).toHaveTextContent("記録なし");
   });
 
   it("フォームの入力対象日・保存・次の入力開始・Undoを帯の状態へ反映する", () => {
@@ -204,17 +182,29 @@ describe("InputPage", () => {
 
     const formProps = latestExpenseEntryFormProps();
     act(() => formProps.onDateChange?.("2026-06-17"));
-    expect(latestWeekWeatherBandProps().inputDate).toBe("2026-06-17");
+    expect(getBandDay("2026-06-17")).toHaveAttribute("data-input-target", "true");
+    expect(getBandDay("2026-06-18")).not.toHaveAttribute("data-input-target");
 
     act(() => formProps.onSaved?.({ date: "2026-06-17" }));
-    expect(latestWeekWeatherBandProps().markedDate).toBe("2026-06-17");
+    expect(getBandDay("2026-06-17")).toHaveTextContent("✓ 保存");
 
     act(() => formProps.onEditStart?.());
-    expect(latestWeekWeatherBandProps().markedDate).toBeNull();
+    expect(getBand()).not.toHaveTextContent("✓ 保存");
 
     act(() => formProps.onSaved?.({ date: "2026-06-17" }));
     act(() => formProps.onUndoSuccess?.());
-    expect(latestWeekWeatherBandProps().markedDate).toBeNull();
+    expect(getBand()).not.toHaveTextContent("✓ 保存");
+  });
+
+  it("履歴から複写した内容を、カテゴリと週の準備ができたフォームへ渡す", () => {
+    const prefill = { title: "スーパー北浜", amountYen: 4280, categoryId: "cat1" };
+    mockQueryResults({ categories: [category], weekSummary: { receipts: [] } });
+
+    renderInputPage(prefill);
+
+    expect(expenseEntryFormPropsMock).toHaveBeenCalledWith(
+      expect.objectContaining({ initialPrefill: prefill }),
+    );
   });
 
   it("セッション読込エラー時はAlertと再試行ボタンを表示し、再試行を実行できる", async () => {
@@ -242,9 +232,9 @@ describe("InputPage", () => {
 
     renderInputPage();
 
-    expect(screen.getByTestId("loading")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "カテゴリを読み込み中" })).toBeInTheDocument();
     expect(screen.queryByTestId("expense-entry-form")).not.toBeInTheDocument();
-    expect(screen.getByTestId("week-navigator")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "前の週へ" })).toBeInTheDocument();
   });
 
   it("カテゴリが0件と確定したら空状態を表示しフォーム（収入入力）も出す", () => {
@@ -258,7 +248,7 @@ describe("InputPage", () => {
       "/settings",
     );
     expect(screen.getByTestId("expense-entry-form")).toBeInTheDocument();
-    expect(screen.queryByTestId("loading")).not.toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "カテゴリを読み込み中" })).not.toBeInTheDocument();
   });
 
   it("カテゴリが読み込めたらフォームを表示する", () => {
@@ -281,15 +271,14 @@ describe("InputPage", () => {
     stubViewportWidth(390);
     mockQueryResults({
       categories: [category],
-      weekSummary: { receipts: [] },
+      weekSummary: { receipts: [{ date: "2026-06-15", amountYen: 1280 }] },
     });
 
     renderInputPage();
 
-    expect(weekNavigatorPropsMock).toHaveBeenCalledWith(
-      expect.objectContaining({ compactOnMobile: true }),
-    );
-    expect(latestWeekWeatherBandProps().showTotals).toBe(false);
+    expect(document.querySelector(".week-navigator")).toHaveClass("week-navigator--compact");
+    expect(getBandDay("2026-06-15")).toHaveTextContent("1件");
+    expect(getBandDay("2026-06-15")).not.toHaveTextContent("1,280円");
   });
 
   it("PCでは週ナビゲーターをコンパクトにしない", () => {
@@ -298,8 +287,6 @@ describe("InputPage", () => {
 
     renderInputPage();
 
-    expect(weekNavigatorPropsMock).toHaveBeenCalledWith(
-      expect.objectContaining({ compactOnMobile: false }),
-    );
+    expect(document.querySelector(".week-navigator")).not.toHaveClass("week-navigator--compact");
   });
 });

@@ -1,6 +1,7 @@
 import { Link as RouterLink } from "react-router-dom";
 import { Link, Typography } from "@mui/material";
 import { designTokens } from "../../../designTokens";
+import { focusVisibleOutline } from "../../ui";
 import {
   SystemAdminLedgerList,
   SystemAdminLedgerRow,
@@ -62,11 +63,7 @@ export function SystemAdminHomePage() {
                     fontWeight: 700,
                     minHeight: { xs: designTokens.size.buttonMinHeightSp, md: 0 },
                     textUnderlineOffset: 4,
-                    "&:focus-visible": {
-                      outline: "2px solid",
-                      outlineColor: "primary.main",
-                      outlineOffset: 2,
-                    },
+                    "&:focus-visible": focusVisibleOutline,
                   }}
                   to={item.to}
                 >

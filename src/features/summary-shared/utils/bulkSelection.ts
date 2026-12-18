@@ -9,11 +9,11 @@ export function getSpendingSelectionKey(
   return `${receipt.recordType}:${receipt._id}`;
 }
 
-export function isSelectableExpenseReceipt(receipt: ReceiptItem): boolean {
+function isSelectableExpenseReceipt(receipt: ReceiptItem): boolean {
   return receipt.type !== "income";
 }
 
-export function parseSpendingSelectionKey(key: SpendingSelectionKey): {
+function parseSpendingSelectionKey(key: SpendingSelectionKey): {
   recordType: RecordType;
   id: string;
 } {

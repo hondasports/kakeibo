@@ -47,7 +47,7 @@ Clerk Dashboard の JWT template `convex` には `email`（`{{user.primary_email
 
 | 変数名                 | 用途                                     | Local | DEV/PR Preview | PREVIEW RC | PROD | Secret扱い | 設定場所                           |
 | ---------------------- | ---------------------------------------- | ----- | -------------- | ---------- | ---- | ---------- | ---------------------------------- |
-| `CONVEX_DEPLOYMENT`    | ローカル開発用デプロイメント名           | ✅    | ❌             | ❌         | ❌   | ❌         | .env.local のみ                    |
+| `CONVEX_DEPLOYMENT`    | ローカル開発・分離 E2E 用デプロイメント名 | ✅    | ❌             | ❌         | ❌   | ❌         | .env.local（分離 E2E・CI は一時 `deployment.env` を `--env-file` で渡す） |
 | `VITE_CONVEX_URL`      | フロントエンド用Convex接続URL            | ✅    | ✅             | 自動設定   | ✅   | ❌         | .env.local / Vercel Env / Convex deploy |
 | `VITE_CONVEX_SITE_URL` | Convex HTTP エンドポイントのベース URL   | ✅    | ✅             | ✅         | ✅   | ❌         | .env.local / GitHub Actions Secret / GitHub Actions Variable / Vercel Env |
 | `CONVEX_DEPLOY_KEY`    | Convex deploy key                        | ❌    | ❌             | ✅         | ✅   | ✅         | GitHub Actions Secret / Vercel Env |
@@ -82,13 +82,13 @@ Clerk Dashboard の JWT template `convex` には `email`（`{{user.primary_email
 | `OPENAI_API_KEY`               | OpenAI API 認証キー                          | ❌    | ❌             | ❌         | ✅   | ✅         | Convex Dashboard       |
 | `RECEIPT_IMAGE_EXTRACTOR_MODE` | OpenAI 呼び出しの切り替え（`mock` / `real`） | ✅    | ✅             | ✅         | ✅   | ❌         | Convex Dashboard       |
 | `APP_ENV`                      | **全デプロイで必須**。実行モードの明示（`development` / `production` の完全一致）。real mode・mock・開発専用操作の許可判定に使う。表示用の環境名には使わない | ✅ | ✅ | ✅ | ✅ | ❌ | Convex Dashboard |
-| `APP_DISPLAY_ENV`              | **DEV/PREVIEW RC/PROD で必須**。表示用の環境ラベル（`development` / `preview` / `production` の完全一致）。system admin の画面表示・`expectedEnvironment` 照合・管理通知payloadに使う。実行モードの判定には使わない | 任意 | ✅ | ✅ | ✅ | ❌ | Convex Dashboard |
+| `APP_DISPLAY_ENV`              | **DEV/PREVIEW RC/PROD で必須**。表示用の環境ラベル（`development` / `preview` / `production` の完全一致）。system admin の画面表示・`expectedEnvironment` 照合・管理通知payloadに使う。機能実行モードの判定には使わない（`APP_BASE_URL` 未設定時の共有 Preview 識別・localhost フォールバック抑止にのみ参照する） | 任意 | ✅ | ✅ | ✅ | ❌ | Convex Dashboard |
 
 ### トランザクションメール (Resend) 関連
 
 | 変数名                       | 用途                                       | Local | DEV/PR Preview | PREVIEW RC | PROD | Secret扱い | 設定場所            |
 | ---------------------------- | ------------------------------------------ | ----- | -------------- | ---------- | ---- | ---------- | ------------------- |
-| `APP_BASE_URL`               | メール CTA 用の絶対 URL のベース。`APP_ENV=production` で未設定・空文字なら例外（fail-closed）。非PRODでは未設定時に `http://localhost:5173` へフォールバック | 任意  | ✅             | ✅         | ✅   | ❌         | Convex Dashboard    |
+| `APP_BASE_URL`               | メール CTA 用の絶対 URL のベース。ローカル開発（`APP_ENV=development` かつ `APP_DISPLAY_ENV` が `preview` / `production` 以外）のみ未設定時に `http://localhost:5173` へフォールバック。Preview（`APP_DISPLAY_ENV=preview`）・Production・`APP_ENV` 未設定時は例外（fail-closed） | 任意  | ✅             | ✅         | ✅   | ❌         | Convex Dashboard    |
 | `RESEND_API_KEY`             | Resend API 認証キー                        | ✅    | ✅             | ✅         | ✅   | ✅         | Convex Dashboard    |
 | `RESEND_FROM_ADDRESS`        | 送信元 From アドレス（`Name <email@domain>`） | ✅ | ✅ | ✅ | ✅ | ❌ | Convex Dashboard |
 | `RESEND_WEBHOOK_SECRET`      | Resend webhook 署名検証用シークレット      | ✅    | ✅             | ✅         | ✅   | ✅         | Convex Dashboard    |
@@ -132,6 +132,9 @@ Clerk Dashboard の JWT template `convex` には `email`（`{{user.primary_email
 | `E2E_SYSTEM_ADMIN_SEARCH_FIXTURE` | system admin の検索 E2E（`e2e/system-admin-search.spec.ts`）を有効にする。`"true"` のみ有効 | 任意 | 認証付き matrix で `true` | ❌ | workflow（`e2e.yml`・`preview-deploy.yml`） |
 | `PLAYWRIGHT_BYPASS_SECRET` | Playwright が Vercel Protection Bypass を使うための変数。設定時に `e2e/global-setup.ts` から `scripts/lib/vercel-protection.ts` を呼び、対象ホストの bypass cookie を storageState に保存する。`playwright.config.ts` はそのファイルを参照する | 任意 | `production-release.yml` が渡す | ✅ | workflow のみ（GitHub Secret `VERCEL_AUTOMATION_BYPASS_SECRET` の値を渡す） |
 | `E2E_GLOBAL_TIMEOUT_MS` | GitHub Actions 上の Playwright 実行全体のタイムアウト（ミリ秒、正の整数）。`GITHUB_ACTIONS=true` のときだけ `scripts/lib/e2e-ci-limits.ts` が参照し、ローカルでは無視する（正本は `docs/development-process.md`「PR CI E2Eの差分判定」） | 不要（無視） | `e2e.yml` の matrix から指定 | ❌ | workflow のみ（`.github/workflows/e2e.yml`） |
+| `E2E_BASE_URL` | Playwright の接続先URL。設定すると `playwright.config.ts` は Vite dev サーバーを起動せずこのURLを対象にする（`E2E_ISOLATED=true` のときは無視）。`PLAYWRIGHT_BYPASS_SECRET` を使うときは必須（`e2e/global-setup.ts`） | 任意（通常は未設定） | `production-release.yml` のリリース候補 E2E が Vercel の URL を渡す。PR・`preview` では設定しない | ❌ | workflow / 実行時の shell / .env.local |
+| `E2E_ISOLATED` | `"true"` のとき `playwright.config.ts` は `E2E_BASE_URL` を無視し、指定ポートの Vite を起動する。`scripts/start-ci-convex.mjs`（`pnpm run e2e:isolated`・CI）が子プロセスへ設定する | 設定しない（`e2e:isolated` が設定） | 同左 | ❌ | スクリプトが設定（`scripts/lib/ci-convex-env-boundary.mjs`） |
+| `E2E_REPORT_FILE` | `scripts/check-e2e-skipped.mjs` が読む Playwright JSON report のパス。未設定なら `e2e-results/results.json`（`playwright.config.ts` の出力先） | 任意 | 未設定（既定値を使う） | ❌ | 実行時の shell |
 
 Vercel の bypass cookie は Preview へのアクセスに使う。アプリの Clerk 認証には別途 Clerk Testing Token を使う。
 

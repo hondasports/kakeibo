@@ -32,7 +32,6 @@ export function ExpenseFormActions({
     >
       {!isMultiMode && (
         <Button
-          disableRipple
           variant="text"
           size="small"
           onClick={onEnterMultiMode}
@@ -43,7 +42,6 @@ export function ExpenseFormActions({
         </Button>
       )}
       <AnimatedButton
-        disableRipple
         type="submit"
         variant="contained"
         aria-describedby={isUndoInProgress ? "expense-save-blocked-reason" : undefined}

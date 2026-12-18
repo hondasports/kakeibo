@@ -1,11 +1,11 @@
 export { GroupSettingsPanel } from "./components/GroupSettingsPanel";
-export { GroupDangerZone } from "./components/GroupDangerZone";
+export { GroupDangerZone } from "./components/dangerZone/GroupDangerZone";
 export { GroupSettingsProvider } from "./components/GroupSettingsProvider";
 export { GroupSetupPage } from "./pages/GroupSetupPage";
 export { GroupSelectPage } from "./pages/GroupSelectPage";
 export { GroupInvitationAcceptPage } from "./pages/GroupInvitationAcceptPage";
+export { GroupInvitationProfileForm } from "./components/GroupInvitationAcceptSections";
 export { ServiceInvitationAcceptPage } from "./pages/ServiceInvitationAcceptPage";
 export { GroupDeletionStatusPage } from "./pages/GroupDeletionStatusPage";
 export { useGroupMembership } from "./hooks/useGroupMembership";
 export { ConfirmDangerousActionDialog } from "./components/ConfirmDangerousActionDialog";
-export { formatDateTimeForDisplay } from "../../utils/date";

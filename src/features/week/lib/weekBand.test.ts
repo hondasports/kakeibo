@@ -61,6 +61,26 @@ describe("buildWeekBandDays", () => {
     ]);
   });
 
+  it.each([
+    {
+      label: "月またぎ",
+      weekStartDate: "2026-11-29",
+      weekEndDate: "2026-12-05",
+      today: "2026-11-30",
+      future: ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"],
+    },
+    {
+      label: "年またぎ",
+      weekStartDate: "2026-12-27",
+      weekEndDate: "2027-01-02",
+      today: "2026-12-31",
+      future: ["2027-01-01", "2027-01-02"],
+    },
+  ])("$label の週でも、今日の翌日からを isFuture にする", ({ future, ...input }) => {
+    const days = buildWeekBandDays({ ...input, expenses: [] });
+    expect(days.filter((day) => day.isFuture).map((day) => day.isoDate)).toEqual(future);
+  });
+
   it("支出を日付ごとに件数と合計へ集計し、記録のない日は0件0円にする", () => {
     const days = buildWeekBandDays({
       weekStartDate: "2026-12-07",

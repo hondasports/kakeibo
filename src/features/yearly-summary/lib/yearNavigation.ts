@@ -9,7 +9,7 @@ export {
   normalizeYear,
 } from "../../../../lib/domain/common/year";
 
-export function resolvePickedYear(value: Dayjs | null): string | null {
+function resolvePickedYear(value: Dayjs | null): string | null {
   if (value === null || !value.isValid()) {
     return null;
   }

@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { Children, isValidElement, useEffect } from "react";
 import { Box, Link as MuiLink, Stack, Typography } from "@mui/material";
 import { designTokens } from "../../../designTokens";
-import { SiteCreditsFooter } from "./SiteCreditsFooter";
+import { focusVisibleOutline, reducedMotionTransitionNoneSx } from "../../ui";
+import { SiteCreditsFooter, siteCreditsFooterTouchTargetSx } from "./SiteCreditsFooter";
 
 type LegalDocumentLayoutProps = {
   title: string;
@@ -16,17 +17,6 @@ type LegalSectionEntry = {
   id: string;
   title: string;
 };
-
-const focusVisibleSx = {
-  outline: `2px solid ${designTokens.color.primary.main}`,
-  outlineOffset: "2px",
-} as const;
-
-const reducedMotionSx = {
-  "@media (prefers-reduced-motion: reduce)": {
-    transition: "none",
-  },
-} as const;
 
 function collectSections(children: ReactNode): LegalSectionEntry[] {
   const sections: LegalSectionEntry[] = [];
@@ -120,8 +110,8 @@ export function LegalDocumentLayout({
                         py: 0.5,
                         textUnderlineOffset: "0.18em",
                         width: "100%",
-                        "&:focus-visible": focusVisibleSx,
-                        ...reducedMotionSx,
+                        "&:focus-visible": focusVisibleOutline,
+                        ...reducedMotionTransitionNoneSx,
                       }}
                       underline="hover"
                       variant="body2"
@@ -146,21 +136,7 @@ export function LegalDocumentLayout({
             {children}
           </Stack>
 
-          <Box
-            sx={{
-              "& a": {
-                alignItems: "center",
-                borderRadius: designTokens.radius.sm,
-                display: "inline-flex",
-                justifyContent: "center",
-                minHeight: designTokens.size.buttonMinHeightSp,
-                minWidth: designTokens.size.buttonMinHeightSp,
-              },
-              "@media (prefers-reduced-motion: reduce)": {
-                "& a": { transition: "none" },
-              },
-            }}
-          >
+          <Box sx={siteCreditsFooterTouchTargetSx}>
             <SiteCreditsFooter variant="ja" />
           </Box>
         </Stack>

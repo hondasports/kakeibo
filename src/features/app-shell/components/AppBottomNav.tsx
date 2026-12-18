@@ -2,6 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 import { BottomNavigation, BottomNavigationAction, Box, Paper } from "@mui/material";
 import { useReducedMotion } from "framer-motion";
 import { designTokens } from "../../../designTokens";
+import { focusVisibleInnerOutline, motionTransitions, resolveMotionTransition } from "../../ui";
 import { getBottomNavValue, isNavItemSelected, type NavItem } from "../lib/navigationConfig";
 
 type AppBottomNavProps = {
@@ -11,12 +12,11 @@ type AppBottomNavProps = {
 export function AppBottomNav({ navItems }: AppBottomNavProps) {
   const location = useLocation();
   const shouldReduceMotion = useReducedMotion() ?? false;
-  const actionTransition = shouldReduceMotion
-    ? "none"
-    : `color ${designTokens.motion.duration.short}ms var(--motion-easing-standard), background-color ${designTokens.motion.duration.short}ms var(--motion-easing-standard)`;
-  const labelTransition = shouldReduceMotion
-    ? "none"
-    : `font-size ${designTokens.motion.duration.short}ms var(--motion-easing-standard)`;
+  const actionTransition = resolveMotionTransition(
+    motionTransitions.colorAndBackground,
+    shouldReduceMotion,
+  );
+  const labelTransition = resolveMotionTransition(motionTransitions.fontSize, shouldReduceMotion);
 
   return (
     <Paper
@@ -74,8 +74,7 @@ export function AppBottomNav({ navItems }: AppBottomNavProps) {
             },
             "&.Mui-focusVisible": {
               backgroundColor: "var(--color-surface-sunken)",
-              outline: `2px solid ${designTokens.color.primary.main}`,
-              outlineOffset: -2,
+              ...focusVisibleInnerOutline,
               zIndex: 1,
             },
             "& .MuiBottomNavigationAction-label": {
@@ -86,7 +85,7 @@ export function AppBottomNav({ navItems }: AppBottomNavProps) {
               transition: labelTransition,
             },
             "& .MuiSvgIcon-root": {
-              fontSize: 22,
+              fontSize: designTokens.size.iconAction,
             },
           },
         }}
@@ -97,7 +96,6 @@ export function AppBottomNav({ navItems }: AppBottomNavProps) {
             <BottomNavigationAction
               key={item.path}
               aria-current={selected ? "page" : undefined}
-              disableRipple
               label={item.label}
               icon={
                 <>

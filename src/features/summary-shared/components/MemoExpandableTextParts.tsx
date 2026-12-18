@@ -1,6 +1,7 @@
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { Box, Button, Typography } from "@mui/material";
+import { designTokens } from "../../../designTokens";
 import { getMemoLineClampSx, MEMO_COLLAPSED_MAX_LINES } from "../utils/memoExpandableTextUtils";
 
 export const memoTypographySx = {
@@ -114,7 +115,12 @@ export function MemoExpandToggleButton({
         }
         onClick={onToggle}
         size="small"
-        sx={{ minHeight: { xs: 44, sm: 28 }, minWidth: 0, px: 0, textTransform: "none" }}
+        sx={{
+          minHeight: { xs: designTokens.size.buttonMinHeightSp, sm: 28 },
+          minWidth: 0,
+          px: 0,
+          textTransform: "none",
+        }}
         type="button"
         variant="text"
       >

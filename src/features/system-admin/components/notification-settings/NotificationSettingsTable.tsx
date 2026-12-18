@@ -13,6 +13,7 @@ import {
   useMediaQuery,
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
+import { designTokens } from "../../../../designTokens";
 import {
   SystemAdminLedgerList,
   SystemAdminLedgerRow,
@@ -54,7 +55,7 @@ function SettingSwitch({
         />
       }
       label={item.enabled ? "ON" : "OFF"}
-      sx={{ minHeight: 44 }}
+      sx={{ minHeight: designTokens.size.buttonMinHeightSp }}
     />
   );
 }

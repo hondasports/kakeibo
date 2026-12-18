@@ -1,6 +1,7 @@
 import { Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
 import { formatGroupRoleLabel, type GroupRole } from "../../../../lib/domain/groups/role";
 import { formatDateTimeForDisplay } from "../../../utils/date";
+import { focusVisibleOutline } from "../../ui";
 
 export type SelectableGroup = {
   _id: string;
@@ -9,15 +10,6 @@ export type SelectableGroup = {
   createdAt: number;
   isActive: boolean;
 };
-
-/** フォーカス表示は主色の輪郭線で示す（刷新画面共通の表現）。 */
-const focusVisibleSx = {
-  "&:focus-visible": {
-    outline: "2px solid",
-    outlineColor: "primary.main",
-    outlineOffset: "2px",
-  },
-} as const;
 
 /** 現在利用中のグループであることを文字で示す。 */
 function ActiveGroupLabel() {
@@ -65,11 +57,10 @@ function SelectableGroupRow({
       <SelectableGroupSummary group={group} />
       {group.isActive ? null : (
         <Button
-          disableRipple
           disabled={selectingGroupId !== null}
           onClick={() => onSelect(group._id)}
           startIcon={isSelecting ? <CircularProgress size={16} /> : undefined}
-          sx={{ flexShrink: 0, ...focusVisibleSx }}
+          sx={{ flexShrink: 0, "&:focus-visible": focusVisibleOutline }}
           variant="outlined"
         >
           {isSelecting ? "切り替え中..." : "このグループを使う"}
@@ -137,7 +128,7 @@ export function GroupCreateSection({ onCreate }: { onCreate: () => void }) {
       <Typography color="text.secondary" variant="body2">
         新しいグループを作成すると、そのグループが利用中になります。
       </Typography>
-      <Button disableRipple onClick={onCreate} sx={focusVisibleSx} variant="text">
+      <Button onClick={onCreate} sx={{ "&:focus-visible": focusVisibleOutline }} variant="text">
         新しいグループを作成
       </Button>
     </Box>
