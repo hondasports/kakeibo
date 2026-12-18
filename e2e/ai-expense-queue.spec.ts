@@ -225,6 +225,92 @@ test.describe("下書き確認の税状態保存", () => {
       timeout: 10_000,
     });
   });
+
+  test("@smoke 追加した明細の税設定と負額行を保存すると再オープン後も維持される", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await gotoAuthenticated(page, INPUT_PATH);
+    const userId = await getCurrentClerkTokenIdentifier(page);
+    await seedTaxReviewDraftByUser(userId);
+    await page.reload();
+
+    const queue = await waitForReceiptInputQueue(page);
+    const reviewSection = queue.getByRole("region", { name: "確認待ち" });
+    const taxReviewItem = reviewSection
+      .locator(".ai-expense-queue-item")
+      .filter({ hasText: "E2E税レビュー店" });
+    await expect(taxReviewItem).toBeVisible({ timeout: 15_000 });
+    await taxReviewItem.getByRole("button", { name: "確認する" }).click();
+
+    const dialog = page.getByRole("dialog", { name: "下書き確認" });
+    const itemRows = dialog.getByRole("region", { name: "商品一覧" }).locator("details");
+    await expect(itemRows).toHaveCount(1);
+
+    await dialog.getByRole("button", { name: "明細を追加" }).click();
+    await expect(itemRows).toHaveCount(2);
+    const addedProductRow = itemRows.nth(1);
+    await expandDetailsIfClosed(addedProductRow);
+    await addedProductRow.getByRole("textbox", { name: "明細名", exact: true }).fill("E2E追加商品");
+    await addedProductRow.getByLabel("レシートの金額", { exact: true }).fill("36");
+    await addedProductRow.getByRole("combobox", { name: "E2E追加商品の税率", exact: true }).click();
+    await page.getByRole("option", { name: "10%", exact: true }).click();
+    await addedProductRow
+      .getByRole("combobox", { name: "E2E追加商品の表示価格", exact: true })
+      .click();
+    await page.getByRole("option", { name: "税込", exact: true }).click();
+
+    await dialog.getByRole("button", { name: "明細を追加" }).click();
+    await expect(itemRows).toHaveCount(3);
+    const addedDiscountRow = itemRows.nth(2);
+    await expandDetailsIfClosed(addedDiscountRow);
+    const discountAmountInput = addedDiscountRow.getByLabel("レシートの金額", { exact: true });
+    await discountAmountInput.click();
+    await discountAmountInput.pressSequentially("-36");
+    await expect(discountAmountInput).toHaveValue("-36");
+    await expect(
+      addedDiscountRow.getByRole("combobox", { name: "この負額行の種類", exact: true }),
+    ).toHaveText("値引き・クーポン");
+    await addedDiscountRow
+      .getByRole("textbox", { name: "明細名", exact: true })
+      .fill("E2E追加値引き");
+    await addedDiscountRow.getByRole("combobox", { name: "割引対象の商品", exact: true }).click();
+    await page.getByRole("option", { name: "E2E追加商品", exact: true }).click();
+
+    await dialog.getByRole("button", { name: "下書きを保存" }).click();
+    await expect(dialog).toBeHidden();
+
+    await reviewSection.getByRole("button", { name: "確認する" }).click();
+    await expect(dialog).toBeVisible();
+    const savedItemRows = dialog.getByRole("region", { name: "商品一覧" }).locator("details");
+    await expect(savedItemRows).toHaveCount(3);
+
+    const savedProductRow = savedItemRows.filter({ hasText: "E2E追加商品" }).first();
+    await expandDetailsIfClosed(savedProductRow);
+    await expect(savedProductRow.getByRole("textbox", { name: "明細名", exact: true })).toHaveValue(
+      "E2E追加商品",
+    );
+    await expect(savedProductRow.getByLabel("レシートの金額", { exact: true })).toHaveValue("36");
+    await expect(
+      savedProductRow.getByRole("combobox", { name: "E2E追加商品の税率", exact: true }),
+    ).toHaveText("10%");
+    await expect(
+      savedProductRow.getByRole("combobox", { name: "E2E追加商品の表示価格", exact: true }),
+    ).toHaveText("税込");
+
+    const savedDiscountRow = savedItemRows.filter({ hasText: "E2E追加値引き" }).first();
+    await expandDetailsIfClosed(savedDiscountRow);
+    await expect(
+      savedDiscountRow.getByRole("textbox", { name: "明細名", exact: true }),
+    ).toHaveValue("E2E追加値引き");
+    await expect(savedDiscountRow.getByLabel("レシートの金額", { exact: true })).toHaveValue("-36");
+    await expect(
+      savedDiscountRow.getByRole("combobox", { name: "この負額行の種類", exact: true }),
+    ).toHaveText("値引き・クーポン");
+    await expect(
+      savedDiscountRow.getByRole("combobox", { name: "割引対象の商品", exact: true }),
+    ).toHaveText("E2E追加商品");
+  });
 });
 
 test.describe("Issue #179 AI下書きからexpenseEntriesへ登録", () => {
