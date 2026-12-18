@@ -1,6 +1,7 @@
 import { Link as MuiLink, Stack, Typography } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import { designTokens } from "../../../designTokens";
+import { focusVisibleOutline, reducedMotionTransitionNoneSx } from "../../ui";
 import { getCopyrightNotice, SITE_METADATA } from "../lib/siteMetadata";
 
 type SiteCreditsFooterProps = {
@@ -17,9 +18,18 @@ const footerLinkSx: SxProps<Theme> = {
   borderRadius: designTokens.radius.sm,
   color: "text.secondary",
   textUnderlineOffset: "0.18em",
-  "&:focus-visible": {
-    outline: `2px solid ${designTokens.color.primary.main}`,
-    outlineOffset: 2,
+  "&:focus-visible": focusVisibleOutline,
+};
+
+export const siteCreditsFooterTouchTargetSx: SxProps<Theme> = {
+  "& a": {
+    alignItems: "center",
+    borderRadius: designTokens.radius.sm,
+    display: "inline-flex",
+    justifyContent: "center",
+    minHeight: designTokens.size.buttonMinHeightSp,
+    minWidth: designTokens.size.buttonMinHeightSp,
+    ...reducedMotionTransitionNoneSx,
   },
 };
 

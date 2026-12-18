@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { Alert, Button, Stack, Typography } from "@mui/material";
+import { designTokens } from "../../../designTokens";
 import type { CategoryPreview } from "./ReceiptRow";
 import type { ReceiptDateFormat, ReceiptItem } from "../types/types";
 import { ReceiptBulkActions } from "./ReceiptBulkActions";
@@ -164,7 +165,7 @@ function ReceiptListExpandButton({
       onClick={() => setExpanded((current) => !current)}
       sx={{
         alignSelf: "center",
-        minHeight: 44,
+        minHeight: designTokens.size.buttonMinHeightSp,
         minWidth: 204,
         ...(expanded && { "& .MuiButton-endIcon": { transform: "rotate(180deg)" } }),
       }}

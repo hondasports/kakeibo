@@ -12,6 +12,15 @@ export {
 } from "./components/NavigationListItemButton";
 export { StatusPageShell } from "./components/StatusPageShell";
 export { SuzumemoLogoLockup } from "./components/SuzumemoLogoLockup";
-export { focusVisibleInnerOutlineSx, focusVisibleOutlineSx } from "./focusVisibleSx";
-export { motionTransitions, resolveMotionTransition } from "./motionTransitions";
+export {
+  focusVisibleInnerOutline,
+  focusVisibleInnerOutlineSx,
+  focusVisibleOutline,
+  focusVisibleOutlineSx,
+} from "./focusVisibleSx";
+export {
+  motionTransitions,
+  reducedMotionTransitionNoneSx,
+  resolveMotionTransition,
+} from "./motionTransitions";
 export { visuallyHiddenSx } from "./visuallyHiddenSx";

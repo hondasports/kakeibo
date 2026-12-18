@@ -21,6 +21,7 @@ import {
   type HistorySortOrder,
 } from "../../../../lib/domain/expenseSearch/filter";
 import { extractAmountDigits } from "../../../utils/currency";
+import { designTokens } from "../../../designTokens";
 import { focusVisibleOutlineSx } from "../../ui";
 import {
   dateFromIso,
@@ -34,7 +35,7 @@ import type { ExpenseSearchFiltersProps } from "./expenseSearchFilterTypes";
 type SectionProps = Pick<ExpenseSearchFiltersProps, "state" | "onChange">;
 
 const filterControlSx = {
-  minHeight: 44,
+  minHeight: designTokens.size.buttonMinHeightSp,
   ...focusVisibleOutlineSx,
   "&.Mui-selected": { fontWeight: 700 },
 };

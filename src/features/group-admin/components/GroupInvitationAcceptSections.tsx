@@ -13,20 +13,13 @@ import {
   Typography,
 } from "@mui/material";
 import { designTokens } from "../../../designTokens";
-import { SuzumemoLogoLockup } from "../../ui";
+import {
+  focusVisibleOutline,
+  focusVisibleOutlineSx,
+  reducedMotionTransitionNoneSx,
+  SuzumemoLogoLockup,
+} from "../../ui";
 import { firstNameFieldNames, lastNameFieldNames } from "../lib/groupInvitationClerk";
-
-const focusVisibleOutline = {
-  outline: "2px solid",
-  outlineColor: "primary.main",
-  outlineOffset: "2px",
-} as const;
-
-const reducedMotionControlSx = {
-  "@media (prefers-reduced-motion: reduce)": {
-    transition: "none",
-  },
-} as const;
 
 const actionButtonSx = {
   width: "100%",
@@ -34,14 +27,13 @@ const actionButtonSx = {
     xs: designTokens.size.buttonMinHeightSp,
     md: designTokens.size.buttonMinHeight,
   },
-  "&:focus-visible": focusVisibleOutline,
-  "&.Mui-focusVisible": focusVisibleOutline,
-  ...reducedMotionControlSx,
+  ...focusVisibleOutlineSx,
+  ...reducedMotionTransitionNoneSx,
 } as const;
 
 const centeredAccountSwitchActionSx = {
   width: { xs: "100%", sm: "auto" },
-  "&.Mui-focusVisible, &:focus-visible": focusVisibleOutline,
+  ...focusVisibleOutlineSx,
 } as const;
 
 const checkboxSx = {
@@ -49,7 +41,7 @@ const checkboxSx = {
   height: designTokens.size.buttonMinHeightSp,
   "&:has(input:focus-visible)": focusVisibleOutline,
   "&.Mui-focusVisible": focusVisibleOutline,
-  ...reducedMotionControlSx,
+  ...reducedMotionTransitionNoneSx,
 } as const;
 
 export function InvitationAcceptBrand() {

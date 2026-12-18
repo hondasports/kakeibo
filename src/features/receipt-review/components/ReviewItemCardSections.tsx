@@ -2,6 +2,7 @@ import type { AmountBasis } from "../../../../lib/domain/receipt/tax/types";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import DeleteIcon from "@mui/icons-material/Delete";
+import { designTokens } from "../../../designTokens";
 import {
   Button,
   Chip,
@@ -70,7 +71,10 @@ export function ReviewItemHeader({
         aria-label={`${item.itemName || `明細 ${index + 1}`}を削除`}
         onClick={() => onRemoveItem(item.id)}
         size="small"
-        sx={{ minHeight: 44, minWidth: 44 }}
+        sx={{
+          minHeight: designTokens.size.buttonMinHeightSp,
+          minWidth: designTokens.size.buttonMinHeightSp,
+        }}
       >
         <DeleteIcon fontSize="small" />
       </IconButton>

@@ -1,6 +1,11 @@
 import { Box, Button, List, ListItem, TextField, Typography } from "@mui/material";
 import { designTokens } from "../../../designTokens";
-import { motionTransitions } from "../../ui";
+import {
+  focusVisibleOutline,
+  focusVisibleOutlineSx,
+  motionTransitions,
+  reducedMotionTransitionNoneSx,
+} from "../../ui";
 import {
   AccountDeletionBackToSettingsButton,
   AccountDeletionSupportNote,
@@ -8,24 +13,15 @@ import {
 
 type DeletionGroup = { groupId: string; groupName: string };
 
-const focusRingSx = {
-  outline: `2px solid ${designTokens.color.primary.main}`,
-  outlineOffset: 2,
-} as const;
-
 const quietButtonSx = {
-  "&.Mui-focusVisible, &:focus-visible": focusRingSx,
-  "@media (prefers-reduced-motion: reduce)": {
-    transition: "none",
-  },
+  ...focusVisibleOutlineSx,
+  ...reducedMotionTransitionNoneSx,
 } as const;
 
 const inputSx = {
   transition: motionTransitions.borderColorAndBoxShadow,
-  "&.Mui-focused": focusRingSx,
-  "@media (prefers-reduced-motion: reduce)": {
-    transition: "none",
-  },
+  "&.Mui-focused": focusVisibleOutline,
+  ...reducedMotionTransitionNoneSx,
 } as const;
 
 function AccountDeletionGroupList({ groups }: { groups: DeletionGroup[] }) {

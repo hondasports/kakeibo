@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useUser } from "@clerk/react";
 import { Alert, Avatar, Box, Button, Menu, MenuItem, Typography } from "@mui/material";
 import { getClerkUserFriendlyDisplayName, useSignOutWithState } from "../../auth";
+import { focusVisibleInnerOutline } from "../../ui";
 
 export function SystemAdminAccountMenu() {
   const { user } = useUser();
@@ -75,11 +76,7 @@ export function SystemAdminAccountMenu() {
             alignItems: "flex-start",
             whiteSpace: "normal",
             "&.Mui-disabled": { opacity: 1 },
-            "&:focus-visible": {
-              outline: "2px solid",
-              outlineColor: "primary.main",
-              outlineOffset: "-2px",
-            },
+            "&:focus-visible": focusVisibleInnerOutline,
           }}
         >
           <Box sx={{ minWidth: 0 }}>

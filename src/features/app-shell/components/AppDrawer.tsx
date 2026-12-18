@@ -6,9 +6,10 @@ import { useTheme } from "@mui/material/styles";
 import { useReducedMotion } from "framer-motion";
 import { designTokens } from "../../../designTokens";
 import {
+  focusVisibleOutline,
+  motionTransitions,
   NavigationBrandLink,
   NavigationListItemButton,
-  motionTransitions,
   resolveMotionTransition,
 } from "../../ui";
 import {
@@ -49,10 +50,7 @@ function DrawerToolbar({
         sx={{
           borderRadius: designTokens.radius.sm,
           color: "text.secondary",
-          "&.Mui-focusVisible": {
-            outline: `2px solid ${designTokens.color.primary.main}`,
-            outlineOffset: 2,
-          },
+          "&.Mui-focusVisible": focusVisibleOutline,
         }}
       >
         {sidebarOpen ? <ChevronLeftIcon /> : <ChevronRightIcon />}

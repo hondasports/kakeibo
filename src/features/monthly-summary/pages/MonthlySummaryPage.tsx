@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery_experimental } from "convex/react";
 import { Box, Button, Stack, Typography } from "@mui/material";
+import { designTokens } from "../../../designTokens";
 import { CategoryBreakdownCard } from "../../summary-shared/components/CategoryBreakdownCard";
 import { receiptItemToEntryPrefill } from "../../summary-shared/lib/receiptToEntryPrefill";
 import { HistoryNavigation } from "../../summary-shared/components/HistoryNavigation";
@@ -203,7 +204,7 @@ export function MonthlySummaryPage() {
             sx={{
               ...focusVisibleOutlineSx,
               alignSelf: { xs: "stretch", sm: "flex-start" },
-              minHeight: 44,
+              minHeight: designTokens.size.buttonMinHeightSp,
             }}
             to={`/years/${month.slice(0, 4)}`}
             variant="outlined"

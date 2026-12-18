@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Box, ListItemButton, ListItemIcon, ListItemText, Tooltip } from "@mui/material";
 import { designTokens } from "../../../designTokens";
+import { focusVisibleOutline } from "../focusVisibleSx";
 
 export type NavigationItem = {
   icon: ReactNode;
@@ -66,8 +67,7 @@ export function NavigationListItemButton({
         },
         "&.Mui-focusVisible": {
           backgroundColor: "var(--color-surface-sunken)",
-          outline: `2px solid ${designTokens.color.primary.main}`,
-          outlineOffset: 2,
+          ...focusVisibleOutline,
         },
         "& .MuiListItemText-primary": {
           fontSize: selected

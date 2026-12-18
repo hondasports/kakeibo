@@ -7,7 +7,7 @@ import { describeSearchFilters, type SearchFilterChipKey } from "../lib/searchFi
 
 const appliedFilterChipSx = {
   borderRadius: designTokens.radius.pill,
-  height: 44,
+  height: designTokens.size.buttonMinHeightSp,
   ...focusVisibleOutlineSx,
   "& .MuiChip-label": {
     fontVariantNumeric: "tabular-nums",

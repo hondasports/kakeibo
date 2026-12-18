@@ -2,13 +2,12 @@ import { Box, ButtonBase, Skeleton, Stack, Typography } from "@mui/material";
 import { formatYen } from "../../../../lib/domain/common/currency";
 import { designTokens } from "../../../designTokens";
 import { formatJapaneseDate } from "../../../utils/date";
-import { focusVisibleInnerOutlineSx, visuallyHiddenSx } from "../../ui";
+import { focusVisibleInnerOutline, focusVisibleInnerOutlineSx, visuallyHiddenSx } from "../../ui";
 import type { MonthlyCalendarDay, MonthlyCalendarWeek } from "../utils/monthlySpendingCalendar";
 
 const todayFocusVisibleInnerOutline = {
-  outline: "2px solid",
+  ...focusVisibleInnerOutline,
   outlineColor: designTokens.color.primary.contrastText,
-  outlineOffset: "-2px",
 } as const;
 
 const todayFocusVisibleInnerOutlineSx = {

@@ -6,6 +6,7 @@ import type { CategoryPreview } from "../../summary-shared/components/ReceiptRow
 import { IncomeListCard } from "../../summary-shared/components/IncomeListCard";
 import { ReceiptListCard } from "../../summary-shared/components/ReceiptListCard";
 import type { useSpendingBulkSelection } from "../../summary-shared/hooks/useSpendingBulkSelection";
+import { designTokens } from "../../../designTokens";
 import { focusVisibleOutlineSx } from "../../ui";
 import {
   groupReceiptItems,
@@ -46,7 +47,7 @@ function EmptyHistoryState({
       {hasFilters ? (
         <Button
           onClick={onClearAll}
-          sx={{ minHeight: 44, ...focusVisibleOutlineSx }}
+          sx={{ minHeight: designTokens.size.buttonMinHeightSp, ...focusVisibleOutlineSx }}
           variant="outlined"
         >
           条件をすべてクリア
@@ -163,7 +164,11 @@ function LoadMoreControl({
       <Button
         disabled={isLoadingMore}
         onClick={onLoadMore}
-        sx={{ alignSelf: "center", minHeight: 44, ...focusVisibleOutlineSx }}
+        sx={{
+          alignSelf: "center",
+          minHeight: designTokens.size.buttonMinHeightSp,
+          ...focusVisibleOutlineSx,
+        }}
         variant="outlined"
       >
         {isLoadingMore ? "読み込み中…" : "さらに読み込む"}
@@ -235,7 +240,11 @@ export function ExpenseSearchHistoryLists({
           severity="error"
           slotProps={{
             closeButton: {
-              sx: { height: 44, width: 44, ...focusVisibleOutlineSx },
+              sx: {
+                height: designTokens.size.buttonMinHeightSp,
+                width: designTokens.size.buttonMinHeightSp,
+                ...focusVisibleOutlineSx,
+              },
             },
           }}
           variant="outlined"

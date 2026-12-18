@@ -2,7 +2,11 @@ import { Box, Button, Stack, Typography } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 import { getCurrentMonth } from "../../../../lib/domain/common/month";
 import { designTokens } from "../../../designTokens";
-import { focusVisibleOutlineSx, QuietInteractionThemeProvider } from "../../ui";
+import {
+  focusVisibleOutlineSx,
+  QuietInteractionThemeProvider,
+  reducedMotionTransitionNoneSx,
+} from "../../ui";
 
 const guideSections = [
   {
@@ -91,9 +95,7 @@ const actionSx = {
   ...focusVisibleOutlineSx,
   minHeight: designTokens.size.buttonMinHeightSp,
   whiteSpace: "normal",
-  "@media (prefers-reduced-motion: reduce)": {
-    transition: "none",
-  },
+  ...reducedMotionTransitionNoneSx,
 } as const;
 
 function GuideSection({
