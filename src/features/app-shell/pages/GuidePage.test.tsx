@@ -3,7 +3,12 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { getCurrentMonth } from "../../../../lib/domain/common/month";
-import { expectFocusVisibleOutline, findEmotionClassName } from "../../../test/cssText";
+import { designTokens } from "../../../designTokens";
+import {
+  collectDocumentCssText,
+  expectFocusVisibleOutline,
+  findEmotionClassName,
+} from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import bulkRegisterConfirmDialogSource from "../../ai-expense-queue/components/BulkRegisterConfirmDialog.tsx?raw";
 import queueHeaderSource from "../../ai-expense-queue/components/QueueHeader.tsx?raw";
@@ -212,6 +217,21 @@ describe("GuidePage", () => {
     expectFocusVisibleOutline(inputLink);
     expect(findEmotionClassName(inputLink, "min-height:\\s*44px")).toBeTruthy();
     expect(findEmotionClassName(inputLink, "transition:\\s*none")).toBeTruthy();
+
+    const actionClassName = findEmotionClassName(inputLink, "white-space:\\s*normal");
+    if (!actionClassName) {
+      throw new Error("ガイド導線のemotionクラスが見つかりません");
+    }
+    const actionRule = collectDocumentCssText().match(
+      new RegExp(`\\.${actionClassName}\\s*\\{([^}]*)\\}`),
+    )?.[1];
+    expect(actionRule).toBeTruthy();
+    const borderRadii = Array.from(
+      actionRule?.matchAll(/border-radius:\s*([^;]+);/g) ?? [],
+      (match) => match[1],
+    );
+    expect(borderRadii.at(-1)).toBe(designTokens.radius.md);
+
     await user.click(inputLink);
     expect(inputLink.querySelector(".MuiTouchRipple-root")).toBeNull();
   });

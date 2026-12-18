@@ -80,3 +80,16 @@ export async function expectMinTapTarget(
     expect(box?.width ?? 0).toBeGreaterThanOrEqual(MIN_TAP_TARGET_PX);
   }
 }
+
+/** 入力欄の外枠（.MuiInputBase-root）の高さが期待値になることを確かめる。 */
+export async function expectInputRootHeight(
+  locator: Locator,
+  expectedHeightPx: number,
+): Promise<void> {
+  const height = await locator.evaluate((element) => {
+    const root = element.closest(".MuiInputBase-root");
+    return root ? root.getBoundingClientRect().height : null;
+  });
+  expect(height, "入力欄の外枠を取得できません").not.toBeNull();
+  expect(height).toBeCloseTo(expectedHeightPx, 0);
+}

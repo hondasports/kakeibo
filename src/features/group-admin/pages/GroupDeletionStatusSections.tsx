@@ -58,7 +58,6 @@ export function GroupDeletionStatusShell({
           <Button
             color={primaryAction.color ?? "primary"}
             disabled={primaryAction.disabled}
-            disableElevation
             onClick={primaryAction.onClick}
             size="large"
             sx={primaryActionSx}

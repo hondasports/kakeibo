@@ -135,7 +135,6 @@ function MonthlyBudgetStrip({ budgetYen, spentYen }: { budgetYen: number; spentY
       <LinearProgress
         aria-label="予算消化率"
         color={over ? "error" : usedPercent >= 80 ? "warning" : "primary"}
-        sx={{ borderRadius: 999, height: 6 }}
         value={Math.min(usedPercent, 100)}
         variant="determinate"
       />

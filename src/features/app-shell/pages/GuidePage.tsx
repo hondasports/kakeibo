@@ -89,7 +89,6 @@ const guideSections = [
 
 const actionSx = {
   ...focusVisibleOutlineSx,
-  borderRadius: designTokens.radius.sm,
   minHeight: designTokens.size.buttonMinHeightSp,
   whiteSpace: "normal",
   "@media (prefers-reduced-motion: reduce)": {

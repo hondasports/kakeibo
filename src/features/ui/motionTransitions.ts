@@ -19,6 +19,10 @@ export const motionTransitions = {
     ["color", "background-color", "border-color"],
     designTokens.motion.duration.short,
   ),
+  borderColorAndBoxShadow: createStandardMotionTransition(
+    ["border-color", "box-shadow"],
+    designTokens.motion.duration.short,
+  ),
   fontSize: createStandardMotionTransition(["font-size"], designTokens.motion.duration.short),
 } as const;
 

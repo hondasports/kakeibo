@@ -77,6 +77,9 @@ export const theme = createTheme({
       },
     },
     MuiButton: {
+      defaultProps: {
+        disableElevation: true,
+      },
       styleOverrides: {
         root: () => ({
           minHeight: designTokens.size.buttonMinHeight,
@@ -188,9 +191,23 @@ export const theme = createTheme({
     MuiOutlinedInput: {
       styleOverrides: {
         root: {
-          minHeight: designTokens.size.inputMinHeight,
           borderRadius: designTokens.radius.md,
           backgroundColor: designTokens.color.surface.panel,
+          "&.MuiInputBase-sizeSmall:not(.MuiInputBase-multiline):not(.input-height-natural)": {
+            minHeight: designTokens.size.inputMinHeight,
+            "@media not all and (min-width: 900px)": {
+              minHeight: designTokens.size.buttonMinHeightSp,
+            },
+            "& .MuiInputBase-input": {
+              boxSizing: "border-box",
+              minHeight: designTokens.size.inputMinHeight,
+              paddingBottom: 0,
+              paddingTop: 0,
+              "@media not all and (min-width: 900px)": {
+                minHeight: designTokens.size.buttonMinHeightSp,
+              },
+            },
+          },
         },
       },
     },
