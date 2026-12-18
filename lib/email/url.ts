@@ -7,9 +7,14 @@ export function getAppBaseUrl(): string {
   if (url) {
     return url.replace(/\/$/, "");
   }
-  // ローカル開発（APP_ENV=development）のみlocalhostフォールバックを許可し、
-  // preview・production・未設定時は無効なlocalhost CTAリンク送信を防ぐためfail-closedで拒否する。
-  if (process.env.APP_ENV === "development") {
+  // ローカル開発（APP_ENV=development かつ共有デプロイでない場合）のみlocalhostフォールバックを許可し、
+  // Preview（APP_DISPLAY_ENV=preview）・Production・APP_ENV未設定時はfail-closedで拒否する。
+  // APP_DISPLAY_ENVは機能実行モードの切替には使わないが、共有Previewでのlocalhostフォールバック抑止にのみ参照する。
+  if (
+    process.env.APP_ENV === "development" &&
+    process.env.APP_DISPLAY_ENV !== "preview" &&
+    process.env.APP_DISPLAY_ENV !== "production"
+  ) {
     return "http://localhost:5173";
   }
   throw new Error("APP_BASE_URLが正しく設定されていません");

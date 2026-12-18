@@ -48,10 +48,10 @@ export async function sendSummaryReply(
   }
 
   try {
-    const quickReplyActions = buildLineQuickReplyActions(
-      replyKind,
-      buildEmailUrl(LINE_WEB_APP_PATH),
-    );
+    const quickReplyActions =
+      replyKind === "unlinked" || replyKind === "unavailable"
+        ? []
+        : buildLineQuickReplyActions(replyKind, buildEmailUrl(LINE_WEB_APP_PATH));
     await deps.replySender.sendTextReply(args.replyToken, replyText, quickReplyActions);
   } catch {
     if (attempt < MAX_LINE_REPLY_RETRIES) {

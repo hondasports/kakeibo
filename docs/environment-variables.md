@@ -82,13 +82,13 @@ Clerk Dashboard の JWT template `convex` には `email`（`{{user.primary_email
 | `OPENAI_API_KEY`               | OpenAI API 認証キー                          | ❌    | ❌             | ❌         | ✅   | ✅         | Convex Dashboard       |
 | `RECEIPT_IMAGE_EXTRACTOR_MODE` | OpenAI 呼び出しの切り替え（`mock` / `real`） | ✅    | ✅             | ✅         | ✅   | ❌         | Convex Dashboard       |
 | `APP_ENV`                      | **全デプロイで必須**。実行モードの明示（`development` / `production` の完全一致）。real mode・mock・開発専用操作の許可判定に使う。表示用の環境名には使わない | ✅ | ✅ | ✅ | ✅ | ❌ | Convex Dashboard |
-| `APP_DISPLAY_ENV`              | **DEV/PREVIEW RC/PROD で必須**。表示用の環境ラベル（`development` / `preview` / `production` の完全一致）。system admin の画面表示・`expectedEnvironment` 照合・管理通知payloadに使う。実行モードの判定には使わない | 任意 | ✅ | ✅ | ✅ | ❌ | Convex Dashboard |
+| `APP_DISPLAY_ENV`              | **DEV/PREVIEW RC/PROD で必須**。表示用の環境ラベル（`development` / `preview` / `production` の完全一致）。system admin の画面表示・`expectedEnvironment` 照合・管理通知payloadに使う。機能実行モードの判定には使わない（`APP_BASE_URL` 未設定時の共有 Preview 識別・localhost フォールバック抑止にのみ参照する） | 任意 | ✅ | ✅ | ✅ | ❌ | Convex Dashboard |
 
 ### トランザクションメール (Resend) 関連
 
 | 変数名                       | 用途                                       | Local | DEV/PR Preview | PREVIEW RC | PROD | Secret扱い | 設定場所            |
 | ---------------------------- | ------------------------------------------ | ----- | -------------- | ---------- | ---- | ---------- | ------------------- |
-| `APP_BASE_URL`               | メール CTA 用の絶対 URL のベース。`APP_ENV=development` のみ未設定時に `http://localhost:5173` へフォールバック。`preview`・`production`・未設定時は例外（fail-closed） | 任意  | ✅             | ✅         | ✅   | ❌         | Convex Dashboard    |
+| `APP_BASE_URL`               | メール CTA 用の絶対 URL のベース。ローカル開発（`APP_ENV=development` かつ `APP_DISPLAY_ENV` が `preview` / `production` 以外）のみ未設定時に `http://localhost:5173` へフォールバック。Preview（`APP_DISPLAY_ENV=preview`）・Production・`APP_ENV` 未設定時は例外（fail-closed） | 任意  | ✅             | ✅         | ✅   | ❌         | Convex Dashboard    |
 | `RESEND_API_KEY`             | Resend API 認証キー                        | ✅    | ✅             | ✅         | ✅   | ✅         | Convex Dashboard    |
 | `RESEND_FROM_ADDRESS`        | 送信元 From アドレス（`Name <email@domain>`） | ✅ | ✅ | ✅ | ✅ | ❌ | Convex Dashboard |
 | `RESEND_WEBHOOK_SECRET`      | Resend webhook 署名検証用シークレット      | ✅    | ✅             | ✅         | ✅   | ✅         | Convex Dashboard    |

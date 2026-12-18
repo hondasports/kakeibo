@@ -51,4 +51,17 @@ describe("replyForCompletedImageJob", () => {
       replyForImageSkipReason("fetch_failed"),
     );
   });
+
+  it("APP_BASE_URL 未設定の Preview 相当でも URL 不要な skipped / pending 応答は失敗しない", () => {
+    vi.stubEnv("APP_BASE_URL", "");
+    vi.stubEnv("APP_ENV", "development");
+    vi.stubEnv("APP_DISPLAY_ENV", "preview");
+
+    expect(replyForCompletedImageJob({ status: "skipped", skipReason: "unlinked" })).toBe(
+      LINE_UNLINKED_GUIDANCE_MESSAGE,
+    );
+    expect(replyForCompletedImageJob({ status: "pending" })).toBe(
+      replyForImageSkipReason("fetch_failed"),
+    );
+  });
 });

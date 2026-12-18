@@ -45,12 +45,11 @@ type LineImageJobSnapshot = {
 };
 
 export function replyForCompletedImageJob(job: LineImageJobSnapshot): string {
-  const reviewUrl = buildLineImageReviewUrl();
   if (job.status === "drafted") {
-    return formatLineImageDraftCreatedReply(reviewUrl);
+    return formatLineImageDraftCreatedReply(buildLineImageReviewUrl());
   }
   if (job.status === "failed") {
-    return formatLineImageAnalysisFailedReply(reviewUrl);
+    return formatLineImageAnalysisFailedReply(buildLineImageReviewUrl());
   }
   if (job.status === "skipped" && job.skipReason) {
     return replyForImageSkipReason(job.skipReason);

@@ -207,6 +207,27 @@ describe("LINE messaging client", () => {
     }
   });
 
+  it("quickReply に URI が無ければ Preview で APP_BASE_URL 未設定でも返信できる", async () => {
+    const restore = setEnvironment({
+      LINE_INTEGRATION_MODE: "real",
+      LINE_MESSAGING_CHANNEL_ACCESS_TOKEN: "access-token-private",
+      APP_ENV: "development",
+      APP_DISPLAY_ENV: "preview",
+      APP_BASE_URL: undefined,
+    });
+    const fetchImpl = vi.fn().mockResolvedValue(new Response("", { status: 200 }));
+    try {
+      await expect(
+        sendLineTextReply("reply-token-private", LINE_UNLINKED_GUIDANCE_MESSAGE, fetchImpl, [
+          { type: "message", label: "支出", text: "今週の支出" },
+        ]),
+      ).resolves.toBeUndefined();
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    } finally {
+      restore();
+    }
+  });
+
   it("real modeのサマリー返信は許可したクイックリプライだけを付ける", async () => {
     const restore = setEnvironment({
       LINE_INTEGRATION_MODE: "real",
