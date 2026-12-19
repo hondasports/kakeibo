@@ -1,7 +1,9 @@
 import {
   Alert,
+  Box,
   Button,
   CircularProgress,
+  InputAdornment,
   Skeleton,
   Snackbar,
   Stack,
@@ -9,6 +11,7 @@ import {
   Typography,
 } from "@mui/material";
 import { formatYen } from "../../../../lib/domain/common/currency";
+import { MAX_MONTHLY_BUDGET_YEN } from "../../../../lib/domain/groups/monthlyBudget";
 
 /** 月予算の説明文を表示する。 */
 export function MonthlyBudgetDescription() {
@@ -38,12 +41,13 @@ export function MonthlyBudgetReadOnlyNotice({
   );
 }
 
-/** ownerが月予算を入力・保存するフォームを表示する。 */
+/** ownerが月予算の現在値・入力・保存操作を表示する（月収入と同じ3列の行）。 */
 export function MonthlyBudgetOwnerForm({
   dirty,
   input,
   inputError,
   isSaving,
+  monthlyBudgetYen,
   onInputChange,
   onSave,
 }: {
@@ -51,32 +55,58 @@ export function MonthlyBudgetOwnerForm({
   input: string;
   inputError: boolean;
   isSaving: boolean;
+  monthlyBudgetYen?: number | null;
   onInputChange: (value: string) => void;
   onSave: () => void;
 }) {
   return (
-    <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-      <TextField
-        error={inputError}
-        fullWidth
-        helperText={
-          inputError ? "0〜999,999,999円の整数で入力してください" : "空欄で保存すると解除します"
-        }
-        slotProps={{ htmlInput: { inputMode: "numeric", pattern: "[0-9]*" } }}
-        label="月予算（円）"
-        onChange={(event) => onInputChange(event.target.value)}
-        size="small"
-        value={input}
-      />
-      <Button
-        disabled={inputError || !dirty || isSaving}
-        onClick={onSave}
-        sx={{ minWidth: 96 }}
-        variant="contained"
-      >
-        {isSaving ? <CircularProgress size={20} /> : "保存"}
-      </Button>
-    </Stack>
+    <Box className="settings-row">
+      <Typography sx={{ fontWeight: 700 }} variant="body2">
+        月予算
+      </Typography>
+      <Typography aria-live="polite">
+        {monthlyBudgetYen != null ? formatYen(monthlyBudgetYen) : "未設定"}
+      </Typography>
+      <Stack direction={{ xs: "column", md: "row" }} spacing={1.5}>
+        <TextField
+          error={inputError}
+          fullWidth
+          helperText={
+            inputError
+              ? `0以上${MAX_MONTHLY_BUDGET_YEN.toLocaleString("ja-JP")}以下の整数（円）で入力してください`
+              : "空欄にすると予算を解除します"
+          }
+          id="monthly-budget"
+          label="月予算"
+          onChange={(event) => onInputChange(event.target.value)}
+          slotProps={{
+            htmlInput: { inputMode: "numeric", pattern: "[0-9]*" },
+            input: {
+              endAdornment: <InputAdornment position="end">円</InputAdornment>,
+            },
+          }}
+          value={input}
+        />
+        <Button
+          disabled={inputError || !dirty || isSaving}
+          onClick={onSave}
+          startIcon={isSaving ? <CircularProgress size={16} /> : undefined}
+          variant="contained"
+        >
+          {isSaving ? "保存中…" : "変更を保存"}
+        </Button>
+      </Stack>
+      {dirty && !isSaving ? (
+        <Typography
+          aria-live="polite"
+          className="settings-row-note"
+          color="warning.dark"
+          variant="caption"
+        >
+          未保存の変更があります
+        </Typography>
+      ) : null}
+    </Box>
   );
 }
 
@@ -109,6 +139,7 @@ export function MonthlyBudgetEditableSection({
           input={input}
           inputError={inputError}
           isSaving={isSaving}
+          monthlyBudgetYen={monthlyBudgetYen}
           onInputChange={onInputChange}
           onSave={onSave}
         />
