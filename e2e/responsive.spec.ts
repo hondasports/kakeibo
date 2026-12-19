@@ -753,7 +753,7 @@ test.describe("設定カテゴリのSPレイアウト（Issue #1735）", () => {
   });
 });
 
-test.describe("設定台帳のPC表示（Issue #1871）", () => {
+test.describe("設定台帳のPC表示（Issue #1871・#1875）", () => {
   test("@smoke 1200px・1280px・1440pxで、未保存でも「変更を保存」「週の終わり」「未保存の変更があります」の文字が1行に収まる", async ({
     page,
   }) => {
@@ -769,9 +769,9 @@ test.describe("設定台帳のPC表示（Issue #1871）", () => {
       await expect(page.getByRole("heading", { name: "週の設定", level: 2 })).toBeVisible();
       await expect(page.getByRole("heading", { name: "月収入", level: 2 })).toBeVisible();
 
-      // 週の設定と月収入の2つ。件数を先に待ってから文字の行数を測る
+      // 週の設定・月予算（E2Eユーザーはグループのオーナー）・月収入の3つ。件数を先に待ってから文字の行数を測る
       const saveButtons = ledger.getByRole("button", { name: "変更を保存" });
-      await expect(saveButtons).toHaveCount(2);
+      await expect(saveButtons).toHaveCount(3);
       const weekEnd = ledger.getByRole("status", { name: "週の終わり" });
       await expect(weekEnd).toBeVisible();
 
@@ -783,13 +783,14 @@ test.describe("設定台帳のPC表示（Issue #1871）", () => {
       await expectSingleLine([...(await saveButtons.all()), weekEnd]);
       await expectNoHorizontalOverflow(page);
 
-      // 週の始まりと月収入を変えて未保存にする
+      // 週の始まり・月予算・月収入を変えて未保存にする（保存はしない）
       await page.locator("#week-start-day").click();
       await page.getByRole("option", { name: "水曜日" }).click();
+      await page.getByLabel("月予算", { exact: true }).fill("123456");
       await page.getByLabel("月収入", { exact: true }).fill("300000");
 
       const unsavedNotes = ledger.getByText("未保存の変更があります");
-      await expect(unsavedNotes).toHaveCount(2);
+      await expect(unsavedNotes).toHaveCount(3);
       await expectSingleLine([
         ...(await saveButtons.all()),
         weekEnd,
