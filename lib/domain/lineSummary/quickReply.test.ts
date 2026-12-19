@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseLineSummaryCommand } from "./commands";
-import {
-  LINE_WEB_APP_PATH,
-  buildLineQuickReplyActions,
-  toLineQuickReplyPayload,
-} from "./quickReply";
+import { buildLineQuickReplyActions, toLineQuickReplyPayload } from "./quickReply";
+import { CURRENT_WEEK_INPUT_PATH } from "../common/appRoutes";
 
 const WEB_URL = "https://suzumemo.test/weeks/current/input";
 
@@ -57,6 +54,6 @@ describe("toLineQuickReplyPayload", () => {
   });
 
   it("Webパス定数は既存の入力画面である", () => {
-    expect(LINE_WEB_APP_PATH).toBe("/weeks/current/input");
+    expect(CURRENT_WEEK_INPUT_PATH).toBe("/weeks/current/input");
   });
 });

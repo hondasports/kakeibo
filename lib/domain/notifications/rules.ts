@@ -5,6 +5,7 @@ import {
   isMaxRetryAttemptsReached,
 } from "../common/retry";
 import { isTerminalLineNotificationJobStatus, type LineNotificationJobRecord } from "./records";
+import { CURRENT_WEEK_INPUT_PATH } from "../common/appRoutes";
 
 export const LINE_NOTIFICATION_LEASE_MS = 30 * 1000;
 export const LINE_NOTIFICATION_PROVIDER_TIMEOUT_MS = 10 * 1000;
@@ -90,7 +91,7 @@ export function buildAiReviewLineDedupeKey(batchId: string): string {
 export function buildAiReviewLineText(pendingCount: number): string {
   return [
     `確認が必要なレシートが${pendingCount}件あります。`,
-    `確認する: ${buildEmailUrl("/weeks/current/input")}`,
+    `確認する: ${buildEmailUrl(CURRENT_WEEK_INPUT_PATH)}`,
     `通知設定を変更: ${buildEmailUrl("/settings#notifications")}`,
   ].join("\n");
 }

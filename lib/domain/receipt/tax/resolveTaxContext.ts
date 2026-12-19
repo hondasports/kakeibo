@@ -1,5 +1,5 @@
+import { resolveAmountBasis } from "./resolveAmountBasis";
 import type {
-  AmountBasis,
   ExtractedReceiptItem,
   ExtractedTaxSummary,
   TaxContextResolution,
@@ -8,18 +8,11 @@ import type {
   TaxResolutionSource,
 } from "./types";
 
-function resolveBasis(summary: ExtractedTaxSummary): AmountBasis {
-  if (summary.taxableAmountBasis !== "unknown") return summary.taxableAmountBasis;
-  if (summary.taxMode === "external") return "tax_excluded";
-  if (summary.taxMode === "included") return "tax_included";
-  return "unknown";
-}
-
 function resolved(
   summary: ExtractedTaxSummary,
   source: TaxResolutionSource,
 ): TaxContextResolution | undefined {
-  const amountBasis = resolveBasis(summary);
+  const amountBasis = resolveAmountBasis(summary);
   if (amountBasis === "unknown") return undefined;
   return { status: "resolved", taxRatePercent: summary.taxRatePercent, amountBasis, source };
 }
@@ -99,7 +92,7 @@ function createCanInferFrom(items: ExtractedReceiptItem[]): CanInferFromSummary 
     const item = items[index];
     return (
       (item.taxRatePercent === null || item.taxRatePercent === summary.taxRatePercent) &&
-      (item.amountBasis === "unknown" || item.amountBasis === resolveBasis(summary))
+      (item.amountBasis === "unknown" || item.amountBasis === resolveAmountBasis(summary))
     );
   };
 }

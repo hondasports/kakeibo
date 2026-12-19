@@ -1,9 +1,15 @@
-import { test, expect, type Locator } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { expectMinTapTarget } from "./helpers/accessibility";
-import { bypassClerkBotDetection, gotoAuthenticated } from "./helpers/auth";
-import { cleanupTestCategories } from "./helpers/cleanup";
-import { DEFAULT_CATEGORY_OPTIONS } from "./helpers/categoryOptions";
 import {
+  bypassClerkBotDetection,
+  getCurrentClerkTokenIdentifier,
+  gotoAuthenticated,
+} from "./helpers/auth";
+import { cleanupAiExpenseQueue, cleanupLineLink, cleanupTestCategories } from "./helpers/cleanup";
+import { DEFAULT_CATEGORY_OPTIONS } from "./helpers/categoryOptions";
+import { seedTaxReviewDraftByUser } from "./helpers/seed";
+import {
+  countTextLines,
   expectLocatorInsideViewport,
   expectLocatorLeftInsideViewport,
   expectNoContentOverflow,
@@ -744,5 +750,170 @@ test.describe("設定カテゴリのSPレイアウト（Issue #1735）", () => {
     await expectNoHorizontalOverflow(page);
     await expect(foodRow).toBeVisible();
     await expect(foodRow.getByRole("button", { name: "食費を編集" })).toBeVisible();
+  });
+});
+
+test.describe("設定台帳のPC表示（Issue #1871・#1875）", () => {
+  test("@smoke 1200px・1280px・1440pxで、未保存でも「変更を保存」「週の終わり」「未保存の変更があります」の文字が1行に収まる", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await gotoAuthenticated(page, "/settings");
+
+    // 1200pxは .settings-row の3列がいちばん狭くなるPC幅
+    for (const width of [1200, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/settings");
+
+      const ledger = page.getByTestId("settings-ledger");
+      await expect(page.getByRole("heading", { name: "週の設定", level: 2 })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "月収入", level: 2 })).toBeVisible();
+
+      // 週の設定・月予算（E2Eユーザーはグループのオーナー）・月収入の3つ。件数を先に待ってから文字の行数を測る
+      const saveButtons = ledger.getByRole("button", { name: "変更を保存" });
+      await expect(saveButtons).toHaveCount(3);
+      const weekEnd = ledger.getByRole("status", { name: "週の終わり" });
+      await expect(weekEnd).toBeVisible();
+
+      const expectSingleLine = async (targets: Locator[]) => {
+        for (const target of targets) {
+          await expect.poll(() => countTextLines(target), { timeout: 5000 }).toBe(1);
+        }
+      };
+      await expectSingleLine([...(await saveButtons.all()), weekEnd]);
+      await expectNoHorizontalOverflow(page);
+
+      // 週の始まり・月予算・月収入を変えて未保存にする（保存はしない）
+      await page.locator("#week-start-day").click();
+      await page.getByRole("option", { name: "水曜日" }).click();
+      await page.getByLabel("月予算", { exact: true }).fill("123456");
+      await page.getByLabel("月収入", { exact: true }).fill("300000");
+
+      const unsavedNotes = ledger.getByText("未保存の変更があります");
+      await expect(unsavedNotes).toHaveCount(3);
+      await expectSingleLine([
+        ...(await saveButtons.all()),
+        weekEnd,
+        ...(await unsavedNotes.all()),
+      ]);
+      await expectNoHorizontalOverflow(page);
+    }
+  });
+});
+
+test.describe("設定の通知補足文のレイアウト（Issue #1872）", () => {
+  test("@smoke LINE未連携のとき、390px・1280pxで補足文がスイッチの下から始まる", async ({
+    page,
+  }) => {
+    await cleanupLineLink({ page });
+    await page.setViewportSize({ width: 390, height: 900 });
+    await gotoAuthenticated(page, "/settings");
+
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/settings");
+
+      const section = page.locator("#notifications");
+      const lineSwitch = section.getByRole("switch", { name: "AIレビューのLINE通知" });
+      await expect(lineSwitch).toBeDisabled();
+      // has の内側の locator は label を起点に探すため、section 起点ではなく page 起点で渡す
+      const switchRow = section.locator("label.MuiFormControlLabel-root").filter({
+        has: page.getByRole("switch", { name: "AIレビューのLINE通知" }),
+      });
+      const caption = section.getByText("連携しても自動ではONになりません");
+      await expect(caption).toBeVisible();
+
+      const [rowBox, captionBox] = await Promise.all([
+        switchRow.boundingBox(),
+        caption.boundingBox(),
+      ]);
+      if (!rowBox || !captionBox) throw new Error("通知の補足文の位置を取得できませんでした");
+      expect(captionBox.y).toBeGreaterThanOrEqual(rowBox.y + rowBox.height - 0.5);
+
+      // 「個別に停止できないメール」の補足文は、見出しとの間に mt: 0.5（4px）が効く
+      const heading = section.getByRole("heading", { name: "個別に停止できないメール" });
+      const mandatoryCaption = section.getByText("以下のメールはアカウントやグループの管理上必須");
+      const [headingBox, mandatoryBox] = await Promise.all([
+        heading.boundingBox(),
+        mandatoryCaption.boundingBox(),
+      ]);
+      if (!headingBox || !mandatoryBox)
+        throw new Error("必須メールの補足文の位置を取得できませんでした");
+      expect(mandatoryBox.y - (headingBox.y + headingBox.height)).toBeGreaterThanOrEqual(3.5);
+      await expectNoHorizontalOverflow(page);
+    }
+  });
+});
+
+test.describe("入力画面PC2列のレシート入力列（Issue #1873）", () => {
+  test.afterEach(async () => {
+    await cleanupAiExpenseQueue();
+    await cleanupTestCategories();
+  });
+
+  /** 見出しブロックから最後のブロックまでが、間の余白なく1つの枠線でつながっていることを確かめる */
+  async function expectQueueColumnFrameClosed(page: Page) {
+    const header = page.locator(".input-workbench--expense .input-workbench-queue-header");
+    const active = page.locator(".input-workbench--expense .input-workbench-queue-active");
+    await expect(header).toBeVisible();
+    await expect(active).toBeVisible();
+    await expect(page.locator(".input-workbench-queue-registered")).toHaveCount(0);
+    await waitForStableBounds(header, active);
+
+    const spaceLg = await page.evaluate(() => {
+      const probe = document.createElement("div");
+      probe.style.cssText = "position:absolute;visibility:hidden;height:var(--space-lg)";
+      document.body.append(probe);
+      const height = probe.getBoundingClientRect().height;
+      probe.remove();
+      return height;
+    });
+    expect(spaceLg).toBeGreaterThan(0);
+
+    const headerRect = await getElementRect(header);
+    const activeRect = await getElementRect(active);
+    // 2列は見出しの右側に並ぶ。フォームが左列にあることも合わせて確かめる
+    const formRect = await getElementRect(page.locator(".input-workbench-form"));
+    expect(formRect.right).toBeLessThanOrEqual(headerRect.left + 1);
+    expect(activeRect.top - headerRect.bottom).toBeLessThanOrEqual(spaceLg);
+    expect(Math.abs(activeRect.top - headerRect.bottom)).toBeLessThanOrEqual(1);
+
+    const border = await active.evaluate((element) => {
+      const style = window.getComputedStyle(element);
+      return {
+        bottom: Number.parseFloat(style.borderBottomWidth),
+        left: Number.parseFloat(style.borderLeftWidth),
+        right: Number.parseFloat(style.borderRightWidth),
+      };
+    });
+    expect(border.bottom).toBeGreaterThan(0);
+    expect(border.left).toBeGreaterThan(0);
+    expect(border.right).toBeGreaterThan(0);
+  }
+
+  test("@smoke シナリオR-4f: 1280pxで確認待ち0件・登録済み0件でも見出しの下に空白が出ず枠線が閉じる", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await gotoAuthenticated(page, "/weeks/current/input");
+    await cleanupAiExpenseQueue();
+    await page.reload();
+
+    await expect(page.getByText("まだ下書きはありません")).toBeVisible();
+    await expectQueueColumnFrameClosed(page);
+  });
+
+  test("@smoke シナリオR-4g: 1280pxで確認待ちがあり登録済み0件でも右列の枠線が閉じる", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await gotoAuthenticated(page, "/weeks/current/input");
+    await cleanupAiExpenseQueue();
+    await seedTaxReviewDraftByUser(await getCurrentClerkTokenIdentifier(page));
+    await page.reload();
+
+    await expect(page.locator(".ai-expense-queue-item").first()).toBeVisible();
+    await expect(page.getByText("まだ下書きはありません")).toHaveCount(0);
+    await expectQueueColumnFrameClosed(page);
   });
 });

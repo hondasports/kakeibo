@@ -4,7 +4,6 @@
  * 送信失敗時は attempt<2 まで 1秒後にリトライする。
  */
 import {
-  LINE_WEB_APP_PATH,
   buildLineQuickReplyActions,
   type LineReplyKind,
 } from "../../domain/lineSummary/quickReply";
@@ -17,6 +16,7 @@ import type {
   SendSummaryReplyJobArgs,
 } from "../../domain/lineWebhook/actionRunner";
 import { LINE_REPLY_RETRY_DELAY_MS, MAX_LINE_REPLY_RETRIES } from "./replyRetryPolicy";
+import { CURRENT_WEEK_INPUT_PATH } from "../../domain/common/appRoutes";
 
 export type SendSummaryReplyDeps = {
   replySender: LineReplySender;
@@ -51,7 +51,7 @@ export async function sendSummaryReply(
     const quickReplyActions =
       replyKind === "unlinked" || replyKind === "unavailable"
         ? []
-        : buildLineQuickReplyActions(replyKind, buildEmailUrl(LINE_WEB_APP_PATH));
+        : buildLineQuickReplyActions(replyKind, buildEmailUrl(CURRENT_WEEK_INPUT_PATH));
     await deps.replySender.sendTextReply(args.replyToken, replyText, quickReplyActions);
   } catch {
     if (attempt < MAX_LINE_REPLY_RETRIES) {

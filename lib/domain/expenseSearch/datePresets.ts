@@ -2,13 +2,22 @@ import { addDays, getMonthEndDate, getTodayDateStringInJapan } from "../common/d
 import { addMonths, getMonthStartDate } from "../common/month";
 import { calculateWeekStartDate, normalizeWeekStartDay } from "../week/weekDates";
 
-export type HistoryDatePreset =
-  | "thisWeek"
-  | "thisMonth"
-  | "lastMonth"
-  | "last3Months"
-  | "thisYear"
-  | "custom";
+export const HISTORY_DATE_PRESETS = [
+  "thisWeek",
+  "thisMonth",
+  "lastMonth",
+  "last3Months",
+  "thisYear",
+  "custom",
+] as const;
+
+export type HistoryDatePreset = (typeof HISTORY_DATE_PRESETS)[number];
+
+type MatchablePreset = Exclude<HistoryDatePreset, "custom">;
+
+const MATCHABLE_PRESETS: readonly MatchablePreset[] = HISTORY_DATE_PRESETS.filter(
+  (preset): preset is MatchablePreset => preset !== "custom",
+);
 
 type HistoryDateRange = {
   startDate: string;
@@ -55,14 +64,7 @@ export function getHistoryDatePresetForRange(
   todayDate: string = getTodayDateStringInJapan(),
   weekStartDay: number = 1,
 ): HistoryDatePreset {
-  const presets: Array<Exclude<HistoryDatePreset, "custom">> = [
-    "thisWeek",
-    "thisMonth",
-    "lastMonth",
-    "last3Months",
-    "thisYear",
-  ];
-  const matched = presets.find((preset) => {
+  const matched = MATCHABLE_PRESETS.find((preset) => {
     const presetRange = getHistoryDateRangeForPreset(preset, todayDate, weekStartDay);
     return presetRange.startDate === range.startDate && presetRange.endDate === range.endDate;
   });

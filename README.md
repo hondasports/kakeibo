@@ -148,7 +148,7 @@ Cursor Cloud等で匿名local deploymentが必要な場合は `CONVEX_AGENT_MODE
 
 初回はlocal deploymentの作成確認に同意します。Clerk issuerとE2E用設定は、local watcherを起動したまま別ターミナルで同期できます。
 
-```powershell
+```bash
 pnpm run e2e:env-sync
 ```
 

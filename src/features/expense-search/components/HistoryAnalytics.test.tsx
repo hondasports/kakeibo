@@ -2,7 +2,11 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { vi } from "vitest";
-import { findEmotionClassName } from "../../../test/cssText";
+import {
+  collectDocumentCssText,
+  findEmotionClassName,
+  mediaMinWidthRule,
+} from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import type {
   HistoryComparison,
@@ -66,7 +70,7 @@ const comparison: HistoryComparison = {
 };
 
 describe("履歴検索の分析表示", () => {
-  it("件数・支出・収入・差引の指標を紙パネルなしの強い数値で表示する", () => {
+  it("件数・支出・収入・収支の指標を紙パネルなしの強い数値で表示する", () => {
     const { container } = renderWithProviders(
       <HistoryMetricsPanel
         expenseCount={2}
@@ -87,8 +91,35 @@ describe("履歴検索の分析表示", () => {
     expect(screen.getByLabelText("支出")).toHaveTextContent("1,500円");
     expect(screen.getByLabelText("支出")).toHaveTextContent("2件の合計");
     expect(screen.getByLabelText("収入")).toHaveTextContent("3,000円");
-    expect(screen.getByLabelText("差引")).toHaveTextContent("+1,500円");
+    expect(screen.getByLabelText("収支")).toHaveTextContent("+1,500円");
     expect(screen.queryByText(/グループ/)).not.toBeInTheDocument();
+  });
+
+  it("支出だけを主役の大きさにし、ほかの指標は一段小さくする", () => {
+    renderWithProviders(
+      <HistoryMetricsPanel
+        expenseCount={2}
+        incomeCount={1}
+        netAmountYen={1500}
+        totalCount={3}
+        totalExpenseYen={1500}
+        totalIncomeYen={3000}
+      />,
+    );
+
+    const css = collectDocumentCssText();
+    const largeRule = (text: string) => {
+      const value = screen.getByLabelText(text).querySelector("strong")!;
+      return mediaMinWidthRule(
+        findEmotionClassName(value, "font-size")!,
+        "900px",
+        "font-size:\\s*1\\.75rem",
+      );
+    };
+    expect(css).toMatch(largeRule("支出"));
+    expect(css).not.toMatch(largeRule("収入"));
+    expect(css).not.toMatch(largeRule("収支"));
+    expect(css).not.toMatch(largeRule("該当件数"));
   });
 
   it("期間推移とカテゴリ別の金額・構成比を紙パネルなしで表示する", () => {

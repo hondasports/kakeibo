@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useReducedMotion } from "framer-motion";
 import { designTokens } from "../../../designTokens";
 import { focusVisibleOutline, motionTransitions, resolveMotionTransition } from "../../ui";
+import { CURRENT_WEEK_INPUT_PATH } from "../../../../lib/domain/common/appRoutes";
 
 type HistoryNavigationProps = {
   weeklyPath: string;
@@ -17,7 +18,7 @@ type HistoryNavigationItem = {
 };
 
 function isWeeklyHistoryPath(pathname: string) {
-  return pathname.startsWith("/weeks/") && pathname !== "/weeks/current/input";
+  return pathname.startsWith("/weeks/") && pathname !== CURRENT_WEEK_INPUT_PATH;
 }
 
 function isMonthlyHistoryPath(pathname: string) {

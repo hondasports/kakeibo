@@ -222,6 +222,13 @@
   min-width: 0;
 }
 
+/* 操作列（3列目）の下に出す補足。操作列の横並びに入れると、縮めない部品の残りの幅で折り返す。
+   1列の幅（900px未満）では -2 / -1 も1列目を指すので、そのまま下に積まれる */
+.settings-row-note {
+  grid-column: -2 / -1;
+  min-width: 0;
+}
+
 .line-link-settings-action {
   justify-self: end;
   min-width: 0;
@@ -231,7 +238,10 @@
   min-width: 0;
 }
 
-.settings-week-controls .MuiButton-root {
+/* 操作列で縮めてよいのは入力欄だけ。ボタンと状態表示は文字の幅を下限にして、
+   3列目が狭いPC幅でも文字を折り返さない */
+.settings-row > .MuiStack-root > .MuiButton-root,
+.settings-row > .MuiStack-root > .settings-row-status {
   min-width: max-content;
 }
 
@@ -612,12 +622,17 @@
         "form queue-header"
         "form queue-active"
         "form queue-registered";
+      /* フォームが全行にまたがるため、余る高さは最後の行だけが受ける（見出しの下に空白を出さない） */
+      grid-template-rows: auto auto 1fr;
+      /* 右列の3ブロックは上下の枠線を省いて1つの枠線にまとめるため、行の間を空けない */
+      row-gap: 0;
     }
 
     .input-workbench--expense:not(:has(.input-workbench-queue-registered)) {
       grid-template-areas:
         "form queue-header"
         "form queue-active";
+      grid-template-rows: auto 1fr;
     }
 
     .input-workbench--expense .input-workbench-queue-header.ai-expense-queue {
@@ -632,6 +647,9 @@
       border-bottom: none;
     }
 
+    /* 登録済みがないときは、確認待ちのブロックが右列の最後になるため下の枠線を閉じる */
+    .input-workbench--expense:not(:has(.input-workbench-queue-registered))
+      .input-workbench-queue-active.input-workbench-queue-block,
     .input-workbench--expense .input-workbench-queue-registered.input-workbench-queue-block {
       border-bottom: 1px solid var(--color-border-subtle);
       border-radius: 0 0 var(--radius-md) var(--radius-md);

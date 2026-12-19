@@ -3,6 +3,7 @@ import { Box, Button, Skeleton, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { designTokens } from "../../../designTokens";
 import { focusVisibleOutline } from "../../ui";
+import { CURRENT_WEEK_INPUT_PATH } from "../../../../lib/domain/common/appRoutes";
 
 type DashboardInputPanelProps = {
   isLoading?: boolean;
@@ -25,7 +26,7 @@ function deriveDashboardInputState({
   const isCompleted = status === "completed";
   return {
     isLoading,
-    primaryHref: isCompleted ? `/weeks/${weekStartDate}` : "/weeks/current/input",
+    primaryHref: isCompleted ? `/weeks/${weekStartDate}` : CURRENT_WEEK_INPUT_PATH,
     primaryLabel: isCompleted ? "今週のサマリーを見る" : "支出・収入を入力する",
   };
 }

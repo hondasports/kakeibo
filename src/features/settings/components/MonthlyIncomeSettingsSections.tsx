@@ -11,6 +11,7 @@ import {
   Typography,
 } from "@mui/material";
 import { formatYen } from "../../../../lib/domain/common/currency";
+import { MAX_MONTHLY_INCOME_YEN } from "../../../../lib/domain/users/rules";
 import type { useMonthlyIncomeSettings } from "./useMonthlyIncomeSettings";
 
 type MonthlyIncomeSettings = ReturnType<typeof useMonthlyIncomeSettings>;
@@ -56,7 +57,7 @@ export function MonthlyIncomeSettingsControls({ settings }: { settings: MonthlyI
           fullWidth
           helperText={
             settings.inputError
-              ? "0以上999,999,999以下の整数（円）で入力してください"
+              ? `0以上${MAX_MONTHLY_INCOME_YEN.toLocaleString("ja-JP")}以下の整数（円）で入力してください`
               : "空欄にすると未設定に戻ります"
           }
           id="monthly-income"
@@ -81,7 +82,12 @@ export function MonthlyIncomeSettingsControls({ settings }: { settings: MonthlyI
         </Button>
       </Stack>
       {settings.isDirty && !settings.isSaving ? (
-        <Typography aria-live="polite" color="warning.dark" variant="caption">
+        <Typography
+          aria-live="polite"
+          className="settings-row-note"
+          color="warning.dark"
+          variant="caption"
+        >
           未保存の変更があります
         </Typography>
       ) : null}

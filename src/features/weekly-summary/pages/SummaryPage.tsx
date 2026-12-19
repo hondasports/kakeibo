@@ -29,6 +29,7 @@ import {
   isFutureWeek,
   normalizeWeekStartDate,
 } from "../../week";
+import { CURRENT_WEEK_INPUT_PATH } from "../../../../lib/domain/common/appRoutes";
 
 type WeeklySummarySectionProps = {
   currentWeekStartDate: string;
@@ -97,7 +98,7 @@ function WeeklySummarySection({
         fourWeeksStatus={fourWeeksResult.status}
         onTrendRetry={onRetry}
         onCopyReceipt={(receipt) =>
-          navigate("/weeks/current/input", {
+          navigate(CURRENT_WEEK_INPUT_PATH, {
             state: { prefill: receiptItemToEntryPrefill(receipt) },
           })
         }

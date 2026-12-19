@@ -16,7 +16,7 @@ export function SettingsPage() {
     <Box className="app-main">
       <Stack spacing={3.5}>
         <Box>
-          <Typography component="h1" variant="h5">
+          <Typography component="h1" variant="h4">
             設定
           </Typography>
           <Typography color="text.secondary" sx={{ mt: 0.75 }} variant="body2">

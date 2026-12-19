@@ -253,7 +253,7 @@ describe("YearlySummaryPage", () => {
     useQueryMock.mockReturnValue(undefined);
     const { container } = renderPage();
 
-    expect(container.querySelectorAll('[data-testid="yearly-metric-skeleton"]')).toHaveLength(3);
+    expect(container.querySelectorAll('[data-testid="summary-stat-skeleton"]')).toHaveLength(3);
     expect(screen.getAllByTestId("yearly-month-list-skeleton")).toHaveLength(3);
     expect(screen.queryByRole("list", { name: "月ごとの支出一覧" })).not.toBeInTheDocument();
     expect(screen.getByTestId("yearly-trend-chart-loading")).toBeInTheDocument();

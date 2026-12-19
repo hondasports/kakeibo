@@ -43,7 +43,7 @@ export function HistoryComparisonCard({
           >
             <Metric label="支出の増減" value={formatSignedYen(comparison.diffExpenseYen)} />
             <Metric label="収入の増減" value={formatSignedYen(comparison.diffIncomeYen)} />
-            <Metric label="差引の増減" value={formatSignedYen(comparison.diffNetYen)} />
+            <Metric label="収支の増減" value={formatSignedYen(comparison.diffNetYen)} />
           </Box>
           {comparison.categoryChanges.length > 0 ? (
             <Stack spacing={0.75}>
