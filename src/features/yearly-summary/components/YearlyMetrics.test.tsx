@@ -72,7 +72,7 @@ describe("YearlyMetrics", () => {
       <YearlyMetrics isLoading netAmountYen={0} totalAmountYen={0} totalIncomeYen={0} />,
     );
 
-    expect(container.querySelectorAll('[data-testid="yearly-metric-skeleton"]')).toHaveLength(3);
+    expect(container.querySelectorAll('[data-testid="summary-stat-skeleton"]')).toHaveLength(3);
     expect(screen.queryByText("0円")).not.toBeInTheDocument();
   });
 });

@@ -40,7 +40,7 @@ describe("MonthlySummaryPage（表示・遷移）", () => {
     );
     expect(screen.getByLabelText("支出")).toHaveTextContent("1,200円");
     expect(screen.getByLabelText("収入")).toHaveTextContent("50,000円");
-    expect(screen.getByLabelText("差引")).toHaveTextContent("+48,800円");
+    expect(screen.getByLabelText("収支")).toHaveTextContent("+48,800円");
     expect(screen.getByTestId("monthly-summary-metrics")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "支出カテゴリ" })).toBeInTheDocument();
     expect(screen.getByTestId("monthly-category-breakdown")).toBeInTheDocument();
@@ -164,7 +164,7 @@ describe("MonthlySummaryPage（表示・遷移）", () => {
     );
 
     expect(screen.getByRole("heading", { name: "月次サマリー" })).toBeInTheDocument();
-    expect(container.querySelectorAll('[data-testid="monthly-metric-skeleton"]')).toHaveLength(3);
+    expect(container.querySelectorAll('[data-testid="summary-stat-skeleton"]')).toHaveLength(3);
   });
   it("不正な月URLは当月へ置き換える", async () => {
     routeMonth.value = "2026-13";

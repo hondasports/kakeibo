@@ -5,7 +5,7 @@ import { renderWithProviders } from "../../../test/render";
 import { MonthlyMetricsPanel } from "./MonthlyMetricsPanel";
 
 describe("MonthlyMetricsPanel", () => {
-  it("正の差引をプラス表記する", () => {
+  it("正の収支をプラス表記する", () => {
     renderWithProviders(
       <MonthlyMetricsPanel
         isLoading={false}
@@ -17,10 +17,10 @@ describe("MonthlyMetricsPanel", () => {
 
     expect(screen.getByLabelText("支出")).toHaveTextContent("1,200円");
     expect(screen.getByLabelText("収入")).toHaveTextContent("50,000円");
-    expect(screen.getByLabelText("差引")).toHaveTextContent("+48,800円");
+    expect(screen.getByLabelText("収支")).toHaveTextContent("+48,800円");
   });
 
-  it("負の差引をマイナス表記する", () => {
+  it("負の収支をマイナス表記する", () => {
     renderWithProviders(
       <MonthlyMetricsPanel
         isLoading={false}
@@ -30,10 +30,10 @@ describe("MonthlyMetricsPanel", () => {
       />,
     );
 
-    expect(screen.getByLabelText("差引")).toHaveTextContent("−3,500円");
+    expect(screen.getByLabelText("収支")).toHaveTextContent("−3,500円");
   });
 
-  it("差引0円は符号を付けずに表示する", () => {
+  it("収支0円は符号を付けずに表示する", () => {
     renderWithProviders(
       <MonthlyMetricsPanel
         isLoading={false}
@@ -43,9 +43,9 @@ describe("MonthlyMetricsPanel", () => {
       />,
     );
 
-    expect(screen.getByLabelText("差引")).toHaveTextContent("0円");
-    expect(screen.getByLabelText("差引")).not.toHaveTextContent("+");
-    expect(screen.getByLabelText("差引")).not.toHaveTextContent("−");
+    expect(screen.getByLabelText("収支")).toHaveTextContent("0円");
+    expect(screen.getByLabelText("収支")).not.toHaveTextContent("+");
+    expect(screen.getByLabelText("収支")).not.toHaveTextContent("−");
   });
 
   it("読み込み中は3つのスケルトンを表示する", () => {
@@ -53,8 +53,28 @@ describe("MonthlyMetricsPanel", () => {
       <MonthlyMetricsPanel isLoading netAmountYen={0} totalAmountYen={0} totalIncomeYen={0} />,
     );
 
-    expect(container.querySelectorAll('[data-testid="monthly-metric-skeleton"]')).toHaveLength(3);
-    expect(screen.queryByLabelText("支出")).not.toBeInTheDocument();
+    expect(container.querySelectorAll('[data-testid="summary-stat-skeleton"]')).toHaveLength(3);
+    expect(screen.getByLabelText("支出")).not.toHaveTextContent("円");
+    expect(screen.queryByText("0円")).not.toBeInTheDocument();
+  });
+
+  it("値を左揃えで並べ、縦の区切り線を持たず、支出だけ大きく表示する", () => {
+    renderWithProviders(
+      <MonthlyMetricsPanel
+        isLoading={false}
+        netAmountYen={48800}
+        totalAmountYen={1200}
+        totalIncomeYen={50000}
+      />,
+    );
+
+    const expense = screen.getByLabelText("支出");
+    const income = screen.getByLabelText("収入");
+    expect(expense).toHaveStyle({ textAlign: "left" });
+    expect(income.parentElement).not.toHaveStyle({ borderLeft: "1px solid" });
+    expect(findEmotionClassName(income, "border-left")).toBeUndefined();
+    expect(expense).toHaveAttribute("data-prominent", "true");
+    expect(income).not.toHaveAttribute("data-prominent");
   });
 
   it("showBudget のとき予算の消化率と残額を表示する", () => {
