@@ -435,11 +435,17 @@ test.describe("グループアクセス", () => {
     await expect(
       page.getByTestId("member-management-section").getByText(memberDisplayName),
     ).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { name: "メンバーをグループから外しますか？" }),
+    ).toBeHidden();
     const auditLogSection = page.getByTestId("management-audit-log-section");
-    await expect(auditLogSection).toBeVisible();
     const auditLogToggle = auditLogSection.getByRole("button", { name: "管理操作ログ" });
-    if ((await auditLogToggle.count()) > 0) {
+    await expect(
+      auditLogToggle.or(auditLogSection.getByTestId("group-management-audit-log-list")),
+    ).toBeVisible();
+    if (await auditLogToggle.isVisible()) {
       await auditLogToggle.click();
+      await expect(auditLogToggle).toHaveAttribute("aria-expanded", "true");
     }
     await expect(auditLogSection).toContainText(memberDisplayName);
   });
