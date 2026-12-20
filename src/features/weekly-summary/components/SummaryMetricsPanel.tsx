@@ -54,7 +54,7 @@ export function SummaryMetricsPanel({
       elevation={0}
     >
       {isLoading ? (
-        <Box className="weekly-summary-metrics-grid">
+        <Box className="weekly-summary-metrics-grid weekly-summary-metrics-grid--loading">
           {[0, 1].map((key) => (
             <Skeleton key={key} height={58} variant="rounded" />
           ))}
