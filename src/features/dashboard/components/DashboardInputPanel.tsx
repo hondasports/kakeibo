@@ -7,8 +7,6 @@ import { CURRENT_WEEK_INPUT_PATH } from "../../../../lib/domain/common/appRoutes
 
 type DashboardInputPanelProps = {
   isLoading?: boolean;
-  status: "draft" | "completed";
-  weekStartDate: string;
 };
 
 type DashboardInputState = {
@@ -17,17 +15,14 @@ type DashboardInputState = {
   primaryLabel: string;
 };
 
-/** 週の状態に応じた主操作と遷移先を決める。 */
+/** ダッシュボードの主操作と遷移先を決める。 */
 function deriveDashboardInputState({
   isLoading = false,
-  status,
-  weekStartDate,
 }: DashboardInputPanelProps): DashboardInputState {
-  const isCompleted = status === "completed";
   return {
     isLoading,
-    primaryHref: isCompleted ? `/weeks/${weekStartDate}` : CURRENT_WEEK_INPUT_PATH,
-    primaryLabel: isCompleted ? "今週のサマリーを見る" : "支出・収入を入力する",
+    primaryHref: CURRENT_WEEK_INPUT_PATH,
+    primaryLabel: "支出・収入を入力する",
   };
 }
 
