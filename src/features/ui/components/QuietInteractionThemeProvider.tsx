@@ -14,7 +14,7 @@ const quietInteractionThemeOverrides = {
       shorter: designTokens.motion.duration.short,
       short: designTokens.motion.duration.short,
       standard: designTokens.motion.duration.medium,
-      complex: designTokens.motion.duration.long,
+      complex: designTokens.motion.duration.medium,
       enteringScreen: designTokens.motion.duration.medium,
       leavingScreen: designTokens.motion.duration.short,
     },

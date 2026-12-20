@@ -79,14 +79,12 @@ UI/UX コンセプトを両立するため、色・余白・角丸・タイポ�
 
 | トークン | 値 | CSS 変数 | 用途 |
 | --- | --- | --- | --- |
-| `motion.duration.short` | `150`（ms） | `--motion-duration-short` | 押下・ホバー・小さな表示の切り替え |
-| `motion.duration.medium` | `300`（ms） | `--motion-duration-medium` | ページ遷移、面の出入り |
-| `motion.duration.long` | `500`（ms） | `--motion-duration-long` | 数値の変化（`AnimatedCounter`） |
+| `motion.duration.short` | `150`（ms） | `--motion-duration-short` | 押下・ホバー・小さな表示の切り替え（`AnimatedButton` の濃淡変化など） |
+| `motion.duration.medium` | `200`（ms） | `--motion-duration-medium` | ページ遷移、面の出入り、帯のマス入れ替え（`WeekWeatherBand`） |
 | `motion.easing.standard` | `[0.25, 0.1, 0.25, 1]` | `--motion-easing-standard` | 標準の加減速 |
-| `motion.spring.press` | `stiffness 400 / damping 17` | なし | ボタン押下の反応（`AnimatedButton`） |
 
-- 動きは状態の変化（保存・追加・切り替え）を伝える用途に使い、飾りのためだけに動かさない
-- `prefers-reduced-motion` を尊重する。アプリ全体は `MotionConfig reducedMotion="user"`（`src/main.tsx`）で framer-motion の動きを抑え、数値の変化は即時に切り替える
+- 動きは状態の変化（保存・追加・切り替え）を伝える用途に使い、飾りのためだけに動かさない。カウントアップやバネの動きは使わず、集計値（`AnimatedCounter`）は即時に切り替える
+- `prefers-reduced-motion` を尊重する。アプリ全体は `MotionConfig reducedMotion="user"`（`src/main.tsx`）で framer-motion の動きを抑え、CSS transition を使う操作（`AnimatedButton` 等）も `transition: none` に切り替える
 - `duration` はミリ秒で持つ。framer-motion の秒指定へは 1000 で割って渡す
 - MUI 部品の既定の動き（`theme.transitions`）は変更していない
 

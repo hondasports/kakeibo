@@ -34,11 +34,15 @@ describe("typography tokens", () => {
 });
 
 describe("motion tokens", () => {
-  it("exposes durations and easing as CSS variables in CSS units", () => {
+  it("exposes quiet motion durations and easing without long or spring tokens", () => {
     const { duration, easing } = designTokens.motion;
+    expect(duration.short).toBe(150);
+    expect(duration.medium).toBe(200);
+    expect("long" in duration).toBe(false);
+    expect("spring" in designTokens.motion).toBe(false);
     expect(rootCssVariables["--motion-duration-short"]).toBe(`${duration.short}ms`);
     expect(rootCssVariables["--motion-duration-medium"]).toBe(`${duration.medium}ms`);
-    expect(rootCssVariables["--motion-duration-long"]).toBe(`${duration.long}ms`);
+    expect("--motion-duration-long" in rootCssVariables).toBe(false);
     expect(rootCssVariables["--motion-easing-standard"]).toBe(
       `cubic-bezier(${easing.standard.join(", ")})`,
     );

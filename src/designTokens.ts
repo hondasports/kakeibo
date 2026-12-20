@@ -89,14 +89,10 @@ export const designTokens = {
     /** ミリ秒。framer-motion の秒指定へは 1000 で割って渡す */
     duration: {
       short: 150,
-      medium: 300,
-      long: 500,
+      medium: 200,
     },
     easing: {
       standard: [0.25, 0.1, 0.25, 1] as const,
-    },
-    spring: {
-      press: { stiffness: 400, damping: 17 },
     },
   },
   typography: {
@@ -192,6 +188,5 @@ export const rootCssVariables: Record<CssVariableName, string> = {
   "--layout-shell-inset-xs": designTokens.layout.shellInsetXs,
   "--motion-duration-short": `${designTokens.motion.duration.short}ms`,
   "--motion-duration-medium": `${designTokens.motion.duration.medium}ms`,
-  "--motion-duration-long": `${designTokens.motion.duration.long}ms`,
   "--motion-easing-standard": `cubic-bezier(${designTokens.motion.easing.standard.join(", ")})`,
 };
