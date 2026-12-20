@@ -1,39 +1,37 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { focusVisibleOutlineSx } from "../focusVisibleSx";
 import { AnimatedButton } from "./AnimatedButton";
 
-const { motionDivPropsMock, useReducedMotionMock } = vi.hoisted(() => ({
-  motionDivPropsMock: vi.fn(),
-  useReducedMotionMock: vi.fn(),
-}));
+function collectCssRulesForElement(element: HTMLElement) {
+  const classSelectors = Array.from(element.classList).map((cls) => `.${cls}`);
+  const matchedRules: string[] = [];
+  const reducedMotionRules: string[] = [];
 
-vi.mock("framer-motion", () => ({
-  motion: {
-    div: ({
-      children,
-      tabIndex,
-      ...props
-    }: { children?: ReactNode; tabIndex?: number } & Record<string, unknown>) => {
-      motionDivPropsMock(props);
-      return <div tabIndex={tabIndex}>{children}</div>;
-    },
-  },
-  useReducedMotion: () => useReducedMotionMock(),
-}));
+  for (const styleTag of document.querySelectorAll<HTMLStyleElement>("style[data-emotion]")) {
+    const cssRules = styleTag.sheet?.cssRules;
+    if (!cssRules) continue;
+    for (const rule of Array.from(cssRules)) {
+      const ruleText = rule.cssText;
+      if (!classSelectors.some((selector) => ruleText.includes(selector))) continue;
+      if (rule instanceof CSSMediaRule && rule.conditionText.includes("prefers-reduced-motion")) {
+        reducedMotionRules.push(ruleText);
+      } else {
+        matchedRules.push(ruleText);
+      }
+    }
+  }
+
+  return { matchedRules, reducedMotionRules };
+}
 
 describe("AnimatedButton", () => {
-  beforeEach(() => {
-    motionDivPropsMock.mockReset();
-    useReducedMotionMock.mockReset();
-    useReducedMotionMock.mockReturnValue(false);
-  });
+  it("ラッパーdivなしでbutton要素を直接描画すること", () => {
+    const { container } = render(<AnimatedButton>クリックして</AnimatedButton>);
+    const button = screen.getByRole("button", { name: "クリックして" });
 
-  it("子要素をレンダリングすること", () => {
-    render(<AnimatedButton>クリックして</AnimatedButton>);
-
-    expect(screen.getByText("クリックして")).toBeInTheDocument();
+    expect(container.firstElementChild).toBe(button);
   });
 
   it("クリック時にonClickハンドラを呼び出すこと", async () => {
@@ -60,10 +58,13 @@ describe("AnimatedButton", () => {
     expect(button).toHaveAttribute("disabled");
   });
 
-  it("loading時にローディング状態を表示すること", () => {
+  it("loading時にローディング状態と無効化を表示すること", () => {
     render(<AnimatedButton loading>保存</AnimatedButton>);
 
-    expect(screen.getByRole("button")).toHaveAttribute("aria-busy", "true");
+    const button = screen.getByRole("button");
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(button).toBeDisabled();
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
   });
 
   it("fullWidth時に正しいクラスを持つこと", () => {
@@ -72,11 +73,11 @@ describe("AnimatedButton", () => {
     expect(screen.getByRole("button")).toHaveClass("MuiButton-fullWidth");
   });
 
-  it("Tabキーでラッパーdivに止まらずボタン本体にフォーカスが移り、Enter・Spaceで操作できること", async () => {
+  it("Tabキーでボタン本体にフォーカスが移り、Enter・Spaceで操作できること", async () => {
     const handleClick = vi.fn();
     const user = userEvent.setup();
 
-    render(
+    const { container } = render(
       <>
         <button type="button">前のボタン</button>
         <AnimatedButton onClick={handleClick}>保存する</AnimatedButton>
@@ -85,10 +86,8 @@ describe("AnimatedButton", () => {
 
     const prevButton = screen.getByRole("button", { name: "前のボタン" });
     const saveButton = screen.getByRole("button", { name: "保存する" });
-    const wrapper = saveButton.parentElement;
 
-    expect(wrapper).not.toBeNull();
-    expect(wrapper).toHaveAttribute("tabindex", "-1");
+    expect(saveButton.parentElement).toBe(container);
 
     prevButton.focus();
     await user.tab();
@@ -99,21 +98,37 @@ describe("AnimatedButton", () => {
     expect(handleClick).toHaveBeenCalledTimes(2);
   });
 
-  it("通常時はtap・hoverのアニメーションを有効にすること", () => {
+  it("押下時の濃淡変化に--motion-duration-shortを使い、reduced-motionではtransitionを止めること", () => {
     render(<AnimatedButton>保存する</AnimatedButton>);
 
-    expect(motionDivPropsMock).toHaveBeenCalledWith(
-      expect.objectContaining({ whileHover: "hover", whileTap: "tap" }),
-    );
+    const button = screen.getByRole("button", { name: "保存する" });
+    const { matchedRules, reducedMotionRules } = collectCssRulesForElement(button);
+
+    expect(matchedRules.some((rule) => rule.includes("var(--motion-duration-short)"))).toBe(true);
+    expect(matchedRules.some((rule) => rule.includes("var(--motion-easing-standard)"))).toBe(true);
+    expect(
+      matchedRules.some(
+        (rule) => rule.includes(":active:not(:disabled)") && rule.includes("opacity: 0.85"),
+      ),
+    ).toBe(true);
+    expect(reducedMotionRules.some((rule) => rule.includes("transition: none"))).toBe(true);
   });
 
-  it("prefers-reduced-motionではtap・hoverのアニメーションを無効にすること", () => {
-    useReducedMotionMock.mockReturnValue(true);
-
-    render(<AnimatedButton>保存する</AnimatedButton>);
-
-    expect(motionDivPropsMock).toHaveBeenCalledWith(
-      expect.objectContaining({ whileHover: undefined, whileTap: undefined }),
+  it("呼び出し元が渡したsxを配列マージで維持すること", () => {
+    render(
+      <AnimatedButton sx={[focusVisibleOutlineSx, { letterSpacing: "0.02em" }]}>
+        保存する
+      </AnimatedButton>,
     );
+
+    const button = screen.getByRole("button", { name: "保存する" });
+    const { matchedRules } = collectCssRulesForElement(button);
+
+    expect(
+      matchedRules.some(
+        (rule) => rule.includes(":focus-visible") && rule.includes("outline: 2px solid"),
+      ),
+    ).toBe(true);
+    expect(matchedRules.some((rule) => rule.includes("letter-spacing: 0.02em"))).toBe(true);
   });
 });

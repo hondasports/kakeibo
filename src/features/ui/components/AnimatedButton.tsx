@@ -1,7 +1,7 @@
-import { motion, useReducedMotion } from "framer-motion";
 import { Button, CircularProgress } from "@mui/material";
 import type { ButtonProps } from "@mui/material";
-import { designTokens } from "../../../designTokens";
+import type { SxProps, Theme } from "@mui/material/styles";
+import { reducedMotionTransitionNoneSx } from "../motionTransitions";
 
 /**
  * AnimatedButton コンポーネントのプロパティ
@@ -11,14 +11,17 @@ interface AnimatedButtonProps extends ButtonProps {
   loading?: boolean;
 }
 
-/** タップ・ホバー時のアニメーションバリアント */
-const buttonVariants = {
-  tap: { scale: 0.98 },
-  hover: { scale: 1.02 },
+const animatedButtonBaseSx: SxProps<Theme> = {
+  transition:
+    "background-color var(--motion-duration-short) var(--motion-easing-standard), opacity var(--motion-duration-short) var(--motion-easing-standard)",
+  "&:active:not(:disabled)": {
+    opacity: 0.85,
+  },
+  ...reducedMotionTransitionNoneSx,
 };
 
 /**
- * タップ・ホバー時にスケールアニメーションを適用するボタンコンポーネント
+ * 押下時の濃淡変化を静かに返すボタンコンポーネント
  *
  * @example
  * ```tsx
@@ -32,34 +35,25 @@ export function AnimatedButton({
   loading = false,
   disabled,
   fullWidth = false,
+  sx,
   ...buttonProps
 }: AnimatedButtonProps) {
-  const shouldReduceMotion = useReducedMotion();
-  const animatePress = !disabled && !loading && !shouldReduceMotion;
   return (
-    <motion.div
-      tabIndex={-1}
-      whileTap={animatePress ? "tap" : undefined}
-      whileHover={animatePress ? "hover" : undefined}
-      variants={buttonVariants}
-      transition={{ type: "spring", ...designTokens.motion.spring.press }}
-      style={{ width: fullWidth ? "100%" : "auto" }}
+    <Button
+      {...buttonProps}
+      disabled={disabled || loading}
+      fullWidth={fullWidth}
+      aria-busy={loading}
+      sx={[animatedButtonBaseSx, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
     >
-      <Button
-        {...buttonProps}
-        disabled={disabled || loading}
-        fullWidth={fullWidth}
-        aria-busy={loading}
-      >
-        {loading ? (
-          <>
-            <CircularProgress size={20} color="inherit" sx={{ mr: 1 }} />
-            {children}
-          </>
-        ) : (
-          children
-        )}
-      </Button>
-    </motion.div>
+      {loading ? (
+        <>
+          <CircularProgress size={20} color="inherit" sx={{ mr: 1 }} />
+          {children}
+        </>
+      ) : (
+        children
+      )}
+    </Button>
   );
 }
