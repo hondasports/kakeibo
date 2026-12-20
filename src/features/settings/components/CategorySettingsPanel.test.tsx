@@ -333,25 +333,36 @@ describe("CategorySettingsPanel", () => {
     expect(leafSwatch).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("カテゴリの利用状態を色だけに依存せず表示する", () => {
+  it("カテゴリの利用状態を色だけに依存せず、無効カテゴリにだけ「無効」の文字を表示する", () => {
     renderWithProviders(<CategorySettingsPanel />);
 
-    expect(screen.getByText("使用中")).toBeInTheDocument();
-    expect(screen.getByText("無効")).toBeInTheDocument();
+    const activeRow = screen.getByRole("listitem", { name: "カテゴリ 食費" });
+    expect(within(activeRow).queryByText("使用中")).not.toBeInTheDocument();
+    expect(within(activeRow).queryByText("無効", { exact: true })).not.toBeInTheDocument();
+
+    const inactiveRow = screen.getByRole("listitem", {
+      name: "カテゴリ 旧カテゴリ",
+    });
+    const inactiveLabel = within(inactiveRow).getByText("無効", {
+      exact: true,
+    });
+    expect(inactiveLabel).toBeInTheDocument();
+    expect(getComputedStyle(inactiveLabel).color).toBe("rgb(118, 95, 79)");
+
+    expect(screen.queryByText("使用中")).not.toBeInTheDocument();
   });
 
-  it("概要行のDOM順は色と名前・状態・並び替え・編集のままにする", () => {
+  it("概要行のDOM順は色と名前・並び替え・編集のままにする", () => {
     renderWithProviders(<CategorySettingsPanel />);
 
     const row = screen.getByRole("listitem", { name: "カテゴリ 食費" });
     const summary = row.querySelector(".category-settings-summary");
-    expect(summary?.children).toHaveLength(4);
-    const [nameAndColor, status, moveControls, editControl] = Array.from(
+    expect(summary?.children).toHaveLength(3);
+    const [nameAndColor, moveControls, editControl] = Array.from(
       summary?.children ?? [],
     ) as HTMLElement[];
 
     expect(nameAndColor).toHaveTextContent("食費");
-    expect(status).toHaveTextContent("使用中");
     expect(
       within(moveControls).getByRole("button", { name: "食費を上に移動" }),
     ).toBeInTheDocument();

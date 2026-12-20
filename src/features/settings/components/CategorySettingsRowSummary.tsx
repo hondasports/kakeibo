@@ -1,4 +1,4 @@
-import { Box, Button, Chip, IconButton, Stack, Tooltip, Typography } from "@mui/material";
+import { Box, Button, IconButton, Stack, Tooltip, Typography } from "@mui/material";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
@@ -33,13 +33,16 @@ export function CategorySettingsRowSummary({
           }}
         />
         <Typography sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>{category.name}</Typography>
+        {!category.isActive && (
+          <Typography
+            component="span"
+            variant="caption"
+            sx={{ color: "text.secondary", flexShrink: 0 }}
+          >
+            無効
+          </Typography>
+        )}
       </Stack>
-      <Chip
-        color={category.isActive ? "success" : "default"}
-        label={category.isActive ? "使用中" : "無効"}
-        size="small"
-        variant="outlined"
-      />
       <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", flexShrink: 0 }}>
         <Tooltip title="上に移動">
           <span>
