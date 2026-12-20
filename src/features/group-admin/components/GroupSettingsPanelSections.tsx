@@ -1,15 +1,19 @@
+import { useState } from "react";
 import {
   Alert,
   Box,
   Button,
   Chip,
   CircularProgress,
+  Collapse,
   Divider,
   Snackbar,
   Stack,
   Typography,
 } from "@mui/material";
 import { formatGroupRoleLabel } from "../../../../lib/domain/groups/role";
+import { designTokens } from "../../../designTokens";
+import { focusVisibleOutlineSx } from "../../ui";
 import { useGroupInviteManagement } from "../hooks/useGroupInviteManagement";
 import { useGroupRenameManagement } from "../hooks/useGroupRenameManagement";
 import { useGroupRoleManagement } from "../hooks/useGroupRoleManagement";
@@ -29,6 +33,9 @@ type ManagementAuditLogs = NonNullable<GroupSettingsData["managementAuditLogs"]>
 type InviteManagement = ReturnType<typeof useGroupInviteManagement>;
 type RenameManagement = ReturnType<typeof useGroupRenameManagement>;
 type RoleManagement = ReturnType<typeof useGroupRoleManagement>;
+
+const MANAGEMENT_AUDIT_LOG_DESCRIPTION =
+  "グループ名変更、メンバー解除、招待取り消しなどの管理操作履歴を確認できます。";
 
 /** グループ設定の読み込み状態を表示する。 */
 export function GroupSettingsLoadingState() {
@@ -114,6 +121,7 @@ export function GroupInfoManagementSection({
   memberCount,
   canSwitchGroups,
   isOwner,
+  isSoloGroup,
   rename,
   savingTarget,
 }: {
@@ -122,6 +130,7 @@ export function GroupInfoManagementSection({
   memberCount: number;
   canSwitchGroups: boolean;
   isOwner: boolean;
+  isSoloGroup: boolean;
   rename: RenameManagement;
   savingTarget: string | null;
 }) {
@@ -132,13 +141,15 @@ export function GroupInfoManagementSection({
       title="グループ情報"
     >
       <Stack spacing={1.5}>
-        <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
-          <Chip
-            color={isOwner ? "primary" : "secondary"}
-            label={formatGroupRoleLabel(group.role)}
-          />
-          <Chip label={`${memberCount}人`} variant="outlined" />
-        </Stack>
+        {!isSoloGroup ? (
+          <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
+            <Chip
+              color={isOwner ? "primary" : "secondary"}
+              label={formatGroupRoleLabel(group.role)}
+            />
+            <Chip label={`${memberCount}人`} variant="outlined" />
+          </Stack>
+        ) : null}
 
         {canSwitchGroups || isOwner ? (
           <GroupRenameSection
@@ -206,16 +217,26 @@ export function GroupMemberManagementSection({
 
 /** オーナー専用の招待管理と管理操作ログを表示する。 */
 export function GroupOwnerManagementSections({
+  groupId,
   invite,
+  isSoloGroup,
   managementAuditLogs,
   pendingInvitations,
   savingTarget,
 }: {
+  groupId: string;
   invite: InviteManagement;
+  isSoloGroup: boolean;
   managementAuditLogs: ManagementAuditLogs;
   pendingInvitations: PendingInvitations;
   savingTarget: string | null;
 }) {
+  const [auditLogOpenState, setAuditLogOpenState] = useState<{ groupId: string; open: boolean }>({
+    groupId,
+    open: false,
+  });
+  const isAuditLogOpen = auditLogOpenState.groupId === groupId && auditLogOpenState.open;
+
   return (
     <>
       <Divider />
@@ -231,13 +252,61 @@ export function GroupOwnerManagementSections({
 
       <Divider />
 
-      <GroupSettingsSection
-        description="グループ名変更、メンバー解除、招待取り消しなどの管理操作履歴を確認できます。"
-        testId="management-audit-log-section"
-        title="管理操作ログ"
-      >
-        <GroupManagementAuditLogList logs={managementAuditLogs} />
-      </GroupSettingsSection>
+      {!isSoloGroup ? (
+        <GroupSettingsSection
+          description={MANAGEMENT_AUDIT_LOG_DESCRIPTION}
+          testId="management-audit-log-section"
+          title="管理操作ログ"
+        >
+          <GroupManagementAuditLogList logs={managementAuditLogs} />
+        </GroupSettingsSection>
+      ) : (
+        <Box
+          aria-labelledby="management-audit-log-section-heading"
+          component="section"
+          data-testid="management-audit-log-section"
+        >
+          <Typography
+            component="h3"
+            id="management-audit-log-section-heading"
+            variant="subtitle1"
+            sx={{ fontWeight: 700 }}
+          >
+            <Button
+              aria-controls="management-audit-log-content"
+              aria-expanded={isAuditLogOpen}
+              color="inherit"
+              onClick={() => setAuditLogOpenState({ groupId, open: !isAuditLogOpen })}
+              sx={{
+                font: "inherit",
+                fontWeight: 700,
+                justifyContent: "flex-start",
+                minHeight: { xs: designTokens.size.buttonMinHeightSp, md: "auto" },
+                px: 0,
+                textAlign: "left",
+                ...focusVisibleOutlineSx,
+              }}
+              type="button"
+              variant="text"
+            >
+              管理操作ログ
+            </Button>
+          </Typography>
+          <Collapse
+            id="management-audit-log-content"
+            in={isAuditLogOpen}
+            key={groupId}
+            unmountOnExit
+          >
+            <Stack spacing={1.5} sx={{ pt: 0.5 }}>
+              <Typography sx={{ color: "text.secondary" }} variant="body2">
+                {MANAGEMENT_AUDIT_LOG_DESCRIPTION}
+              </Typography>
+              <GroupManagementAuditLogList logs={managementAuditLogs} />
+            </Stack>
+          </Collapse>
+        </Box>
+      )}
     </>
   );
 }
@@ -274,6 +343,8 @@ export function GroupManagementSections({
   role: RoleManagement;
   savingTarget: string | null;
 }) {
+  const isSoloGroup = members.length <= 1 && pendingInvitations.length === 0;
+
   return (
     <Stack spacing={3}>
       <GroupInfoManagementSection
@@ -282,6 +353,7 @@ export function GroupManagementSections({
         memberCount={members.length}
         canSwitchGroups={canSwitchGroups}
         isOwner={isOwner}
+        isSoloGroup={isSoloGroup}
         rename={rename}
         savingTarget={savingTarget}
       />
@@ -306,7 +378,9 @@ export function GroupManagementSections({
 
       {isOwner ? (
         <GroupOwnerManagementSections
+          groupId={group._id}
           invite={invite}
+          isSoloGroup={isSoloGroup}
           managementAuditLogs={managementAuditLogs}
           pendingInvitations={pendingInvitations}
           savingTarget={savingTarget}

@@ -180,6 +180,12 @@ test.describe("グループアクセス", () => {
     await expandGroupManagement(page);
     await expect(page.getByRole("heading", { name: "グループ情報", level: 3 })).toBeVisible();
     await expect(page.getByRole("heading", { name: "メンバー管理", level: 3 })).toBeVisible();
+    const auditLogToggle = page
+      .getByTestId("management-audit-log-section")
+      .getByRole("button", { name: "管理操作ログ" });
+    await expect(auditLogToggle).toHaveAttribute("aria-expanded", "false");
+    await auditLogToggle.click();
+    await expect(auditLogToggle).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByTestId("group-management-audit-log-list-empty")).toHaveText(
       "管理操作の履歴はまだありません。",
     );
@@ -429,6 +435,10 @@ test.describe("グループアクセス", () => {
     await expect(
       page.getByTestId("member-management-section").getByText(memberDisplayName),
     ).toHaveCount(0);
+    await page
+      .getByTestId("management-audit-log-section")
+      .getByRole("button", { name: "管理操作ログ" })
+      .click();
     await expect(page.getByTestId("management-audit-log-section")).toContainText(memberDisplayName);
   });
 
