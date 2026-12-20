@@ -1,6 +1,12 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { designTokens } from "../../../designTokens";
+import {
+  atRuleBlockBodies,
+  declarationsOf,
+  readCssSource,
+  stripAtRuleBlocks,
+} from "../../../test/cssSource";
 import { renderWithProviders } from "../../../test/render";
 import { SummaryMetricsPanel } from "./SummaryMetricsPanel";
 
@@ -76,7 +82,42 @@ describe("SummaryMetricsPanel", () => {
 
     const loadingPanel = screen.getByTestId("weekly-summary-metrics-loading");
     expect(loadingPanel).toBeInTheDocument();
+    expect(loadingPanel.querySelector(".weekly-summary-metrics-grid")).toHaveClass(
+      "weekly-summary-metrics-grid--loading",
+    );
     expect(loadingPanel.querySelectorAll(".MuiSkeleton-root")).toHaveLength(2);
     expect(screen.queryByText("合計支出")).not.toBeInTheDocument();
+  });
+
+  it("通常表示では読込中クラスを付与しない", () => {
+    renderWithProviders(
+      <SummaryMetricsPanel
+        totalAmountYen={38_420}
+        totalIncomeYen={300_000}
+        previousDiff={-3_340}
+      />,
+    );
+
+    const panel = screen.getByTestId("weekly-summary-metrics");
+    expect(panel.querySelector(".weekly-summary-metrics-grid")).not.toHaveClass(
+      "weekly-summary-metrics-grid--loading",
+    );
+  });
+
+  it("読込中グリッドにだけ gap を持ち、SP幅で左右の指標セルの padding をそろえる", () => {
+    const css = readCssSource("src/App.css");
+    const topLevelCss = stripAtRuleBlocks(css);
+    const mobileCss = atRuleBlockBodies(css, "@media not all and (min-width: 900px)").join("\n");
+
+    expect(declarationsOf(topLevelCss, ".weekly-summary-metrics-grid--loading")).toMatch(
+      /gap:\s*var\(--space-md\)/,
+    );
+    expect(declarationsOf(topLevelCss, ".weekly-summary-metrics-grid")).not.toMatch(/\bgap\s*:/);
+    expect(declarationsOf(mobileCss, ".weekly-summary-metric")).toMatch(
+      /padding:\s*0 var\(--space-xs\)/,
+    );
+    expect(declarationsOf(mobileCss, ".weekly-summary-metric-stack")).toMatch(
+      /padding:\s*0 var\(--space-xs\)/,
+    );
   });
 });

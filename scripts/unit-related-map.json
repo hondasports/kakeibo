@@ -46,6 +46,7 @@
     "src/features/ai-expense-queue/components/QueueContent.responsive.test.ts",
     "src/features/settings/components/CategorySettingsRowSummary.responsive.test.ts",
     "src/features/summary-shared/components/ReceiptListCard.responsive.test.ts",
+    "src/features/weekly-summary/components/SummaryMetricsPanel.test.tsx",
     "src/App.cssVariables.test.ts"
   ],
   "src/features/ui/components/SuzumemoLoading.css": [

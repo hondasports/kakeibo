@@ -817,6 +817,10 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.weekly-summary-metrics-grid--loading {
+  gap: var(--space-md);
+}
+
 .weekly-summary-metric {
   min-width: 0;
   padding: 0 var(--space-lg);
@@ -1088,7 +1092,8 @@
     margin: 0;
   }
 
-  .weekly-summary-metric {
+  .weekly-summary-metric,
+  .weekly-summary-metric-stack {
     padding: 0 var(--space-xs);
   }
 
