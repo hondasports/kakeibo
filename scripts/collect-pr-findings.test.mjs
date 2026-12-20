@@ -3,11 +3,20 @@ import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import {
+  GraphqlUnavailableError,
   fetchConnectionPages,
+  fetchPullRequestFindings,
+  fetchRestPages,
+  isGraphqlUnavailable,
   parseArguments,
   parseHandledContent,
+  parseRemoteRepository,
+  resolveRepository,
+  restReviewVersion,
+  runCollectPrFindings,
   stripInvisibleMarkup,
   toFindings,
+  toRestReviewThreads,
 } from "./collect-pr-findings.mjs";
 
 function thread(overrides = {}) {
@@ -686,5 +695,350 @@ describe("stripInvisibleMarkup", () => {
     const converged = toFindings({ ...input, handled });
     expect(converged.unhandledCount).toBe(0);
     expect(converged.findings).toHaveLength(2);
+  });
+});
+
+// ---------------------------------------------------------------- GraphQLが使えない環境（#1924）
+
+// Claude Codeのクラウドセッションで実際に返った応答
+const GRAPHQL_FORBIDDEN =
+  "HTTP 403: GitHub GraphQL is not available from Claude Code sessions; use the REST API (gh api repos/{owner}/{repo}/...)";
+
+/** REST応答の代役。値の形は実PR #1851 の pulls/{n}/comments・reviews・issues/{n}/comments に合わせた。 */
+function restWorld({ reviewComments = [], reviews = [], issueComments = [] } = {}) {
+  const calls = [];
+  const restGet = (pathname) => {
+    calls.push(pathname);
+    const [route] = pathname.split("?");
+    if (route === "repos/o/r/pulls/1")
+      return { number: 1, html_url: "https://github.com/o/r/pull/1", title: "t" };
+    if (route === "repos/o/r/pulls/1/comments") return reviewComments;
+    if (route === "repos/o/r/pulls/1/reviews") return reviews;
+    if (route === "repos/o/r/issues/1/comments") return issueComments;
+    throw new Error(`想定外のREST呼び出し: ${pathname}`);
+  };
+  restGet.calls = calls;
+  return restGet;
+}
+
+const botUser = { login: "coderabbitai[bot]", type: "Bot" };
+const humanUser = { login: "hondasports", type: "User" };
+
+function reviewComment(overrides = {}) {
+  return {
+    id: 10,
+    node_id: "PRRC_10",
+    in_reply_to_id: undefined,
+    path: "src/App.tsx",
+    line: 42,
+    body: "指摘",
+    html_url: "https://github.com/o/r/pull/1#discussion_r10",
+    created_at: "2026-01-02T00:00:00Z",
+    updated_at: "2026-01-02T00:00:00Z",
+    user: botUser,
+    ...overrides,
+  };
+}
+
+describe("isGraphqlUnavailable", () => {
+  it("クラウドセッションの403を見分け、ほかの失敗は見分けない", () => {
+    expect(isGraphqlUnavailable(GRAPHQL_FORBIDDEN)).toBe(true);
+    expect(isGraphqlUnavailable("HTTP 502: Bad Gateway")).toBe(false);
+    expect(isGraphqlUnavailable("Could not resolve to a PullRequest")).toBe(false);
+  });
+});
+
+describe("parseRemoteRepository", () => {
+  it("https・ssh・プロキシ経由のURLから owner/name を取る", () => {
+    for (const url of [
+      "https://github.com/hondasports/kakeibo.git",
+      "https://github.com/hondasports/kakeibo",
+      "git@github.com:hondasports/kakeibo.git",
+      "ssh://git@github.com/hondasports/kakeibo.git",
+      "http://local_proxy@127.0.0.1:12345/git/hondasports/kakeibo",
+      "https://github.com/hondasports/kakeibo/\n",
+    ]) {
+      expect(parseRemoteRepository(url)).toEqual({ owner: "hondasports", name: "kakeibo" });
+    }
+  });
+
+  it("owner/name が読めないURLは null", () => {
+    expect(parseRemoteRepository("")).toBeNull();
+    expect(parseRemoteRepository("kakeibo")).toBeNull();
+    expect(parseRemoteRepository("git@github.com:kakeibo.git")).toBeNull();
+  });
+});
+
+describe("resolveRepository", () => {
+  it("--repo を優先し、無ければ origin のURLから取る（gh repo view は使わない）", () => {
+    const readRemoteUrl = () => "git@github.com:o/r.git\n";
+    expect(resolveRepository({ repo: "a/b", readRemoteUrl })).toEqual({ owner: "a", name: "b" });
+    expect(resolveRepository({ readRemoteUrl })).toEqual({ owner: "o", name: "r" });
+  });
+
+  it("origin を読めなければ --repo を促すエラー", () => {
+    const readRemoteUrl = () => {
+      throw Object.assign(new Error("x"), { stderr: "error: No such remote 'origin'" });
+    };
+    expect(() => resolveRepository({ readRemoteUrl })).toThrow(/--repo/);
+    expect(() => resolveRepository({ readRemoteUrl: () => "kakeibo" })).toThrow(/--repo/);
+  });
+});
+
+describe("fetchRestPages", () => {
+  it("100件ちょうどのページの次も取り、短いページで止める", () => {
+    const pages = [Array.from({ length: 100 }, (_, i) => i), [100]];
+    const calls = [];
+    const items = fetchRestPages((pathname) => {
+      calls.push(pathname);
+      return pages.shift();
+    }, "repos/o/r/pulls/1/comments");
+    expect(items).toHaveLength(101);
+    expect(calls).toEqual([
+      "repos/o/r/pulls/1/comments?per_page=100&page=1",
+      "repos/o/r/pulls/1/comments?per_page=100&page=2",
+    ]);
+  });
+
+  it("既にクエリがあるpathには & で足し、pickで配列を取り出す", () => {
+    const calls = [];
+    const items = fetchRestPages(
+      (pathname) => {
+        calls.push(pathname);
+        return { workflow_runs: [{ id: 1 }] };
+      },
+      "repos/o/r/actions/runs?head_sha=abc",
+      (body) => body.workflow_runs,
+    );
+    expect(items).toEqual([{ id: 1 }]);
+    expect(calls).toEqual(["repos/o/r/actions/runs?head_sha=abc&per_page=100&page=1"]);
+  });
+
+  it("配列でない応答は不完全な結果として例外にする", () => {
+    expect(() => fetchRestPages(() => ({ message: "x" }), "p")).toThrow(/配列ではありません/);
+  });
+});
+
+describe("restReviewVersion", () => {
+  it("本文が編集されたら版が変わる（RESTのレビューには更新時刻が無いため）", () => {
+    const review = { submitted_at: "2026-01-02T00:00:00Z", body: "指摘A" };
+    expect(restReviewVersion(review)).toMatch(/^2026-01-02T00:00:00Z#[0-9a-f]{12}$/);
+    expect(restReviewVersion({ ...review, body: "指摘A（修正）" })).not.toBe(
+      restReviewVersion(review),
+    );
+    expect(restReviewVersion({ ...review })).toBe(restReviewVersion(review));
+  });
+});
+
+describe("toRestReviewThreads", () => {
+  it("返信を返信元のthreadにまとめ、解決状態は不明（null）にする", () => {
+    const threads = toRestReviewThreads([
+      reviewComment(),
+      reviewComment({
+        id: 11,
+        node_id: "PRRC_11",
+        in_reply_to_id: 10,
+        body: "返信",
+        user: humanUser,
+      }),
+      reviewComment({ id: 12, node_id: "PRRC_12", line: null, path: "b.ts" }),
+    ]);
+    expect(threads).toHaveLength(2);
+    expect(threads[0]).toMatchObject({
+      id: "PRRC_10",
+      isResolved: null,
+      isOutdated: false,
+      path: "src/App.tsx",
+      line: 42,
+    });
+    // botのloginはGraphQLと同じく [bot] を外す。人のloginはそのまま
+    expect(threads[0].comments.nodes.map((n) => `${n.author.login}:${n.body}`)).toEqual([
+      "coderabbitai:指摘",
+      "hondasports:返信",
+    ]);
+    // 差分が変わって行を失ったコメントは outdated
+    expect(threads[1]).toMatchObject({ id: "PRRC_12", isOutdated: true, line: null });
+  });
+
+  it("返信元が見つからない返信も、取りこぼさず単独のthreadにする", () => {
+    const threads = toRestReviewThreads([
+      reviewComment({ id: 20, node_id: "PRRC_20", in_reply_to_id: 999 }),
+    ]);
+    expect(threads.map((t) => t.id)).toEqual(["PRRC_20"]);
+  });
+});
+
+describe("toFindings（解決状態が不明なthread）", () => {
+  it("未解決とは数えず別の件数で出し、未対応のまま残す", () => {
+    const result = toFindings({
+      reviewThreads: [thread({ id: "PRRC_1", isResolved: null })],
+      handled: new Map([["PRRC_1", "2026-01-02T00:00:00Z"]]),
+    });
+    expect(result.unresolvedThreadCount).toBe(0);
+    expect(result.unknownResolutionThreadCount).toBe(1);
+    expect(result.findings[0]).toMatchObject({ id: "PRRC_1", resolutionUnknown: true });
+    expect(result.unhandledCount).toBe(1);
+  });
+
+  it("GraphQLの結果（解決状態が真偽値）では出力の項目を増やさない", () => {
+    const result = toFindings({ reviewThreads: [thread(), thread({ id: "x", isResolved: true })] });
+    expect(result).not.toHaveProperty("unknownResolutionThreadCount");
+    expect(result.findings[0]).not.toHaveProperty("resolutionUnknown");
+  });
+});
+
+describe("fetchPullRequestFindings", () => {
+  const restInput = {
+    reviewComments: [reviewComment()],
+    reviews: [
+      {
+        node_id: "PRR_1",
+        state: "COMMENTED",
+        body: "レビュー本文",
+        html_url: "https://github.com/o/r/pull/1#pullrequestreview-1",
+        submitted_at: "2026-01-02T00:00:00Z",
+        user: botUser,
+      },
+    ],
+    issueComments: [
+      {
+        node_id: "IC_1",
+        body: "会話コメント",
+        html_url: "https://github.com/o/r/pull/1#issuecomment-1",
+        created_at: "2026-01-03T00:00:00Z",
+        updated_at: "2026-01-03T00:05:00Z",
+        user: botUser,
+      },
+    ],
+  };
+
+  it("GraphQLが使えなければRESTに切り替え、GraphQLと同じ形で返す", () => {
+    const restGet = restWorld(restInput);
+    const result = fetchPullRequestFindings({
+      owner: "o",
+      name: "r",
+      number: 1,
+      execGraphql: () => {
+        throw new GraphqlUnavailableError(GRAPHQL_FORBIDDEN);
+      },
+      restGet,
+    });
+    expect(result.source).toBe("rest");
+    expect(result.pullRequest).toEqual({
+      number: 1,
+      url: "https://github.com/o/r/pull/1",
+      title: "t",
+    });
+    expect(result.reviews[0]).toMatchObject({
+      id: "PRR_1",
+      state: "COMMENTED",
+      submittedAt: "2026-01-02T00:00:00Z",
+      updatedAt: restReviewVersion(restInput.reviews[0]),
+      author: { login: "coderabbitai" },
+    });
+    expect(result.comments[0]).toMatchObject({
+      id: "IC_1",
+      updatedAt: "2026-01-03T00:05:00Z",
+      author: { login: "coderabbitai" },
+    });
+
+    const findings = toFindings({ ...result, handled: new Map() });
+    expect(findings.unknownResolutionThreadCount).toBe(1);
+    expect(findings.reviewFindingCount).toBe(1);
+    expect(findings.issueCommentCount).toBe(1);
+    expect(findings.unhandledCount).toBe(3);
+  });
+
+  it("403以外のGraphQLの失敗では切り替えず、そのまま例外にする", () => {
+    const restGet = restWorld(restInput);
+    expect(() =>
+      fetchPullRequestFindings({
+        owner: "o",
+        name: "r",
+        number: 1,
+        execGraphql: () => {
+          throw new Error("HTTP 502");
+        },
+        restGet,
+      }),
+    ).toThrow(/502/);
+    expect(restGet.calls).toEqual([]);
+  });
+
+  it("GraphQLが使えるときはRESTを呼ばず、source は graphql", () => {
+    const restGet = restWorld(restInput);
+    const result = fetchPullRequestFindings({
+      owner: "o",
+      name: "r",
+      number: 1,
+      execGraphql: ({ query }) => {
+        const empty = { pageInfo: { hasNextPage: false }, nodes: [] };
+        return {
+          repository: {
+            pullRequest: {
+              number: 1,
+              url: "u",
+              title: "t",
+              reviewThreads: empty,
+              reviews: empty,
+              comments: empty,
+              query,
+            },
+          },
+        };
+      },
+      restGet,
+    });
+    expect(result.source).toBe("graphql");
+    expect(restGet.calls).toEqual([]);
+  });
+
+  it("api: rest はGraphQLを呼ばない", () => {
+    let graphqlCalls = 0;
+    const result = fetchPullRequestFindings({
+      owner: "o",
+      name: "r",
+      number: 1,
+      api: "rest",
+      execGraphql: () => {
+        graphqlCalls += 1;
+        return {};
+      },
+      restGet: restWorld(restInput),
+    });
+    expect(result.source).toBe("rest");
+    expect(graphqlCalls).toBe(0);
+  });
+});
+
+describe("runCollectPrFindings（GraphQLが使えない環境）", () => {
+  it("FAILせず、RESTで取ったことと候補を出力する", () => {
+    const lines = [];
+    const code = runCollectPrFindings({
+      pr: "1",
+      readRemoteUrl: () => "https://github.com/o/r.git",
+      execGraphql: () => {
+        throw new GraphqlUnavailableError(GRAPHQL_FORBIDDEN);
+      },
+      restGet: restWorld({ reviewComments: [reviewComment()] }),
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(0);
+    expect(lines[0]).toBe("PR_FINDINGS status: PASS");
+    const report = JSON.parse(lines[1]);
+    expect(report).toMatchObject({
+      repo: "o/r",
+      pr: 1,
+      source: "rest",
+      unresolvedThreadCount: 0,
+      unknownResolutionThreadCount: 1,
+    });
+  });
+});
+
+describe("parseArguments --api", () => {
+  it("auto・rest だけを受け付ける", () => {
+    expect(parseArguments(["--api", "rest"]).api).toBe("rest");
+    expect(() => parseArguments(["--api", "graphql"])).toThrow(/--api/);
   });
 });

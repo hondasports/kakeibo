@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -321,13 +322,17 @@ function collectReviewThreadFindings(reviewThreads) {
   let resolvedThreadCount = 0;
   let outdatedThreadCount = 0;
   let truncatedCommentThreads = 0;
+  let unknownResolutionThreadCount = 0;
   const findings = [];
 
   for (const thread of reviewThreads) {
-    if (thread.isResolved) {
+    if (thread.isResolved === true) {
       resolvedThreadCount += 1;
       continue;
     }
+    // RESTで取ったthreadは解決状態が分からない（null）。解決済みとみなさず候補に残す
+    const resolutionUnknown = thread.isResolved === null;
+    if (resolutionUnknown) unknownResolutionThreadCount += 1;
     if (thread.isOutdated) outdatedThreadCount += 1;
     const commentsTruncated = Boolean(thread.comments?.pageInfo?.hasNextPage);
     if (commentsTruncated) truncatedCommentThreads += 1;
@@ -349,11 +354,18 @@ function collectReviewThreadFindings(reviewThreads) {
       body: firstComment.body,
       ...(firstComment.strippedChars ? { strippedChars: firstComment.strippedChars } : {}),
       ...(firstComment.bodyInvisibleOnly ? { bodyInvisibleOnly: true } : {}),
+      ...(resolutionUnknown ? { resolutionUnknown: true } : {}),
       replies: commentNodes.slice(1).map(toCommentSummary),
     });
   }
 
-  return { findings, resolvedThreadCount, outdatedThreadCount, truncatedCommentThreads };
+  return {
+    findings,
+    resolvedThreadCount,
+    outdatedThreadCount,
+    truncatedCommentThreads,
+    unknownResolutionThreadCount,
+  };
 }
 
 /** submitted review 1件を指摘findingへ変換する。 */
@@ -438,12 +450,18 @@ export function toFindings({ reviewThreads = [], reviews = [], comments = [], ha
     scope: COLLECTION_SCOPE,
     pagesComplete: true,
     handledProvided: handled !== undefined,
-    unresolvedThreadCount: threadCollection.findings.length,
+    // 解決状態が不明なthread（REST）は未解決とも解決済みとも数えず、下の件数で別に出す
+    unresolvedThreadCount:
+      threadCollection.findings.length - threadCollection.unknownResolutionThreadCount,
     resolvedThreadCount: threadCollection.resolvedThreadCount,
     outdatedThreadCount: threadCollection.outdatedThreadCount,
     reviewFindingCount: reviewFindings.length,
     issueCommentCount: commentFindings.length,
     truncatedCommentThreads: threadCollection.truncatedCommentThreads,
+    // GraphQLの結果では常に0なので、出力を変えないよう件数があるときだけ載せる
+    ...(threadCollection.unknownResolutionThreadCount > 0
+      ? { unknownResolutionThreadCount: threadCollection.unknownResolutionThreadCount }
+      : {}),
     unhandledCount: unhandled.length,
     unhandled: unhandled.map(toUnhandledSummary),
     findings,
@@ -451,8 +469,33 @@ export function toFindings({ reviewThreads = [], reviews = [], comments = [], ha
 }
 
 function gh(args, { cwd } = {}) {
-  return execFileSync("gh", args, { cwd, encoding: "utf8", maxBuffer: 10 * 1024 * 1024 });
+  return execFileSync("gh", args, {
+    cwd,
+    encoding: "utf8",
+    maxBuffer: 10 * 1024 * 1024,
+    // 失敗時のstderrを例外に載せてGraphQLの403を見分けるため、端末へ流さない
+    stdio: ["ignore", "pipe", "pipe"],
+  });
 }
+
+// ---------------------------------------------------------------- GraphQLが使えない環境
+
+const GRAPHQL_UNAVAILABLE_PATTERN = /GraphQL is not available|HTTP 403/i;
+
+/** GraphQL（または内部でGraphQLを使う `gh pr view` 等）が使えない環境の応答か。 */
+export function isGraphqlUnavailable(message) {
+  return GRAPHQL_UNAVAILABLE_PATTERN.test(String(message ?? ""));
+}
+
+/** GraphQLが使えないことを表す例外。受け取った側はRESTに切り替える。 */
+export class GraphqlUnavailableError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "GraphqlUnavailableError";
+  }
+}
+
+export const API_MODES = ["auto", "rest"];
 
 function ghGraphql({ query, variables, cwd }) {
   const args = ["api", "graphql", "-f", `query=${query}`];
@@ -460,17 +503,172 @@ function ghGraphql({ query, variables, cwd }) {
     if (value === null || value === undefined) continue;
     args.push(typeof value === "number" ? "-F" : "-f", `${key}=${value}`);
   }
-  return JSON.parse(gh(args, { cwd })).data;
+  try {
+    return JSON.parse(gh(args, { cwd })).data;
+  } catch (error) {
+    const stderr = String(error?.stderr ?? error?.message ?? "");
+    if (isGraphqlUnavailable(stderr)) throw new GraphqlUnavailableError(stderr.trim());
+    throw error;
+  }
 }
 
-export function resolveRepository({ repo, cwd } = {}) {
+/** `gh api <path>` のREST応答をJSONで返す。 */
+function ghRest(pathname, { cwd } = {}) {
+  return JSON.parse(gh(["api", pathname], { cwd }));
+}
+
+const REST_PAGE_SIZE = 100;
+const REST_MAX_PAGES = 50;
+
+/**
+ * RESTの一覧を全ページ取得する。`pick` で応答から配列を取り出す（配列そのものの応答なら省略）。
+ * 上限ページを超えたら、途中までの結果を完全とみなさず例外にする。
+ */
+export function fetchRestPages(restGet, pathname, pick = (body) => body) {
+  const items = [];
+  const separator = pathname.includes("?") ? "&" : "?";
+  for (let page = 1; page <= REST_MAX_PAGES; page += 1) {
+    const batch = pick(restGet(`${pathname}${separator}per_page=${REST_PAGE_SIZE}&page=${page}`));
+    if (!Array.isArray(batch)) throw new Error(`REST応答が配列ではありません: ${pathname}`);
+    items.push(...batch);
+    if (batch.length < REST_PAGE_SIZE) return items;
+  }
+  throw new Error(`REST応答が${REST_MAX_PAGES}ページを超えました: ${pathname}`);
+}
+
+/** RESTのuser（botは `name[bot]`）をGraphQLのauthor（botは `name`）に揃える。 */
+function toAuthor(user) {
+  if (!user?.login) return null;
+  const login = user.type === "Bot" ? user.login.replace(/\[bot\]$/, "") : user.login;
+  return { login };
+}
+
+/**
+ * RESTのレビューには更新時刻が無い。提出時刻だけを版にすると本文の編集を見逃し、
+ * handled記録が古い本文のまま一致してしまうため、本文のハッシュを版に含める。
+ */
+export function restReviewVersion(review) {
+  const digest = createHash("sha256")
+    .update(String(review?.body ?? ""))
+    .digest("hex")
+    .slice(0, 12);
+  return `${review?.submitted_at ?? ""}#${digest}`;
+}
+
+/**
+ * inline comment（`pulls/{n}/comments`）を返信元ごとにthreadへまとめる。
+ * RESTには解決状態が無いので `isResolved: null`（不明）にする。
+ */
+export function toRestReviewThreads(reviewComments) {
+  const threads = new Map();
+  const toNode = (comment) => ({
+    author: toAuthor(comment.user),
+    body: comment.body,
+    url: comment.html_url,
+    createdAt: comment.created_at,
+    updatedAt: comment.updated_at,
+  });
+  const startThread = (comment) =>
+    threads.set(comment.id, {
+      id: comment.node_id,
+      isResolved: null,
+      // 差分が変わって行を失ったコメントは line が null になる（GraphQLの isOutdated に当たる）
+      isOutdated: comment.line == null,
+      path: comment.path,
+      line: comment.line ?? null,
+      comments: { pageInfo: { hasNextPage: false }, nodes: [toNode(comment)] },
+    });
+  for (const comment of reviewComments) {
+    if (!comment.in_reply_to_id) startThread(comment);
+  }
+  for (const comment of reviewComments) {
+    if (!comment.in_reply_to_id) continue;
+    const thread = threads.get(comment.in_reply_to_id);
+    // 返信元が取れないコメントは、取りこぼさないよう単独のthreadとして扱う
+    if (thread) thread.comments.nodes.push(toNode(comment));
+    else startThread(comment);
+  }
+  return [...threads.values()];
+}
+
+/** RESTで、GraphQL版と同じ形の { pullRequest, reviewThreads, reviews, comments } を返す。 */
+export function fetchPullRequestFindingsRest({ owner, name, number, restGet }) {
+  const base = `repos/${owner}/${name}`;
+  const pull = restGet(`${base}/pulls/${number}`);
+  const reviewComments = fetchRestPages(restGet, `${base}/pulls/${number}/comments`);
+  const reviews = fetchRestPages(restGet, `${base}/pulls/${number}/reviews`).map((review) => ({
+    id: review.node_id,
+    state: review.state,
+    body: review.body,
+    url: review.html_url,
+    submittedAt: review.submitted_at ?? null,
+    updatedAt: restReviewVersion(review),
+    author: toAuthor(review.user),
+  }));
+  const comments = fetchRestPages(restGet, `${base}/issues/${number}/comments`).map((comment) => ({
+    id: comment.node_id,
+    body: comment.body,
+    url: comment.html_url,
+    createdAt: comment.created_at,
+    updatedAt: comment.updated_at,
+    author: toAuthor(comment.user),
+  }));
+  return {
+    pullRequest: { number: pull.number, url: pull.html_url, title: pull.title },
+    reviewThreads: toRestReviewThreads(reviewComments),
+    reviews,
+    comments,
+  };
+}
+
+// ---------------------------------------------------------------- 対象の特定
+
+/**
+ * git remote のURLから owner/name を取る。https・ssh（`git@host:owner/name`）・
+ * プロキシ経由のURL（`http://proxy/git/owner/name`）のどれでも、末尾2つのpathを使う。
+ */
+export function parseRemoteRepository(url) {
+  const trimmed = String(url ?? "")
+    .trim()
+    .replace(/\/+$/, "")
+    .replace(/\.git$/, "");
+  const segments = trimmed.split(/[/:]/).filter(Boolean);
+  if (segments.length < 2) return null;
+  const [owner, name] = segments.slice(-2);
+  if (!owner || !name || owner.includes("@")) return null;
+  return { owner, name };
+}
+
+function gitRemoteUrl(cwd) {
+  return execFileSync("git", ["remote", "get-url", "origin"], {
+    cwd,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+}
+
+/** `--repo`、無ければ origin のURLから owner/name を決める（`gh repo view` はGraphQLを使うため避ける）。 */
+export function resolveRepository({ repo, cwd, readRemoteUrl = gitRemoteUrl } = {}) {
   if (repo) {
     const [owner, name] = String(repo).split("/");
     if (!owner || !name) throw new Error(`--repo は owner/name 形式で指定してください: ${repo}`);
     return { owner, name };
   }
-  const parsed = JSON.parse(gh(["repo", "view", "--json", "owner,name"], { cwd }));
-  return { owner: parsed.owner?.login, name: parsed.name };
+  let url;
+  try {
+    url = readRemoteUrl(cwd);
+  } catch (error) {
+    throw new Error(
+      `git remote origin を読めません。--repo owner/name を指定してください: ${String(error?.stderr ?? error?.message ?? "").trim()}`,
+    );
+  }
+  const parsed = parseRemoteRepository(url);
+  if (!parsed) {
+    throw new Error(
+      `origin のURLから owner/name を読めません。--repo を指定してください: ${String(url).trim()}`,
+    );
+  }
+  return parsed;
 }
 
 export function resolvePullRequest({ pr, cwd } = {}) {
@@ -481,26 +679,27 @@ export function resolvePullRequest({ pr, cwd } = {}) {
   return parsed.number;
 }
 
-export function fetchPullRequestFindings({ owner, name, number, cwd, execGraphql } = {}) {
-  const exec = execGraphql ?? (({ query, variables }) => ghGraphql({ query, variables, cwd }));
+// ---------------------------------------------------------------- 取得
+
+function fetchPullRequestFindingsGraphql({ owner, name, number, execGraphql }) {
   const variables = { owner, name, number };
   const threadsPage = fetchConnectionPages({
     query: THREADS_PAGE_QUERY,
     variables,
     select: (pr) => pr.reviewThreads,
-    execGraphql: exec,
+    execGraphql,
   });
   const reviewsPage = fetchConnectionPages({
     query: REVIEWS_PAGE_QUERY,
     variables,
     select: (pr) => pr.reviews,
-    execGraphql: exec,
+    execGraphql,
   });
   const commentsPage = fetchConnectionPages({
     query: ISSUE_COMMENTS_PAGE_QUERY,
     variables,
     select: (pr) => pr.comments,
-    execGraphql: exec,
+    execGraphql,
   });
   return {
     pullRequest: threadsPage.pullRequest,
@@ -508,6 +707,42 @@ export function fetchPullRequestFindings({ owner, name, number, cwd, execGraphql
     reviews: reviewsPage.nodes,
     comments: commentsPage.nodes,
   };
+}
+
+/**
+ * PRの指摘候補を取る。`api: "auto"` はGraphQLで取り、GraphQLが使えない応答
+ * （GraphqlUnavailableError）のときだけRESTに切り替える。`api: "rest"` は最初からREST。
+ * 戻り値の `source` は実際に使った経路（"graphql" | "rest"）。
+ */
+export function fetchPullRequestFindings({
+  owner,
+  name,
+  number,
+  cwd,
+  execGraphql,
+  restGet,
+  api = "auto",
+} = {}) {
+  const rest = restGet ?? ((pathname) => ghRest(pathname, { cwd }));
+  if (api === "rest") {
+    return {
+      ...fetchPullRequestFindingsRest({ owner, name, number, restGet: rest }),
+      source: "rest",
+    };
+  }
+  const exec = execGraphql ?? (({ query, variables }) => ghGraphql({ query, variables, cwd }));
+  try {
+    return {
+      ...fetchPullRequestFindingsGraphql({ owner, name, number, execGraphql: exec }),
+      source: "graphql",
+    };
+  } catch (error) {
+    if (!(error instanceof GraphqlUnavailableError)) throw error;
+    return {
+      ...fetchPullRequestFindingsRest({ owner, name, number, restGet: rest }),
+      source: "rest",
+    };
+  }
 }
 
 export function parseArguments(args) {
@@ -523,6 +758,12 @@ export function parseArguments(args) {
     } else if (args[index] === "--handled") {
       parsed.handled = args[index + 1];
       index += 1;
+    } else if (args[index] === "--api") {
+      parsed.api = args[index + 1];
+      index += 1;
+      if (!API_MODES.includes(parsed.api)) {
+        throw new Error(`--api には ${API_MODES.join(" か ")} を指定してください: ${parsed.api}`);
+      }
     } else {
       throw new Error(`未知の引数: ${args[index]}`);
     }
@@ -530,14 +771,26 @@ export function parseArguments(args) {
   return parsed;
 }
 
-export function runCollectPrFindings({ pr, repo, cwd, execGraphql, handled } = {}) {
-  const repository = resolveRepository({ repo, cwd });
+export function runCollectPrFindings({
+  pr,
+  repo,
+  cwd,
+  execGraphql,
+  restGet,
+  readRemoteUrl,
+  handled,
+  api = "auto",
+  log = (line) => console.log(line),
+} = {}) {
+  const repository = resolveRepository({ repo, cwd, readRemoteUrl });
   const number = resolvePullRequest({ pr, cwd });
-  const { pullRequest, reviewThreads, reviews, comments } = fetchPullRequestFindings({
+  const { pullRequest, reviewThreads, reviews, comments, source } = fetchPullRequestFindings({
     ...repository,
     number,
     cwd,
     execGraphql,
+    restGet,
+    api,
   });
   const handledMap = handled === undefined ? undefined : readHandledFile(handled);
   const result = toFindings({ reviewThreads, reviews, comments, handled: handledMap });
@@ -547,11 +800,13 @@ export function runCollectPrFindings({ pr, repo, cwd, execGraphql, handled } = {
     pr: pullRequest.number,
     prUrl: pullRequest.url,
     title: pullRequest.title,
+    // GraphQLで取れたときは今までと同じ出力にするため、RESTのときだけ載せる
+    ...(source === "rest" ? { source: "rest" } : {}),
     ...result,
   };
 
-  console.log("PR_FINDINGS status: PASS");
-  console.log(JSON.stringify(report, null, 2));
+  log("PR_FINDINGS status: PASS");
+  log(JSON.stringify(report, null, 2));
   return 0;
 }
 

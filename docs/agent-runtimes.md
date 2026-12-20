@@ -28,6 +28,10 @@ Agentの実行環境（Agent CLI・端末操作ツール）の名前・コマン
 - **補助Agent（サブエージェント）**: Agentツールで起動する。`model` で低コストのモデルを選べる。`run_in_background: true` なら終了時に完了通知が届くので、`wait-handoff-report.mjs` で待たなくてよい（完了の判定は報告ファイルで行う）。同じファイルシステムを共有するので、依頼・報告ファイルの形をそのまま使う。補助Agentは `report.md` への書き込みを拒まれ、報告を本文で返すことがある。そのときは依頼側が返った本文を `report.md` に写してから照合する。
 - **ブラウザ**: Claude in Chromeの `javascript_tool` でページ上のJSを実行できる（`skills/delivery-loop/references/devin-review-flags.md`）。
 - **indexion**: MCPに登録していないので、CLIを使う（`skills/impact-analysis`）。
+- **クラウドセッションのGitHub**: セッションの中継がGitHub GraphQLを `HTTP 403: GitHub GraphQL is not available from Claude Code sessions` で拒否する。内部でGraphQLを使う `gh pr view`（`--json number` を除く）・`gh pr checks` も同じく拒否される。
+  - `scripts/collect-pr-findings.mjs`・`scripts/check-merge-ready.mjs` は、この応答を受けるとRESTに切り替えて動く。
+  - RESTではreview threadの解決状態が取れない。そのため、inline commentがあるPRでは `check-merge-ready` が `READY` にならない。threadの状態はGitHubで確かめる。
+  - `scripts/cleanup-worktrees.mjs` はRESTに切り替わらず、`KEEP: 未確認` を返す。
 
 ## Codex CLI
 

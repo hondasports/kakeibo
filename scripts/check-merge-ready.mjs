@@ -14,6 +14,10 @@
  *   途中経過は標準エラーへ出す。
  * - `--after-merge` はマージ後の確認。マージ済みであることと、マージ先の新しいSHAに対する
  *   baseのデプロイworkflowの結果だけを判定する。
+ * - owner/name は `--repo`、無ければ git remote origin のURLから取る。
+ * - GitHub GraphQL（`gh pr view`・`gh pr checks` も内部で使う）が403を返す環境では、その実行の残りを
+ *   RESTに切り替える（`--api rest` で最初からREST）。RESTではreview threadの解決状態が取れないので、
+ *   inline commentがあれば review-threads を pending にする（READYにしない）。
  *
  * 終了コード: 0 READY / 1 BLOCKED・引数エラー・実行エラー / 2 PENDING（`--wait` は期限切れ）
  */
@@ -22,7 +26,16 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { fetchPullRequestFindings, readHandledFile, toFindings } from "./collect-pr-findings.mjs";
+import {
+  API_MODES,
+  GraphqlUnavailableError,
+  fetchPullRequestFindings,
+  fetchRestPages,
+  isGraphqlUnavailable,
+  readHandledFile,
+  resolveRepository,
+  toFindings,
+} from "./collect-pr-findings.mjs";
 
 export const EXIT_READY = 0;
 export const EXIT_BLOCKED = 1;
@@ -54,6 +67,7 @@ export function parseArguments(argv) {
     json: false,
     intervalSeconds: DEFAULT_INTERVAL_SECONDS,
     timeoutMinutes: DEFAULT_TIMEOUT_MINUTES,
+    api: "auto",
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -79,7 +93,12 @@ export function parseArguments(argv) {
     else if (arg === "--json") options.json = true;
     else if (arg === "--interval-seconds") options.intervalSeconds = Number(value());
     else if (arg === "--timeout-minutes") options.timeoutMinutes = Number(value());
-    else throw new Error(`未知の引数: ${arg}`);
+    else if (arg === "--api") {
+      options.api = value();
+      if (!API_MODES.includes(options.api)) {
+        throw new Error(`--api には ${API_MODES.join(" か ")} を指定してください: ${options.api}`);
+      }
+    } else throw new Error(`未知の引数: ${arg}`);
   }
   if (!Number.isFinite(options.intervalSeconds) || options.intervalSeconds < 1) {
     throw new Error("--interval-seconds には1以上の数を指定してください");
@@ -107,8 +126,11 @@ function defaultExecGraphql(gh) {
       args.push(typeof value === "number" ? "-F" : "-f", `${key}=${value}`);
     }
     const result = gh(args);
-    if (result.status !== 0)
+    if (result.status !== 0) {
+      if (isGraphqlUnavailable(result.stderr))
+        throw new GraphqlUnavailableError(result.stderr.trim());
       throw new Error(`gh api graphql が失敗しました: ${result.stderr.trim()}`);
+    }
     return JSON.parse(result.stdout).data;
   };
 }
@@ -122,13 +144,96 @@ function ghJson(gh, args) {
   return JSON.parse(result.stdout);
 }
 
-function resolveRepository(gh, repo) {
-  if (repo) {
-    const [owner, name] = repo.split("/");
-    return { owner, name };
+/** 内部でGraphQLを使う `gh pr view` 等。GraphQLが使えない応答なら GraphqlUnavailableError。 */
+function ghGraphqlBackedJson(gh, args) {
+  const result = gh(args);
+  if (result.status !== 0 && isGraphqlUnavailable(result.stderr)) {
+    throw new GraphqlUnavailableError(result.stderr.trim());
   }
-  const parsed = ghJson(gh, ["repo", "view", "--json", "owner,name"]);
-  return { owner: parsed.owner?.login, name: parsed.name };
+  if (result.status !== 0) {
+    throw new Error(`gh ${args.slice(0, 3).join(" ")} が失敗しました: ${result.stderr.trim()}`);
+  }
+  return JSON.parse(result.stdout);
+}
+
+// ---------------------------------------------------------------- REST（GraphQLが使えない環境）
+
+/** REST の pulls/{n} を `gh pr view --json` と同じ項目・値に写す。 */
+export function toPullRequestFromRest(pull) {
+  const merged = Boolean(pull.merged || pull.merged_at);
+  const mergeable =
+    pull.mergeable === true ? "MERGEABLE" : pull.mergeable === false ? "CONFLICTING" : "UNKNOWN";
+  return {
+    number: pull.number,
+    url: pull.html_url,
+    state: merged ? "MERGED" : String(pull.state ?? "").toUpperCase(),
+    isDraft: Boolean(pull.draft),
+    mergeable,
+    mergeStateStatus: String(pull.mergeable_state ?? "unknown").toUpperCase(),
+    headRefOid: pull.head?.sha,
+    baseRefOid: pull.base?.sha,
+    baseRefName: pull.base?.ref,
+    // RESTの merge_commit_sha はopen中もテスト用マージcommitを指すので、マージ済みのときだけ使う
+    mergeCommit: merged && pull.merge_commit_sha ? { oid: pull.merge_commit_sha } : null,
+  };
+}
+
+/** gh（pkg/cmd/pr/checks/aggregate.go）と同じ規則で、状態をbucketに写す。 */
+function toBucket(state) {
+  if (state === "SUCCESS") return "pass";
+  if (state === "SKIPPED" || state === "NEUTRAL") return "skipping";
+  if (["ERROR", "FAILURE", "TIMED_OUT", "ACTION_REQUIRED"].includes(state)) return "fail";
+  if (state === "CANCELLED") return "cancel";
+  return "pending";
+}
+
+/**
+ * REST の check run・commit status を `gh pr checks --json name,state,bucket,workflow` と同じ形にする。
+ * ghと同じく、check runは `name/workflow名/event` ごとに開始時刻が最新の1件だけを残す
+ * （再実行や別のcheck suiteで同名のrunが重なるため）。commit statusはcontextごとに最新の1件。
+ */
+export function toChecksFromRest({ checkRuns = [], statuses = [], workflowRuns = [] }) {
+  const runBySuite = new Map(workflowRuns.map((run) => [run.check_suite_id, run]));
+  const startedAt = (run) => (run.started_at ? Date.parse(run.started_at) : -Infinity);
+  const sorted = [...checkRuns].sort((a, b) => startedAt(b) - startedAt(a));
+  const seen = new Set();
+  const checks = [];
+  for (const run of sorted) {
+    const workflowRun = runBySuite.get(run.check_suite?.id);
+    const workflow = workflowRun?.name ?? "";
+    const key = `${run.name}/${workflow}/${workflowRun?.event ?? ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const state = String(
+      run.status === "completed" ? (run.conclusion ?? "") : (run.status ?? ""),
+    ).toUpperCase();
+    checks.push({ name: run.name, state, bucket: toBucket(state), workflow });
+  }
+  const seenContexts = new Set();
+  for (const status of statuses) {
+    if (seenContexts.has(status.context)) continue;
+    seenContexts.add(status.context);
+    const state = String(status.state ?? "").toUpperCase();
+    checks.push({ name: status.context, state, bucket: toBucket(state), workflow: "" });
+  }
+  return checks;
+}
+
+function fetchChecksRest(restGet, { owner, name }, sha) {
+  const base = `repos/${owner}/${name}`;
+  return toChecksFromRest({
+    checkRuns: fetchRestPages(
+      restGet,
+      `${base}/commits/${sha}/check-runs`,
+      (body) => body.check_runs,
+    ),
+    statuses: fetchRestPages(restGet, `${base}/commits/${sha}/status`, (body) => body.statuses),
+    workflowRuns: fetchRestPages(
+      restGet,
+      `${base}/actions/runs?head_sha=${sha}`,
+      (body) => body.workflow_runs,
+    ),
+  });
 }
 
 // ---------------------------------------------------------------- 判定（純粋関数）
@@ -241,9 +346,16 @@ export function judgeWorkflowRun(name, workflow, runs) {
 
 export function judgeReviewThreads(findings) {
   const count = findings.unresolvedThreadCount;
-  return count === 0
-    ? judgment("review-threads", "ok", "未解決のreview threadなし")
-    : judgment("review-threads", "blocked", `未解決のreview threadが${count}件`);
+  if (count > 0) return judgment("review-threads", "blocked", `未解決のreview threadが${count}件`);
+  const unknown = findings.unknownResolutionThreadCount ?? 0;
+  if (unknown > 0) {
+    return judgment(
+      "review-threads",
+      "pending",
+      `RESTでは解決状態を取れないreview threadが${unknown}件。GitHubで解決済みか確かめるか、GraphQLが使える環境で再判定`,
+    );
+  }
+  return judgment("review-threads", "ok", "未解決のreview threadなし");
 }
 
 export function judgeFindings(findings) {
@@ -348,6 +460,9 @@ function fetchChecks(gh, repoArg, number) {
     "name,state,bucket,workflow",
   ]);
   if (/no checks reported/i.test(result.stderr)) return [];
+  if (result.stdout.trim() === "" && isGraphqlUnavailable(result.stderr)) {
+    throw new GraphqlUnavailableError(result.stderr.trim());
+  }
   if (result.stdout.trim() === "") {
     throw new Error(`gh pr checks が失敗しました: ${result.stderr.trim()}`);
   }
@@ -371,22 +486,90 @@ function fetchWorkflowRuns(gh, repoArg, workflow, sha, extraArgs = []) {
   ]);
 }
 
-/** PRを判定して { pr, head, base, result, judgments } を返す。 */
+/**
+ * GraphQLが使えるうちは `gh pr view`・`gh pr checks`・GraphQLで取り、GraphQLが使えない応答を
+ * 受けたら、その実行の残りをRESTで取る（`api: "rest"` なら最初からREST）。
+ */
+function createGithubReader({ gh, execGraphql, repository, prArg, api }) {
+  const repoArg = ["--repo", `${repository.owner}/${repository.name}`];
+  const restGet = (pathname) => ghJson(gh, ["api", pathname]);
+  const state = { source: api === "rest" ? "rest" : "graphql" };
+  let prNumber = prArg ? Number(prArg) : undefined;
+
+  const withFallback = (viaGraphql, viaRest) => {
+    if (state.source === "rest") return viaRest();
+    try {
+      return viaGraphql();
+    } catch (error) {
+      if (!(error instanceof GraphqlUnavailableError)) throw error;
+      state.source = "rest";
+      return viaRest();
+    }
+  };
+
+  // `gh pr view --json number` だけはGraphQLが使えない環境でも通る（#1924）
+  const resolveNumber = () => {
+    prNumber ??= ghJson(gh, ["pr", "view", "--json", "number"]).number;
+    if (!prNumber)
+      throw new Error("現在のbranchに紐付くPRが見つかりません。--pr を指定してください");
+    return prNumber;
+  };
+  const viewArgs = (fields) => [
+    "pr",
+    "view",
+    ...(prArg ? [String(prArg)] : []),
+    ...repoArg,
+    "--json",
+    fields,
+  ];
+  const restPull = () =>
+    toPullRequestFromRest(
+      restGet(`repos/${repository.owner}/${repository.name}/pulls/${resolveNumber()}`),
+    );
+
+  return {
+    repoArg,
+    get source() {
+      return state.source;
+    },
+    viewPullRequest: (fields) =>
+      withFallback(() => ghGraphqlBackedJson(gh, viewArgs(fields)), restPull),
+    checks: (pr) =>
+      withFallback(
+        () => fetchChecks(gh, repoArg, pr.number),
+        () => fetchChecksRest(restGet, repository, pr.headRefOid),
+      ),
+    findings: (pr) => {
+      const collected = fetchPullRequestFindings({
+        owner: repository.owner,
+        name: repository.name,
+        number: pr.number,
+        execGraphql,
+        restGet,
+        api: state.source === "rest" ? "rest" : "auto",
+      });
+      if (collected.source === "rest") state.source = "rest";
+      return collected;
+    },
+  };
+}
+
+/** PRを判定して { pr, head, base, result, judgments } を返す（RESTで取ったときは api: "rest" も）。 */
 export async function evaluateMergeReady(options, deps = {}) {
   const gh = deps.gh ?? defaultGh;
   const execGraphql = deps.execGraphql ?? defaultExecGraphql(gh);
   const readHandled = deps.readHandled ?? readHandledFile;
 
-  const repository = resolveRepository(gh, options.repo);
-  const repoArg = ["--repo", `${repository.owner}/${repository.name}`];
-  const pr = ghJson(gh, [
-    "pr",
-    "view",
-    ...(options.pr ? [String(options.pr)] : []),
-    ...repoArg,
-    "--json",
-    PR_FIELDS,
-  ]);
+  const repository = resolveRepository({ repo: options.repo, readRemoteUrl: deps.readRemoteUrl });
+  const reader = createGithubReader({
+    gh,
+    execGraphql,
+    repository,
+    prArg: options.pr,
+    api: options.api ?? "auto",
+  });
+  const { repoArg } = reader;
+  const pr = reader.viewPullRequest(PR_FIELDS);
   const base = pr.baseRefName;
   const judgments = [];
 
@@ -418,7 +601,7 @@ export async function evaluateMergeReady(options, deps = {}) {
     judgments.push(judgePullRequestState(pr), judgeMergeable(pr));
 
     const required = fetchRequiredContexts(gh, repository, base);
-    const checks = fetchChecks(gh, repoArg, pr.number);
+    const checks = reader.checks(pr);
     judgments.push(judgeRequiredChecks(required, checks), judgeAllChecks(checks));
 
     if (base === "preview") {
@@ -433,12 +616,7 @@ export async function evaluateMergeReady(options, deps = {}) {
       judgments.push(judgment("pr-update-spec", "skipped", `base ${base} は対象外`));
     }
 
-    const collected = fetchPullRequestFindings({
-      owner: repository.owner,
-      name: repository.name,
-      number: pr.number,
-      execGraphql,
-    });
+    const collected = reader.findings(pr);
     const handled = options.handled ? readHandled(options.handled) : undefined;
     const findings = toFindings({
       reviewThreads: collected.reviewThreads,
@@ -456,14 +634,7 @@ export async function evaluateMergeReady(options, deps = {}) {
 
   if (!options.afterMerge) {
     // 判定中にHEADやbaseが動いたら、古いHEADの結果でREADYにしない
-    const latest = ghJson(gh, [
-      "pr",
-      "view",
-      ...(options.pr ? [String(options.pr)] : []),
-      ...repoArg,
-      "--json",
-      "headRefOid,baseRefOid",
-    ]);
+    const latest = reader.viewPullRequest("headRefOid,baseRefOid");
     if (latest.headRefOid !== pr.headRefOid || latest.baseRefOid !== pr.baseRefOid) {
       judgments.push(
         judgment("head-changed", "pending", "判定中にHEADまたはbaseが変わった。取り直す"),
@@ -471,7 +642,15 @@ export async function evaluateMergeReady(options, deps = {}) {
     }
   }
 
-  return { pr: pr.number, head: pr.headRefOid, base, result: summarize(judgments), judgments };
+  return {
+    pr: pr.number,
+    head: pr.headRefOid,
+    base,
+    // GraphQLで取れたときは今までと同じ出力にするため、RESTのときだけ載せる
+    ...(reader.source === "rest" ? { api: "rest" } : {}),
+    result: summarize(judgments),
+    judgments,
+  };
 }
 
 // ---------------------------------------------------------------- 出力・待機
@@ -479,7 +658,9 @@ export async function evaluateMergeReady(options, deps = {}) {
 const EXIT_CODES = { READY: EXIT_READY, BLOCKED: EXIT_BLOCKED, PENDING: EXIT_PENDING };
 
 function formatReport(report) {
-  const lines = [`MERGE_READY: PR #${report.pr} base=${report.base} head=${report.head}`];
+  const lines = [
+    `MERGE_READY: PR #${report.pr} base=${report.base} head=${report.head}${report.api === "rest" ? " api=rest（threadの解決状態は取れない）" : ""}`,
+  ];
   for (const j of report.judgments) lines.push(`[${j.result}] ${j.name}: ${j.reason}`);
   lines.push(`RESULT: ${report.result}`);
   return lines.join("\n");
