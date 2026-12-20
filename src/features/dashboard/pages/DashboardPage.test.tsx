@@ -313,11 +313,19 @@ describe("DashboardPage", () => {
       </MemoryRouter>,
     );
 
+    const band = screen.getByRole("list", { name: "今週の記録" });
+    const overview = screen.getByTestId("dashboard-week-overview");
+    const inputLink = screen.getByRole("link", { name: "支出・収入を入力する" });
     expect(screen.getByRole("heading", { name: "今週のダッシュボード" })).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "今週の記録" })).toBeInTheDocument();
+    expect(band).toBeInTheDocument();
+    expect(overview).toHaveTextContent("先週と同じくらい");
+    expect(band.compareDocumentPosition(overview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      overview.compareDocumentPosition(inputLink) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.queryByTestId("week-comparison-chart")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "支出カテゴリ" })).toBeInTheDocument();
-    expect(screen.getByTestId("week-comparison-chart")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "支出・収入を入力する" })).toBeInTheDocument();
+    expect(inputLink).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "今週のサマリーを見る" })).toHaveAttribute(
       "href",
       "/weeks/2026-06-15",
@@ -340,6 +348,23 @@ describe("DashboardPage", () => {
     expect(inputPanel?.querySelector(".MuiPaper-root")).toBeNull();
     expect(summaryPanel?.closest(".MuiPaper-root")).toBeNull();
     expect(summaryPanel?.querySelector(".MuiPaper-root")).toBeNull();
+  });
+
+  it("前週との差が500円超かつ10%超のときは、差額を添えた概況文を帯の下に表示する", () => {
+    mockWeekSummary({
+      prevWeekTotalAmountYen: 1000,
+      totalAmountYen: 2500,
+    });
+
+    render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByTestId("dashboard-week-overview")).toHaveTextContent(
+      "先週より 1,500円 多め",
+    );
   });
 
   it("週の状態がcompletedでも主ボタンは入力導線のまま週次サマリー導線も表示する", () => {

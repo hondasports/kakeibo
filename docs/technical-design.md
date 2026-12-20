@@ -135,7 +135,7 @@ src/
       lib/                     # clerkError, convexError, clerkUserDisplayName
       index.ts
     dashboard/
-      components/              # DashboardInputPanel, DashboardSummaryRow, WeekComparisonChart, ...
+      components/              # DashboardInputPanel, DashboardSummaryRow, DashboardWeekOverview, ...
       hooks/
       pages/
       utils/
