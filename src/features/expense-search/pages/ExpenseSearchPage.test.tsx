@@ -603,6 +603,9 @@ describe("ExpenseSearchPage", () => {
       </MemoryRouter>,
     );
 
+    expect(screen.queryByRole("heading", { name: "前期間との比較" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "グラフを見る" }));
+
     expect(screen.getByRole("heading", { name: "前期間との比較" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "さらに読み込む" }));
 
@@ -718,7 +721,8 @@ describe("ExpenseSearchPage", () => {
     expect(screen.getByText("/search")).toBeInTheDocument();
   });
 
-  it("集計の対象期間を常時表示し、読み込み途中では表示済み件数も出す", () => {
+  it("集計の対象期間を常時表示し、読み込み途中では表示済み件数も出す", async () => {
+    const user = userEvent.setup();
     useQueryMock.mockImplementation((_api: unknown, args: unknown) => {
       if (_api === "get-user-profile") {
         return { weeklyStartDay: 3 };
@@ -760,6 +764,7 @@ describe("ExpenseSearchPage", () => {
       </MemoryRouter>,
     );
 
+    await user.click(screen.getByRole("button", { name: "グラフを見る" }));
     expect(screen.getByText("対象期間: 全期間")).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "支出一覧（5件中 1件を表示）" }),
@@ -832,6 +837,7 @@ describe("ExpenseSearchPage", () => {
       </MemoryRouter>,
     );
 
+    await user.click(screen.getByRole("button", { name: "グラフを見る" }));
     await user.click(screen.getByRole("button", { name: /未分類/ }));
     expect(
       screen.getByText("/search?type=expense&categoryId=__uncategorized__"),
@@ -949,7 +955,8 @@ describe("ExpenseSearchPage", () => {
     expect(screen.getByText("/search")).toBeInTheDocument();
   });
 
-  it("集計の対象期間を常時表示し、読み込み途中では表示済み件数も出す", () => {
+  it("集計の対象期間を常時表示し、読み込み途中では表示済み件数も出す", async () => {
+    const user = userEvent.setup();
     useQueryMock.mockImplementation((_api: unknown, args: unknown) => {
       if (_api === "get-user-profile") {
         return { weeklyStartDay: 3 };
@@ -991,6 +998,7 @@ describe("ExpenseSearchPage", () => {
       </MemoryRouter>,
     );
 
+    await user.click(screen.getByRole("button", { name: "グラフを見る" }));
     expect(screen.getByText("対象期間: 全期間")).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "支出一覧（5件中 1件を表示）" }),
@@ -1263,12 +1271,14 @@ describe("ExpenseSearchPage", () => {
 
     // 先頭ページ（cursor: null）を取り直して集計と比較を反映する
     await screen.findByText("編集後の店");
-    // 行の金額と集計パネルの両方が 1,234円 になる
+    // 折りたたみ状態の1行集計が 1,234円 に更新される
+    expect(screen.getByText("該当 1件・支出 1,234円")).toBeInTheDocument();
     expect(screen.getAllByText("1,234円").length).toBeGreaterThan(0);
     const cursors = searchCalls.map(
       (args) => (args as { paginationOpts?: { cursor?: string | null } }).paginationOpts?.cursor,
     );
     expect(cursors[cursors.length - 1]).toBeNull();
+    await user.click(await screen.findByRole("button", { name: "グラフを見る" }));
     expect(await screen.findByTestId("history-comparison")).toBeInTheDocument();
   });
 
