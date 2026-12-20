@@ -217,25 +217,20 @@ export function GroupMemberManagementSection({
 
 /** オーナー専用の招待管理と管理操作ログを表示する。 */
 export function GroupOwnerManagementSections({
-  groupId,
   invite,
   isSoloGroup,
   managementAuditLogs,
   pendingInvitations,
   savingTarget,
 }: {
-  groupId: string;
   invite: InviteManagement;
   isSoloGroup: boolean;
   managementAuditLogs: ManagementAuditLogs;
   pendingInvitations: PendingInvitations;
   savingTarget: string | null;
 }) {
-  const [auditLogOpenState, setAuditLogOpenState] = useState<{ groupId: string; open: boolean }>({
-    groupId,
-    open: false,
-  });
-  const isAuditLogOpen = auditLogOpenState.groupId === groupId && auditLogOpenState.open;
+  // 親で key={group._id} を付けているため、グループ切替（往復を含む）で開閉状態が初期化される。
+  const [isAuditLogOpen, setIsAuditLogOpen] = useState(false);
 
   return (
     <>
@@ -276,7 +271,7 @@ export function GroupOwnerManagementSections({
               aria-controls="management-audit-log-content"
               aria-expanded={isAuditLogOpen}
               color="inherit"
-              onClick={() => setAuditLogOpenState({ groupId, open: !isAuditLogOpen })}
+              onClick={() => setIsAuditLogOpen((open) => !open)}
               sx={{
                 font: "inherit",
                 fontWeight: 700,
@@ -292,12 +287,7 @@ export function GroupOwnerManagementSections({
               管理操作ログ
             </Button>
           </Typography>
-          <Collapse
-            id="management-audit-log-content"
-            in={isAuditLogOpen}
-            key={groupId}
-            unmountOnExit
-          >
+          <Collapse id="management-audit-log-content" in={isAuditLogOpen} unmountOnExit>
             <Stack spacing={1.5} sx={{ pt: 0.5 }}>
               <Typography sx={{ color: "text.secondary" }} variant="body2">
                 {MANAGEMENT_AUDIT_LOG_DESCRIPTION}
@@ -378,7 +368,7 @@ export function GroupManagementSections({
 
       {isOwner ? (
         <GroupOwnerManagementSections
-          groupId={group._id}
+          key={group._id}
           invite={invite}
           isSoloGroup={isSoloGroup}
           managementAuditLogs={managementAuditLogs}

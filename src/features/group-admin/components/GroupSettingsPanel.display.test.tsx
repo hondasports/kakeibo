@@ -417,5 +417,28 @@ describe("GroupSettingsPanel（表示）", () => {
       "false",
     );
     expect(screen.queryByTestId("group-management-audit-log-list")).not.toBeInTheDocument();
+
+    // 元の1人グループAへ戻しても、開閉状態を持ち越さず閉じている
+    mockOwnerGroupQueries({
+      groupId: "group-001",
+      groupName: "佐藤家",
+      groups,
+      memberCount: 1,
+      pendingInvitationCount: 0,
+    });
+
+    rerender(
+      <ThemeProvider theme={theme}>
+        <CssBaseline />
+        <GroupSettingsPanel />
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByText("佐藤家")).toBeVisible();
+    expect(screen.getByRole("button", { name: "管理操作ログ" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(screen.queryByTestId("group-management-audit-log-list")).not.toBeInTheDocument();
   });
 });

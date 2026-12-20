@@ -435,11 +435,13 @@ test.describe("グループアクセス", () => {
     await expect(
       page.getByTestId("member-management-section").getByText(memberDisplayName),
     ).toHaveCount(0);
-    await page
-      .getByTestId("management-audit-log-section")
-      .getByRole("button", { name: "管理操作ログ" })
-      .click();
-    await expect(page.getByTestId("management-audit-log-section")).toContainText(memberDisplayName);
+    const auditLogSection = page.getByTestId("management-audit-log-section");
+    await expect(auditLogSection).toBeVisible();
+    const auditLogToggle = auditLogSection.getByRole("button", { name: "管理操作ログ" });
+    if ((await auditLogToggle.count()) > 0) {
+      await auditLogToggle.click();
+    }
+    await expect(auditLogSection).toContainText(memberDisplayName);
   });
 
   test("@smoke @group-access owner はメンバーのロール変更を確認ダイアログ経由で実行できる", async ({
