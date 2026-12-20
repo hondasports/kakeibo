@@ -142,7 +142,7 @@ describe("GuidePage", () => {
       "その日の最初の支出へ移動",
       "週ごとの帯が縦に並び",
       "月の行を選ぶと",
-      "週が未完了なら",
+      "「支出・収入を入力する」から入力画面へ",
       "下書き → 確認 → 登録",
     ]) {
       expectVisibleCopy(copy);
@@ -161,6 +161,8 @@ describe("GuidePage", () => {
   it("古い操作の説明や画面にないボタン名を表示しない", () => {
     renderGuide();
 
+    expect(screen.queryByText(/完了済み/)).toBeNull();
+    expect(screen.queryByText(/未完了/)).toBeNull();
     expect(screen.queryByText(/続けて記録するか、ホームへ戻ります/)).not.toBeInTheDocument();
     expect(screen.queryByText(/「保存」します/)).not.toBeInTheDocument();
     expect(screen.queryByText(/確認なしで登録/)).not.toBeInTheDocument();

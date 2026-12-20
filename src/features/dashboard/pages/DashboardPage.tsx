@@ -40,7 +40,7 @@ function DashboardSummarySection({
     weekStartDate: weekSession.weekStartDate,
   });
 
-  const { weekEndDate, weekStartDate, status } = weekSession;
+  const { weekEndDate, weekStartDate } = weekSession;
   const isLoading = summary === undefined;
   const count = summary?.count ?? 0;
   const totalAmountYen = summary?.totalAmountYen ?? 0;
@@ -69,7 +69,7 @@ function DashboardSummarySection({
         />
       )}
 
-      <DashboardInputPanel isLoading={isLoading} status={status} weekStartDate={weekStartDate} />
+      <DashboardInputPanel isLoading={isLoading} />
 
       <DashboardSummaryRow
         count={count}
@@ -90,7 +90,7 @@ function DashboardSummarySection({
           gap: { xs: 0.5, sm: 1.5 },
         }}
       >
-        {status !== "completed" && <DashboardSummaryLink weekStartDate={weekStartDate} />}
+        <DashboardSummaryLink weekStartDate={weekStartDate} />
         <DashboardMonthlySummaryLink month={currentMonth} />
         <DashboardYearlySummaryLink year={currentYear} />
       </Box>

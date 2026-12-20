@@ -342,7 +342,7 @@ describe("DashboardPage", () => {
     expect(summaryPanel?.querySelector(".MuiPaper-root")).toBeNull();
   });
 
-  it("完了済みの週では週次サマリーへの重複導線を表示しない", () => {
+  it("週の状態がcompletedでも主ボタンは入力導線のまま週次サマリー導線も表示する", () => {
     stubViewportWidth(390);
     mockWeekSummary();
     useWeekSessionMock.mockReturnValue({
@@ -363,9 +363,14 @@ describe("DashboardPage", () => {
       </MemoryRouter>,
     );
 
-    // 主ボタンだけが週次サマリー導線になり、補助リンクは出ない
-    expect(screen.getAllByRole("link", { name: "今週のサマリーを見る" })).toHaveLength(1);
-    expect(screen.queryByRole("link", { name: "支出・収入を入力する" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "支出・収入を入力する" })).toHaveAttribute(
+      "href",
+      "/weeks/current/input",
+    );
+    expect(screen.getByRole("link", { name: "今週のサマリーを見る" })).toHaveAttribute(
+      "href",
+      "/weeks/2026-06-15",
+    );
     expect(screen.getByRole("link", { name: "今月の月次サマリーを見る" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "今年の年次サマリーを見る" })).toBeInTheDocument();
   });
