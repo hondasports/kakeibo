@@ -18,7 +18,7 @@ import { DashboardYearlySummaryLink } from "../components/DashboardYearlySummary
 import { DashboardPeriodRow } from "../components/DashboardPeriodRow";
 import { DashboardSummaryLink } from "../components/DashboardSummaryLink";
 import { DashboardSummaryRow } from "../components/DashboardSummaryRow";
-import { WeekComparisonChart } from "../components/WeekComparisonChart";
+import { DashboardWeekOverview } from "../components/DashboardWeekOverview";
 import { useWeekSession, type WeekSession } from "../hooks/useWeekSession";
 import { getCurrentMonth } from "../../../../lib/domain/common/month";
 import { getCurrentYear } from "../../../../lib/domain/common/year";
@@ -58,16 +58,24 @@ function DashboardSummarySection({
 
   return (
     <Stack spacing={{ xs: 2, md: 2.5 }}>
-      {bandDays ? (
-        <WeekWeatherBand days={bandDays} showTotals={!isCompact} />
-      ) : (
-        <Skeleton
-          aria-label="今週の記録を読み込み中"
-          height={isCompact ? 88 : 120}
-          sx={{ borderRadius: 1 }}
-          variant="rectangular"
+      <Stack spacing={1}>
+        {bandDays ? (
+          <WeekWeatherBand days={bandDays} showTotals={!isCompact} />
+        ) : (
+          <Skeleton
+            aria-label="今週の記録を読み込み中"
+            height={isCompact ? 88 : 120}
+            sx={{ borderRadius: 1 }}
+            variant="rectangular"
+          />
+        )}
+        <DashboardWeekOverview
+          count={count}
+          currentTotalAmountYen={totalAmountYen}
+          isLoading={isLoading}
+          prevWeekTotalAmountYen={prevWeekTotalAmountYen}
         />
-      )}
+      </Stack>
 
       <DashboardInputPanel isLoading={isLoading} />
 
@@ -94,12 +102,6 @@ function DashboardSummarySection({
         <DashboardMonthlySummaryLink month={currentMonth} />
         <DashboardYearlySummaryLink year={currentYear} />
       </Box>
-
-      <WeekComparisonChart
-        currentTotalAmountYen={totalAmountYen}
-        isLoading={isLoading}
-        prevWeekTotalAmountYen={prevWeekTotalAmountYen}
-      />
 
       <CategoryBreakdownCard
         byCategory={byCategory}
