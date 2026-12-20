@@ -90,10 +90,7 @@ async function expectCategorySummaryInTwoRows(row: Locator) {
       );
       return visualRowIndexes(rects);
     })
-    .toEqual([
-      [0, 1],
-      [2, 3],
-    ]);
+    .toEqual([[0], [1, 2]]);
 }
 
 async function expectCategoryTouchTargets(row: Locator, categoryName: string) {

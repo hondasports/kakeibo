@@ -302,7 +302,7 @@
 
 .category-settings-summary {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   gap: var(--space-md);
   align-items: center;
   min-width: 0;
@@ -1026,6 +1026,10 @@
 
   .category-settings-summary {
     grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .category-settings-summary > :first-child {
+    grid-column: 1 / -1;
   }
 
   .category-settings-editor-fields,

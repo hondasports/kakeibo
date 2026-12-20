@@ -33,10 +33,24 @@ describe("CategorySettingsRowSummary responsive styles", () => {
     expect(gridTemplateTracks(topLevelSummary)).not.toHaveLength(2);
   });
 
-  it("PCでは名前・状態・並び替え・編集の4列構成にする", () => {
+  it("PCでは名前・並び替え・編集の3列構成にする", () => {
     const tracks = gridTemplateTracks(topLevelSummary);
 
-    expect(tracks).toHaveLength(4);
-    expect(topLevelSummary).toContain("grid-template-columns: minmax(0, 1fr) auto auto auto");
+    expect(tracks).toHaveLength(3);
+    expect(topLevelSummary).toContain("grid-template-columns: minmax(0, 1fr) auto auto");
+  });
+
+  it("SPでは先頭の名前を全幅にして1段目に置き、この指定をメディアクエリの外へ出さない", () => {
+    const smartphoneFirstChild = declarationsOf(
+      atRuleBlockBodies(css, SMARTPHONE_QUERY).join("\n"),
+      ".category-settings-summary > :first-child",
+    );
+    const topLevelFirstChild = declarationsOf(
+      stripAtRuleBlocks(css),
+      ".category-settings-summary > :first-child",
+    );
+
+    expect(smartphoneFirstChild).toMatch(/grid-column:\s*1\s*\/\s*-1/);
+    expect(topLevelFirstChild).not.toMatch(/grid-column/);
   });
 });
