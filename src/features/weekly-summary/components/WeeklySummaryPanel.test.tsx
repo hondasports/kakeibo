@@ -236,7 +236,8 @@ describe("WeeklySummaryPanel", () => {
     expect(screen.queryByText(/中 63% 消化/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText("予算消化率")).not.toBeInTheDocument();
     expect(screen.getByText("−720円")).toBeInTheDocument();
-    expect(screen.getByText("比較データなし")).toBeInTheDocument();
+    expect(screen.queryByText("直前2週平均との増減率")).not.toBeInTheDocument();
+    expect(screen.queryByText("比較データなし")).not.toBeInTheDocument();
 
     const categoryBreakdown = screen.getByTestId("weekly-category-breakdown");
     const categoryList = within(categoryBreakdown).getByRole("list", { name: "カテゴリ別の内訳" });

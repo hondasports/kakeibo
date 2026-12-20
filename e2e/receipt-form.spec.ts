@@ -464,7 +464,7 @@ test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", (
     await expect(page.getByRole("heading", { name: "週次サマリー", level: 1 })).toBeVisible();
     await expect(page.getByText("合計支出")).toBeVisible();
     await expect(page.getByText("前週差")).toBeVisible();
-    await expect(page.getByText("直前2週平均との増減率")).toBeVisible();
+    await expect(page.getByText("直前2週平均との増減率")).toHaveCount(0); // e2e-copy-drift: allow
 
     const band = page.getByRole("list", { name: "今週の記録" });
     const targetDayButton = band.locator(`[data-date="${targetDate}"]`);
@@ -624,9 +624,10 @@ test.describe("週別支出推移グラフ（Issue #47, #232）", () => {
       }
     };
 
-    // データがある場合はグラフだけでなく上部3指標も読める
+    // データがある場合はグラフだけでなく上部の指標も読める
     await expect(page.getByText("合計支出")).toBeVisible();
-    await expect(page.getByText("直前2週平均との増減率")).toBeVisible();
+    await expect(page.getByText("前週差")).toBeVisible();
+    await expect(page.getByText("直前2週平均との増減率")).toHaveCount(0); // e2e-copy-drift: allow
     await expectChartLabelsWithinBounds(graph);
     const bar = graph.locator(`.${barClasses.element}`).last();
     await expect(bar).toBeVisible();

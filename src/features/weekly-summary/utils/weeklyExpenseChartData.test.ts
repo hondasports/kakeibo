@@ -75,7 +75,6 @@ describe("buildWeeklyExpenseChartData", () => {
       amount: 15_000,
       previousDiff: 3_000,
       averageDiff: 4_000,
-      averageRate: 36,
     });
   });
 
@@ -89,7 +88,7 @@ describe("buildWeeklyExpenseChartData", () => {
     expect(result.items.map((item) => item.label)).toEqual(["6/1週", "6/8週", "6/15週"]);
   });
 
-  it("比較元の平均が0円なら平均差と平均比を計算しない", () => {
+  it("比較元の平均が0円なら平均差を計算しない", () => {
     const result = buildWeeklyExpenseChartData({
       currentWeekStartDate: "2026-06-15",
       targetWeekStartDate: "2026-06-15",
@@ -104,7 +103,6 @@ describe("buildWeeklyExpenseChartData", () => {
     expect(result.items[2]).toMatchObject({
       previousDiff: null,
       averageDiff: null,
-      averageRate: null,
     });
   });
 

@@ -133,7 +133,6 @@ export function WeeklySummaryPanel({
           />
         )}
         <SummaryMetricsPanel
-          averageRate={targetWeek?.averageRate ?? null}
           isLoading={isLoading || trendStatus === "pending"}
           previousDiff={previousDiff}
           totalAmountYen={totalAmountYen}
