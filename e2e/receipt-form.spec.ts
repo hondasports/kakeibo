@@ -563,45 +563,16 @@ test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", (
 });
 
 // ---------------------------------------------------------------------------
-// 週別支出推移グラフ（Issue #47, #232）
+// 週別支出推移グラフ（Issue #232）
 // ---------------------------------------------------------------------------
 
-test.describe("週別支出推移グラフ（Issue #47, #232）", () => {
+test.describe("週別支出推移グラフ（Issue #232）", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
   test.afterEach(async ({ page }) => {
     await cleanupE2eExpenseEntries({ page });
     await cleanupTestCategories({ page });
     await resetTestWeekSession(getCurrentWeekStartDate(), { page });
-  });
-
-  test("@smoke [Issue #1889] ダッシュボードの帯の下に今週の概況1行が表示される", async ({
-    page,
-  }) => {
-    // 概況文で前週との比較を確認できるよう、前週分を保存しておく
-    await gotoAuthenticated(page, "/weeks/current/input");
-    await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "前の週へ" }).click();
-    await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
-    await saveExpense(page, "前週比較用ストア", "7000");
-
-    await page.goto("/");
-    await expect(page.getByRole("heading", { name: "今週のダッシュボード" })).toBeVisible();
-
-    const band = page.getByRole("list", { name: "今週の記録" });
-    const overview = page.getByTestId("dashboard-week-overview");
-    await expect(band).toBeVisible();
-    await expect(overview).toBeVisible({ timeout: 15_000 });
-    await expect(overview).toHaveText("先週より 7,000円 少なめ");
-
-    const bandBox = await band.boundingBox();
-    const overviewBox = await overview.boundingBox();
-    expect(bandBox).not.toBeNull();
-    expect(overviewBox).not.toBeNull();
-    expect(bandBox!.y).toBeLessThan(overviewBox!.y);
-
-    await expect(page.getByRole("img", { name: /^前週との比較グラフ/ })).toHaveCount(0); // e2e-copy-drift: allow
-    await expect(page.getByRole("img", { name: "週別支出推移グラフ" })).not.toBeVisible();
   });
 
   test("@smoke [Issue #232] 週別棒グラフに対象週の要約とTooltipが表示される", async ({ page }) => {

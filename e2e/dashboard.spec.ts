@@ -102,4 +102,39 @@ test.describe("ダッシュボード", () => {
       ).toHaveCount(1);
     }
   });
+
+  test("@smoke [Issue #1889] ダッシュボードの帯の下に今週の概況1行が表示される", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    // 概況文で前週との比較を確認できるよう、前週分を保存しておく
+    await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "前の週へ" }).click();
+    await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
+    await saveExpense(page, "前週比較用ストア", "7000");
+
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "今週のダッシュボード" })).toBeVisible();
+
+    const band = page.getByRole("list", { name: "今週の記録" });
+    const overview = page.getByTestId("dashboard-week-overview");
+    const inputLink = page.getByRole("link", { name: "支出・収入を入力する" });
+    await expect(band).toBeVisible();
+    await expect(overview).toBeVisible({ timeout: 15_000 });
+    await expect(overview).toHaveText("先週より 7,000円 少なめ");
+    await expect(inputLink).toBeVisible();
+
+    const bandBox = await band.boundingBox();
+    const overviewBox = await overview.boundingBox();
+    const inputLinkBox = await inputLink.boundingBox();
+    expect(bandBox).not.toBeNull();
+    expect(overviewBox).not.toBeNull();
+    expect(inputLinkBox).not.toBeNull();
+    expect(bandBox!.y + bandBox!.height).toBeLessThanOrEqual(overviewBox!.y);
+    expect(overviewBox!.y + overviewBox!.height).toBeLessThanOrEqual(inputLinkBox!.y);
+
+    await expect(page.getByRole("img", { name: /^前週との比較グラフ/ })).toHaveCount(0); // e2e-copy-drift: allow
+    await expect(page.getByRole("img", { name: "週別支出推移グラフ" })).not.toBeVisible();
+  });
 });
