@@ -5,13 +5,12 @@ import { renderWithProviders } from "../../../test/render";
 import { SummaryMetricsPanel } from "./SummaryMetricsPanel";
 
 describe("SummaryMetricsPanel", () => {
-  it("合計支出・前週差・直前2週平均との増減率を表示する", () => {
+  it("合計支出・合計収入・前週差を表示し、直前2週平均との増減率を表示しない", () => {
     renderWithProviders(
       <SummaryMetricsPanel
         totalAmountYen={38_420}
         totalIncomeYen={300_000}
         previousDiff={-3_340}
-        averageRate={-5}
       />,
     );
 
@@ -20,9 +19,8 @@ describe("SummaryMetricsPanel", () => {
     expect(screen.getByText("38,420円")).toBeInTheDocument();
     expect(screen.getByText("300,000円")).toBeInTheDocument();
     expect(screen.getByText("−3,340円")).toBeInTheDocument();
-    expect(screen.getByText("−5%")).toBeInTheDocument();
     expect(screen.getByLabelText("前週差")).toHaveTextContent("−3,340円");
-    expect(screen.getByText("直前2週平均との増減率")).toBeInTheDocument();
+    expect(screen.queryByText("直前2週平均との増減率")).not.toBeInTheDocument();
   });
 
   it("合計支出だけを大きな値として示し、指標値を見出しにしない", () => {
@@ -31,7 +29,6 @@ describe("SummaryMetricsPanel", () => {
         totalAmountYen={38_420}
         totalIncomeYen={300_000}
         previousDiff={-3_340}
-        averageRate={-5}
       />,
     );
 
@@ -46,12 +43,7 @@ describe("SummaryMetricsPanel", () => {
 
   it("前週差が増加したときは警告色で表示する", () => {
     renderWithProviders(
-      <SummaryMetricsPanel
-        totalAmountYen={5_000}
-        totalIncomeYen={0}
-        previousDiff={1_000}
-        averageRate={null}
-      />,
+      <SummaryMetricsPanel totalAmountYen={5_000} totalIncomeYen={0} previousDiff={1_000} />,
     );
 
     const value = within(screen.getByLabelText("前週差")).getByText("+1,000円");
@@ -60,12 +52,7 @@ describe("SummaryMetricsPanel", () => {
 
   it("前週差が減少したときは成功色で表示する", () => {
     renderWithProviders(
-      <SummaryMetricsPanel
-        totalAmountYen={5_000}
-        totalIncomeYen={0}
-        previousDiff={-1_000}
-        averageRate={null}
-      />,
+      <SummaryMetricsPanel totalAmountYen={5_000} totalIncomeYen={0} previousDiff={-1_000} />,
     );
 
     const value = within(screen.getByLabelText("前週差")).getByText("−1,000円");
@@ -74,31 +61,22 @@ describe("SummaryMetricsPanel", () => {
 
   it("比較できない指標は比較データなしと表示する", () => {
     renderWithProviders(
-      <SummaryMetricsPanel
-        totalAmountYen={0}
-        totalIncomeYen={0}
-        previousDiff={null}
-        averageRate={null}
-      />,
+      <SummaryMetricsPanel totalAmountYen={0} totalIncomeYen={0} previousDiff={null} />,
     );
 
-    expect(screen.getAllByText("比較データなし")).toHaveLength(2);
+    expect(screen.getAllByText("比較データなし")).toHaveLength(1);
     const previousDiffValue = within(screen.getByLabelText("前週差")).getByText("比較データなし");
     expect(previousDiffValue).toHaveStyle({ color: designTokens.color.text.primary });
   });
 
   it("読込中は指標の代わりにSkeletonを表示する", () => {
     renderWithProviders(
-      <SummaryMetricsPanel
-        isLoading
-        totalAmountYen={0}
-        totalIncomeYen={0}
-        previousDiff={null}
-        averageRate={null}
-      />,
+      <SummaryMetricsPanel isLoading totalAmountYen={0} totalIncomeYen={0} previousDiff={null} />,
     );
 
-    expect(screen.getByTestId("weekly-summary-metrics-loading")).toBeInTheDocument();
+    const loadingPanel = screen.getByTestId("weekly-summary-metrics-loading");
+    expect(loadingPanel).toBeInTheDocument();
+    expect(loadingPanel.querySelectorAll(".MuiSkeleton-root")).toHaveLength(2);
     expect(screen.queryByText("合計支出")).not.toBeInTheDocument();
   });
 });

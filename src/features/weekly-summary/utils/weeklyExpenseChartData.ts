@@ -18,7 +18,6 @@ type WeeklyExpenseChartItem = {
   amount: number;
   previousDiff: number | null;
   averageDiff: number | null;
-  averageRate: number | null;
   byCategory: WeeklyCategoryBreakdown[];
 };
 
@@ -66,7 +65,6 @@ function compareWeekSpending(weeks: WeeklyExpenseSource[], index: number) {
   return {
     previousDiff: calcWeeklySummaryPrevWeekDiff(amount, previousWeek?.totalAmountYen ?? null),
     averageDiff: average !== 0 ? Math.round(amount - average) : null,
-    averageRate: average !== 0 ? Math.round(((amount - average) / average) * 100) : null,
   };
 }
 
