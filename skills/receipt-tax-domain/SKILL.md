@@ -59,6 +59,8 @@ license: Apache-2.0
 - 片方または両方の軸が unknown、主要証拠（user/explicitLabel/marker/position/reconciliation）が両軸に不足、上の同位・上位 source の競合がある、推定税額の端数処理が unknown、未検証サマリに依存する場合は `ambiguous`。
 - 商品の税率が null なら `unresolved_tax_rate`、価格区分が unknown なら `unresolved_amount_basis` を残す。一意な照合がない限り確定しない。
 - サマリの `taxableAmountBasis` が unknown でも、`taxMode` が external/included ならそれぞれ税抜/税込へ補完する。両方不明なら unresolved のままにする。
+- 登録モード（`registrationMode`）は、税サマリが明細と矛盾する、税込/税抜の基準が `unknown`、混在税率で内訳が確定できない、または `receiptTotalSource` が未検証（未指定/`ai_estimate`）の場合は `detailed` / `totalOnly` に倒さず `requiresUserConfirmation` とする（`receiptTotalSource` が `user_confirmed` かつ非矛盾で合計のみ登録する場合を除く）。明示ラベルに税込と税抜の両方がある場合の `priceTaxTreatment` は `perItem` とする。
+- golden case 台帳（`lib/domain/receipt/tax/fixtures/receiptTaxGoldenCaseLedger.ts`）の `R002`・`R003` は `groundTruthReviewed: false` であり、照合時は台帳の `expected` を正とする前提で扱う。
 
 ### 推測しない負例
 
