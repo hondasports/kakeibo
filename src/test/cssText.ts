@@ -56,12 +56,18 @@ export function collectEmotionDeclarations(element: Element): string {
 }
 
 function declarationsForSelector(css: string, selector: string) {
-  const selectorIndex = css.indexOf(selector);
-  if (selectorIndex < 0) return "";
-  const bodyStart = css.indexOf("{", selectorIndex);
-  const bodyEnd = css.indexOf("}", bodyStart);
-  if (bodyStart < 0 || bodyEnd < 0) return "";
-  return css.slice(bodyStart + 1, bodyEnd);
+  const declarations: string[] = [];
+  let searchStart = 0;
+  while (searchStart < css.length) {
+    const selectorIndex = css.indexOf(selector, searchStart);
+    if (selectorIndex < 0) break;
+    const bodyStart = css.indexOf("{", selectorIndex);
+    const bodyEnd = css.indexOf("}", bodyStart);
+    if (bodyStart < 0 || bodyEnd < 0) break;
+    declarations.push(css.slice(bodyStart + 1, bodyEnd));
+    searchStart = bodyEnd + 1;
+  }
+  return declarations.join("\n");
 }
 
 function escapeRegExp(value: string) {
@@ -74,7 +80,8 @@ export function expectFocusVisibleOutline(
   {
     outlineOffset = "2px",
     selectorSuffix = ":focus-visible",
-  }: { outlineOffset?: string; selectorSuffix?: string } = {},
+    outlineColor,
+  }: { outlineOffset?: string; selectorSuffix?: string; outlineColor?: string } = {},
 ) {
   const css = collectDocumentCssText();
   const declarations = Array.from(element.classList)
@@ -86,7 +93,13 @@ export function expectFocusVisibleOutline(
   const hasOutlineLonghand =
     /outline-style:\s*solid/.test(declarations) && /outline-width:\s*2px/.test(declarations);
   expect(hasOutlineShorthand || hasOutlineLonghand).toBe(true);
-  expect(declarations).toMatch(/outline-color:/);
+  if (outlineColor) {
+    expect(declarations).toMatch(
+      new RegExp(`outline-color:\\s*${escapeRegExp(outlineColor)}(?:;|\\s|$)`, "i"),
+    );
+  } else {
+    expect(declarations).toMatch(/outline-color:/);
+  }
   expect(declarations).toMatch(
     new RegExp(
       `outline-offset:\\s*(?:${escapeRegExp(outlineOffset)}(?:;|\\s|$)|calc\\(var\\(--_focusVisible-offset, 1\\) \\* ${escapeRegExp(outlineOffset)}\\))`,
