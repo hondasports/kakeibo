@@ -193,6 +193,8 @@ function buildAiExpenseQueuePanelResult(
     loadMoreRegistered: queueData.loadMoreRegistered,
     registrationError: bulkRegister.registrationError,
     registrationErrorDraftIds: bulkRegister.registrationErrorDraftIds,
+    registrationSuccess: bulkRegister.registrationSuccess,
+    clearRegistrationSuccess: bulkRegister.clearRegistrationSuccess,
     retryError: imageUpload.uploadError || retry.retryError,
     retryInputRef: retry.retryInputRef,
     retryingItemId: retry.retryingItemId,

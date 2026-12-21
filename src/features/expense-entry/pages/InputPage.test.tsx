@@ -15,6 +15,7 @@ const expenseEntryFormPropsMock = vi.fn();
 vi.mock("../../../../convex/_generated/api", () => ({
   api: {
     categories: { queries: { listActive: "categories.queries.listActive" } },
+    groups: { queries: { listMyGroups: "groups.queries.listMyGroups" } },
     receipts: {
       summaries: {
         getWeekSummaryWithCategories: "receipts.summaries.getWeekSummaryWithCategories",
@@ -28,7 +29,7 @@ vi.mock("convex/react", () => ({
 }));
 
 vi.mock("../hooks/useInputPageWeek", () => ({
-  useInputPageWeek: () => useInputPageWeekMock(),
+  useInputPageWeek: (...args: unknown[]) => useInputPageWeekMock(...args),
 }));
 
 // 週ナビゲーターと週間天気の帯は本物を描画し、ページが渡す値を画面の表示で確かめる。今日だけ固定する。
@@ -69,23 +70,54 @@ type WeekSummaryFixture = {
   receipts: Array<{ date: string; amountYen: number }>;
 };
 
+const singleGroup = [
+  {
+    _id: "group-active",
+    clerkOrganizationId: "org-active",
+    createdAt: 1,
+    isActive: true,
+    name: "山田家",
+    role: "owner",
+  },
+];
+const multipleGroups = [
+  ...singleGroup,
+  {
+    _id: "group-inactive",
+    clerkOrganizationId: "org-inactive",
+    createdAt: 2,
+    isActive: false,
+    name: "佐藤家",
+    role: "member",
+  },
+];
+
 function mockQueryResults({
   categories,
   weekSummary,
+  groups,
 }: {
   categories: unknown;
   weekSummary: WeekSummaryFixture | undefined;
+  groups?: unknown;
 }) {
-  useQueryMock.mockImplementation((query: unknown) =>
-    query === "categories.queries.listActive" ? categories : weekSummary,
-  );
+  useQueryMock.mockImplementation((query: unknown) => {
+    if (query === "categories.queries.listActive") return categories;
+    if (query === "groups.queries.listMyGroups") return groups;
+    return weekSummary;
+  });
 }
 
-function renderInputPage(prefill?: ExpenseEntryPrefill) {
+function renderInputPage(prefill?: ExpenseEntryPrefill, initialEntryDate?: string) {
+  const state =
+    prefill || initialEntryDate
+      ? {
+          ...(prefill ? { prefill } : {}),
+          ...(initialEntryDate ? { initialEntryDate } : {}),
+        }
+      : null;
   return renderWithProviders(
-    <MemoryRouter
-      initialEntries={[{ pathname: "/weeks/current/input", state: prefill ? { prefill } : null }]}
-    >
+    <MemoryRouter initialEntries={[{ pathname: "/weeks/current/input", state }]}>
       <InputPage />
     </MemoryRouter>,
   );
@@ -109,6 +141,7 @@ function expectInDocumentOrder(earlier: Element, later: Element) {
 }
 
 type ExpenseEntryFormCapturedProps = {
+  initialEntryDate?: string;
   initialPrefill?: ExpenseEntryPrefill;
   todayDate?: string;
   onDateChange?: (date: string) => void;
@@ -137,11 +170,14 @@ describe("InputPage", () => {
     vi.unstubAllGlobals();
   });
 
-  it("週集計の読み込み中は帯を0件で表示しない", () => {
+  it("週集計の読み込み中は帯の枠と日付を出し、0件には見せない", () => {
     renderInputPage();
 
-    expect(screen.queryByRole("list", { name: "今週の記録" })).not.toBeInTheDocument();
-    expect(screen.getByLabelText("今週の記録を読み込み中")).toBeInTheDocument();
+    const band = screen.getByRole("list", { name: "今週の記録を読み込み中" });
+    expect(within(band).getAllByRole("listitem")).toHaveLength(7);
+    expect(band).toHaveTextContent("6/15");
+    expect(band).not.toHaveTextContent("—");
+    expect(band).not.toHaveTextContent("0件");
   });
 
   it("週の支出を7日の帯へ集計し、PCでは合計も表示する", () => {
@@ -205,6 +241,18 @@ describe("InputPage", () => {
     expect(expenseEntryFormPropsMock).toHaveBeenCalledWith(
       expect.objectContaining({ initialPrefill: prefill }),
     );
+  });
+
+  it("location state の初期日付だけをフォームへ渡す", () => {
+    mockQueryResults({ categories: [category], weekSummary: { receipts: [] } });
+
+    renderInputPage(undefined, "2026-06-16");
+
+    expect(useInputPageWeekMock).toHaveBeenCalledWith({ initialEntryDate: "2026-06-16" });
+    expect(expenseEntryFormPropsMock).toHaveBeenCalledWith(
+      expect.objectContaining({ initialEntryDate: "2026-06-16" }),
+    );
+    expect(latestExpenseEntryFormProps().initialEntryDate).toBeUndefined();
   });
 
   it("セッション読込エラー時はAlertと再試行ボタンを表示し、再試行を実行できる", async () => {
@@ -288,5 +336,47 @@ describe("InputPage", () => {
     renderInputPage();
 
     expect(document.querySelector(".week-navigator")).not.toHaveClass("week-navigator--compact");
+  });
+
+  it("SPで複数グループなら入力画面の先頭にactiveな家計簿名の切替リンクを表示する", () => {
+    stubViewportWidth(390);
+    mockQueryResults({
+      categories: [category],
+      weekSummary: { receipts: [] },
+      groups: multipleGroups,
+    });
+
+    renderInputPage();
+
+    const link = screen.getByRole("link", { name: "家計簿：山田家を切り替える" });
+    expect(link).toHaveAttribute("href", "/group/select");
+    expect(screen.queryByText(/佐藤家/)).not.toBeInTheDocument();
+    expectInDocumentOrder(link, screen.getByRole("button", { name: "前の週へ" }));
+  });
+
+  it("SPでも1グループだけなら家計簿名の切替リンクを表示しない", () => {
+    stubViewportWidth(390);
+    mockQueryResults({
+      categories: [category],
+      weekSummary: { receipts: [] },
+      groups: singleGroup,
+    });
+
+    renderInputPage();
+
+    expect(screen.queryByRole("link", { name: /家計簿：/ })).not.toBeInTheDocument();
+  });
+
+  it("PCでは入力画面本文に家計簿名の切替リンクを表示しない", () => {
+    stubViewportWidth(DEFAULT_TEST_VIEWPORT_WIDTH);
+    mockQueryResults({
+      categories: [category],
+      weekSummary: { receipts: [] },
+      groups: multipleGroups,
+    });
+
+    renderInputPage();
+
+    expect(screen.queryByRole("link", { name: /家計簿：/ })).not.toBeInTheDocument();
   });
 });

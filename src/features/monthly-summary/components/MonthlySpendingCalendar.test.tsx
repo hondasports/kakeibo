@@ -185,8 +185,8 @@ describe("MonthlySpendingCalendar", () => {
     expectTotalTextHiddenOnXs(within(amountDay).getByText(formatYen(5000)));
   });
 
-  it("読み込み中は週の帯のスケルトンを表示する", () => {
-    renderWithProviders(
+  it("読み込み中は週の枠と日付を出し、件数と金額を待つ", () => {
+    const { container } = renderWithProviders(
       <MonthlySpendingCalendar
         expenses={[]}
         isLoading
@@ -197,7 +197,24 @@ describe("MonthlySpendingCalendar", () => {
     );
 
     expect(screen.getByTestId("monthly-spending-calendar-loading")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /2026年7月10日/ })).not.toBeInTheDocument();
+    const rows = screen.getAllByRole("list", { name: /の週を読み込み中$/ });
+    expect(rows).toHaveLength(5);
+    expect(rows[0]).toHaveTextContent("7/1");
+    expect(container).not.toHaveTextContent("—");
+    const loadingDay = screen.getByRole("button", { name: "2026年7月1日、読み込み中" });
+    expect(loadingDay).toBeDisabled();
+  });
+
+  it("週開始曜日が分かるまでは日付を推測せず空白で待つ", () => {
+    const { container } = renderWithProviders(
+      <MonthlySpendingCalendar expenses={[]} isLoading month="2026-07" onDateSelect={vi.fn()} />,
+    );
+
+    expect(screen.getByTestId("monthly-spending-calendar-loading")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "週ごとの支出を読み込み中" })).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: /の週/ })).not.toBeInTheDocument();
+    expect(container).not.toHaveTextContent("7/1");
+    expect(container.querySelectorAll("[data-monthly-loading-blank-row]")).toHaveLength(5);
   });
 });
 

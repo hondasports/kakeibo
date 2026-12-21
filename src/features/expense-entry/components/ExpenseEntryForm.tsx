@@ -14,6 +14,7 @@ interface ExpenseEntryFormProps {
   weekEndDate: string;
   todayDate: string;
   categories: Array<{ _id: Id<"categories">; name: string; color: string }>;
+  initialEntryDate?: string;
   initialPrefill?: ExpenseEntryPrefill;
   onDateChange?: (date: string) => void;
   onEditStart?: () => void;
@@ -26,6 +27,7 @@ export function ExpenseEntryForm({
   weekEndDate,
   todayDate,
   categories,
+  initialEntryDate,
   initialPrefill,
   onDateChange,
   onEditStart,
@@ -41,6 +43,7 @@ export function ExpenseEntryForm({
     weekEndDate,
     todayDate,
     categories,
+    initialEntryDate,
     initialPrefill,
     onDateChange,
     onEditStart,

@@ -1,5 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { getFunctionName } from "convex/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../test/render";
 import { getCurrentWeekStartDate } from "../../week";
@@ -47,6 +48,43 @@ vi.mock("@mui/material", async (importOriginal) => {
   };
 });
 
+const singleGroup = [
+  {
+    _id: "group-active",
+    clerkOrganizationId: "org-active",
+    createdAt: 1,
+    isActive: true,
+    name: "山田家",
+    role: "owner",
+  },
+];
+const multipleGroups = [
+  ...singleGroup,
+  {
+    _id: "group-inactive",
+    clerkOrganizationId: "org-inactive",
+    createdAt: 2,
+    isActive: false,
+    name: "佐藤家",
+    role: "member",
+  },
+];
+
+function mockShellQueries({
+  groups = singleGroup,
+  weeklyStartDay = 1,
+}: { groups?: unknown; weeklyStartDay?: number } = {}) {
+  useQueryMock.mockImplementation((reference: unknown) => {
+    if (
+      getFunctionName(reference as Parameters<typeof getFunctionName>[0]) ===
+      "groups/queries:listMyGroups"
+    ) {
+      return groups;
+    }
+    return { weeklyStartDay };
+  });
+}
+
 describe("AppLayout サイドバー開閉", () => {
   beforeEach(() => {
     useClerkMock.mockReturnValue({
@@ -54,7 +92,7 @@ describe("AppLayout サイドバー開閉", () => {
       signOut: vi.fn(),
     });
     useUserMock.mockReturnValue({ user: null });
-    useQueryMock.mockReturnValue({ weeklyStartDay: 1 });
+    mockShellQueries();
     useLocationMock.mockReturnValue({ pathname: "/" });
   });
 
@@ -101,7 +139,7 @@ describe("AppLayout サイドバー開閉", () => {
     });
 
     it("履歴リンクにユーザーの週開始曜日を反映する", () => {
-      useQueryMock.mockReturnValue({ weeklyStartDay: 3 });
+      mockShellQueries({ weeklyStartDay: 3 });
 
       renderWithProviders(<AppLayout />);
 
@@ -122,6 +160,27 @@ describe("AppLayout サイドバー開閉", () => {
         "page",
       );
     });
+
+    it("複数グループならヘッダーにactiveな家計簿名の切替リンクを表示し、既存の操作を残す", () => {
+      mockShellQueries({ groups: multipleGroups });
+      const { container } = renderWithProviders(<AppLayout />);
+      const header = container.querySelector("header");
+
+      expect(header).not.toBeNull();
+      const link = within(header as HTMLElement).getByRole("link", {
+        name: "家計簿：山田家を切り替える",
+      });
+      expect(link).toHaveAttribute("href", "/group/select");
+      expect(within(header as HTMLElement).queryByText(/佐藤家/)).not.toBeInTheDocument();
+      expect(screen.getByLabelText("履歴を検索")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "ユーザーメニューを開く" })).toBeInTheDocument();
+    });
+
+    it("1グループだけならヘッダーに家計簿名の切替リンクを表示しない", () => {
+      renderWithProviders(<AppLayout />);
+
+      expect(screen.queryByRole("link", { name: /家計簿：/ })).not.toBeInTheDocument();
+    });
   });
 
   describe("スマートフォン表示（isPC=false）", () => {
@@ -141,7 +200,7 @@ describe("AppLayout サイドバー開閉", () => {
       renderWithProviders(<AppLayout />);
 
       const bottomNavigation = screen.getByLabelText("ボトムナビゲーション");
-      for (const label of ["ホーム", "入力", "履歴", "使い方", "設定"]) {
+      for (const label of ["ホーム", "入力", "履歴", "設定"]) {
         const link = screen.getByRole("link", { name: label });
         expect(bottomNavigation).toContainElement(link);
         expect(link.querySelector("svg")).toBeInTheDocument();
@@ -186,6 +245,14 @@ describe("AppLayout サイドバー開閉", () => {
         "aria-current",
         "page",
       );
+    });
+
+    it("複数グループでもSPのヘッダーには家計簿名の切替リンクを表示しない", () => {
+      mockShellQueries({ groups: multipleGroups });
+
+      renderWithProviders(<AppLayout />);
+
+      expect(screen.queryByRole("link", { name: /家計簿：/ })).not.toBeInTheDocument();
     });
 
     it("狭いSPでは画面名側を縮めず、検索欄側が縮むflex契約にする", () => {

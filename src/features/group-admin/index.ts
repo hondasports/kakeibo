@@ -1,3 +1,4 @@
+export { ActiveGroupLink } from "./components/ActiveGroupLink";
 export { GroupSettingsPanel } from "./components/GroupSettingsPanel";
 export { GroupDangerZone } from "./components/dangerZone/GroupDangerZone";
 export { GroupSettingsProvider } from "./components/GroupSettingsProvider";

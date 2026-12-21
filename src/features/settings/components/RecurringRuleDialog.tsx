@@ -10,6 +10,7 @@ import {
 import type { Dispatch, SetStateAction } from "react";
 import type { Doc, Id } from "../../../../convex/_generated/dataModel";
 import type { RuleForm } from "../hooks/useRecurringRuleDialog";
+import { RECURRING_ENTRY_LABEL } from "../../../../lib/domain/recurringRules/recurringCopy";
 import {
   RecurringRuleBasicFields,
   RecurringRuleExpenseFields,
@@ -44,7 +45,9 @@ export function RecurringRuleDialog({
 }) {
   return (
     <Dialog fullWidth maxWidth="sm" onClose={onClose} open={open}>
-      <DialogTitle>{editingId === null ? "定期定義を追加" : "定期定義を編集"}</DialogTitle>
+      <DialogTitle>
+        {editingId === null ? `${RECURRING_ENTRY_LABEL}を追加` : `${RECURRING_ENTRY_LABEL}を編集`}
+      </DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
           {error ? <Alert severity="error">{error}</Alert> : null}

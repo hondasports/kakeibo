@@ -11,6 +11,7 @@ type UseExpenseEntryFormArgs = {
   weekEndDate: string;
   todayDate: string;
   categories: Array<{ _id: Id<"categories">; name: string; color: string }>;
+  initialEntryDate?: string;
   initialPrefill?: ExpenseEntryPrefill;
   onDateChange?: (date: string) => void;
   onEditStart?: () => void;
@@ -22,13 +23,20 @@ export function useExpenseEntryForm({
   weekStartDate,
   todayDate,
   categories,
+  initialEntryDate,
   initialPrefill,
   onDateChange,
   onEditStart,
   onSaved,
   onUndoSuccess,
 }: UseExpenseEntryFormArgs) {
-  const mode = useExpenseEntryMode({ weekStartDate, todayDate, categories, initialPrefill });
+  const mode = useExpenseEntryMode({
+    weekStartDate,
+    todayDate,
+    categories,
+    initialEntryDate,
+    initialPrefill,
+  });
 
   useEffect(() => {
     onDateChange?.(mode.date);
@@ -72,7 +80,7 @@ export function useExpenseEntryForm({
     saveCount: submit.saveCount,
     isUndoInProgress: submit.isUndoInProgress,
     apiError: submit.apiError,
-    snackbar: submit.snackbar,
+    saveFeedback: submit.saveFeedback,
     showConfirmDialog: submit.showConfirmDialog,
     pendingDifference: submit.pendingDifference,
     setShopName: (value: string) => {
@@ -124,7 +132,7 @@ export function useExpenseEntryForm({
     handleSubmit: submit.handleSubmit,
     handleConfirmSave: submit.handleConfirmSave,
     handleCancelConfirm: submit.handleCancelConfirm,
-    handleSnackbarClose: submit.handleSnackbarClose,
+    handleSaveFeedbackClose: submit.handleSaveFeedbackClose,
     handleUndoSavedExpense: submit.handleUndoSavedExpense,
   };
 }

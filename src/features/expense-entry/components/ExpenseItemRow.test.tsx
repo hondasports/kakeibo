@@ -85,6 +85,26 @@ describe("ExpenseItemRow", () => {
     expect(screen.queryByRole("button", { name: /を削除$/ })).not.toBeInTheDocument();
   });
 
+  it("カテゴリエラーをカテゴリ候補のaccessible descriptionへ結びつける", () => {
+    renderWithProviders(
+      <ExpenseItemRow
+        index={0}
+        item={item}
+        itemErrors={{ categoryId: "カテゴリを選ぶと保存できます" }}
+        categories={categories}
+        onItemChange={() => {}}
+        onRemove={() => {}}
+        canRemove
+      />,
+    );
+
+    const listbox = screen.getByRole("listbox", { name: "項目1のカテゴリ候補" });
+    expect(listbox).toHaveAttribute("aria-describedby", "item-0-category-error");
+    expect(screen.getAllByRole("option")[0]).toHaveAccessibleDescription(
+      "カテゴリを選ぶと保存できます",
+    );
+  });
+
   it("削除ボタンは900px未満で44px以上のタップ対象、900px以上では制約しない", () => {
     renderRow(0);
     const button = screen.getByRole("button", { name: "項目1を削除" });

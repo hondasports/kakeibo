@@ -119,6 +119,45 @@ describe("buildWeekBandDays", () => {
     expect(days.every((day) => day.expenseCount === 0 && day.expenseTotalYen === 0)).toBe(true);
   });
 
+  it("週内の最大支出額に対する割合で、支出の重さを3段階に分ける", () => {
+    const days = buildWeekBandDays({
+      weekStartDate: "2026-12-07",
+      weekEndDate: "2026-12-13",
+      today: "2026-12-13",
+      expenses: [
+        { date: "2026-12-07", amountYen: 100 },
+        { date: "2026-12-08", amountYen: 200 },
+        { date: "2026-12-09", amountYen: 300 },
+      ],
+    });
+
+    expect(Object.fromEntries(days.map((day) => [day.isoDate, day.expenseWeightLevel]))).toEqual({
+      "2026-12-07": 1,
+      "2026-12-08": 2,
+      "2026-12-09": 3,
+      "2026-12-10": 0,
+      "2026-12-11": 0,
+      "2026-12-12": 0,
+      "2026-12-13": 0,
+    });
+  });
+
+  it("支出の重さの最大額は週の範囲内だけで決める", () => {
+    const days = buildWeekBandDays({
+      weekStartDate: "2026-12-07",
+      weekEndDate: "2026-12-13",
+      today: "2026-12-13",
+      expenses: [
+        { date: "2026-12-06", amountYen: 99_999 },
+        { date: "2026-12-07", amountYen: 100 },
+        { date: "2026-12-08", amountYen: 200 },
+      ],
+    });
+
+    expect(days.find((day) => day.isoDate === "2026-12-07")?.expenseWeightLevel).toBe(2);
+    expect(days.find((day) => day.isoDate === "2026-12-08")?.expenseWeightLevel).toBe(3);
+  });
+
   it("日付ラベルは M/D にする", () => {
     const days = buildWeekBandDays({
       weekStartDate: "2026-12-28",

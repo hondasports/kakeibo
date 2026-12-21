@@ -1,18 +1,14 @@
-import { formatYen } from "../common/currency";
+import { formatSignedYen, formatYen } from "../common/currency";
 import { addDays } from "../common/date";
 import { MAX_LINE_TEXT_LENGTH } from "../lineMessaging/limits";
 import type { CategorySummary } from "../receipt/summary";
+import { calcPrevWeekDiff } from "../week/comparison";
 
 export const LINE_HELP_MESSAGE = [
-  "家計簿の読み取り専用サマリーです。次から選ぶか、メッセージを送ってください。",
-  "・今週 / サマリー",
-  "・今週の支出",
-  "・今週の収入",
-  "・カテゴリ別",
-  "・週別推移",
-  "・カテゴリ名（例: 食費）",
-  "・レシート画像をこのトークに送る",
-  "・Webの入力画面で確認する",
+  "Suzumemoの家計を読み取り専用で確認できます。",
+  "今週 / 今週の支出 / 今週の収入 / カテゴリ別 / 週別推移 / カテゴリ名",
+  "レシート画像はこのトークへ送れます。確認と登録はWebの入力画面で行います。",
+  "LINE上では登録・編集・削除できません。",
 ].join("\n");
 
 export const LINE_RECEIPT_GUIDE_MESSAGE = [
@@ -21,10 +17,10 @@ export const LINE_RECEIPT_GUIDE_MESSAGE = [
 ].join("\n");
 
 export const LINE_NO_GROUP_MESSAGE =
-  "グループが未設定です。kakeiboのWebでグループを作成または参加してください。";
+  "グループが未設定です。SuzumemoのWebでグループを作成または参加してください。";
 
 export const LINE_UNRESOLVED_GROUP_MESSAGE =
-  "表示するグループが決まっていません。kakeiboのWebでグループを選択してください。";
+  "表示するグループが決まっていません。SuzumemoのWebでグループを選択してください。";
 
 export const LINE_SUMMARY_UNAVAILABLE_MESSAGE =
   "家計データを取得できませんでした。しばらくしてから、もう一度お試しください。";
@@ -33,8 +29,12 @@ function formatLineYen(amount: number): string {
   return formatYen(amount);
 }
 
+function formatMonthDay(dateString: string): string {
+  return `${Number(dateString.slice(5, 7))}/${Number(dateString.slice(8, 10))}`;
+}
+
 function formatWeekRange(weekStartDate: string): string {
-  return `${weekStartDate}〜${addDays(weekStartDate, 6)}`;
+  return `${formatMonthDay(weekStartDate)}〜${formatMonthDay(addDays(weekStartDate, 6))}`;
 }
 
 type WeekSummaryReplyInput = {
@@ -43,6 +43,7 @@ type WeekSummaryReplyInput = {
   expenseTotalYen: number;
   incomeCount: number;
   incomeTotalYen: number;
+  prevWeekTotalAmountYen: number | null;
   byCategory: CategorySummary[];
 };
 
@@ -58,17 +59,24 @@ function clipReply(text: string): string {
   return `${text.slice(0, MAX_LINE_TEXT_LENGTH - 1)}…`;
 }
 
-function formatAmountOrMissing(count: number, amountYen: number): string {
-  if (count === 0) return "データなし";
-  return formatLineYen(amountYen);
+function formatPreviousWeekComparison(
+  currentTotalAmountYen: number,
+  prevWeekTotalAmountYen: number | null,
+): string {
+  const diff = calcPrevWeekDiff(currentTotalAmountYen, prevWeekTotalAmountYen);
+  if (diff === null) return "前週データなし";
+  return `前週 ${formatSignedYen(diff)}`;
 }
 
-function formatCategoryLines(byCategory: CategorySummary[]): string[] {
-  if (byCategory.length === 0) return ["内訳: データなし"];
-  return [
-    "内訳:",
-    ...byCategory.map((entry) => `・${entry.categoryName} ${formatLineYen(entry.totalAmountYen)}`),
-  ];
+function formatCategorySummaryLine(byCategory: CategorySummary[]): string {
+  const parts = byCategory
+    .slice(0, 3)
+    .map((entry) => `${entry.categoryName} ${formatLineYen(entry.totalAmountYen)}`);
+  const remainingCount = byCategory.length - parts.length;
+  if (remainingCount > 0) {
+    parts.push(`ほか${remainingCount}件`);
+  }
+  return parts.join("・");
 }
 
 export function formatNoDataReply(
@@ -93,21 +101,23 @@ export function formatWeekSummaryReply(input: WeekSummaryReplyInput): string {
   if (input.expenseCount === 0 && input.incomeCount === 0) {
     return formatNoDataReply("summary", input.weekStartDate);
   }
-  return clipReply(
-    [
-      `今週（${formatWeekRange(input.weekStartDate)}）`,
-      `支出: ${formatAmountOrMissing(input.expenseCount, input.expenseTotalYen)}`,
-      `収入: ${formatAmountOrMissing(input.incomeCount, input.incomeTotalYen)}`,
-      ...formatCategoryLines(input.byCategory),
-    ].join("\n"),
-  );
+  const lines = [
+    `今週（${formatWeekRange(input.weekStartDate)}）の支出: ${formatLineYen(input.expenseTotalYen)}（${formatPreviousWeekComparison(input.expenseTotalYen, input.prevWeekTotalAmountYen)}）`,
+  ];
+  if (input.incomeCount > 0) {
+    lines.push(`収入: ${formatLineYen(input.incomeTotalYen)}`);
+  }
+  if (input.byCategory.length > 0) {
+    lines.push(formatCategorySummaryLine(input.byCategory));
+  }
+  return clipReply(lines.join("\n"));
 }
 
 export function formatWeekExpenseReply(input: WeekSummaryReplyInput): string {
   if (input.expenseCount === 0) {
     return formatNoDataReply("expense", input.weekStartDate);
   }
-  return `今週（${formatWeekRange(input.weekStartDate)}）の支出: ${formatLineYen(input.expenseTotalYen)}（${input.expenseCount}件）`;
+  return `今週（${formatWeekRange(input.weekStartDate)}）の支出: ${formatLineYen(input.expenseTotalYen)}（${input.expenseCount}件・${formatPreviousWeekComparison(input.expenseTotalYen, input.prevWeekTotalAmountYen)}）`;
 }
 
 export function formatWeekIncomeReply(input: WeekSummaryReplyInput): string {
@@ -124,7 +134,9 @@ export function formatWeekCategoriesReply(input: WeekSummaryReplyInput): string 
   return clipReply(
     [
       `今週（${formatWeekRange(input.weekStartDate)}）`,
-      ...formatCategoryLines(input.byCategory),
+      input.byCategory.length > 0
+        ? formatCategorySummaryLine(input.byCategory)
+        : "カテゴリデータなし",
     ].join("\n"),
   );
 }

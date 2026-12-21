@@ -108,7 +108,7 @@ describe("useFirstEntryDate", () => {
     expect(result.current.isSelectedDateStale).toBe(true);
     expect(result.current.displayedDate).toBe("");
     expect(result.current.canSaveDate).toBe(false);
-    expect(result.current.staleDateHelperText).toBe("日付を選び直してください");
+    expect(result.current.staleDateHelperText).toBe("日付を選び直すと保存できます");
     expect(confirmDate(result)).toBeNull();
 
     act(() => {

@@ -339,12 +339,12 @@ feature（例: `summary-shared`、`receipt-review`）へ分離し、特定の表
 
 | 依存元 | 依存先 | 用途 |
 | --- | --- | --- |
-| `app-shell` | `week`, `auth`, `ui`, `expense-search` | レイアウト・ナビ・ユーザー表示・検索ボックス（`ExpenseSearchBox`） |
+| `app-shell` | `week`, `auth`, `ui`, `expense-search`, `group-admin` | レイアウト・ナビ・ユーザー表示・検索ボックス（`ExpenseSearchBox`）・利用中グループ表示（`ActiveGroupLink`） |
 | `account-deletion` | `app-shell` | 状態画面（`PublicStatusPage`）・問い合わせ先 |
-| `group-admin` | `app-shell`, `first-run`, `auth`, `ui` | OAuth callback パス・初回体験のステップ表示（`FirstRunSteps`） |
+| `group-admin` | `auth`, `ui` | OAuth callback パス・初回体験のステップ表示（`FirstRunSteps`） |
 | `first-run` | `dashboard`, `expense-entry`, `week`, `ui` | 週セッション（`useWeekSession`）・入力欄の下部固定バー |
 | `settings` | `group-admin`, `expense-entry`, `week`, `auth`, `ui` | グループ設定パネル・定期ルールの表示・週設定 |
-| `expense-entry` | `ai-expense-queue`, `ui`, `week` | AI キュー UI・共通 UI・週選択 |
+| `expense-entry` | `ai-expense-queue`, `ui`, `week`, `group-admin` | AI キュー UI・共通 UI・週選択・利用中グループ表示（`ActiveGroupLink`） |
 | `ai-expense-queue` | `receipt-review`, `ui`, `src/types` | レビューダイアログ・受け渡し型 |
 | `summary-shared` | `receipt-review`, `expense-entry`, `ui` | 明細の確認部品・入力への複写データ型 |
 | `weekly-summary`, `monthly-summary`, `yearly-summary`, `dashboard`, `expense-search` | `summary-shared`, `week`, `ui` | 集計表示部品・履歴ナビ（`HistoryNavigation`）・週ユーティリティ |

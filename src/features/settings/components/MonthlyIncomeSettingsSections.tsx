@@ -57,7 +57,7 @@ export function MonthlyIncomeSettingsControls({ settings }: { settings: MonthlyI
           fullWidth
           helperText={
             settings.inputError
-              ? `0以上${MAX_MONTHLY_INCOME_YEN.toLocaleString("ja-JP")}以下の整数（円）で入力してください`
+              ? `月収入は 0 円から ${MAX_MONTHLY_INCOME_YEN.toLocaleString("ja-JP")} 円まで整数で入れられます`
               : "空欄にすると未設定に戻ります"
           }
           id="monthly-income"

@@ -1,6 +1,6 @@
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
-import { useMutation } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import type { ExpenseEntryWorkbenchProps } from "./ExpenseEntryWorkbench";
 
@@ -24,6 +24,7 @@ export function useExpenseEntryFavorites({
 }) {
   const [favoritesOpen, setFavoritesOpen] = useState(false);
   const [favoriteMessage, setFavoriteMessage] = useState("");
+  const favorites = useQuery(api.entryFavorites.queries.listEntryFavorites);
   const saveEntryFavorite = useMutation(api.entryFavorites.mutations.saveEntryFavorite);
   const canSaveFavorite =
     !isMultiMode && shopName.trim() !== "" && sourceAmountNum > 0 && currentCategoryId !== "";
@@ -53,6 +54,7 @@ export function useExpenseEntryFavorites({
     closeFavorites: () => setFavoritesOpen(false),
     closeFavoriteMessage: () => setFavoriteMessage(""),
     favoriteMessage,
+    favorites,
     favoritesOpen,
     handleSaveFavorite,
     openFavorites: () => setFavoritesOpen(true),

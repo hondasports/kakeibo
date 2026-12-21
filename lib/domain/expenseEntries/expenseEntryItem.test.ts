@@ -141,18 +141,18 @@ describe("validateExpenseItemInput", () => {
 
 describe("getExpenseItemFieldErrorMessage", () => {
   it.each([
-    ["categoryId", "empty", "カテゴリは必須です"],
-    ["amountYen", "required", "金額は必須です"],
-    ["amountYen", "not_number", "金額は数字のみで入力してください"],
-    ["amountYen", "not_positive", "金額は 1 円以上です"],
+    ["categoryId", "empty", "カテゴリを選ぶと保存できます"],
+    ["amountYen", "required", "金額を入れると保存できます"],
+    ["amountYen", "not_number", "金額は数字で入れると保存できます"],
+    ["amountYen", "not_positive", "金額は 1 円から入れられます"],
     [
       "amountYen",
       "too_large",
-      `金額は ${EXPENSE_ENTRY_AMOUNT_MAX.toLocaleString("ja-JP")} 円以下です`,
+      `金額は ${EXPENSE_ENTRY_AMOUNT_MAX.toLocaleString("ja-JP")} 円まで入れられます`,
     ],
-    ["title", "empty", "内容は必須です"],
-    ["title", "too_long", `内容は ${EXPENSE_ENTRY_TITLE_MAX_LENGTH} 文字以内です`],
-    ["memo", "too_long", `メモは ${EXPENSE_ENTRY_MEMO_MAX_LENGTH} 文字以内です`],
+    ["title", "empty", "内容を入れると保存できます"],
+    ["title", "too_long", `内容は ${EXPENSE_ENTRY_TITLE_MAX_LENGTH} 文字まで入れられます`],
+    ["memo", "too_long", `メモは ${EXPENSE_ENTRY_MEMO_MAX_LENGTH} 文字まで入れられます`],
   ] as const)("%s / %s -> %s", (field, error, expected) => {
     expect(getExpenseItemFieldErrorMessage(field, error)).toBe(expected);
   });

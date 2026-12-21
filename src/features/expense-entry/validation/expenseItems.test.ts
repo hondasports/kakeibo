@@ -79,7 +79,7 @@ describe("validateExpenseItems", () => {
     expect(result).toEqual({
       success: false,
       reason: "item_errors",
-      itemErrors: [{ categoryId: "カテゴリは必須です" }, {}],
+      itemErrors: [{ categoryId: "カテゴリを選ぶと保存できます" }, {}],
     });
   });
 

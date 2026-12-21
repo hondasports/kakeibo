@@ -1,6 +1,6 @@
-import { Alert, Box, Button, Snackbar, Stack, TextField } from "@mui/material";
+import { Alert, Box, Button, Stack, TextField } from "@mui/material";
 import { designTokens } from "../../../designTokens";
-import { focusVisibleOutlineSx } from "../../ui";
+import { focusVisibleOutlineSx, SaveFeedbackLine } from "../../ui";
 import type { useIncomeEntry } from "../hooks/useIncomeEntry";
 import { AmountYenField } from "./AmountYenField";
 import { ExpenseFormHeading } from "./ExpenseFormHeading";
@@ -29,6 +29,7 @@ export function IncomeEntryForm({
   setIncomeTitleError,
   incomeError,
   incomeSaved,
+  incomeSaveCount,
   setIncomeSaved,
   incomeSubmitting,
   handleSubmit,
@@ -84,6 +85,15 @@ export function IncomeEntryForm({
           />
 
           <Box sx={stickyBottomBarSx}>
+            {incomeSaved && (
+              <SaveFeedbackLine
+                autoHideDuration={3000}
+                message="収入を保存しました"
+                onClose={() => setIncomeSaved(false)}
+                resetKey={incomeSaveCount}
+                severity="success"
+              />
+            )}
             <Button
               aria-busy={incomeSubmitting}
               disabled={incomeSubmitting}
@@ -98,17 +108,6 @@ export function IncomeEntryForm({
           </Box>
         </Stack>
       </form>
-
-      <Snackbar
-        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-        autoHideDuration={3000}
-        onClose={() => setIncomeSaved(false)}
-        open={incomeSaved}
-      >
-        <Alert onClose={() => setIncomeSaved(false)} severity="success" variant="filled">
-          収入を保存しました
-        </Alert>
-      </Snackbar>
     </Box>
   );
 }

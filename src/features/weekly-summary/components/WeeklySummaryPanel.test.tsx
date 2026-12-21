@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, type ReactElement } from "react";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { designTokens } from "../../../designTokens";
 import { findEmotionClassName } from "../../../test/cssText";
@@ -39,15 +40,104 @@ function productionPanelProps(): Partial<WeeklySummaryPanelProps> {
   };
 }
 
+function singleExpenseProps({ amountYen, date }: { amountYen: number; date: string }) {
+  return {
+    count: 1,
+    totalAmountYen: amountYen,
+    byCategory: [
+      {
+        categoryId: "cat-food",
+        categoryName: "食費",
+        categoryColor: "#AAB7C4",
+        totalAmountYen: amountYen,
+        count: 1,
+      },
+    ],
+    receipts: [
+      {
+        _id: `entry-${date}-${amountYen}`,
+        date,
+        type: "expense" as const,
+        shopName: "スーパー北浜",
+        amountYen,
+        categoryId: "cat-food",
+        categoryName: "食費",
+        categoryColor: "#AAB7C4",
+        recordType: "expenseEntry" as const,
+      },
+    ],
+  };
+}
+
+function singleIncomeProps({ amountYen, date }: { amountYen: number; date: string }) {
+  return {
+    count: 0,
+    totalAmountYen: 0,
+    totalIncomeYen: amountYen,
+    incomeCount: 1,
+    incomes: [
+      {
+        _id: `income-${date}-${amountYen}`,
+        date,
+        type: "income" as const,
+        bankName: "三菱UFJ銀行",
+        amountYen,
+        recordType: "expenseEntry" as const,
+      },
+    ],
+  };
+}
+
+function renderPanelWithRouter(ui: ReactElement) {
+  return renderWithProviders(<MemoryRouter>{ui}</MemoryRouter>);
+}
+
 describe("WeeklySummaryPanel", () => {
-  it("レシート0件では空状態を表示し、予算情報は表示しない", () => {
-    // Given: 今週のレシートがまだ登録されていない
-    renderWithProviders(
+  it("記録が0件の週では帯と空状態の1行だけを表示し、記録のある週と入力へ戻れる", () => {
+    renderPanelWithRouter(
       <WeeklySummaryPanel
         {...productionPanelProps()}
         count={0}
+        currentWeekStartDate="2024-01-08"
         totalAmountYen={0}
         byCategory={[]}
+        latestRecordWeekStartDate="2024-01-01"
+        prevWeekTotalAmountYen={null}
+        receipts={[]}
+        weekStartDate="2023-12-18"
+        weeklyExpenseTrend={null}
+      />,
+    );
+
+    const band = screen.getByRole("list", { name: "今週の記録" });
+    const notice = screen.getByTestId("weekly-empty-record-notice");
+    expect(band).toBeVisible();
+    expect(notice).toHaveTextContent("この週は記録がありません");
+    expect(band.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("link", { name: "最後に記録した週を見る" })).toHaveAttribute(
+      "href",
+      "/weeks/2024-01-01",
+    );
+    expect(screen.getByRole("link", { name: "今週の1件を書く" })).toHaveAttribute(
+      "href",
+      "/weeks/current/input",
+    );
+    expect(screen.queryByLabelText("合計支出")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "週別支出推移" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("weekly-category-breakdown")).not.toBeInTheDocument();
+    expect(screen.queryByText("まだ支出がありません")).not.toBeInTheDocument();
+    expect(screen.queryByText("まだ収入がありません")).not.toBeInTheDocument();
+  });
+
+  it("今週が0件なら空状態には入力リンクだけを表示する", () => {
+    renderPanelWithRouter(
+      <WeeklySummaryPanel
+        {...productionPanelProps()}
+        count={0}
+        currentWeekStartDate="2024-01-08"
+        totalAmountYen={0}
+        byCategory={[]}
+        latestRecordWeekStartDate="2024-01-01"
         prevWeekTotalAmountYen={null}
         receipts={[]}
         weekStartDate="2024-01-08"
@@ -55,26 +145,82 @@ describe("WeeklySummaryPanel", () => {
       />,
     );
 
-    // When: 週次サマリーを確認する
-    // Then: 空状態が表示され、予算情報は表示されない
-    expect(screen.getByLabelText("合計支出")).toHaveTextContent("0円");
-    expect(screen.getByLabelText("合計収入")).toHaveTextContent("0円");
-    expect(screen.getByLabelText("前週差")).toHaveTextContent("比較データなし");
-    expect(screen.queryByText("未設定")).not.toBeInTheDocument();
-    expect(screen.queryByText("予算")).not.toBeInTheDocument();
-    expect(screen.getAllByText("まだ支出がありません")).toHaveLength(2);
-    expect(screen.getByText("まだ収入がありません")).toBeInTheDocument();
+    expect(screen.getByTestId("weekly-empty-record-notice")).toHaveTextContent(
+      "この週は記録がありません",
+    );
+    expect(screen.queryByRole("link", { name: "最後に記録した週を見る" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "今週の1件を書く" })).toHaveAttribute(
+      "href",
+      "/weeks/current/input",
+    );
+  });
+
+  it("一度も記録がない週では最後に記録した週へのリンクを表示しない", () => {
+    renderPanelWithRouter(
+      <WeeklySummaryPanel
+        {...productionPanelProps()}
+        count={0}
+        currentWeekStartDate="2024-01-08"
+        totalAmountYen={0}
+        byCategory={[]}
+        latestRecordWeekStartDate={null}
+        prevWeekTotalAmountYen={null}
+        receipts={[]}
+        weekStartDate="2023-12-18"
+        weeklyExpenseTrend={null}
+      />,
+    );
+
+    expect(screen.queryByRole("link", { name: "最後に記録した週を見る" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "今週の1件を書く" })).toBeInTheDocument();
+  });
+
+  it("最後に記録した日を取得中は空状態の1行をSkeletonで表示する", () => {
+    renderPanelWithRouter(
+      <WeeklySummaryPanel
+        {...productionPanelProps()}
+        count={0}
+        currentWeekStartDate="2024-01-08"
+        isLatestRecordLoading
+        totalAmountYen={0}
+        byCategory={[]}
+        latestRecordWeekStartDate={null}
+        prevWeekTotalAmountYen={null}
+        receipts={[]}
+        weekStartDate="2023-12-18"
+        weeklyExpenseTrend={null}
+      />,
+    );
+
+    expect(screen.getByTestId("weekly-empty-record-notice-loading")).toBeInTheDocument();
+    expect(screen.queryByText("この週は記録がありません")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "今週の1件を書く" })).not.toBeInTheDocument();
+  });
+
+  it("収入だけがある週は記録ありとして空状態に畳まない", () => {
+    renderWithProviders(
+      <WeeklySummaryPanel
+        {...productionPanelProps()}
+        {...singleIncomeProps({ amountYen: 300000, date: "2026-05-18" })}
+        byCategory={[]}
+        prevWeekTotalAmountYen={null}
+        receipts={[]}
+        weekStartDate="2026-05-18"
+        weeklyExpenseTrend={null}
+      />,
+    );
+
+    expect(screen.queryByTestId("weekly-empty-record-notice")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("合計収入")).toHaveTextContent("300,000円");
+    expect(screen.getByText("収入一覧（1件）")).toBeInTheDocument();
   });
 
   it("カテゴリ別と支出・収入一覧を枠なしのflat surfaceで表示する", () => {
     const { container } = renderWithProviders(
       <WeeklySummaryPanel
         {...productionPanelProps()}
-        count={0}
-        totalAmountYen={0}
-        byCategory={[]}
+        {...singleExpenseProps({ amountYen: 1000, date: "2024-01-08" })}
         prevWeekTotalAmountYen={null}
-        receipts={[]}
         weekStartDate="2024-01-08"
         weeklyExpenseTrend={null}
       />,
@@ -102,7 +248,7 @@ describe("WeeklySummaryPanel", () => {
     }
   });
 
-  it("読み込み中はカテゴリ別をスケルトンで表示する", () => {
+  it("読み込み中は帯の日付枠を出し、カテゴリ別をスケルトンで表示する", () => {
     renderWithProviders(
       <WeeklySummaryPanel
         {...productionPanelProps()}
@@ -116,6 +262,12 @@ describe("WeeklySummaryPanel", () => {
         weeklyExpenseTrend={null}
       />,
     );
+
+    const band = screen.getByRole("list", { name: "今週の記録を読み込み中" });
+    expect(within(band).getAllByRole("listitem")).toHaveLength(7);
+    expect(band).toHaveTextContent("1/8");
+    expect(band).not.toHaveTextContent("—");
+    expect(within(band).queryByRole("button")).not.toBeInTheDocument();
 
     const categoryPanel = screen.getByTestId("weekly-category-breakdown");
     expect(categoryPanel.querySelectorAll(".MuiSkeleton-root")).toHaveLength(3);
@@ -137,11 +289,8 @@ describe("WeeklySummaryPanel", () => {
     renderWithProviders(
       <WeeklySummaryPanel
         {...productionPanelProps()}
-        count={1}
-        totalAmountYen={5000}
-        byCategory={[]}
+        {...singleExpenseProps({ amountYen: 5000, date: "2026-06-15" })}
         prevWeekTotalAmountYen={null}
-        receipts={[]}
         weekStartDate="2026-06-15"
         weeklyExpenseTrend={weeklyExpenseTrend}
       />,
@@ -159,11 +308,8 @@ describe("WeeklySummaryPanel", () => {
     renderWithProviders(
       <WeeklySummaryPanel
         {...productionPanelProps()}
-        count={1}
-        totalAmountYen={5000}
-        byCategory={[]}
+        {...singleExpenseProps({ amountYen: 5000, date: "2026-06-15" })}
         prevWeekTotalAmountYen={0}
-        receipts={[]}
         weekStartDate="2026-06-15"
         weeklyExpenseTrend={null}
       />,
@@ -489,7 +635,7 @@ describe("WeeklySummaryPanel", () => {
     }
 
     try {
-      renderWithProviders(<WeekMoveHarness />);
+      renderPanelWithRouter(<WeekMoveHarness />);
       await user.click(
         screen.getByRole("button", { name: "6月15日（月）の支出1件、合計1,000円へ移動" }),
       );
@@ -518,11 +664,8 @@ describe("WeeklySummaryPanel", () => {
     renderWithProviders(
       <WeeklySummaryPanel
         {...productionPanelProps()}
-        count={0}
-        totalAmountYen={0}
-        byCategory={[]}
+        {...singleExpenseProps({ amountYen: 3000, date: "2024-01-08" })}
         prevWeekTotalAmountYen={null}
-        receipts={[]}
         weekStartDate="2024-01-08"
         weeklyExpenseTrend={weeklyExpenseTrend}
       />,
@@ -538,8 +681,7 @@ describe("WeeklySummaryPanel", () => {
     renderWithProviders(
       <WeeklySummaryPanel
         {...productionPanelProps()}
-        count={0}
-        totalAmountYen={0}
+        {...singleIncomeProps({ amountYen: 300000, date: "2024-01-08" })}
         byCategory={[]}
         prevWeekTotalAmountYen={null}
         receipts={[]}
@@ -564,11 +706,8 @@ describe("WeeklySummaryPanel", () => {
     renderWithProviders(
       <WeeklySummaryPanel
         {...productionPanelProps()}
-        count={0}
-        totalAmountYen={0}
-        byCategory={[]}
+        {...singleExpenseProps({ amountYen: 1000, date: "2024-01-08" })}
         prevWeekTotalAmountYen={null}
-        receipts={[]}
         weekStartDate="2024-01-08"
         weeklyExpenseTrend={null}
       />,
@@ -581,11 +720,8 @@ describe("WeeklySummaryPanel", () => {
     renderWithProviders(
       <WeeklySummaryPanel
         {...productionPanelProps()}
-        count={0}
-        totalAmountYen={0}
-        byCategory={[]}
+        {...singleExpenseProps({ amountYen: 1000, date: "2024-01-08" })}
         prevWeekTotalAmountYen={null}
-        receipts={[]}
         weekStartDate="2024-01-08"
         fourWeeksStatus="pending"
         weeklyExpenseTrend={undefined}

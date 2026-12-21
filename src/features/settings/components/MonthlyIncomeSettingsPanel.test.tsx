@@ -102,7 +102,7 @@ describe("MonthlyIncomeSettingsPanel", () => {
 
     expect(screen.getByRole("button", { name: "変更を保存" })).toBeDisabled();
     expect(
-      screen.getByText("0以上999,999,999以下の整数（円）で入力してください"),
+      screen.getByText("月収入は 0 円から 999,999,999 円まで整数で入れられます"),
     ).toBeInTheDocument();
     expect(updateMock).not.toHaveBeenCalled();
   });

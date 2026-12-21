@@ -123,31 +123,31 @@ export type ExpenseItemErrors = Partial<Record<ExpenseItemField, string>>;
 export function getExpenseItemFieldErrorMessage(field: ExpenseItemField, error: string): string {
   switch (field) {
     case "categoryId":
-      return "カテゴリは必須です";
+      return "カテゴリを選ぶと保存できます";
     case "amountYen": {
       switch (error) {
         case "required":
-          return "金額は必須です";
+          return "金額を入れると保存できます";
         case "not_number":
-          return "金額は数字のみで入力してください";
+          return "金額は数字で入れると保存できます";
         case "too_large":
-          return `金額は ${EXPENSE_ENTRY_AMOUNT_MAX.toLocaleString("ja-JP")} 円以下です`;
+          return `金額は ${EXPENSE_ENTRY_AMOUNT_MAX.toLocaleString("ja-JP")} 円まで入れられます`;
         default:
-          return "金額は 1 円以上です";
+          return "金額は 1 円から入れられます";
       }
     }
     case "title": {
       switch (error) {
         case "empty":
-          return "内容は必須です";
+          return "内容を入れると保存できます";
         case "too_long":
-          return `内容は ${EXPENSE_ENTRY_TITLE_MAX_LENGTH} 文字以内です`;
+          return `内容は ${EXPENSE_ENTRY_TITLE_MAX_LENGTH} 文字まで入れられます`;
         default:
-          return "内容を確認してください";
+          return "内容を入れると保存できます";
       }
     }
     case "memo":
-      return `メモは ${EXPENSE_ENTRY_MEMO_MAX_LENGTH} 文字以内です`;
+      return `メモは ${EXPENSE_ENTRY_MEMO_MAX_LENGTH} 文字まで入れられます`;
   }
 }
 

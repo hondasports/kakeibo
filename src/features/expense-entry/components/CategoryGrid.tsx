@@ -8,12 +8,14 @@ const CATEGORY_GRID_COLUMNS = { xs: 2, md: 5 } as const;
 
 export function CategoryGrid({
   ariaLabel,
+  ariaDescribedBy,
   categories,
   selectedCategoryId,
   onSelect,
   compact = false,
 }: {
   ariaLabel: string;
+  ariaDescribedBy?: string;
   categories: ExpenseEntryCategory[];
   selectedCategoryId?: string;
   onSelect: (categoryId: string) => void;
@@ -34,6 +36,7 @@ export function CategoryGrid({
     <Box
       ref={gridRef}
       className="category-grid"
+      aria-describedby={ariaDescribedBy}
       aria-label={ariaLabel}
       role="listbox"
       sx={{
@@ -48,6 +51,7 @@ export function CategoryGrid({
         return (
           <CategoryGridOption
             key={category._id}
+            ariaDescribedBy={ariaDescribedBy}
             category={category}
             compact={compact}
             isSelected={isSelected}

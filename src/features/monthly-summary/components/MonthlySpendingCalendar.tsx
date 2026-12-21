@@ -39,6 +39,8 @@ export function MonthlySpendingCalendar({
     today,
     weeklyStartDay,
   });
+  const isWeekLayoutReady = weeklyStartDay !== undefined;
+  const isCalendarLoading = isLoading || !isWeekLayoutReady;
 
   return (
     <Box
@@ -50,8 +52,8 @@ export function MonthlySpendingCalendar({
       <Stack spacing={1.5}>
         <MonthlySpendingCalendarHeader monthLabel={monthLabel} />
 
-        {isLoading ? (
-          <MonthlySpendingCalendarSkeleton />
+        {isCalendarLoading ? (
+          <MonthlySpendingCalendarSkeleton weeks={isWeekLayoutReady ? calendar.weeks : undefined} />
         ) : (
           <Stack spacing={0.75} sx={{ minWidth: 0 }}>
             {calendar.weeks.map((week) => (

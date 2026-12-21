@@ -73,7 +73,7 @@ export function MonthlyBudgetOwnerForm({
           fullWidth
           helperText={
             inputError
-              ? `0以上${MAX_MONTHLY_BUDGET_YEN.toLocaleString("ja-JP")}以下の整数（円）で入力してください`
+              ? `月予算は 0 円から ${MAX_MONTHLY_BUDGET_YEN.toLocaleString("ja-JP")} 円まで整数で入れられます`
               : "空欄にすると予算を解除します"
           }
           id="monthly-budget"

@@ -143,12 +143,13 @@ describe("FirstEntryPage", () => {
     expect(getDayCell("12/9")).toHaveTextContent("1件");
   });
 
-  it("AIレシート入力とダッシュボードへ進める", () => {
+  it("AIレシート入力・使い方・ダッシュボードへ進める", () => {
     renderPage();
 
     expect(
       screen.getByRole("link", { name: "レシートを撮ってAIに下書きしてもらう" }),
     ).toHaveAttribute("href", "/weeks/current/input");
+    expect(screen.getByRole("link", { name: "使い方を見る" })).toHaveAttribute("href", "/guide");
     expect(screen.getByRole("link", { name: "ダッシュボードへ" })).toHaveAttribute("href", "/");
   });
 
@@ -395,7 +396,8 @@ describe("FirstEntryPage", () => {
     expect(screen.getByRole("textbox", { name: "お店（任意）" })).toHaveValue("スーパー");
     const dateSelect = screen.getByRole("combobox", { name: "日付" });
     expect(dateSelect).not.toHaveDisplayValue("12/14（月）今日");
-    expect(dateSelect).toHaveAccessibleDescription(/日付を選び直してください/);
+    expect(dateSelect).toHaveAccessibleDescription(/日付を選び直すと保存できます/);
+    expect(within(dateSelect).getByRole("option", { name: "日付を選び直す" })).toBeInTheDocument();
     const submitButton = screen.getByRole("button", { name: "保存する" });
     expect(submitButton).toBeDisabled();
     fireEvent.submit(submitButton.closest("form")!);

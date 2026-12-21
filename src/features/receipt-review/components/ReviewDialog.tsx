@@ -79,10 +79,12 @@ function ReviewDialogWorkspace({
   dialogProps,
   derived,
   controller,
+  collapseResetKey,
 }: {
   dialogProps: ReviewDialogProps;
   derived: DerivedState;
   controller: Controller;
+  collapseResetKey: string;
 }) {
   const {
     categories,
@@ -192,6 +194,9 @@ function ReviewDialogWorkspace({
             items={items}
             products={products}
             guidance={amountConfirmed ? [] : guidance}
+            collapseGuidance={guidance}
+            amountMatched={checks.amount.status === "matched"}
+            collapseResetKey={collapseResetKey}
             expanded={expanded}
             taxDetails={taxDetails}
             busy={busy}
@@ -307,7 +312,12 @@ export function ReviewDialog(props: ReviewDialogProps) {
         ) : isReviewDraftNotFound ? (
           <ReviewDialogNotFound onClose={props.onClose} />
         ) : (
-          <ReviewDialogWorkspace dialogProps={props} derived={derived} controller={controller} />
+          <ReviewDialogWorkspace
+            dialogProps={props}
+            derived={derived}
+            controller={controller}
+            collapseResetKey={dialogKey}
+          />
         )}
       </DialogContent>
       <ReviewDialogActions

@@ -88,7 +88,7 @@ describe("MonthlyBudgetSettingsPanel", () => {
     await user.type(screen.getByLabelText("月予算"), "1000000000");
 
     expect(
-      screen.getByText("0以上999,999,999以下の整数（円）で入力してください"),
+      screen.getByText("月予算は 0 円から 999,999,999 円まで整数で入れられます"),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "変更を保存" })).toBeDisabled();
     expect(setBudgetMock).not.toHaveBeenCalled();

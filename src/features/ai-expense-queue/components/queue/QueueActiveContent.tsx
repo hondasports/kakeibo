@@ -15,6 +15,7 @@ import { getActiveQueueItemCount, getQueueContentSummary } from "../../utils/que
 import { QueueStatusHeader } from "./QueueStatusHeader";
 import { QueueReadyRegisterPanel } from "./QueueReadyRegisterPanel";
 import { QueueActiveSections } from "./QueueActiveSections";
+import { SaveFeedbackLine } from "../../../ui";
 
 const noopAsync = async () => {};
 
@@ -29,8 +30,12 @@ export function QueueActiveContent({
   registeringIds,
   registrationError,
   registrationErrorDraftIds,
+  registrationSuccess,
+  reviewSaveFeedback,
   selectedReadyIds,
   onClearOpenQueue,
+  onClearRegistrationSuccess,
+  onClearReviewSaveFeedback,
   onDeleteQueueItem,
   onOpenReview,
   onRegisterReady,
@@ -90,6 +95,26 @@ export function QueueActiveContent({
         onOpenReview={onOpenReview}
         onToggleQueueDetails={onToggleQueueDetails}
       />
+
+      {registrationSuccess && (
+        <SaveFeedbackLine
+          autoHideDuration={4000}
+          message={registrationSuccess.message}
+          onClose={onClearRegistrationSuccess ?? (() => {})}
+          resetKey={registrationSuccess}
+          severity="success"
+        />
+      )}
+
+      {reviewSaveFeedback && (
+        <SaveFeedbackLine
+          autoHideDuration={reviewSaveFeedback.severity === "success" ? 4000 : undefined}
+          message={reviewSaveFeedback.message}
+          onClose={onClearReviewSaveFeedback ?? (() => {})}
+          resetKey={reviewSaveFeedback}
+          severity={reviewSaveFeedback.severity}
+        />
+      )}
 
       <Collapse id={queueDetailsId} in={!queueDetailsCollapsed}>
         <Stack spacing={2}>

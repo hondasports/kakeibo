@@ -15,7 +15,7 @@ import {
 } from "@mui/material";
 import GroupAddIcon from "@mui/icons-material/GroupAdd";
 import { MAX_GROUP_NAME_LENGTH } from "../../../../lib/domain/groups/groupName";
-import { FirstRunSteps } from "../../first-run";
+import { FirstRunSteps } from "../../ui";
 import { useGroupMembership } from "../hooks/useGroupMembership";
 
 function getErrorMessage(error: unknown, fallback: string) {

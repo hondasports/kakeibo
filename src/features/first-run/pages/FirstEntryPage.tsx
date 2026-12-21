@@ -152,6 +152,9 @@ function FirstEntryContent({
         <Link component={RouterLink} to={CURRENT_WEEK_INPUT_PATH}>
           レシートを撮ってAIに下書きしてもらう
         </Link>
+        <Link component={RouterLink} to="/guide">
+          使い方を見る
+        </Link>
         <Link component={RouterLink} to="/">
           ダッシュボードへ
         </Link>

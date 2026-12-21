@@ -11,7 +11,7 @@ export const LINE_IMAGE_TOO_LARGE_MESSAGE =
   "画像サイズが大きすぎます。別の画像を送るか、Webから登録してください。";
 
 export const LINE_IMAGE_CONSENT_REQUIRED_MESSAGE =
-  "レシート画像の外部送信に同意が必要です。kakeiboのWeb設定で同意したあと、もう一度送ってください。";
+  "レシート画像の外部送信に同意が必要です。SuzumemoのWeb設定で同意したあと、もう一度送ってください。";
 
 export function buildLineImageReviewUrl(): string {
   return buildEmailUrl(CURRENT_WEEK_INPUT_PATH);

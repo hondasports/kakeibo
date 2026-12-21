@@ -25,6 +25,18 @@ describe("AppBottomNav", () => {
     useReducedMotionMock.mockReturnValue(false);
   });
 
+  it("使い方を除いた4件のアクセシブルな名前を表示する", () => {
+    renderBottomNav();
+
+    const bottomNav = screen.getByRole("navigation", { name: "ボトムナビゲーション" });
+    expect(
+      within(bottomNav)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["ホーム", "入力", "履歴", "設定"]);
+    expect(within(bottomNav).queryByRole("link", { name: "使い方" })).not.toBeInTheDocument();
+  });
+
   it("現在の行き先に aria-current・太字・色だけでない選択目印を付ける", () => {
     renderBottomNav("/weeks/current/input");
 
