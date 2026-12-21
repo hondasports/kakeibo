@@ -36,7 +36,7 @@ vi.mock("../components/LineLinkSettingsPanel", () => ({
 }));
 
 vi.mock("../components/RecurringRulesPanel", () => ({
-  RecurringRulesPanel: () => <h2>定期定義</h2>,
+  RecurringRulesPanel: () => <h2>いつもの支出・収入</h2>,
 }));
 
 describe("SettingsPage", () => {
@@ -113,7 +113,7 @@ describe("SettingsPage", () => {
       "グループ",
       "カテゴリ",
       "週の設定",
-      "定期定義",
+      "いつもの支出・収入",
       "月予算",
       "月収入",
       "通知設定",

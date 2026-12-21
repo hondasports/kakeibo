@@ -94,48 +94,50 @@ describe("RecurringDueSection", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("期日の来た定義だけを表示する", () => {
+  it("期日の来た定義だけを生活の言葉と読みやすい日付で表示する", () => {
     rules = [dueMonthly, dueWeekly, alreadyRegistered, inactive];
     renderSection();
 
-    expect(screen.getByText("期日が来た定期定義")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "いつもの支出・収入" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "設定で変える" })).toHaveAttribute("href", "/settings");
+    expect(
+      screen.getByText("期日が来た分を、その日付の支出・収入として記録します。"),
+    ).toBeInTheDocument();
     expect(screen.getByText("支出・家賃・80,000円")).toBeInTheDocument();
     expect(screen.getByText("支出・週次の仕入れ・1,234円")).toBeInTheDocument();
     expect(screen.getByText("毎月1日")).toBeInTheDocument();
     expect(screen.getByText("毎週木曜日")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "2026-06-01分を登録" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "2026-06-04分を登録" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "6/1分を記録" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "6/4分を記録" })).toBeInTheDocument();
     // 登録済み・停止中は出さない
     expect(screen.queryByText(/登録済みの定義/)).not.toBeInTheDocument();
     expect(screen.queryByText(/停止中の定義/)).not.toBeInTheDocument();
   });
 
-  it("登録ボタンはfocus-visibleの輪郭を持つ", () => {
+  it("記録ボタンはfocus-visibleの輪郭を持つ", () => {
     renderSection();
 
-    expectFocusVisibleOutline(screen.getByRole("button", { name: "2026-06-01分を登録" }));
+    expectFocusVisibleOutline(screen.getByRole("button", { name: "6/1分を記録" }));
   });
 
-  it("登録ボタンでruleIdをmutationへ渡し、登録日付のメッセージを表示する", async () => {
+  it("記録ボタンでruleIdをmutationへ渡し、記録日付のメッセージを表示する", async () => {
     const user = userEvent.setup();
     renderSection();
 
-    await user.click(screen.getByRole("button", { name: "2026-06-01分を登録" }));
+    await user.click(screen.getByRole("button", { name: "6/1分を記録" }));
 
     expect(registerMock).toHaveBeenCalledWith({ ruleId: "rule-due-monthly" });
-    expect(
-      await screen.findByText("支出「家賃」を2026-06-01の記録として登録しました"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("支出「家賃」を6/1に記録しました")).toBeInTheDocument();
   });
 
-  it("登録済みだったときはその旨を表示する", async () => {
+  it("記録済みだったときはその旨を表示する", async () => {
     registerMock.mockResolvedValue({ registered: false, reason: "already_registered" });
     const user = userEvent.setup();
     renderSection();
 
-    await user.click(screen.getByRole("button", { name: "2026-06-01分を登録" }));
+    await user.click(screen.getByRole("button", { name: "6/1分を記録" }));
 
-    expect(await screen.findByText("この定期定義はすでに登録済みです")).toBeInTheDocument();
+    expect(await screen.findByText("この分はすでに記録済みです")).toBeInTheDocument();
   });
 
   it("Errorのmessageがある失敗ではそのmessageを表示する", async () => {
@@ -143,7 +145,7 @@ describe("RecurringDueSection", () => {
     const user = userEvent.setup();
     renderSection();
 
-    await user.click(screen.getByRole("button", { name: "2026-06-01分を登録" }));
+    await user.click(screen.getByRole("button", { name: "6/1分を記録" }));
 
     expect(await screen.findByText("登録 API がタイムアウトしました")).toBeInTheDocument();
   });
@@ -153,8 +155,8 @@ describe("RecurringDueSection", () => {
     const user = userEvent.setup();
     renderSection();
 
-    await user.click(screen.getByRole("button", { name: "2026-06-01分を登録" }));
+    await user.click(screen.getByRole("button", { name: "6/1分を記録" }));
 
-    expect(await screen.findByText("登録に失敗しました")).toBeInTheDocument();
+    expect(await screen.findByText("記録に失敗しました")).toBeInTheDocument();
   });
 });

@@ -123,6 +123,7 @@ describe("GroupSettingsPanel（危険操作）", () => {
     expect(screen.getByText(/取り込み元ドキュメント: 100件以上/)).toBeInTheDocument();
     expect(screen.getByText(/添付画像: 件数は削除処理中に確定します/)).toBeInTheDocument();
     expect(screen.getByText(/管理操作の監査ログ: 5件/)).toBeInTheDocument();
+    expect(screen.getByText(/いつもの支出・収入: 0件/)).toBeInTheDocument();
     expect(screen.getByText(/実行後すぐに利用できなくなります/)).toBeInTheDocument();
     expect(screen.getByText(/users と Clerk アカウントは削除されません/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "削除を開始する" })).toBeDisabled();
