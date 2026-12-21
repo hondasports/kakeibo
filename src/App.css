@@ -120,6 +120,14 @@
   padding: var(--space-lg);
 }
 
+.settings-ledger-group-heading {
+  padding: var(--space-lg) var(--space-lg) 0;
+}
+
+.settings-ledger-group-heading + .settings-ledger-section {
+  padding-top: var(--space-md);
+}
+
 @media (min-width: 900px) {
   .settings-ledger .MuiIconButton-root {
     min-width: 40px;
@@ -1014,6 +1022,14 @@
 @media not all and (min-width: 900px) {
   .settings-ledger-section {
     padding: var(--space-md);
+  }
+
+  .settings-ledger-group-heading {
+    padding: var(--space-md) var(--space-md) 0;
+  }
+
+  .settings-ledger-group-heading + .settings-ledger-section {
+    padding-top: var(--space-sm);
   }
 
   .settings-row {

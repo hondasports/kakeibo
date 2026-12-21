@@ -27,52 +27,80 @@ export function SettingsPage() {
         <Paper className="settings-ledger" data-testid="settings-ledger" elevation={0}>
           <QuietInteractionThemeProvider>
             <GroupSettingsProvider>
-              <Box className="settings-ledger-section">
-                <SettingsSectionErrorBoundary>
-                  <GroupSettingsPanel defaultExpanded={false} />
-                </SettingsSectionErrorBoundary>
+              <Box
+                aria-labelledby="settings-shared-heading"
+                className="settings-ledger-group"
+                component="section"
+              >
+                <Typography
+                  className="settings-ledger-group-heading"
+                  component="h2"
+                  id="settings-shared-heading"
+                  variant="h5"
+                >
+                  この家計簿
+                </Typography>
+                <Box className="settings-ledger-section">
+                  <SettingsSectionErrorBoundary>
+                    <GroupSettingsPanel defaultExpanded={false} />
+                  </SettingsSectionErrorBoundary>
+                </Box>
+                <Divider />
+                <Box className="settings-ledger-section">
+                  <SettingsSectionErrorBoundary>
+                    <CategorySettingsPanel />
+                  </SettingsSectionErrorBoundary>
+                </Box>
+                <Divider />
+                <Box className="settings-ledger-section">
+                  <SettingsSectionErrorBoundary>
+                    <RecurringRulesPanel />
+                  </SettingsSectionErrorBoundary>
+                </Box>
+                <Divider />
+                <Box className="settings-ledger-section">
+                  <SettingsSectionErrorBoundary>
+                    <MonthlyBudgetSettingsPanel />
+                  </SettingsSectionErrorBoundary>
+                </Box>
               </Box>
               <Divider />
-              <Box className="settings-ledger-section">
-                <SettingsSectionErrorBoundary>
-                  <CategorySettingsPanel />
-                </SettingsSectionErrorBoundary>
-              </Box>
-              <Divider />
-              <Box className="settings-ledger-section">
-                <SettingsSectionErrorBoundary>
-                  <WeekDaySettingsPanel />
-                </SettingsSectionErrorBoundary>
-              </Box>
-              <Divider />
-              <Box className="settings-ledger-section">
-                <SettingsSectionErrorBoundary>
-                  <RecurringRulesPanel />
-                </SettingsSectionErrorBoundary>
-              </Box>
-              <Divider />
-              <Box className="settings-ledger-section">
-                <SettingsSectionErrorBoundary>
-                  <MonthlyBudgetSettingsPanel />
-                </SettingsSectionErrorBoundary>
-              </Box>
-              <Divider />
-              <Box className="settings-ledger-section">
-                <SettingsSectionErrorBoundary>
-                  <MonthlyIncomeSettingsPanel />
-                </SettingsSectionErrorBoundary>
-              </Box>
-              <Divider />
-              <Box className="settings-ledger-section">
-                <SettingsSectionErrorBoundary>
-                  <NotificationSettingsPanel />
-                </SettingsSectionErrorBoundary>
-              </Box>
-              <Divider />
-              <Box className="settings-ledger-section">
-                <SettingsSectionErrorBoundary>
-                  <LineLinkSettingsPanel />
-                </SettingsSectionErrorBoundary>
+              <Box
+                aria-labelledby="settings-personal-heading"
+                className="settings-ledger-group"
+                component="section"
+              >
+                <Typography
+                  className="settings-ledger-group-heading"
+                  component="h2"
+                  id="settings-personal-heading"
+                  variant="h5"
+                >
+                  自分の設定
+                </Typography>
+                <Box className="settings-ledger-section">
+                  <SettingsSectionErrorBoundary>
+                    <WeekDaySettingsPanel />
+                  </SettingsSectionErrorBoundary>
+                </Box>
+                <Divider />
+                <Box className="settings-ledger-section">
+                  <SettingsSectionErrorBoundary>
+                    <MonthlyIncomeSettingsPanel />
+                  </SettingsSectionErrorBoundary>
+                </Box>
+                <Divider />
+                <Box className="settings-ledger-section">
+                  <SettingsSectionErrorBoundary>
+                    <NotificationSettingsPanel />
+                  </SettingsSectionErrorBoundary>
+                </Box>
+                <Divider />
+                <Box className="settings-ledger-section">
+                  <SettingsSectionErrorBoundary>
+                    <LineLinkSettingsPanel />
+                  </SettingsSectionErrorBoundary>
+                </Box>
               </Box>
               <Divider />
               <Box className="settings-ledger-section">

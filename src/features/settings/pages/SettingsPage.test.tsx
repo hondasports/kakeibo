@@ -91,7 +91,7 @@ describe("SettingsPage", () => {
     expect(exportLink.querySelector(".MuiTouchRipple-root")).toBeNull();
   });
 
-  it("単一の設定台帳に説明と12セクションを順番どおり表示する", () => {
+  it("単一の設定台帳に説明と2つのまとまり・12セクションを順番どおり表示する", () => {
     renderWithProviders(
       <MemoryRouter>
         <SettingsPage />
@@ -104,17 +104,19 @@ describe("SettingsPage", () => {
 
     const ledger = screen.getByTestId("settings-ledger");
     expect(ledger).toBeVisible();
-    expect(ledger.querySelectorAll(":scope > .settings-ledger-section")).toHaveLength(12);
+    expect(ledger.querySelectorAll(".settings-ledger-section")).toHaveLength(12);
     expect(
       within(ledger)
         .getAllByRole("heading", { level: 2 })
         .map((heading) => heading.textContent),
     ).toEqual([
+      "この家計簿",
       "グループ",
       "カテゴリ",
-      "週の設定",
       "いつもの支出・収入",
       "月予算",
+      "自分の設定",
+      "週の設定",
       "月収入",
       "通知設定",
       "LINE連携",
@@ -122,6 +124,28 @@ describe("SettingsPage", () => {
       "アカウント",
       "危険な操作",
     ]);
+  });
+
+  it("共有設定と個人設定を名前付きのまとまりに分ける", () => {
+    renderWithProviders(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>,
+    );
+
+    const sharedGroup = screen.getByRole("region", { name: "この家計簿" });
+    expect(
+      within(sharedGroup)
+        .getAllByRole("heading", { level: 2 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["この家計簿", "グループ", "カテゴリ", "いつもの支出・収入", "月予算"]);
+
+    const personalGroup = screen.getByRole("region", { name: "自分の設定" });
+    expect(
+      within(personalGroup)
+        .getAllByRole("heading", { level: 2 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["自分の設定", "週の設定", "月収入", "通知設定", "LINE連携"]);
   });
 
   it("書き出しとアカウントの並びに使い方への1行リンクを置く", () => {
@@ -134,5 +158,6 @@ describe("SettingsPage", () => {
     const guideLink = screen.getByRole("link", { name: "使い方を見る" });
     expect(guideLink).toHaveAttribute("href", "/guide");
     expect(guideLink.closest(".settings-ledger-section")).toHaveTextContent("使い方を見る");
+    expect(guideLink.closest("section")).toBeNull();
   });
 });
