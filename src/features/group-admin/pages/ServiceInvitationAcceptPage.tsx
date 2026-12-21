@@ -1,6 +1,6 @@
 import { Alert, Box, LinearProgress, Paper, Stack, Typography } from "@mui/material";
 import { useReducedMotion } from "framer-motion";
-import { FirstRunSteps } from "../../first-run";
+import { FirstRunSteps } from "../../ui";
 import {
   GroupInvitationProfileForm,
   InvitationAcceptBrand,

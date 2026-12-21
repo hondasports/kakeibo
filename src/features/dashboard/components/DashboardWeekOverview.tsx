@@ -4,15 +4,23 @@ import { buildDashboardWeekOverview } from "../lib/weekOverview";
 type DashboardWeekOverviewProps = {
   count: number;
   currentTotalAmountYen: number;
+  hasAnyRecord: boolean;
+  isCurrentWeek: boolean;
+  latestRecordDate: string | null;
   prevWeekTotalAmountYen: number | null;
+  today: string;
   isLoading?: boolean;
 };
 
-/** 週間天気の帯の直下に置く、今週の様子を伝える1行の概況文。 */
+/** 週間天気の帯の直下に置く、表示中の週の様子を伝える1行の概況文。 */
 export function DashboardWeekOverview({
   count,
   currentTotalAmountYen,
+  hasAnyRecord,
+  isCurrentWeek,
+  latestRecordDate,
   prevWeekTotalAmountYen,
+  today,
   isLoading = false,
 }: DashboardWeekOverviewProps) {
   if (isLoading) {
@@ -22,7 +30,11 @@ export function DashboardWeekOverview({
   const overviewText = buildDashboardWeekOverview({
     count,
     currentTotalAmountYen,
+    hasAnyRecord,
+    isCurrentWeek,
+    latestRecordDate,
     prevWeekTotalAmountYen,
+    today,
   });
 
   return (

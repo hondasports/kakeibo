@@ -185,6 +185,8 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
       await page.goto("/settings");
 
       await expect(page.getByRole("heading", { name: "設定", level: 1 })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "この家計簿", level: 2 })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "自分の設定", level: 2 })).toBeVisible();
       await expect(page.getByRole("heading", { name: "グループ", level: 2 })).toBeVisible();
       await expect(page.getByRole("heading", { name: "カテゴリ", level: 2 })).toBeVisible();
       await expect(page.getByRole("heading", { name: "週の設定", level: 2 })).toBeVisible();

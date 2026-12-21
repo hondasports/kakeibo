@@ -12,6 +12,7 @@ import { NavigationPendingOutlet } from "./NavigationPendingOutlet";
 import { UserMenu } from "./UserMenu";
 import { createNavItems, isNavItemSelected } from "../lib/navigationConfig";
 import { ExpenseSearchBox } from "../../expense-search";
+import { ActiveGroupLink } from "../../group-admin";
 import { designTokens } from "../../../designTokens";
 export function AppLayout() {
   const theme = useTheme();
@@ -82,6 +83,7 @@ export function AppLayout() {
             <Box />
           )}
           <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 1, sm: 1.5 }, minWidth: 0 }}>
+            {isPC ? <ActiveGroupLink /> : null}
             <ExpenseSearchBox />
             <UserMenu />
           </Box>

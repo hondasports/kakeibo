@@ -24,6 +24,7 @@ vi.mock("../../../../convex/_generated/api", () => ({
     "users.queries.getUserProfile": "get-user-profile",
     "receipts.summaries.getWeekSummaryWithCategories": "get-week-summary",
     "receipts.summaries.getFourWeeksSummary": "get-four-weeks-summary",
+    "receipts.summaries.getLatestRecordDate": "get-latest-record-date",
   }),
 }));
 
@@ -70,6 +71,17 @@ describe("SummaryPage", () => {
     weeks: [],
   };
 
+  const emptySummaryResult = {
+    ...summaryResult,
+    count: 0,
+    totalAmountYen: 0,
+    totalIncomeYen: 0,
+    incomeCount: 0,
+    byCategory: [],
+    receipts: [],
+    incomes: [],
+  };
+
   function renderSummaryPage() {
     renderWithProviders(
       <MemoryRouter initialEntries={["/weeks/2026-06-15"]}>
@@ -78,11 +90,19 @@ describe("SummaryPage", () => {
     );
   }
 
+  function mockEmptySummary(latestRecordDate: string | null | undefined) {
+    useQueryMock.mockImplementation((reference: string) =>
+      reference === "get-latest-record-date" ? latestRecordDate : emptySummaryResult,
+    );
+  }
+
   beforeEach(() => {
     stubViewportWidth(DEFAULT_TEST_VIEWPORT_WIDTH);
     useParamsMock.mockReturnValue({ weekStartDate: "2026-06-15" });
     useQueryMock.mockReset();
-    useQueryMock.mockReturnValue(summaryResult);
+    useQueryMock.mockImplementation((reference: string) =>
+      reference === "get-latest-record-date" ? null : summaryResult,
+    );
     useQueryExperimentalMock.mockReset();
     useQueryExperimentalMock.mockImplementation((options: { query: unknown; args: unknown }) => {
       if (options.query === "get-user-profile") {
@@ -157,6 +177,81 @@ describe("SummaryPage", () => {
     for (const section of [categories, receipts]) {
       expect(section).toHaveTextContent("6,280");
       expect(section).not.toHaveTextContent("7,000");
+    }
+  });
+
+  it("記録がある週では最後に記録した日のクエリをskipし、空状態を表示しない", () => {
+    renderSummaryPage();
+
+    expect(useQueryMock).toHaveBeenCalledWith("get-latest-record-date", "skip");
+    expect(screen.queryByTestId("weekly-empty-record-notice")).not.toBeInTheDocument();
+    expect(screen.getByTestId("weekly-category-breakdown")).toBeInTheDocument();
+  });
+
+  it("0件の週ではユーザーの週開始曜日で最後に記録した週へリンクする", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-06-17T03:00:00Z"));
+    useParamsMock.mockReturnValue({ weekStartDate: "2026-06-10" });
+    mockEmptySummary("2026-05-21");
+    const originalQuery = useQueryExperimentalMock.getMockImplementation();
+    useQueryExperimentalMock.mockImplementation((options: { query: unknown; args: unknown }) => {
+      if (options.query === "get-user-profile") {
+        return { status: "success", data: { weeklyStartDay: 3 } };
+      }
+      return originalQuery?.(options);
+    });
+
+    try {
+      renderSummaryPage();
+
+      expect(useQueryMock).toHaveBeenCalledWith("get-latest-record-date", {});
+      expect(screen.getByTestId("weekly-empty-record-notice")).toHaveTextContent(
+        "この週は記録がありません",
+      );
+      expect(screen.getByRole("link", { name: "最後に記録した週を見る" })).toHaveAttribute(
+        "href",
+        "/weeks/2026-05-20",
+      );
+      expect(screen.queryByLabelText("合計支出")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("今週が0件なら最後に記録した週へはリンクせず入力リンクだけを表示する", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-06-17T03:00:00Z"));
+    mockEmptySummary("2026-05-21");
+
+    try {
+      renderSummaryPage();
+
+      expect(useQueryMock).toHaveBeenCalledWith("get-latest-record-date", "skip");
+      expect(
+        screen.queryByRole("link", { name: "最後に記録した週を見る" }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "今週の1件を書く" })).toHaveAttribute(
+        "href",
+        "/weeks/current/input",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("0件の週で最後に記録した日を取得中は空状態をSkeletonで表示する", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-06-17T03:00:00Z"));
+    useParamsMock.mockReturnValue({ weekStartDate: "2026-06-08" });
+    mockEmptySummary(undefined);
+
+    try {
+      renderSummaryPage();
+
+      expect(screen.getByTestId("weekly-empty-record-notice-loading")).toBeInTheDocument();
+      expect(screen.queryByText("この週は記録がありません")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
     }
   });
 

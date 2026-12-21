@@ -29,6 +29,11 @@ describe("replyForImageSkipReason", () => {
     expect(replyForImageSkipReason("too_large")).toBe(LINE_IMAGE_TOO_LARGE_MESSAGE);
     expect(replyForImageSkipReason("invalid_image")).toBe(LINE_IMAGE_INVALID_MESSAGE);
   });
+
+  it("未連携案内のアプリ名はSuzumemoにそろえる", () => {
+    expect(LINE_UNLINKED_GUIDANCE_MESSAGE).toContain("Suzumemo");
+    expect(LINE_UNLINKED_GUIDANCE_MESSAGE).not.toContain("kakeibo");
+  });
 });
 
 describe("replyForCompletedImageJob", () => {

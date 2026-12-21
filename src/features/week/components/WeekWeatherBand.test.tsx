@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { findEmotionClassName } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { buildWeekBandDays } from "../lib/weekBand";
 import { WeekWeatherBand } from "./WeekWeatherBand";
@@ -23,13 +24,40 @@ const days = buildWeekBandDays({
   ],
 });
 
-function getDayCell(dateLabel: string) {
-  const list = screen.getByRole("list", { name: "今週の記録" });
+const emptyRecordDays = buildWeekBandDays({
+  weekStartDate: "2026-12-07",
+  weekEndDate: "2026-12-13",
+  today: "2026-12-12",
+  expenses: [],
+});
+
+const holidayDays = buildWeekBandDays({
+  weekStartDate: "2025-12-29",
+  weekEndDate: "2026-01-04",
+  today: "2026-01-02",
+  expenses: [{ date: "2026-01-01", amountYen: 300 }],
+});
+
+const holidayTodayDays = buildWeekBandDays({
+  weekStartDate: "2025-12-29",
+  weekEndDate: "2026-01-04",
+  today: "2026-01-01",
+  expenses: [{ date: "2026-01-01", amountYen: 300 }],
+});
+
+function getDayCell(dateLabel: string, bandName = "今週の記録") {
+  const list = screen.getByRole("list", { name: bandName });
   const cell = within(list)
     .getAllByRole("listitem")
     .find((item) => item.textContent?.includes(dateLabel));
   if (!cell) throw new Error(`cell not found: ${dateLabel}`);
   return cell;
+}
+
+function getHolidayVisual(cell: HTMLElement) {
+  const visual = cell.querySelector(".week-band-holiday-visual");
+  if (!visual) throw new Error("holiday visual not found");
+  return visual;
 }
 
 describe("WeekWeatherBand", () => {
@@ -99,6 +127,143 @@ describe("WeekWeatherBand", () => {
 
     expect(getDayCell("12/8")).toHaveTextContent("入力");
     expect(getDayCell("12/7")).not.toHaveTextContent("入力");
+  });
+
+  it("読み込み中は枠と曜日・日付を出し、件数と金額の場所だけ静かに待つ", () => {
+    renderWithProviders(<WeekWeatherBand days={days} isLoading onDaySelect={vi.fn()} showTotals />);
+
+    const band = screen.getByRole("list", { name: "今週の記録を読み込み中" });
+    expect(band).toHaveAttribute("aria-busy", "true");
+    expect(within(band).getAllByRole("listitem")).toHaveLength(7);
+    expect(getDayCell("12/7", "今週の記録を読み込み中")).toHaveTextContent("月");
+    expect(getDayCell("12/7", "今週の記録を読み込み中")).toHaveTextContent("12/7");
+    expect(band).not.toHaveTextContent("—");
+    expect(band).not.toHaveTextContent("2件");
+    expect(band).not.toHaveTextContent("1,700円");
+    expect(band.querySelectorAll(".quiet-loading-line")).toHaveLength(14);
+    expect(band.querySelector(".MuiSkeleton-root")).toBeNull();
+    expect(within(band).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("週のラベルを変えたときも、読み込み中はその週の読み込み中ラベルにする", () => {
+    renderWithProviders(
+      <WeekWeatherBand ariaLabel="表示中の週の記録" days={days} isLoading showTotals />,
+    );
+
+    const band = screen.getByRole("list", { name: "表示中の週の記録を読み込み中" });
+    expect(band).toHaveAttribute("aria-busy", "true");
+  });
+
+  it("読み込み中と0件表示で、件数・金額エリアの行数を揃える", () => {
+    const loadingView = renderWithProviders(
+      <WeekWeatherBand days={emptyRecordDays} isLoading showTotals />,
+    );
+    const loadingCell = getDayCell("12/8", "今週の記録を読み込み中");
+    expect(loadingCell.querySelectorAll(".quiet-loading-line")).toHaveLength(2);
+    loadingView.unmount();
+
+    renderWithProviders(<WeekWeatherBand days={emptyRecordDays} showTotals />);
+    expect(getDayCell("12/8").querySelectorAll(".week-band-record-line")).toHaveLength(2);
+  });
+
+  it("週の日付が分かるまでは日付を出さず、従来と同じ高さの空白で待つ", () => {
+    renderWithProviders(<WeekWeatherBand days={[]} isLoading showTotals />);
+
+    const band = screen.getByRole("list", { name: "今週の記録を読み込み中" });
+    expect(within(band).queryByRole("listitem")).not.toBeInTheDocument();
+    expect(band).toBeEmptyDOMElement();
+    expect(findEmotionClassName(band, "height:\\s*120px")).toBeTruthy();
+  });
+
+  it("支出の重さを週内相対の段階でマスに対応付ける", () => {
+    renderWithProviders(<WeekWeatherBand days={days} showTotals />);
+
+    expect(getDayCell("12/8")).toHaveAttribute("data-expense-weight", "0");
+    expect(getDayCell("12/7")).toHaveAttribute("data-expense-weight", "1");
+    expect(getDayCell("12/12")).toHaveAttribute("data-expense-weight", "3");
+  });
+
+  it("今日以外は支出の重さを背景の濃淡、今日は線の太さで示す", () => {
+    renderWithProviders(<WeekWeatherBand days={days} showTotals />);
+
+    const pastDayStyle = getComputedStyle(getDayCell("12/7"));
+    expect(pastDayStyle.backgroundColor).toBe("rgba(139, 94, 60, 0.06)");
+
+    const todayStyle = getComputedStyle(getDayCell("12/12"));
+    expect(todayStyle.backgroundColor).toBe("rgb(139, 94, 60)");
+    expect(todayStyle.boxShadow).toContain("inset");
+    expect(todayStyle.boxShadow).toContain("3px");
+  });
+
+  it("PC幅では祝日名を出し、日付をコーラル系の暗い色にする", async () => {
+    renderWithProviders(<WeekWeatherBand days={holidayDays} showTotals />);
+
+    const cell = getDayCell("1/1");
+    await within(cell).findAllByText("元日");
+    expect(getHolidayVisual(cell)).toHaveTextContent("元日");
+
+    const dateText = cell.querySelector(".week-band-holiday-date");
+    expect(dateText).not.toBeNull();
+    expect(getComputedStyle(dateText as Element).color).toBe("rgb(152, 68, 27)");
+  });
+
+  it("スマホ幅では祝の1字を出し、読み上げ用に祝日名の全文を残す", async () => {
+    renderWithProviders(<WeekWeatherBand days={holidayDays} showTotals={false} />);
+
+    const cell = getDayCell("1/1");
+    await within(cell).findAllByText("元日");
+    expect(getHolidayVisual(cell)).toHaveTextContent("祝");
+    const fullNameTexts = within(cell).getAllByText("元日");
+    expect(fullNameTexts).toHaveLength(1);
+    expect(fullNameTexts[0].closest('[aria-hidden="true"]')).toBeNull();
+  });
+
+  it("buttonの読み上げには画面幅によらず祝日名の全文を入れる", async () => {
+    renderWithProviders(
+      <WeekWeatherBand days={holidayDays} onDaySelect={vi.fn()} showTotals={false} />,
+    );
+
+    expect(
+      await screen.findByRole("button", {
+        name: "1月1日（木・元日）の支出1件、合計300円へ移動",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("今日が祝日のときは今日の強調を優先し、祝日名も今日の文字色で出す", async () => {
+    renderWithProviders(<WeekWeatherBand days={holidayTodayDays} showTotals />);
+
+    const cell = getDayCell("1/1");
+    await within(cell).findAllByText("元日");
+    expect(getComputedStyle(cell).backgroundColor).toBe("rgb(139, 94, 60)");
+    expect(getComputedStyle(getHolidayVisual(cell)).color).toBe("rgb(255, 255, 255)");
+  });
+
+  it("入力用の操作では支出のない今日以前を選べ、未来日は押せない", async () => {
+    const user = userEvent.setup();
+    const onDaySelect = vi.fn();
+    const inputDays = buildWeekBandDays({
+      weekStartDate: "2026-12-07",
+      weekEndDate: "2026-12-13",
+      today: "2026-12-12",
+      expenses: [{ date: "2026-12-13", amountYen: 100 }],
+    });
+
+    renderWithProviders(
+      <WeekWeatherBand days={inputDays} dayAction="input" onDaySelect={onDaySelect} showTotals />,
+    );
+
+    const emptyDayButton = screen.getByRole("button", { name: "12月8日（火）に記録する" });
+    const todayButton = screen.getByRole("button", { name: "12月12日（土・今日）に記録する" });
+    const futureButton = screen.getByRole("button", { name: "12月13日（日）に記録する" });
+    expect(emptyDayButton).toBeEnabled();
+    expect(todayButton).toBeEnabled();
+    expect(futureButton).toBeDisabled();
+
+    await user.click(emptyDayButton);
+    expect(onDaySelect).toHaveBeenCalledWith(
+      expect.objectContaining({ isoDate: "2026-12-08", expenseCount: 0 }),
+    );
   });
 
   it("支出のある日をキーボードで選べ、支出のない日は押せない", async () => {
