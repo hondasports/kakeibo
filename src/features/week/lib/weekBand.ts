@@ -16,7 +16,21 @@ export type WeekBandDay = {
   isFuture: boolean;
   expenseCount: number;
   expenseTotalYen: number;
+  expenseWeightLevel: 0 | 1 | 2 | 3;
 };
+
+function resolveExpenseWeightLevel(totalYen: number, maxTotalYen: number): 0 | 1 | 2 | 3 {
+  if (totalYen <= 0 || maxTotalYen <= 0) {
+    return 0;
+  }
+  if (totalYen * 3 <= maxTotalYen) {
+    return 1;
+  }
+  if (totalYen * 3 <= maxTotalYen * 2) {
+    return 2;
+  }
+  return 3;
+}
 
 /**
  * 週の開始日〜終了日の各日に、その日の支出の件数と合計を付ける。
@@ -49,9 +63,16 @@ export function buildWeekBandDays({
     });
   }
 
+  const weekDays = generateWeekDays(weekStartDate, weekEndDate);
+  const maxTotalYen = weekDays.reduce(
+    (max, day) => Math.max(max, totals.get(day.isoDate)?.totalYen ?? 0),
+    0,
+  );
+
   const days: WeekBandDay[] = [];
-  for (const day of generateWeekDays(weekStartDate, weekEndDate)) {
+  for (const day of weekDays) {
     const total = totals.get(day.isoDate);
+    const totalYen = total?.totalYen ?? 0;
     days.push({
       isoDate: day.isoDate,
       weekdayLabel: day.label,
@@ -59,7 +80,8 @@ export function buildWeekBandDays({
       isToday: day.isoDate === today,
       isFuture: day.isoDate > today,
       expenseCount: total?.count ?? 0,
-      expenseTotalYen: total?.totalYen ?? 0,
+      expenseTotalYen: totalYen,
+      expenseWeightLevel: resolveExpenseWeightLevel(totalYen, maxTotalYen),
     });
   }
   return days;

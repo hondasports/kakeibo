@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Box, Typography } from "@mui/material";
+import { alpha } from "@mui/material/styles";
 import { designTokens } from "../../../designTokens";
 import { formatYen } from "../../../../lib/domain/common/currency";
 import { focusVisibleInnerOutlineSx, visuallyHiddenSx } from "../../ui";
@@ -15,6 +16,13 @@ const cellPaddingSx = {
   py: { xs: 1, md: 1.5 },
   textAlign: "center",
 } as const;
+
+const expenseWeightBackgroundColors: Record<WeekBandDay["expenseWeightLevel"], string> = {
+  0: "transparent",
+  1: alpha(designTokens.color.primary.main, 0.06),
+  2: alpha(designTokens.color.primary.main, 0.12),
+  3: alpha(designTokens.color.primary.main, 0.18),
+};
 
 type WeekWeatherBandProps = {
   days: readonly WeekBandDay[];
@@ -111,6 +119,12 @@ function WeekWeatherBandCell({
     : isInputTarget || !day.isFuture
       ? "text.primary"
       : "text.disabled";
+  const cellShadows = [
+    isInputTarget ? `inset 0 -4px 0 0 ${designTokens.color.secondary.main}` : null,
+    day.isToday && day.expenseWeightLevel > 0
+      ? `inset 0 ${day.expenseWeightLevel}px 0 0 ${designTokens.color.primary.contrastText}`
+      : null,
+  ].filter(Boolean);
   const content = (
     <>
       <Typography
@@ -171,12 +185,15 @@ function WeekWeatherBandCell({
     <Box
       aria-current={!onDaySelect && day.isToday ? "date" : undefined}
       component="li"
+      data-expense-weight={day.expenseWeightLevel}
       data-input-target={isInputTarget ? "true" : undefined}
       sx={{
-        bgcolor: day.isToday ? "primary.main" : "transparent",
+        bgcolor: day.isToday
+          ? "primary.main"
+          : expenseWeightBackgroundColors[day.expenseWeightLevel],
         borderRight: "1px solid",
         borderColor: "divider",
-        boxShadow: isInputTarget ? `inset 0 -4px 0 0 ${designTokens.color.secondary.main}` : "none",
+        boxShadow: cellShadows.length > 0 ? cellShadows.join(", ") : "none",
         color: textColor,
         height: "100%",
         listStyle: "none",

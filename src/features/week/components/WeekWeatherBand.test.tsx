@@ -101,6 +101,26 @@ describe("WeekWeatherBand", () => {
     expect(getDayCell("12/7")).not.toHaveTextContent("入力");
   });
 
+  it("支出の重さを週内相対の段階でマスに対応付ける", () => {
+    renderWithProviders(<WeekWeatherBand days={days} showTotals />);
+
+    expect(getDayCell("12/8")).toHaveAttribute("data-expense-weight", "0");
+    expect(getDayCell("12/7")).toHaveAttribute("data-expense-weight", "1");
+    expect(getDayCell("12/12")).toHaveAttribute("data-expense-weight", "3");
+  });
+
+  it("今日以外は支出の重さを背景の濃淡、今日は線の太さで示す", () => {
+    renderWithProviders(<WeekWeatherBand days={days} showTotals />);
+
+    const pastDayStyle = getComputedStyle(getDayCell("12/7"));
+    expect(pastDayStyle.backgroundColor).toBe("rgba(139, 94, 60, 0.06)");
+
+    const todayStyle = getComputedStyle(getDayCell("12/12"));
+    expect(todayStyle.backgroundColor).toBe("rgb(139, 94, 60)");
+    expect(todayStyle.boxShadow).toContain("inset");
+    expect(todayStyle.boxShadow).toContain("3px");
+  });
+
   it("支出のある日をキーボードで選べ、支出のない日は押せない", async () => {
     const user = userEvent.setup();
     const onDaySelect = vi.fn();
