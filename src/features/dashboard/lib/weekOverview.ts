@@ -1,20 +1,37 @@
 import { formatYen } from "../../../../lib/domain/common/currency";
+import { addDays } from "../../../../lib/domain/common/date";
 import { calcPrevWeekDiff } from "../../../../lib/domain/week/comparison";
 
 const SAME_RANGE_YEN = 500;
+const EMPTY_WEEK_OVERVIEW = "今週はまだ記録がありません。1件から書けます";
+const BATCH_RECEIPT_HINT_DAYS = 14;
 
 export type DashboardWeekOverviewInput = {
   count: number;
   currentTotalAmountYen: number;
+  hasAnyRecord: boolean;
+  latestRecordDate: string | null;
   prevWeekTotalAmountYen: number | null;
+  today: string;
 };
 
 /** 今週の支出と前週の支出を比べ、責めない穏やかな1行の概況文を返す。 */
 export function buildDashboardWeekOverview({
   count,
   currentTotalAmountYen,
+  hasAnyRecord,
+  latestRecordDate,
   prevWeekTotalAmountYen,
+  today,
 }: DashboardWeekOverviewInput): string {
+  if (!hasAnyRecord) {
+    const canReadReceiptsTogether =
+      latestRecordDate !== null && latestRecordDate <= addDays(today, -BATCH_RECEIPT_HINT_DAYS);
+    return canReadReceiptsTogether
+      ? `${EMPTY_WEEK_OVERVIEW}。溜まったレシートはまとめて読み取れます`
+      : EMPTY_WEEK_OVERVIEW;
+  }
+
   if (prevWeekTotalAmountYen === null) {
     return count === 0
       ? "今週はまだ支出の記録がありません"

@@ -4,7 +4,10 @@ import { buildDashboardWeekOverview } from "../lib/weekOverview";
 type DashboardWeekOverviewProps = {
   count: number;
   currentTotalAmountYen: number;
+  hasAnyRecord: boolean;
+  latestRecordDate: string | null;
   prevWeekTotalAmountYen: number | null;
+  today: string;
   isLoading?: boolean;
 };
 
@@ -12,7 +15,10 @@ type DashboardWeekOverviewProps = {
 export function DashboardWeekOverview({
   count,
   currentTotalAmountYen,
+  hasAnyRecord,
+  latestRecordDate,
   prevWeekTotalAmountYen,
+  today,
   isLoading = false,
 }: DashboardWeekOverviewProps) {
   if (isLoading) {
@@ -22,7 +28,10 @@ export function DashboardWeekOverview({
   const overviewText = buildDashboardWeekOverview({
     count,
     currentTotalAmountYen,
+    hasAnyRecord,
+    latestRecordDate,
     prevWeekTotalAmountYen,
+    today,
   });
 
   return (

@@ -1,5 +1,6 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { getFunctionName } from "convex/server";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_TEST_VIEWPORT_WIDTH, stubViewportWidth } from "../../../test/viewport";
@@ -51,13 +52,21 @@ import { useWeekSession } from "../hooks/useWeekSession";
 
 const useWeekSessionMock = vi.mocked(useWeekSession);
 
-function mockWeekSummary(summaryOverrides: Record<string, unknown> = {}) {
+function mockWeekSummary(
+  summaryOverrides: Record<string, unknown> = {},
+  latestRecordDate: string | null | undefined = "2026-06-10",
+) {
   useQueryMock.mockImplementation((...args: unknown[]) => {
+    const queryName = getFunctionName(args[0] as Parameters<typeof getFunctionName>[0]);
+    if (queryName === "receipts/summaries:getLatestRecordDate") {
+      return latestRecordDate;
+    }
     const queryArgs = args[1] as { month?: string; weekStartDate?: string } | undefined;
     if (queryArgs?.weekStartDate) {
       return {
         byCategory: [],
         count: 3,
+        incomeCount: 1,
         prevWeekTotalAmountYen: 2000,
         receipts: [
           { date: "2026-06-15", amountYen: 1200 },
@@ -284,6 +293,7 @@ describe("DashboardPage", () => {
   it("支出のない週でも帯を表示し、空の日は記録なしと分かる", () => {
     mockWeekSummary({
       count: 0,
+      incomeCount: 0,
       prevWeekTotalAmountYen: null,
       receipts: [],
       totalAmountYen: 0,
@@ -302,6 +312,93 @@ describe("DashboardPage", () => {
     for (const item of items) {
       expect(item).toHaveTextContent("記録なし");
     }
+  });
+
+  it("記録が0件の週は帯・静かな1行・主ボタンだけにし、空の集計と導線を畳む", () => {
+    mockWeekSummary(
+      {
+        count: 0,
+        incomeCount: 0,
+        prevWeekTotalAmountYen: null,
+        receipts: [],
+        totalAmountYen: 0,
+        totalIncomeYen: 0,
+      },
+      "2026-06-10",
+    );
+
+    render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>,
+    );
+
+    const band = screen.getByRole("list", { name: "今週の記録" });
+    const overview = screen.getByTestId("dashboard-week-overview");
+    const inputLink = screen.getByRole("link", { name: "支出・収入を入力する" });
+    expect(overview).toHaveTextContent("今週はまだ記録がありません。1件から書けます");
+    expect(overview).not.toHaveTextContent("溜まったレシートはまとめて読み取れます");
+    expect(band.compareDocumentPosition(overview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      overview.compareDocumentPosition(inputLink) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.queryByText("今週の支出")).not.toBeInTheDocument();
+    expect(screen.queryByText("今週の収入")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "今週のサマリーを見る" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "今月の月次サマリーを見る" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "今年の年次サマリーを見る" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "支出カテゴリ" })).not.toBeInTheDocument();
+  });
+
+  it("最後の記録が2週以上前の0件の週は、まとめ読み取りできることを1行に添える", () => {
+    mockWeekSummary(
+      {
+        count: 0,
+        incomeCount: 0,
+        prevWeekTotalAmountYen: null,
+        receipts: [],
+        totalAmountYen: 0,
+        totalIncomeYen: 0,
+      },
+      "2026-06-03",
+    );
+
+    render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByTestId("dashboard-week-overview")).toHaveTextContent(
+      "今週はまだ記録がありません。1件から書けます。溜まったレシートはまとめて読み取れます",
+    );
+  });
+
+  it("収入だけがある週は記録ありとして集計とサマリー導線を畳まない", () => {
+    mockWeekSummary({
+      count: 0,
+      incomeCount: 1,
+      incomes: [{ date: "2026-06-16", amountYen: 5000 }],
+      prevWeekTotalAmountYen: null,
+      receipts: [],
+      totalAmountYen: 0,
+      totalIncomeYen: 5000,
+    });
+
+    render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("今週の支出")).toBeInTheDocument();
+    expect(screen.getByText("今週の収入")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "今週のサマリーを見る" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "支出カテゴリ" })).toBeInTheDocument();
   });
 
   it("サマリー取得後に主要セクションを表示する", () => {

@@ -11,6 +11,7 @@ export {
 } from "../../lib/convex/receipts/summaryLib/categoryAggregation";
 export {
   getFourWeeksSummaryHandler,
+  getLatestRecordDateHandler,
   getWeekSummaryHandler,
   getWeekSummaryWithCategoriesHandler,
   type FourWeeksSummaryData,
@@ -29,6 +30,7 @@ import {
   getWeekSummaryHandler,
   getWeekSummaryWithCategoriesHandler,
   getFourWeeksSummaryHandler,
+  getLatestRecordDateHandler,
 } from "../../lib/convex/receipts/summaryLib/week";
 import { getMonthSummaryWithCategoriesHandler } from "../../lib/convex/receipts/summaryLib/monthly";
 import { getYearSummaryHandler } from "../../lib/convex/receipts/summaryLib/yearly";
@@ -113,6 +115,12 @@ export const getFourWeeksSummary = query({
     weekStartDate: v.string(),
   },
   handler: getFourWeeksSummaryHandler,
+});
+
+export const getLatestRecordDate = query({
+  args: {},
+  returns: v.union(v.string(), v.null()),
+  handler: getLatestRecordDateHandler,
 });
 
 const yearlyMonthPointValidator = v.object({

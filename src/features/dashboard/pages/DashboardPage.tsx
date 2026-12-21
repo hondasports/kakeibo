@@ -39,13 +39,23 @@ function DashboardSummarySection({
   const summary = useQuery(api.receipts.summaries.getWeekSummaryWithCategories, {
     weekStartDate: weekSession.weekStartDate,
   });
-
-  const { weekEndDate, weekStartDate } = weekSession;
   const isLoading = summary === undefined;
   const count = summary?.count ?? 0;
+  const incomeCount = summary?.incomeCount ?? 0;
+  const hasAnyRecord = count + incomeCount > 0;
+  const shouldLoadLatestRecordDate = !isLoading && !hasAnyRecord;
+  const latestRecordDate = useQuery(
+    api.receipts.summaries.getLatestRecordDate,
+    shouldLoadLatestRecordDate ? {} : "skip",
+  );
+
+  const { weekEndDate, weekStartDate } = weekSession;
   const totalAmountYen = summary?.totalAmountYen ?? 0;
   const totalIncomeYen = summary?.totalIncomeYen ?? 0;
   const prevWeekTotalAmountYen = summary?.prevWeekTotalAmountYen ?? null;
+  const hasNoRecordsThisWeek = !isLoading && !hasAnyRecord;
+  const isOverviewLoading =
+    isLoading || (shouldLoadLatestRecordDate && latestRecordDate === undefined);
   const byCategory = summary?.byCategory ?? [];
   const bandDays = summary
     ? buildWeekBandDays({
@@ -72,46 +82,53 @@ function DashboardSummarySection({
         <DashboardWeekOverview
           count={count}
           currentTotalAmountYen={totalAmountYen}
-          isLoading={isLoading}
+          hasAnyRecord={hasAnyRecord}
+          isLoading={isOverviewLoading}
+          latestRecordDate={latestRecordDate ?? null}
           prevWeekTotalAmountYen={prevWeekTotalAmountYen}
+          today={today}
         />
       </Stack>
 
       <DashboardInputPanel isLoading={isLoading} />
 
-      <DashboardSummaryRow
-        count={count}
-        currentTotalAmountYen={totalAmountYen}
-        totalIncomeYen={totalIncomeYen}
-        isLoading={isLoading}
-        prevWeekTotalAmountYen={prevWeekTotalAmountYen}
-      />
+      {!hasNoRecordsThisWeek && (
+        <>
+          <DashboardSummaryRow
+            count={count}
+            currentTotalAmountYen={totalAmountYen}
+            totalIncomeYen={totalIncomeYen}
+            isLoading={isLoading}
+            prevWeekTotalAmountYen={prevWeekTotalAmountYen}
+          />
 
-      <Box
-        aria-label="期間サマリーへの導線"
-        component="nav"
-        sx={{
-          alignItems: { xs: "stretch", sm: "center" },
-          display: "flex",
-          flexDirection: { xs: "column", sm: "row" },
-          flexWrap: "wrap",
-          gap: { xs: 0.5, sm: 1.5 },
-        }}
-      >
-        <DashboardSummaryLink weekStartDate={weekStartDate} />
-        <DashboardMonthlySummaryLink month={currentMonth} />
-        <DashboardYearlySummaryLink year={currentYear} />
-      </Box>
+          <Box
+            aria-label="期間サマリーへの導線"
+            component="nav"
+            sx={{
+              alignItems: { xs: "stretch", sm: "center" },
+              display: "flex",
+              flexDirection: { xs: "column", sm: "row" },
+              flexWrap: "wrap",
+              gap: { xs: 0.5, sm: 1.5 },
+            }}
+          >
+            <DashboardSummaryLink weekStartDate={weekStartDate} />
+            <DashboardMonthlySummaryLink month={currentMonth} />
+            <DashboardYearlySummaryLink year={currentYear} />
+          </Box>
 
-      <CategoryBreakdownCard
-        byCategory={byCategory}
-        count={count}
-        emptyMessage="まだ記録がありません"
-        isLoading={isLoading}
-        showPercentage
-        title="支出カテゴリ"
-        totalAmountYen={totalAmountYen}
-      />
+          <CategoryBreakdownCard
+            byCategory={byCategory}
+            count={count}
+            emptyMessage="まだ記録がありません"
+            isLoading={isLoading}
+            showPercentage
+            title="支出カテゴリ"
+            totalAmountYen={totalAmountYen}
+          />
+        </>
+      )}
     </Stack>
   );
 }
