@@ -1,7 +1,8 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { findEmotionClassName } from "../../../test/cssText";
+import { designTokens } from "../../../designTokens";
+import { expectFocusVisibleOutline, findEmotionClassName } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { buildWeekBandDays } from "../lib/weekBand";
 import { WeekWeatherBand } from "./WeekWeatherBand";
@@ -183,16 +184,58 @@ describe("WeekWeatherBand", () => {
     expect(getDayCell("12/12")).toHaveAttribute("data-expense-weight", "3");
   });
 
-  it("今日以外は支出の重さを背景の濃淡、今日は線の太さで示す", () => {
-    renderWithProviders(<WeekWeatherBand days={days} showTotals />);
+  it("今日以外は支出の重さを3段階の背景の濃淡で示す", () => {
+    const shadedDays = buildWeekBandDays({
+      weekStartDate: "2026-12-07",
+      weekEndDate: "2026-12-13",
+      today: "2026-12-13",
+      expenses: [
+        { date: "2026-12-07", amountYen: 100 },
+        { date: "2026-12-08", amountYen: 200 },
+        { date: "2026-12-09", amountYen: 300 },
+      ],
+    });
+    renderWithProviders(<WeekWeatherBand days={shadedDays} showTotals />);
 
-    const pastDayStyle = getComputedStyle(getDayCell("12/7"));
-    expect(pastDayStyle.backgroundColor).toBe("rgba(139, 94, 60, 0.06)");
+    expect(getDayCell("12/7")).toHaveAttribute("data-expense-weight", "1");
+    expect(getComputedStyle(getDayCell("12/7")).backgroundColor).toBe("rgba(139, 94, 60, 0.06)");
+    expect(getDayCell("12/8")).toHaveAttribute("data-expense-weight", "2");
+    expect(getComputedStyle(getDayCell("12/8")).backgroundColor).toBe("rgba(139, 94, 60, 0.12)");
+    expect(getDayCell("12/9")).toHaveAttribute("data-expense-weight", "3");
+    expect(getComputedStyle(getDayCell("12/9")).backgroundColor).toBe("rgba(139, 94, 60, 0.18)");
+  });
 
-    const todayStyle = getComputedStyle(getDayCell("12/12"));
-    expect(todayStyle.backgroundColor).toBe("rgb(139, 94, 60)");
-    expect(todayStyle.boxShadow).toContain("inset");
-    expect(todayStyle.boxShadow).toContain("3px");
+  it("今日は支出の重さを内側線の太さで示す", () => {
+    const cases = [
+      { amountYen: 100, level: "1", width: "1px" },
+      { amountYen: 200, level: "2", width: "2px" },
+      { amountYen: 300, level: "3", width: "3px" },
+    ];
+
+    for (const { amountYen, level, width } of cases) {
+      const todayWeightedDays = buildWeekBandDays({
+        weekStartDate: "2026-12-07",
+        weekEndDate: "2026-12-13",
+        today: "2026-12-12",
+        expenses: [
+          { date: "2026-12-07", amountYen: 300 },
+          { date: "2026-12-12", amountYen },
+        ],
+      });
+      const view = renderWithProviders(<WeekWeatherBand days={todayWeightedDays} showTotals />);
+
+      const todayCell = getDayCell("12/12");
+      const todayStyle = getComputedStyle(todayCell);
+      expect(todayCell).toHaveAttribute("data-expense-weight", level);
+      expect(todayStyle.backgroundColor).toBe("rgb(139, 94, 60)");
+      expect(todayStyle.boxShadow).toContain("inset");
+      expect(todayStyle.boxShadow).toMatch(new RegExp(`(?:^|\\s)${width}(?:\\s|$)`));
+      expect(todayStyle.boxShadow).toContain("rgb(255, 255, 255)");
+      view.unmount();
+    }
+
+    renderWithProviders(<WeekWeatherBand days={emptyRecordDays} showTotals />);
+    expect(getComputedStyle(getDayCell("12/12")).boxShadow).toBe("none");
   });
 
   it("PC幅では祝日名を出し、日付をコーラル系の暗い色にする", async () => {
@@ -263,6 +306,31 @@ describe("WeekWeatherBand", () => {
     await user.click(emptyDayButton);
     expect(onDaySelect).toHaveBeenCalledWith(
       expect.objectContaining({ isoDate: "2026-12-08", expenseCount: 0 }),
+    );
+  });
+
+  it("入力用の日ボタンに内側のフォーカス輪郭を付ける", () => {
+    const inputDays = buildWeekBandDays({
+      weekStartDate: "2026-12-07",
+      weekEndDate: "2026-12-13",
+      today: "2026-12-12",
+      expenses: [],
+    });
+
+    renderWithProviders(
+      <WeekWeatherBand days={inputDays} dayAction="input" onDaySelect={vi.fn()} showTotals />,
+    );
+
+    expectFocusVisibleOutline(screen.getByRole("button", { name: "12月8日（火）に記録する" }), {
+      outlineOffset: "-2px",
+      outlineColor: designTokens.color.primary.main,
+    });
+    expectFocusVisibleOutline(
+      screen.getByRole("button", { name: "12月12日（土・今日）に記録する" }),
+      {
+        outlineOffset: "-2px",
+        outlineColor: designTokens.color.primary.contrastText,
+      },
     );
   });
 
