@@ -35,6 +35,20 @@ describe("ExpenseEntryForm 日付の0時またぎ", () => {
     vi.useRealTimers();
   });
 
+  it("週内の初期日付を受け取ると、その日付を選んだ状態で開く", () => {
+    renderWithProviders(
+      <ExpenseEntryForm
+        categories={categories}
+        initialEntryDate="2026-11-17"
+        todayDate="2026-11-18"
+        weekEndDate="2026-11-22"
+        weekStartDate="2026-11-16"
+      />,
+    );
+
+    expectSelectedDate(/11\/17/);
+  });
+
   it("日付を選んでいない間は、JSTの今日が同じ週内で変わると入力日も追従する", () => {
     // JST 2026-11-18（水）12:00。週は 11/16(月)〜11/22(日)
     vi.useFakeTimers();

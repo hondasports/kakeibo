@@ -102,7 +102,7 @@ describe("WeeklySummaryPanel", () => {
     }
   });
 
-  it("読み込み中はカテゴリ別をスケルトンで表示する", () => {
+  it("読み込み中は帯の日付枠を出し、カテゴリ別をスケルトンで表示する", () => {
     renderWithProviders(
       <WeeklySummaryPanel
         {...productionPanelProps()}
@@ -116,6 +116,12 @@ describe("WeeklySummaryPanel", () => {
         weeklyExpenseTrend={null}
       />,
     );
+
+    const band = screen.getByRole("list", { name: "今週の記録を読み込み中" });
+    expect(within(band).getAllByRole("listitem")).toHaveLength(7);
+    expect(band).toHaveTextContent("1/8");
+    expect(band).not.toHaveTextContent("—");
+    expect(within(band).queryByRole("button")).not.toBeInTheDocument();
 
     const categoryPanel = screen.getByTestId("weekly-category-breakdown");
     expect(categoryPanel.querySelectorAll(".MuiSkeleton-root")).toHaveLength(3);

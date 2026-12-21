@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { Alert, Box, Button, Skeleton, Stack } from "@mui/material";
+import { Alert, Box, Button, Stack } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 import { ExpenseEntryForm } from "../components/ExpenseEntryForm";
 import { RecurringDueSection } from "../components/RecurringDueSection";
@@ -67,8 +67,9 @@ function InputPageEmptyCategoriesNotice() {
 /** 定期支出と支出入力フォームを表示する。 */
 function InputPageEntrySection({
   categories,
+  initialEntryDate,
   initialPrefill,
-  prefillApplied,
+  initialValuesApplied,
   todayDate,
   weekEndDate,
   weekStartDate,
@@ -78,8 +79,9 @@ function InputPageEntrySection({
   onUndoSuccess,
 }: {
   categories: ActiveCategory[] | undefined;
+  initialEntryDate: string | undefined;
   initialPrefill: ExpenseEntryPrefill | undefined;
-  prefillApplied: boolean;
+  initialValuesApplied: boolean;
   todayDate: string;
   weekEndDate: string;
   weekStartDate: string;
@@ -102,7 +104,8 @@ function InputPageEntrySection({
       {categories.length === 0 && <InputPageEmptyCategoriesNotice />}
       <RecurringDueSection />
       <ExpenseEntryForm
-        initialPrefill={prefillApplied ? undefined : initialPrefill}
+        initialEntryDate={initialValuesApplied ? undefined : initialEntryDate}
+        initialPrefill={initialValuesApplied ? undefined : initialPrefill}
         todayDate={todayDate}
         weekStartDate={weekStartDate}
         weekEndDate={weekEndDate}
@@ -119,10 +122,11 @@ function InputPageEntrySection({
 /** 週ナビゲーション・週状態・支出入力領域を表示する。 */
 export function InputPageContent({
   categories,
+  initialEntryDate,
   initialPrefill,
   isCompact,
   isCurrentWeek,
-  prefillApplied,
+  initialValuesApplied,
   weekEndDate,
   weekStartDate,
   weekSummary,
@@ -130,10 +134,11 @@ export function InputPageContent({
   goToPreviousWeek,
 }: {
   categories: ActiveCategory[] | undefined;
+  initialEntryDate: string | undefined;
   initialPrefill: ExpenseEntryPrefill | undefined;
   isCompact: boolean;
   isCurrentWeek: boolean;
-  prefillApplied: boolean;
+  initialValuesApplied: boolean;
   weekEndDate: string;
   weekStartDate: string;
   weekSummary: { receipts: readonly WeekBandExpense[] } | undefined;
@@ -145,14 +150,12 @@ export function InputPageContent({
   const [markedDate, setMarkedDate] = useState<string | null>(null);
   const bandDays = useMemo(
     () =>
-      weekSummary
-        ? buildWeekBandDays({
-            weekStartDate,
-            weekEndDate,
-            today,
-            expenses: weekSummary.receipts,
-          })
-        : null,
+      buildWeekBandDays({
+        weekStartDate,
+        weekEndDate,
+        today,
+        expenses: weekSummary?.receipts ?? [],
+      }),
     [today, weekEndDate, weekStartDate, weekSummary],
   );
   const handleDateChange = useCallback((date: string) => setInputDate(date), []);
@@ -172,26 +175,19 @@ export function InputPageContent({
           onNextWeek={goToNextWeek}
         />
 
-        {bandDays ? (
-          <WeekWeatherBand
-            days={bandDays}
-            inputDate={inputDate}
-            markedDate={markedDate}
-            showTotals={!isCompact}
-          />
-        ) : (
-          <Skeleton
-            aria-label="今週の記録を読み込み中"
-            height={isCompact ? 88 : 120}
-            sx={{ borderRadius: 1 }}
-            variant="rectangular"
-          />
-        )}
+        <WeekWeatherBand
+          days={bandDays}
+          inputDate={inputDate}
+          isLoading={weekSummary === undefined}
+          markedDate={markedDate}
+          showTotals={!isCompact}
+        />
 
         <InputPageEntrySection
           categories={categories}
+          initialEntryDate={initialEntryDate}
           initialPrefill={initialPrefill}
-          prefillApplied={prefillApplied}
+          initialValuesApplied={initialValuesApplied}
           todayDate={today}
           weekEndDate={weekEndDate}
           weekStartDate={weekStartDate}
