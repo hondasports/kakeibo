@@ -208,6 +208,7 @@ describe("LINE readonly summary", () => {
     });
 
     expect(reply.replyText).toContain("支出: 3,000円");
+    expect(reply.replyText).toContain("前週 +2,500円");
     expect(reply.replyText).toContain("収入: 180,000円");
     expect(reply.replyText).toContain("食費 2,000円");
     expect(reply.replyText).not.toContain("99,999");
@@ -416,7 +417,7 @@ describe("LINE readonly summary", () => {
       messageText: "今週",
       nowMs: NOW_MS,
     });
-    expect(reply.replyText).toBe("今週（2026-08-10〜2026-08-16）の家計データはありません。");
+    expect(reply.replyText).toBe("今週（8/10〜8/16）の家計データはありません。");
   });
 
   it("日曜の当日支出は今週サマリーの合計に含まれ、前後の週は含めない", async () => {
@@ -501,7 +502,7 @@ describe("LINE readonly summary", () => {
       nowMs: sundayNowMs,
     });
 
-    expect(reply.replyText).toContain("今週（2026-08-10〜2026-08-16）");
+    expect(reply.replyText).toContain("今週（8/10〜8/16）");
     expect(reply.replyText).toContain("支出: 1,234円");
     expect(reply.replyText).not.toContain("9,999");
     expect(reply.replyText).not.toContain("8,888");

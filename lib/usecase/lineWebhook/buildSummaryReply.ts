@@ -32,6 +32,7 @@ import {
   calculateWeekStartDate,
 } from "../../domain/week/weekDates";
 import { summarizeByCategory, summarizeReceipts } from "../../domain/receipt/summary";
+import { getPreviousWeekComparison } from "../receipts/summaries";
 
 export type BuildSummaryReplyDeps = {
   accountLinks: LineAccountLinkReader;
@@ -47,6 +48,11 @@ async function loadWeekSummary(
   weekStartDate: string,
 ) {
   const receipts = await deps.summaryData.getWeekSpendingEntries(groupId, weekStartDate);
+  const previousWeekComparison = await getPreviousWeekComparison(
+    deps.summaryData,
+    groupId,
+    weekStartDate,
+  );
   const categoryIds = Array.from(new Set(receipts.map((receipt) => receipt.categoryId)));
   const categoryInfoMap = await deps.summaryData.buildCategoryInfoMap(groupId, categoryIds);
   const { count, totalAmountYen } = summarizeReceipts(receipts);
@@ -57,6 +63,7 @@ async function loadWeekSummary(
     expenseTotalYen: totalAmountYen,
     incomeCount: incomeEntries.length,
     incomeTotalYen: incomeEntries.reduce((sum, entry) => sum + entry.amountYen, 0),
+    prevWeekTotalAmountYen: previousWeekComparison.prevWeekTotalAmountYen,
     byCategory: summarizeByCategory(receipts, categoryInfoMap),
   };
 }

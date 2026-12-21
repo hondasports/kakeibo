@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  LINE_IMAGE_CONSENT_REQUIRED_MESSAGE,
   buildLineImageReviewUrl,
   formatLineImageAnalysisFailedReply,
   formatLineImageDraftCreatedReply,
@@ -22,5 +23,10 @@ describe("LINE image reply copy", () => {
     expect(failed).toContain(reviewUrl);
     expect(created).not.toMatch(/\d+円/);
     expect(failed).not.toMatch(/\d+円/);
+  });
+
+  it("画像同意案内のアプリ名はSuzumemoにそろえる", () => {
+    expect(LINE_IMAGE_CONSENT_REQUIRED_MESSAGE).toContain("Suzumemo");
+    expect(LINE_IMAGE_CONSENT_REQUIRED_MESSAGE).not.toContain("kakeibo");
   });
 });
