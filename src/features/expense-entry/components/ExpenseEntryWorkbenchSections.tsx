@@ -3,6 +3,7 @@ import { designTokens } from "../../../designTokens";
 import { focusVisibleOutlineSx, SaveFeedbackLine } from "../../ui";
 import { ConfirmDifferenceDialog } from "./ConfirmDifferenceDialog";
 import { EntryFavoritesDialog } from "./EntryFavoritesDialog";
+import { ExpenseEntryFavoriteChipsRow } from "./ExpenseEntryFavoriteChipsRow";
 import { ExitMultiModeDialog } from "./ExitMultiModeDialog";
 import { ExpenseFormActions } from "./ExpenseFormActions";
 import { ExpenseFormHeading } from "./ExpenseFormHeading";
@@ -16,30 +17,23 @@ import type { useExpenseEntryFavorites } from "./useExpenseEntryFavorites";
 
 type Favorites = ReturnType<typeof useExpenseEntryFavorites>;
 
-/** 単一入力時のお気に入り操作を表示する。 */
+/** 単一入力時のお気に入り保存操作を控えめに表示する。 */
 export function ExpenseEntryFavoriteActions({ favorites }: { favorites: Favorites }) {
   return (
-    <Stack direction="row" spacing={1}>
-      <Button
-        onClick={favorites.openFavorites}
-        size="small"
-        sx={{ minHeight: designTokens.size.buttonMinHeightSp, ...focusVisibleOutlineSx }}
-        type="button"
-        variant="outlined"
-      >
-        お気に入りから入力
-      </Button>
-      <Button
-        disabled={!favorites.canSaveFavorite}
-        onClick={() => void favorites.handleSaveFavorite()}
-        size="small"
-        sx={{ minHeight: designTokens.size.buttonMinHeightSp, ...focusVisibleOutlineSx }}
-        type="button"
-        variant="text"
-      >
-        お気に入りに保存
-      </Button>
-    </Stack>
+    <Button
+      disabled={!favorites.canSaveFavorite}
+      onClick={() => void favorites.handleSaveFavorite()}
+      size="small"
+      sx={{
+        alignSelf: "flex-start",
+        minHeight: designTokens.size.buttonMinHeightSp,
+        ...focusVisibleOutlineSx,
+      }}
+      type="button"
+      variant="text"
+    >
+      お気に入りに保存
+    </Button>
   );
 }
 
@@ -100,6 +94,14 @@ export function ExpenseEntryInputFields({
         <Alert severity="error" variant="outlined">
           {apiError}
         </Alert>
+      )}
+
+      {!isMultiMode && (
+        <ExpenseEntryFavoriteChipsRow
+          favorites={favorites.favorites}
+          onApply={favorites.applyFavorite}
+          onOpenDialog={favorites.openFavorites}
+        />
       )}
 
       {isMultiMode ? (
@@ -180,6 +182,7 @@ export function ExpenseEntryWorkbenchDialogs({
 
       <EntryFavoritesDialog
         categoryNames={new Map(props.categories.map((category) => [category._id, category.name]))}
+        favorites={favorites.favorites}
         open={favorites.favoritesOpen}
         onApply={favorites.applyFavorite}
         onClose={favorites.closeFavorites}

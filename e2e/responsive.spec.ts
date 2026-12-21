@@ -556,7 +556,6 @@ test.describe("レスポンシブ表示（Issue #20）", () => {
         await expectNoContentOverflow(categoryOption);
       }
 
-      await expectNoContentOverflow(page.getByRole("button", { name: "お気に入りから入力" }));
       await expectNoContentOverflow(page.getByRole("button", { name: "お気に入りに保存" }));
 
       if (viewport.width === 900 || viewport.width === 1024) {

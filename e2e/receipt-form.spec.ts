@@ -812,9 +812,9 @@ test.describe("入力画面の週間天気帯（Issue #1769 受け入れ確認�
     await expectVisibleFocusOutline(dayOptions.last());
 
     await page.keyboard.press("Tab");
-    const favoriteButton = page.getByRole("button", { name: "お気に入りから入力" });
-    await expect(favoriteButton).toBeFocused();
-    await expectVisibleFocusOutline(favoriteButton);
+    const multiModeButton = page.getByRole("button", { name: "カテゴリ別の内訳を追加" });
+    await expect(multiModeButton).toBeFocused();
+    await expectVisibleFocusOutline(multiModeButton);
   });
 
   test("@smoke [Issue #1769] 週ナビゲーションで帯と入力対象が表示週へ切り替わる", async ({

@@ -113,11 +113,13 @@ describe("ExpenseEntryForm（single）", () => {
       expect(screen.getByRole("option", { name: /食費/ })).toHaveAttribute("aria-selected", "true");
     });
 
-    it("お気に入り操作ボタンはfocus-visibleの輪郭を持つ", () => {
+    it("お気に入り保存ボタンはfocus-visibleの輪郭を持ち、入力入口はチップ行へ置き換わる", () => {
       renderSingleExpenseEntryForm();
 
-      expectFocusVisibleOutline(screen.getByRole("button", { name: "お気に入りから入力" }));
-      expectFocusVisibleOutline(screen.getByRole("button", { name: "お気に入りに保存" }));
+      const saveFavoriteButton = screen.getByRole("button", { name: "お気に入りに保存" });
+      expectFocusVisibleOutline(saveFavoriteButton);
+      expect(findEmotionClassName(saveFavoriteButton, "align-self:\\s*flex-start")).toBeDefined();
+      expect(screen.queryByRole("button", { name: "お気に入りから入力" })).not.toBeInTheDocument();
     });
 
     it("支出ワークベンチをcontainer queryの幅コンテナで包む", () => {
