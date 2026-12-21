@@ -97,6 +97,13 @@ describe("SummaryPage", () => {
     });
   }
 
+  function mockWeeklySummary(result: unknown) {
+    useQueryMock.mockImplementation((reference: string, args: unknown) => {
+      if (args === "skip") return undefined;
+      return reference === "get-latest-record-date" ? null : result;
+    });
+  }
+
   beforeEach(() => {
     stubViewportWidth(DEFAULT_TEST_VIEWPORT_WIDTH);
     useParamsMock.mockReturnValue({ weekStartDate: "2026-06-15" });
@@ -132,7 +139,7 @@ describe("SummaryPage", () => {
 
   it("前週差を表示し、カテゴリと支出一覧は表示週の明細に限定する", () => {
     const currentReceipt = { ...summaryResult.receipts[0], amountYen: 6280 };
-    useQueryMock.mockReturnValue({
+    mockWeeklySummary({
       ...summaryResult,
       count: 1,
       totalAmountYen: 6280,
@@ -432,7 +439,7 @@ describe("SummaryPage", () => {
   });
 
   it("収入の編集・削除操作を共通ハンドラへつなぐ", async () => {
-    useQueryMock.mockReturnValue({
+    mockWeeklySummary({
       ...summaryResult,
       incomeCount: 1,
       incomes: [
@@ -494,7 +501,7 @@ describe("SummaryPage", () => {
   });
 
   it("選択した明細のカテゴリ変更と一括削除を処理する", async () => {
-    useQueryMock.mockReturnValue(summaryResult);
+    mockWeeklySummary(summaryResult);
     mutationMock
       .mockResolvedValueOnce({ updatedCount: 2 })
       .mockResolvedValueOnce({ deletedCount: 2 });
