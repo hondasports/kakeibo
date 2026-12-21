@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { addDays, addWeeks, getCurrentWeekStartDate } from "../../week";
 import { useInputPageWeek } from "./useInputPageWeek";
 
 const { useQueryMock, getOrCreateSessionMock } = vi.hoisted(() => ({
@@ -23,6 +24,56 @@ describe("useInputPageWeek", () => {
     useQueryMock.mockReset();
     getOrCreateSessionMock.mockReset();
     useQueryMock.mockReturnValue({ weeklyStartDay: 1 });
+  });
+
+  it("initialEntryDateが前週なら、その日を含む週のセッションを開く", async () => {
+    getOrCreateSessionMock.mockResolvedValue(session);
+    const currentWeekStartDate = getCurrentWeekStartDate(1);
+    const previousWeekStartDate = addWeeks(currentWeekStartDate, -1);
+    const initialEntryDate = addDays(previousWeekStartDate, 2);
+
+    const { result } = renderHook(() => useInputPageWeek({ initialEntryDate }));
+
+    await waitFor(() =>
+      expect(getOrCreateSessionMock).toHaveBeenCalledWith({ weekStartDate: previousWeekStartDate }),
+    );
+    expect(result.current.weekStartDate).toBe(previousWeekStartDate);
+    expect(result.current.isCurrentWeek).toBe(false);
+  });
+
+  it("initialEntryDateの週はユーザーの週開始曜日で求める", async () => {
+    useQueryMock.mockReturnValue({ weeklyStartDay: 3 });
+    getOrCreateSessionMock.mockResolvedValue(session);
+    const currentWeekStartDate = getCurrentWeekStartDate(3);
+    const previousWeekStartDate = addWeeks(currentWeekStartDate, -1);
+    const initialEntryDate = addDays(previousWeekStartDate, 2);
+
+    const { result } = renderHook(() => useInputPageWeek({ initialEntryDate }));
+
+    await waitFor(() =>
+      expect(getOrCreateSessionMock).toHaveBeenCalledWith({ weekStartDate: previousWeekStartDate }),
+    );
+    expect(result.current.weekStartDate).toBe(previousWeekStartDate);
+  });
+
+  it("initialEntryDateが未来週や不正な日付なら今週を開く", async () => {
+    getOrCreateSessionMock.mockResolvedValue(session);
+    const currentWeekStartDate = getCurrentWeekStartDate(1);
+    const nextWeekStartDate = addWeeks(currentWeekStartDate, 1);
+
+    const futureWeek = renderHook(() => useInputPageWeek({ initialEntryDate: nextWeekStartDate }));
+    await waitFor(() =>
+      expect(getOrCreateSessionMock).toHaveBeenCalledWith({ weekStartDate: currentWeekStartDate }),
+    );
+    expect(futureWeek.result.current.weekStartDate).toBe(currentWeekStartDate);
+    futureWeek.unmount();
+
+    getOrCreateSessionMock.mockClear();
+    const invalidDate = renderHook(() => useInputPageWeek({ initialEntryDate: "not-a-date" }));
+    await waitFor(() =>
+      expect(getOrCreateSessionMock).toHaveBeenCalledWith({ weekStartDate: currentWeekStartDate }),
+    );
+    expect(invalidDate.result.current.weekStartDate).toBe(currentWeekStartDate);
   });
 
   it("セッション読込に失敗したあと再試行で再取得できる", async () => {

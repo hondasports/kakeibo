@@ -16,6 +16,23 @@ function renderMode(weekStartDate: string, todayDate = "2026-11-18") {
   );
 }
 
+function renderModeWithInitialEntryDate(
+  initialEntryDate: string,
+  weekStartDate = "2026-11-16",
+  todayDate = "2026-11-18",
+) {
+  return renderHook(
+    ({ weekStartDate: ws, todayDate: today }) =>
+      useExpenseEntryMode({
+        weekStartDate: ws,
+        todayDate: today,
+        categories,
+        initialEntryDate,
+      }),
+    { initialProps: { weekStartDate, todayDate } },
+  );
+}
+
 describe("resolveEntryDefaultDate", () => {
   it("表示週に今日が含まれれば今日を返す", () => {
     expect(resolveEntryDefaultDate("2026-11-16", "2026-11-18")).toBe("2026-11-18");
@@ -49,6 +66,46 @@ describe("useExpenseEntryMode 日付の初期値", () => {
     const { result } = renderMode("2026-11-16", "2026-11-23");
 
     expect(result.current.date).toBe("2026-11-16");
+  });
+
+  it("週内の初期日付を今日より優先し、ほかの入力欄は空のままにする", () => {
+    const { result } = renderModeWithInitialEntryDate("2026-11-17");
+
+    expect(result.current.date).toBe("2026-11-17");
+    expect(result.current.shopName).toBe("");
+    expect(result.current.sourceAmount).toBe("");
+  });
+
+  it("初期日付は手動選択と同じく今日の更新に追従しない", () => {
+    const { result, rerender } = renderModeWithInitialEntryDate("2026-11-17");
+
+    rerender({ weekStartDate: "2026-11-16", todayDate: "2026-11-19" });
+
+    expect(result.current.date).toBe("2026-11-17");
+  });
+
+  it("週外・不正な初期日付は無視して通常の初期日付にする", () => {
+    const beforeWeek = renderModeWithInitialEntryDate("2026-11-15");
+    expect(beforeWeek.result.current.date).toBe("2026-11-18");
+    beforeWeek.unmount();
+
+    const afterWeek = renderModeWithInitialEntryDate("2026-11-23");
+    expect(afterWeek.result.current.date).toBe("2026-11-18");
+    afterWeek.unmount();
+
+    const malformed = renderModeWithInitialEntryDate("2026-11-1");
+    expect(malformed.result.current.date).toBe("2026-11-18");
+    malformed.unmount();
+  });
+
+  it("週移動で通常規則へリセットし、戻っても初期日付を再適用しない", () => {
+    const { result, rerender } = renderModeWithInitialEntryDate("2026-11-17");
+
+    rerender({ weekStartDate: "2026-11-23", todayDate: "2026-11-18" });
+    expect(result.current.date).toBe("2026-11-23");
+
+    rerender({ weekStartDate: "2026-11-16", todayDate: "2026-11-18" });
+    expect(result.current.date).toBe("2026-11-18");
   });
 
   it("週を移動すると日付が同じ規則でリセットされ、戻ると今日基準に戻る", () => {

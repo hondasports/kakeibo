@@ -17,6 +17,7 @@ type UseExpenseEntryModeArgs = {
   weekStartDate: string;
   todayDate: string;
   categories: EntryCategory[];
+  initialEntryDate?: string;
   initialPrefill?: ExpenseEntryPrefill;
 };
 
@@ -114,9 +115,15 @@ export function useExpenseEntryMode({
   weekStartDate,
   todayDate,
   categories,
+  initialEntryDate,
   initialPrefill,
 }: UseExpenseEntryModeArgs) {
-  const base = useExpenseEntryBaseFields({ weekStartDate, todayDate, initialPrefill });
+  const base = useExpenseEntryBaseFields({
+    weekStartDate,
+    todayDate,
+    initialEntryDate,
+    initialPrefill,
+  });
   const itemState = useExpenseEntryItemsState({ categories, initialPrefill });
   const { items, itemErrors, setItems, setItemErrors } = itemState;
   const [isMultiModeState, setIsMultiModeState] = useState(false);

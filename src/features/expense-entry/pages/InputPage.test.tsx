@@ -29,7 +29,7 @@ vi.mock("convex/react", () => ({
 }));
 
 vi.mock("../hooks/useInputPageWeek", () => ({
-  useInputPageWeek: () => useInputPageWeekMock(),
+  useInputPageWeek: (...args: unknown[]) => useInputPageWeekMock(...args),
 }));
 
 // 週ナビゲーターと週間天気の帯は本物を描画し、ページが渡す値を画面の表示で確かめる。今日だけ固定する。
@@ -108,11 +108,16 @@ function mockQueryResults({
   });
 }
 
-function renderInputPage(prefill?: ExpenseEntryPrefill) {
+function renderInputPage(prefill?: ExpenseEntryPrefill, initialEntryDate?: string) {
+  const state =
+    prefill || initialEntryDate
+      ? {
+          ...(prefill ? { prefill } : {}),
+          ...(initialEntryDate ? { initialEntryDate } : {}),
+        }
+      : null;
   return renderWithProviders(
-    <MemoryRouter
-      initialEntries={[{ pathname: "/weeks/current/input", state: prefill ? { prefill } : null }]}
-    >
+    <MemoryRouter initialEntries={[{ pathname: "/weeks/current/input", state }]}>
       <InputPage />
     </MemoryRouter>,
   );
@@ -136,6 +141,7 @@ function expectInDocumentOrder(earlier: Element, later: Element) {
 }
 
 type ExpenseEntryFormCapturedProps = {
+  initialEntryDate?: string;
   initialPrefill?: ExpenseEntryPrefill;
   todayDate?: string;
   onDateChange?: (date: string) => void;
@@ -164,11 +170,14 @@ describe("InputPage", () => {
     vi.unstubAllGlobals();
   });
 
-  it("週集計の読み込み中は帯を0件で表示しない", () => {
+  it("週集計の読み込み中は帯の枠と日付を出し、0件には見せない", () => {
     renderInputPage();
 
-    expect(screen.queryByRole("list", { name: "今週の記録" })).not.toBeInTheDocument();
-    expect(screen.getByLabelText("今週の記録を読み込み中")).toBeInTheDocument();
+    const band = screen.getByRole("list", { name: "今週の記録を読み込み中" });
+    expect(within(band).getAllByRole("listitem")).toHaveLength(7);
+    expect(band).toHaveTextContent("6/15");
+    expect(band).not.toHaveTextContent("—");
+    expect(band).not.toHaveTextContent("0件");
   });
 
   it("週の支出を7日の帯へ集計し、PCでは合計も表示する", () => {
@@ -232,6 +241,18 @@ describe("InputPage", () => {
     expect(expenseEntryFormPropsMock).toHaveBeenCalledWith(
       expect.objectContaining({ initialPrefill: prefill }),
     );
+  });
+
+  it("location state の初期日付だけをフォームへ渡す", () => {
+    mockQueryResults({ categories: [category], weekSummary: { receipts: [] } });
+
+    renderInputPage(undefined, "2026-06-16");
+
+    expect(useInputPageWeekMock).toHaveBeenCalledWith({ initialEntryDate: "2026-06-16" });
+    expect(expenseEntryFormPropsMock).toHaveBeenCalledWith(
+      expect.objectContaining({ initialEntryDate: "2026-06-16" }),
+    );
+    expect(latestExpenseEntryFormProps().initialEntryDate).toBeUndefined();
   });
 
   it("セッション読込エラー時はAlertと再試行ボタンを表示し、再試行を実行できる", async () => {

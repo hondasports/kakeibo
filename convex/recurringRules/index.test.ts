@@ -352,7 +352,7 @@ describe("createRecurringRule・listRecurringRules の公開経路", () => {
         ...validInput(),
         categoryId: undefined,
       }),
-    ).rejects.toThrow("支出の定期定義にはカテゴリが必要です");
+    ).rejects.toThrow("支出にはカテゴリが必要です");
     await expect(
       alice.mutation(api.recurringRules.index.createRecurringRule, {
         ...validInput(categoryId),
@@ -360,13 +360,13 @@ describe("createRecurringRule・listRecurringRules の公開経路", () => {
         dayOfMonth: undefined,
         dayOfWeek: 7,
       }),
-    ).rejects.toThrow("毎週の定期定義には曜日を指定してください");
+    ).rejects.toThrow("毎週のくり返しには曜日を指定してください");
     await expect(
       alice.mutation(api.recurringRules.index.createRecurringRule, {
         ...validInput(categoryId),
         dayOfMonth: 32,
       }),
-    ).rejects.toThrow("毎月の定期定義には1〜31の日付を指定してください");
+    ).rejects.toThrow("毎月のくり返しには1〜31の日付を指定してください");
     expect(await countRules(t)).toBe(0);
   });
 

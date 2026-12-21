@@ -1,9 +1,10 @@
 import { api } from "../../../../convex/_generated/api";
 import { useQuery } from "convex/react";
 import { motion, useReducedMotion } from "framer-motion";
-import { Alert, Box, Button, Skeleton, Stack, Typography, useMediaQuery } from "@mui/material";
+import { Alert, Box, Button, Stack, Typography, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import { designTokens } from "../../../designTokens";
 import {
   addWeeks,
@@ -14,6 +15,7 @@ import {
   WEEK_SESSION_LOAD_ERROR_MESSAGE,
   WeekNavigator,
   WeekWeatherBand,
+  type WeekBandDay,
 } from "../../week";
 import { CategoryBreakdownCard } from "../../summary-shared/components/CategoryBreakdownCard";
 import { SummarySectionErrorBoundary } from "../../summary-shared/components/SummarySectionErrorBoundary";
@@ -26,6 +28,7 @@ import { DashboardSummaryLink } from "../components/DashboardSummaryLink";
 import { DashboardSummaryRow } from "../components/DashboardSummaryRow";
 import { DashboardWeekOverview } from "../components/DashboardWeekOverview";
 import { useWeekSession, type WeekSession } from "../hooks/useWeekSession";
+import { CURRENT_WEEK_INPUT_PATH } from "../../../../lib/domain/common/appRoutes";
 import { getCurrentMonth } from "../../../../lib/domain/common/month";
 import { getCurrentYear } from "../../../../lib/domain/common/year";
 
@@ -76,6 +79,7 @@ function DashboardSummarySection({
   const viewedWeekEndDate = isViewingCurrentWeek
     ? weekSession.weekEndDate
     : getWeekEndDate(viewedWeekStartDate);
+  const navigate = useNavigate();
 
   const currentSummary = useQuery(api.receipts.summaries.getWeekSummaryWithCategories, {
     weekStartDate: currentWeekStartDate,
@@ -112,14 +116,18 @@ function DashboardSummarySection({
   const isOverviewLoading =
     isDisplayedSummaryLoading || (shouldLoadLatestRecordDate && latestRecordDate === undefined);
 
-  const bandDays = displayedSummary
-    ? buildWeekBandDays({
-        weekStartDate: viewedWeekStartDate,
-        weekEndDate: viewedWeekEndDate,
-        today,
-        expenses: displayedSummary.receipts,
-      })
-    : null;
+  const bandDays = buildWeekBandDays({
+    weekStartDate: viewedWeekStartDate,
+    weekEndDate: viewedWeekEndDate,
+    today,
+    expenses: displayedSummary?.receipts ?? [],
+  });
+  const handleDaySelect = (day: WeekBandDay) => {
+    if (day.isFuture || day.isoDate < viewedWeekStartDate || day.isoDate > viewedWeekEndDate) {
+      return;
+    }
+    navigate(CURRENT_WEEK_INPUT_PATH, { state: { initialEntryDate: day.isoDate } });
+  };
 
   const goToPreviousWeek = () => {
     setViewedWeekStartDate((weekStartDate) => addWeeks(weekStartDate, -1));
@@ -159,28 +167,17 @@ function DashboardSummarySection({
           weekEndDate={viewedWeekEndDate}
           weekStartDate={viewedWeekStartDate}
         />
-        {bandDays ? (
-          <DashboardWeekFlip key={viewedWeekStartDate}>
-            <WeekWeatherBand
-              ariaLabel={isViewingCurrentWeek ? "今週の記録" : "表示中の週の記録"}
-              days={bandDays}
-              showTotals={!isCompact}
-            />
-            {weekOverview}
-          </DashboardWeekFlip>
-        ) : (
-          <>
-            <Skeleton
-              aria-label={
-                isViewingCurrentWeek ? "今週の記録を読み込み中" : "表示中の週の記録を読み込み中"
-              }
-              height={isCompact ? 88 : 120}
-              sx={{ borderRadius: 1 }}
-              variant="rectangular"
-            />
-            {weekOverview}
-          </>
-        )}
+        <DashboardWeekFlip key={viewedWeekStartDate}>
+          <WeekWeatherBand
+            ariaLabel={isViewingCurrentWeek ? "今週の記録" : "表示中の週の記録"}
+            days={bandDays}
+            dayAction="input"
+            isLoading={isDisplayedSummaryLoading}
+            showTotals={!isCompact}
+            onDaySelect={handleDaySelect}
+          />
+          {weekOverview}
+        </DashboardWeekFlip>
       </Stack>
 
       <DashboardInputPanel isLoading={isCurrentSummaryLoading} />

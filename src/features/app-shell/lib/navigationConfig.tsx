@@ -2,7 +2,6 @@ import SettingsIcon from "@mui/icons-material/Settings";
 import HomeIcon from "@mui/icons-material/Home";
 import EditIcon from "@mui/icons-material/Edit";
 import HistoryIcon from "@mui/icons-material/History";
-import HelpOutlinedIcon from "@mui/icons-material/HelpOutlined";
 import { getCurrentWeekStartDate } from "../../week";
 import { CURRENT_WEEK_INPUT_PATH } from "../../../../lib/domain/common/appRoutes";
 
@@ -22,7 +21,6 @@ export function createNavItems(weeklyStartDay?: number): NavItem[] {
     { label: "ホーム", path: "/", icon: <HomeIcon /> },
     { label: "入力", path: CURRENT_WEEK_INPUT_PATH, icon: <EditIcon /> },
     { label: "履歴", path: `/weeks/${currentWeekStartDate}`, icon: <HistoryIcon /> },
-    { label: "使い方", path: "/guide", icon: <HelpOutlinedIcon /> },
     { label: "設定", path: "/settings", icon: <SettingsIcon /> },
   ];
 }

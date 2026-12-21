@@ -33,8 +33,8 @@ export type WeekSummaryResult = {
   prevWeekTotalAmountYen: number | null;
 };
 
-async function getPreviousWeekComparison(
-  store: SummaryStore,
+export async function getPreviousWeekComparison(
+  store: Pick<SummaryStore, "getWeekSpendingEntries">,
   groupId: string,
   weekStartDate: string,
 ) {

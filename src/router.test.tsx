@@ -63,6 +63,16 @@ describe("first entry route", () => {
   });
 });
 
+describe("guide route", () => {
+  it("/guide のURLを残す", () => {
+    const groupGuardRoute = router.routes.find((route) =>
+      route.children?.some((child) => child.path === "/"),
+    );
+
+    expect(groupGuardRoute?.children?.some((route) => route.path === "/guide")).toBe(true);
+  });
+});
+
 describe("monthly summary route", () => {
   it("月次サマリーのルートを登録している", () => {
     const monthlyRoute = router.routes

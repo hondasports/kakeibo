@@ -4,6 +4,7 @@ export { AnimatedCounter } from "./components/AnimatedCounter";
 export { FirstRunSteps } from "./components/FirstRunSteps";
 export { PageTransition } from "./components/PageTransition";
 export { QuietInteractionThemeProvider } from "./components/QuietInteractionThemeProvider";
+export { QuietLoadingLines } from "./components/QuietLoadingLines";
 export { SuzumemoLoadingLogo } from "./components/SuzumemoLoadingLogo";
 export { SuzumemoLoadingState } from "./components/SuzumemoLoadingState";
 export { NavigationBrandLink } from "./components/NavigationBrandLink";
@@ -25,4 +26,5 @@ export {
   reducedMotionTransitionNoneSx,
   resolveMotionTransition,
 } from "./motionTransitions";
+export { recordPrimaryLineMinHeight, recordSecondaryLineMinHeight } from "./recordLineLayout";
 export { visuallyHiddenSx } from "./visuallyHiddenSx";

@@ -181,20 +181,12 @@ export function WeeklySummaryPanel({
   return (
     <QuietInteractionThemeProvider>
       <Stack className="weekly-summary-panel" spacing={2.5}>
-        {isLoading ? (
-          <Skeleton
-            aria-label="今週の記録を読み込み中"
-            height={isCompact ? 88 : 120}
-            sx={{ borderRadius: 1 }}
-            variant="rectangular"
-          />
-        ) : (
-          <WeekWeatherBand
-            days={weekBandDays}
-            showTotals={!isCompact}
-            onDaySelect={handleWeekBandDaySelect}
-          />
-        )}
+        <WeekWeatherBand
+          days={weekBandDays}
+          isLoading={isLoading}
+          showTotals={!isCompact}
+          onDaySelect={handleWeekBandDaySelect}
+        />
         {showEmptyRecordState ? (
           isLatestRecordLoading ? (
             <Skeleton
