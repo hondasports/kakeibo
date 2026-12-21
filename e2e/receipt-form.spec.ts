@@ -99,8 +99,9 @@ test.describe("メイン画面の表示確認", () => {
 
     // Issue #49: ダッシュボードに変更
     await expect(page.getByRole("heading", { name: "今週のダッシュボード" })).toBeVisible();
-    // summary-grid の主要カード
-    await expect(page.locator(".dashboard-summary-panel").getByText("今週の支出")).toBeVisible();
+    // 0件の週でも表示される帯と入力導線
+    await expect(page.getByRole("list", { name: "今週の記録" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "支出・収入を入力する" })).toBeVisible();
   });
 
   test("@smoke シナリオ3: ページリロードしてもログイン状態が維持される", async ({ page }) => {
