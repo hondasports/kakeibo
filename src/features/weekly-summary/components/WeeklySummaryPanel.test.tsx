@@ -40,6 +40,54 @@ function productionPanelProps(): Partial<WeeklySummaryPanelProps> {
   };
 }
 
+function singleExpenseProps({ amountYen, date }: { amountYen: number; date: string }) {
+  return {
+    count: 1,
+    totalAmountYen: amountYen,
+    byCategory: [
+      {
+        categoryId: "cat-food",
+        categoryName: "食費",
+        categoryColor: "#AAB7C4",
+        totalAmountYen: amountYen,
+        count: 1,
+      },
+    ],
+    receipts: [
+      {
+        _id: `entry-${date}-${amountYen}`,
+        date,
+        type: "expense" as const,
+        shopName: "スーパー北浜",
+        amountYen,
+        categoryId: "cat-food",
+        categoryName: "食費",
+        categoryColor: "#AAB7C4",
+        recordType: "expenseEntry" as const,
+      },
+    ],
+  };
+}
+
+function singleIncomeProps({ amountYen, date }: { amountYen: number; date: string }) {
+  return {
+    count: 0,
+    totalAmountYen: 0,
+    totalIncomeYen: amountYen,
+    incomeCount: 1,
+    incomes: [
+      {
+        _id: `income-${date}-${amountYen}`,
+        date,
+        type: "income" as const,
+        bankName: "三菱UFJ銀行",
+        amountYen,
+        recordType: "expenseEntry" as const,
+      },
+    ],
+  };
+}
+
 function renderPanelWithRouter(ui: ReactElement) {
   return renderWithProviders(<MemoryRouter>{ui}</MemoryRouter>);
 }
@@ -153,20 +201,7 @@ describe("WeeklySummaryPanel", () => {
     renderWithProviders(
       <WeeklySummaryPanel
         {...productionPanelProps()}
-        count={0}
-        totalAmountYen={0}
-        totalIncomeYen={300000}
-        incomeCount={1}
-        incomes={[
-          {
-            _id: "income-1",
-            date: "2026-05-18",
-            type: "income",
-            bankName: "三菱UFJ銀行",
-            amountYen: 300000,
-            recordType: "expenseEntry",
-          },
-        ]}
+        {...singleIncomeProps({ amountYen: 300000, date: "2026-05-18" })}
         byCategory={[]}
         prevWeekTotalAmountYen={null}
         receipts={[]}
@@ -184,11 +219,8 @@ describe("WeeklySummaryPanel", () => {
     const { container } = renderWithProviders(
       <WeeklySummaryPanel
         {...productionPanelProps()}
-        count={1}
-        totalAmountYen={1000}
-        byCategory={[]}
+        {...singleExpenseProps({ amountYen: 1000, date: "2024-01-08" })}
         prevWeekTotalAmountYen={null}
-        receipts={[]}
         weekStartDate="2024-01-08"
         weeklyExpenseTrend={null}
       />,
@@ -257,11 +289,8 @@ describe("WeeklySummaryPanel", () => {
     renderWithProviders(
       <WeeklySummaryPanel
         {...productionPanelProps()}
-        count={1}
-        totalAmountYen={5000}
-        byCategory={[]}
+        {...singleExpenseProps({ amountYen: 5000, date: "2026-06-15" })}
         prevWeekTotalAmountYen={null}
-        receipts={[]}
         weekStartDate="2026-06-15"
         weeklyExpenseTrend={weeklyExpenseTrend}
       />,
@@ -279,11 +308,8 @@ describe("WeeklySummaryPanel", () => {
     renderWithProviders(
       <WeeklySummaryPanel
         {...productionPanelProps()}
-        count={1}
-        totalAmountYen={5000}
-        byCategory={[]}
+        {...singleExpenseProps({ amountYen: 5000, date: "2026-06-15" })}
         prevWeekTotalAmountYen={0}
-        receipts={[]}
         weekStartDate="2026-06-15"
         weeklyExpenseTrend={null}
       />,
@@ -638,11 +664,8 @@ describe("WeeklySummaryPanel", () => {
     renderWithProviders(
       <WeeklySummaryPanel
         {...productionPanelProps()}
-        count={1}
-        totalAmountYen={1000}
-        byCategory={[]}
+        {...singleExpenseProps({ amountYen: 3000, date: "2024-01-08" })}
         prevWeekTotalAmountYen={null}
-        receipts={[]}
         weekStartDate="2024-01-08"
         weeklyExpenseTrend={weeklyExpenseTrend}
       />,
@@ -658,8 +681,7 @@ describe("WeeklySummaryPanel", () => {
     renderWithProviders(
       <WeeklySummaryPanel
         {...productionPanelProps()}
-        count={1}
-        totalAmountYen={1000}
+        {...singleIncomeProps({ amountYen: 300000, date: "2024-01-08" })}
         byCategory={[]}
         prevWeekTotalAmountYen={null}
         receipts={[]}
@@ -684,11 +706,8 @@ describe("WeeklySummaryPanel", () => {
     renderWithProviders(
       <WeeklySummaryPanel
         {...productionPanelProps()}
-        count={1}
-        totalAmountYen={1000}
-        byCategory={[]}
+        {...singleExpenseProps({ amountYen: 1000, date: "2024-01-08" })}
         prevWeekTotalAmountYen={null}
-        receipts={[]}
         weekStartDate="2024-01-08"
         weeklyExpenseTrend={null}
       />,
@@ -701,11 +720,8 @@ describe("WeeklySummaryPanel", () => {
     renderWithProviders(
       <WeeklySummaryPanel
         {...productionPanelProps()}
-        count={1}
-        totalAmountYen={1000}
-        byCategory={[]}
+        {...singleExpenseProps({ amountYen: 1000, date: "2024-01-08" })}
         prevWeekTotalAmountYen={null}
-        receipts={[]}
         weekStartDate="2024-01-08"
         fourWeeksStatus="pending"
         weeklyExpenseTrend={undefined}

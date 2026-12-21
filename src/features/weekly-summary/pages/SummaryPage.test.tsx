@@ -91,18 +91,20 @@ describe("SummaryPage", () => {
   }
 
   function mockEmptySummary(latestRecordDate: string | null | undefined) {
-    useQueryMock.mockImplementation((reference: string) =>
-      reference === "get-latest-record-date" ? latestRecordDate : emptySummaryResult,
-    );
+    useQueryMock.mockImplementation((reference: string, args: unknown) => {
+      if (args === "skip") return undefined;
+      return reference === "get-latest-record-date" ? latestRecordDate : emptySummaryResult;
+    });
   }
 
   beforeEach(() => {
     stubViewportWidth(DEFAULT_TEST_VIEWPORT_WIDTH);
     useParamsMock.mockReturnValue({ weekStartDate: "2026-06-15" });
     useQueryMock.mockReset();
-    useQueryMock.mockImplementation((reference: string) =>
-      reference === "get-latest-record-date" ? null : summaryResult,
-    );
+    useQueryMock.mockImplementation((reference: string, args: unknown) => {
+      if (args === "skip") return undefined;
+      return reference === "get-latest-record-date" ? null : summaryResult;
+    });
     useQueryExperimentalMock.mockReset();
     useQueryExperimentalMock.mockImplementation((options: { query: unknown; args: unknown }) => {
       if (options.query === "get-user-profile") {
