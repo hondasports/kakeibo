@@ -11,10 +11,13 @@ import {
   isGraphqlUnavailable,
   parseArguments,
   parseHandledContent,
+  parseGitRemoteConfig,
   parseRemoteRepository,
+  resolveHead,
   resolvePullRequest,
   resolveRepository,
   restReviewVersion,
+  selectRemoteRepository,
   runCollectPrFindings,
   stripInvisibleMarkup,
   toFindings,
@@ -775,10 +778,10 @@ describe("resolveRepository", () => {
   const unavailable = () => {
     throw new GraphqlUnavailableError(GRAPHQL_FORBIDDEN);
   };
-  const readRemoteUrl = () => "git@github.com:o/r.git\n";
+  const readRemotes = () => [{ name: "origin", url: "git@github.com:o/r.git" }];
 
   it("--repo を最優先する", () => {
-    expect(resolveRepository({ repo: "a/b", readRemoteUrl, viewRepository: unavailable })).toEqual({
+    expect(resolveRepository({ repo: "a/b", readRemotes, viewRepository: unavailable })).toEqual({
       owner: "a",
       name: "b",
       resolvedBy: "arg",
@@ -787,28 +790,28 @@ describe("resolveRepository", () => {
 
   it("GraphQLが使えるときは今までどおり gh repo view の選択を使う", () => {
     const viewRepository = () => ({ owner: "upstream", name: "r" });
-    expect(resolveRepository({ readRemoteUrl, viewRepository })).toEqual({
+    expect(resolveRepository({ readRemotes, viewRepository })).toEqual({
       owner: "upstream",
       name: "r",
       resolvedBy: "gh",
     });
   });
 
-  it("gh repo view が403なら origin のURLから取る。api: rest なら gh repo view を呼ばない", () => {
-    expect(resolveRepository({ readRemoteUrl, viewRepository: unavailable })).toEqual({
+  it("gh repo view が403なら git remote から取る。api: rest なら gh repo view を呼ばない", () => {
+    expect(resolveRepository({ readRemotes, viewRepository: unavailable })).toEqual({
       owner: "o",
       name: "r",
-      resolvedBy: "origin",
+      resolvedBy: "remote",
     });
     let views = 0;
     const counting = () => {
       views += 1;
       return { owner: "x", name: "y" };
     };
-    expect(resolveRepository({ api: "rest", readRemoteUrl, viewRepository: counting })).toEqual({
+    expect(resolveRepository({ api: "rest", readRemotes, viewRepository: counting })).toEqual({
       owner: "o",
       name: "r",
-      resolvedBy: "origin",
+      resolvedBy: "remote",
     });
     expect(views).toBe(0);
   });
@@ -817,18 +820,21 @@ describe("resolveRepository", () => {
     const broken = () => {
       throw new Error("HTTP 502");
     };
-    expect(() => resolveRepository({ readRemoteUrl, viewRepository: broken })).toThrow(/502/);
+    expect(() => resolveRepository({ readRemotes, viewRepository: broken })).toThrow(/502/);
   });
 
-  it("origin を読めなければ --repo を促すエラー", () => {
+  it("git remote から決められなければ --repo を促すエラー", () => {
     const noRemote = () => {
       throw Object.assign(new Error("x"), { stderr: "error: No such remote 'origin'" });
     };
+    expect(() => resolveRepository({ readRemotes: noRemote, viewRepository: unavailable })).toThrow(
+      /--repo/,
+    );
     expect(() =>
-      resolveRepository({ readRemoteUrl: noRemote, viewRepository: unavailable }),
-    ).toThrow(/--repo/);
-    expect(() =>
-      resolveRepository({ readRemoteUrl: () => "kakeibo", viewRepository: unavailable }),
+      resolveRepository({
+        readRemotes: () => [{ name: "origin", url: "kakeibo" }],
+        viewRepository: unavailable,
+      }),
     ).toThrow(/--repo/);
   });
 });
@@ -851,9 +857,9 @@ describe("resolvePullRequest・findPullRequestNumberRest", () => {
   it("origin・--repo で決めたリポジトリでは、その中で現在のbranchのPRを探す", () => {
     const restGet = lookup([{ number: 7, state: "open" }]);
     const number = resolvePullRequest({
-      repository: { owner: "o", name: "r", resolvedBy: "origin" },
+      repository: { owner: "o", name: "r", resolvedBy: "remote" },
       restGet,
-      readBranch: () => "fix/a",
+      readHead: () => ({ owner: "o", branch: "fix/a" }),
     });
     expect(number).toBe(7);
     expect(restGet.calls[0]).toBe(
@@ -863,7 +869,12 @@ describe("resolvePullRequest・findPullRequestNumberRest", () => {
 
   it("openが1件ならそれ、openが無ければ1件だけのPR（マージ後）、それ以外は --pr を求める", () => {
     const find = (pulls) =>
-      findPullRequestNumberRest({ owner: "o", name: "r", branch: "b", restGet: lookup(pulls) });
+      findPullRequestNumberRest({
+        owner: "o",
+        name: "r",
+        head: { branch: "b" },
+        restGet: lookup(pulls),
+      });
     expect(
       find([
         { number: 3, state: "closed" },
@@ -879,7 +890,12 @@ describe("resolvePullRequest・findPullRequestNumberRest", () => {
       ]),
     ).toThrow(/複数/);
     expect(() =>
-      findPullRequestNumberRest({ owner: "o", name: "r", branch: "", restGet: lookup([]) }),
+      findPullRequestNumberRest({
+        owner: "o",
+        name: "r",
+        head: { branch: "" },
+        restGet: lookup([]),
+      }),
     ).toThrow(/--pr/);
   });
 });
@@ -1170,7 +1186,7 @@ describe("runCollectPrFindings（GraphQLが使えない環境）", () => {
     const lines = [];
     const code = runCollectPrFindings({
       pr: "1",
-      readRemoteUrl: () => "https://github.com/o/r.git",
+      readRemotes: () => [{ name: "origin", url: "https://github.com/o/r.git" }],
       viewRepository: () => {
         throw new GraphqlUnavailableError(GRAPHQL_FORBIDDEN);
       },
@@ -1197,5 +1213,97 @@ describe("parseArguments --api", () => {
   it("auto・rest だけを受け付ける", () => {
     expect(parseArguments(["--api", "rest"]).api).toBe("rest");
     expect(() => parseArguments(["--api", "graphql"])).toThrow(/--api/);
+  });
+});
+
+describe("git remote からのリポジトリ選択（gh repo view が403のとき）", () => {
+  it("git config の出力を remote ごとにまとめる", () => {
+    expect(
+      parseGitRemoteConfig(
+        [
+          "remote.origin.url git@github.com:alice/r.git",
+          "remote.upstream.url https://github.com/o/r.git",
+          "remote.upstream.gh-resolved base",
+          "",
+        ].join("\n"),
+      ),
+    ).toEqual([
+      { name: "origin", url: "git@github.com:alice/r.git" },
+      { name: "upstream", url: "https://github.com/o/r.git", ghResolved: "base" },
+    ]);
+  });
+
+  it("gh repo set-default の印があれば、ghと同じくそのremoteを使う", () => {
+    expect(
+      selectRemoteRepository([
+        { name: "origin", url: "git@github.com:alice/r.git" },
+        { name: "upstream", url: "https://github.com/o/r.git", ghResolved: "base" },
+      ]),
+    ).toEqual({ owner: "o", name: "r" });
+    expect(
+      selectRemoteRepository([
+        { name: "origin", url: "git@github.com:alice/r.git", ghResolved: "o/r" },
+      ]),
+    ).toEqual({ owner: "o", name: "r" });
+  });
+
+  it("印が無くremoteが別々のリポジトリを指すときは、推測せず --repo を求める", () => {
+    expect(() =>
+      selectRemoteRepository([
+        { name: "origin", url: "git@github.com:alice/r.git" },
+        { name: "upstream", url: "https://github.com/o/r.git" },
+      ]),
+    ).toThrow(/--repo/);
+    expect(() => selectRemoteRepository([])).toThrow(/--repo/);
+  });
+
+  it("remoteが1つ、または全て同じリポジトリを指すならそれを使う", () => {
+    expect(selectRemoteRepository([{ name: "origin", url: "https://github.com/o/r.git" }])).toEqual(
+      { owner: "o", name: "r" },
+    );
+    expect(
+      selectRemoteRepository([
+        { name: "origin", url: "https://github.com/o/r.git" },
+        { name: "mirror", url: "git@github.com:o/r.git" },
+      ]),
+    ).toEqual({ owner: "o", name: "r" });
+  });
+});
+
+describe("resolveHead・forkからのPR", () => {
+  const remotes = [
+    { name: "origin", url: "git@github.com:alice/r.git" },
+    { name: "upstream", url: "https://github.com/o/r.git" },
+  ];
+
+  it("追跡branchの remote の所有者と、リモート側のbranch名をheadにする", () => {
+    expect(resolveHead({ upstream: "origin/fix/a\n", currentBranch: "local-a", remotes })).toEqual({
+      owner: "alice",
+      branch: "fix/a",
+    });
+  });
+
+  it("追跡branchが無ければ、現在のbranch名だけを返す", () => {
+    expect(resolveHead({ upstream: "", currentBranch: "fix/b\n", remotes })).toEqual({
+      owner: undefined,
+      branch: "fix/b",
+    });
+  });
+
+  it("forkのheadは、baseではなくheadの所有者で探す", () => {
+    const calls = [];
+    const number = findPullRequestNumberRest({
+      owner: "o",
+      name: "r",
+      head: { owner: "alice", branch: "fix/a" },
+      restGet: (pathname) => {
+        calls.push(pathname);
+        return [{ number: 9, state: "open" }];
+      },
+    });
+    expect(number).toBe(9);
+    expect(calls[0]).toContain(
+      `repos/o/r/pulls?state=all&head=${encodeURIComponent("alice:fix/a")}`,
+    );
   });
 });

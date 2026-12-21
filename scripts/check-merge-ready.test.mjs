@@ -308,8 +308,8 @@ function createDeps(world, over = {}) {
     gh: createGh(world),
     // GraphQLが使えない世界では、本物の gh api graphql の経路（403を返すstub）を通す
     ...(world.graphqlUnavailable ? {} : { execGraphql: createGraphql(world) }),
-    readRemoteUrl: () => "https://github.com/o/r.git\n",
-    readBranch: () => "feature/x",
+    readRemotes: () => [{ name: "origin", url: "https://github.com/o/r.git" }],
+    readHead: () => ({ owner: "o", branch: "feature/x" }),
     readHandled: () => new Map(),
     now: clock.now,
     sleep: clock.sleep,
@@ -1260,6 +1260,35 @@ describe("GraphQLが使えない環境（REST）", () => {
     expect(deps.clock.sleeps).toHaveLength(1);
     // 2回の判定で、GraphQL系の呼び出しは最初の1回だけ
     expect(graphqlCallsOf(deps.gh.calls)).toHaveLength(1);
+  });
+
+  it("--wait の周回でも、最初に決めたリポジトリとPR番号を固定する", async () => {
+    // gh repo view は通り（o/r を選ぶ）、PRの取得から403になる環境。origin は別のリポジトリ
+    const world = makeWorld({ graphqlUnavailable: true, checks: [check("Lint", "pass")] });
+    const deps = createDeps(world, {
+      readRemotes: () => [{ name: "origin", url: "https://github.com/alice/r.git" }],
+    });
+    const baseGh = deps.gh;
+    deps.gh = (args) =>
+      args[0] === "repo" && args[1] === "view"
+        ? ok({ owner: { login: "o" }, name: "r" })
+        : baseGh(args);
+    const flip = async (ms) => {
+      await deps.clock.sleep(ms);
+      world.checks = [check("Lint", "pass"), check("Test", "pass")];
+    };
+    const code = await runCheckMergeReady(options({ wait: true }), {
+      ...deps,
+      sleep: flip,
+      log: () => {},
+    });
+    expect(code).toBe(EXIT_READY);
+    expect(deps.clock.sleeps).toHaveLength(1);
+    const restPaths = baseGh.calls.filter(([c, sub]) => c === "api" && sub !== "graphql");
+    expect(restPaths.some(([, path]) => path.startsWith("repos/alice/"))).toBe(false);
+    expect(
+      restPaths.filter(([, path]) => path.startsWith("repos/o/r/pulls/7")).length,
+    ).toBeGreaterThan(2);
   });
 
   it("--pr が無いときは、決めたリポジトリの中で現在のbranchのPRをRESTで探す", async () => {

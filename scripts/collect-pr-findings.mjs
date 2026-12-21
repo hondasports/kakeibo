@@ -668,12 +668,68 @@ export function parseRemoteRepository(url) {
   return { owner, name };
 }
 
-function gitRemoteUrl(cwd) {
-  return execFileSync("git", ["remote", "get-url", "origin"], {
-    cwd,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+function git(args, cwd) {
+  return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+}
+
+/** git remote の一覧（name・url・gh repo set-default の印 `gh-resolved`）を返す。 */
+function gitRemotes(cwd) {
+  let output = "";
+  try {
+    output = git(["config", "--get-regexp", "^remote\\..*\\.(url|gh-resolved)$"], cwd);
+  } catch (error) {
+    // 該当する設定が1つも無いと git config は終了コード1を返す
+    if (error?.status !== 1) throw error;
+  }
+  return parseGitRemoteConfig(output);
+}
+
+/** `git config --get-regexp '^remote\..*\.(url|gh-resolved)$'` の出力を remote ごとにまとめる。 */
+export function parseGitRemoteConfig(output) {
+  const remotes = new Map();
+  for (const line of String(output ?? "").split("\n")) {
+    const match = /^remote\.(.+)\.(url|gh-resolved) (.*)$/.exec(line.trim());
+    if (!match) continue;
+    const [, remoteName, key, value] = match;
+    const remote = remotes.get(remoteName) ?? { name: remoteName };
+    if (key === "url") remote.url = value;
+    else remote.ghResolved = value;
+    remotes.set(remoteName, remote);
+  }
+  return [...remotes.values()];
+}
+
+/**
+ * gh のリポジトリ選択が使えないときに、git remote から owner/name を決める。
+ * gh と同じく `gh repo set-default` の印（`remote.<name>.gh-resolved`）があればそれを使う。
+ * 印が無く、remote が別々のリポジトリを指していれば、推測せず --repo を求める
+ * （別リポジトリの同じ番号のPRを判定しないため）。
+ */
+export function selectRemoteRepository(remotes) {
+  const marked = remotes.filter((remote) => remote.ghResolved);
+  if (marked.length === 1) {
+    const [remote] = marked;
+    // 値は "base"（その remote 自身）か、owner/name
+    const explicit = /^[^/\s]+\/[^/\s]+$/.test(remote.ghResolved)
+      ? (() => {
+          const [owner, name] = remote.ghResolved.split("/");
+          return { owner, name };
+        })()
+      : null;
+    const parsed = explicit ?? parseRemoteRepository(remote.url);
+    if (parsed) return parsed;
+  }
+  const candidates = new Map();
+  for (const remote of remotes) {
+    const parsed = parseRemoteRepository(remote.url);
+    if (parsed) candidates.set(`${parsed.owner}/${parsed.name}`, parsed);
+  }
+  if (candidates.size === 1) return [...candidates.values()][0];
+  throw new Error(
+    candidates.size === 0
+      ? "git remote から owner/name を読めません。--repo owner/name を指定してください"
+      : `git remote が複数のリポジトリを指しています（${[...candidates.keys()].join(", ")}）。--repo owner/name を指定してください`,
+  );
 }
 
 function ghRepoView(cwd) {
@@ -688,15 +744,15 @@ function ghRepoView(cwd) {
 }
 
 /**
- * owner/name を決める。`resolvedBy` は決めた方法（"arg" | "gh" | "origin"）。
+ * owner/name を決める。`resolvedBy` は決めた方法（"arg" | "gh" | "remote"）。
  * `--repo` が無ければ今までどおり `gh repo view`（ghのリポジトリ選択）を使い、
- * GraphQLが使えないとき（`api: "rest"` を含む）だけ origin のURLから取る。
+ * GraphQLが使えないとき（`api: "rest"` を含む）だけ git remote から決める。
  */
 export function resolveRepository({
   repo,
   cwd,
   api = "auto",
-  readRemoteUrl = gitRemoteUrl,
+  readRemotes = gitRemotes,
   viewRepository = ghRepoView,
 } = {}) {
   if (repo) {
@@ -711,62 +767,85 @@ export function resolveRepository({
       if (!(error instanceof GraphqlUnavailableError)) throw error;
     }
   }
-  let url;
+  let remotes;
   try {
-    url = readRemoteUrl(cwd);
+    remotes = readRemotes(cwd);
   } catch (error) {
     throw new Error(
-      `git remote origin を読めません。--repo owner/name を指定してください: ${String(error?.stderr ?? error?.message ?? "").trim()}`,
+      `git remote を読めません。--repo owner/name を指定してください: ${String(error?.stderr ?? error?.message ?? "").trim()}`,
     );
   }
-  const parsed = parseRemoteRepository(url);
-  if (!parsed) {
-    throw new Error(
-      `origin のURLから owner/name を読めません。--repo を指定してください: ${String(url).trim()}`,
-    );
-  }
-  return { ...parsed, resolvedBy: "origin" };
-}
-
-function gitCurrentBranch(cwd) {
-  return execFileSync("git", ["branch", "--show-current"], {
-    cwd,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  }).trim();
+  return { ...selectRemoteRepository(remotes), resolvedBy: "remote" };
 }
 
 /**
- * 決めたリポジトリの中で、現在のbranchをheadに持つPRの番号をRESTで探す。
+ * PRのheadを決める。追跡branch（`<remote>/<branch>`）があれば、その remote の所有者と
+ * リモート側のbranch名を使う（forkからのPRでもheadの所有者を取り違えない）。
+ * 追跡branchが無ければ、現在のbranch名だけを返す（所有者はbaseと同じとみなす）。
+ */
+export function resolveHead({ upstream, currentBranch, remotes = [] }) {
+  const ref = String(upstream ?? "").trim();
+  // remote名に "/" が入る場合に備えて、長い名前から照合する
+  const remote = [...remotes]
+    .sort((a, b) => b.name.length - a.name.length)
+    .find((candidate) => ref.startsWith(`${candidate.name}/`));
+  if (remote) {
+    return {
+      owner: parseRemoteRepository(remote.url)?.owner,
+      branch: ref.slice(remote.name.length + 1),
+    };
+  }
+  return { owner: undefined, branch: String(currentBranch ?? "").trim() };
+}
+
+export function gitHead(cwd) {
+  let upstream = "";
+  try {
+    upstream = git(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"], cwd);
+  } catch {
+    // 追跡branchが無い
+  }
+  return resolveHead({
+    upstream,
+    currentBranch: git(["branch", "--show-current"], cwd),
+    remotes: gitRemotes(cwd),
+  });
+}
+
+/**
+ * 決めたリポジトリ（base）の中で、headに当たるPRの番号をRESTで探す。
  * リポジトリとPR番号を一組で決めるため、ghのリポジトリ選択には頼らない。
+ * headの所有者が分からなければbaseの所有者とみなす。
  * openなPRが1件ならそれ、openが無くPRが1件だけならそれ（マージ後の確認）。それ以外は --pr を求める。
  */
-export function findPullRequestNumberRest({ owner, name, branch, restGet }) {
+export function findPullRequestNumberRest({ owner, name, head, restGet }) {
+  const branch = head?.branch;
   if (!branch) throw new Error("現在のbranchが分かりません。--pr を指定してください");
+  const headOwner = head.owner ?? owner;
   const pulls = fetchRestPages(
     restGet,
-    `repos/${owner}/${name}/pulls?state=all&head=${encodeURIComponent(`${owner}:${branch}`)}`,
+    `repos/${owner}/${name}/pulls?state=all&head=${encodeURIComponent(`${headOwner}:${branch}`)}`,
   );
   const open = pulls.filter((pull) => pull.state === "open");
   const candidates = open.length > 0 ? open : pulls;
   if (candidates.length === 1) return candidates[0].number;
   throw new Error(
     candidates.length === 0
-      ? `${owner}/${name} に branch ${branch} のPRが見つかりません。--pr を指定してください`
-      : `${owner}/${name} に branch ${branch} のPRが複数あります（${candidates.map((p) => `#${p.number}`).join(", ")}）。--pr を指定してください`,
+      ? `${owner}/${name} に ${headOwner}:${branch} のPRが見つかりません。--pr を指定してください`
+      : `${owner}/${name} に ${headOwner}:${branch} のPRが複数あります（${candidates.map((p) => `#${p.number}`).join(", ")}）。--pr を指定してください`,
   );
 }
 
 /**
  * PR番号を決める。`gh repo view` でリポジトリを決めたときは今までどおり `gh pr view` を使い、
- * それ以外（--repo・origin）は、そのリポジトリの中でRESTで探す。
+ * それ以外（--repo・git remote）は、そのリポジトリの中でRESTで探す。
  */
 export function resolvePullRequest({
   pr,
   cwd,
   repository,
   restGet = (pathname) => ghRest(pathname, { cwd }),
-  readBranch = gitCurrentBranch,
+  readHead = gitHead,
 } = {}) {
   if (pr) return Number(pr);
   if (repository?.resolvedBy === "gh") {
@@ -778,7 +857,7 @@ export function resolvePullRequest({
   return findPullRequestNumberRest({
     owner: repository.owner,
     name: repository.name,
-    branch: readBranch(cwd),
+    head: readHead(cwd),
     restGet,
   });
 }
@@ -881,15 +960,15 @@ export function runCollectPrFindings({
   cwd,
   execGraphql,
   restGet,
-  readRemoteUrl,
+  readRemotes,
   viewRepository,
-  readBranch,
+  readHead,
   handled,
   api = "auto",
   log = (line) => console.log(line),
 } = {}) {
-  const repository = resolveRepository({ repo, cwd, api, readRemoteUrl, viewRepository });
-  const number = resolvePullRequest({ pr, cwd, repository, restGet, readBranch });
+  const repository = resolveRepository({ repo, cwd, api, readRemotes, viewRepository });
+  const number = resolvePullRequest({ pr, cwd, repository, restGet, readHead });
   const { pullRequest, reviewThreads, reviews, comments, source } = fetchPullRequestFindings({
     owner: repository.owner,
     name: repository.name,
@@ -897,8 +976,8 @@ export function runCollectPrFindings({
     cwd,
     execGraphql,
     restGet,
-    // origin から決めたのは、GraphQLが使えないと分かったとき。残りもRESTで取る
-    api: repository.resolvedBy === "origin" ? "rest" : api,
+    // git remote から決めたのは、GraphQLが使えないと分かったとき。残りもRESTで取る
+    api: repository.resolvedBy === "remote" ? "rest" : api,
   });
   const handledMap = handled === undefined ? undefined : readHandledFile(handled);
   const result = toFindings({ reviewThreads, reviews, comments, handled: handledMap });

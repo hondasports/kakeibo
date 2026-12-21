@@ -14,7 +14,8 @@
  *   途中経過は標準エラーへ出す。
  * - `--after-merge` はマージ後の確認。マージ済みであることと、マージ先の新しいSHAに対する
  *   baseのデプロイworkflowの結果だけを判定する。
- * - owner/name は `--repo`、無ければ `gh repo view`。GraphQLが使えないときは git remote origin のURLから取る。
+ * - owner/name は `--repo`、無ければ `gh repo view`。GraphQLが使えないときは git remote から取る
+ *   （`gh repo set-default` の印を優先し、remoteが複数のリポジトリを指していれば --repo を求める）。
  * - GitHub GraphQL（`gh pr view`・`gh pr checks` も内部で使う）が403を返す環境では、その実行の残りを
  *   RESTに切り替える（`--api rest` で最初からREST）。RESTではreview threadの解決状態が取れないので、
  *   inline commentがあれば review-threads を pending にする（READYにしない）。
@@ -32,6 +33,7 @@ import {
   fetchPullRequestFindings,
   fetchRestPages,
   findPullRequestNumberRest,
+  gitHead,
   isGraphqlUnavailable,
   readHandledFile,
   resolveRepository,
@@ -158,12 +160,6 @@ function ghGraphqlBackedJson(gh, args) {
 }
 
 // ---------------------------------------------------------------- REST（GraphQLが使えない環境）
-
-function defaultReadBranch() {
-  const result = spawnSync("git", ["branch", "--show-current"], { encoding: "utf8" });
-  if (result.error) throw result.error;
-  return String(result.stdout ?? "").trim();
-}
 
 /** REST の pulls/{n} を `gh pr view --json` と同じ項目・値に写す。 */
 export function toPullRequestFromRest(pull) {
@@ -497,7 +493,7 @@ function fetchWorkflowRuns(gh, repoArg, workflow, sha, extraArgs = []) {
  * GraphQLが使えるうちは `gh pr view`・`gh pr checks`・GraphQLで取り、GraphQLが使えない応答を
  * 受けたら、その実行の残りをRESTで取る（`api: "rest"` なら最初からREST）。
  */
-function createGithubReader({ gh, execGraphql, repository, prArg, api, readBranch }) {
+function createGithubReader({ gh, execGraphql, repository, prArg, api, readHead }) {
   const repoArg = ["--repo", `${repository.owner}/${repository.name}`];
   const restGet = (pathname) => ghJson(gh, ["api", pathname]);
   const state = { source: api === "rest" ? "rest" : "graphql" };
@@ -519,7 +515,7 @@ function createGithubReader({ gh, execGraphql, repository, prArg, api, readBranc
     prNumber ??= findPullRequestNumberRest({
       owner: repository.owner,
       name: repository.name,
-      branch: readBranch(),
+      head: readHead(),
       restGet,
     });
     return prNumber;
@@ -574,7 +570,7 @@ export async function evaluateMergeReady(options, deps = {}) {
   const repository = resolveRepository({
     repo: options.repo,
     api,
-    readRemoteUrl: deps.readRemoteUrl,
+    readRemotes: deps.readRemotes,
     viewRepository: () => {
       const parsed = ghGraphqlBackedJson(gh, ["repo", "view", "--json", "owner,name"]);
       return { owner: parsed.owner?.login, name: parsed.name };
@@ -585,9 +581,9 @@ export async function evaluateMergeReady(options, deps = {}) {
     execGraphql,
     repository,
     prArg: options.pr,
-    // origin から決めたのは、GraphQLが使えないと分かったとき。残りもRESTで取る
-    api: repository.resolvedBy === "origin" ? "rest" : api,
-    readBranch: deps.readBranch ?? defaultReadBranch,
+    // git remote から決めたのは、GraphQLが使えないと分かったとき。残りもRESTで取る
+    api: repository.resolvedBy === "remote" ? "rest" : api,
+    readHead: deps.readHead ?? (() => gitHead(process.cwd())),
   });
   const { repoArg } = reader;
   const pr = reader.viewPullRequest(PR_FIELDS);
@@ -668,7 +664,9 @@ export async function evaluateMergeReady(options, deps = {}) {
     head: pr.headRefOid,
     base,
     // GraphQLで取れたときは今までと同じ出力にするため、RESTのときだけ載せる
-    ...(reader.source === "rest" ? { api: "rest" } : {}),
+    ...(reader.source === "rest"
+      ? { api: "rest", repo: `${repository.owner}/${repository.name}` }
+      : {}),
     result: summarize(judgments),
     judgments,
   };
@@ -710,8 +708,11 @@ export async function runCheckMergeReady(options, deps = {}) {
     await sleep(Math.min(options.intervalSeconds * 1000, remaining));
     // 待機で期限を過ぎたら、期限後の判定を結果にしない
     if (now() >= deadline) break;
-    // 一度RESTに切り替えたら、残りの周回でGraphQLを試し直さない
-    if (report.api === "rest") current = { ...current, api: "rest" };
+    // 一度RESTに切り替えたら、残りの周回でGraphQLを試し直さない。判定対象（リポジトリとPR番号）も
+    // 最初に決めたものに固定する（RESTで決め直すと、gh の選択と違うリポジトリを見うるため）
+    if (report.api === "rest") {
+      current = { ...current, api: "rest", repo: report.repo, pr: String(report.pr) };
+    }
     report = await evaluateMergeReady(current, deps);
   }
   log(
