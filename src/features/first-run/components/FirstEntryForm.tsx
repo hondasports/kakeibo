@@ -270,7 +270,7 @@ export function FirstEntryForm({
               </option>
             ) : isSelectedDateStale ? (
               <option disabled value="">
-                選び直してください
+                日付を選び直す
               </option>
             ) : null}
             {dateOptions.map((option) => (

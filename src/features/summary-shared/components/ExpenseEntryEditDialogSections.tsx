@@ -26,7 +26,12 @@ export function ExpenseEntryEditBasicFields({ state }: { state: EditState }) {
       <TextField
         fullWidth
         label="日付"
-        onChange={(event) => state.setDate(event.target.value)}
+        error={Boolean(state.dateError)}
+        helperText={state.dateError}
+        onChange={(event) => {
+          state.setDate(event.target.value);
+          state.setDateError("");
+        }}
         slotProps={{ inputLabel: { shrink: true } }}
         type="date"
         value={state.date}

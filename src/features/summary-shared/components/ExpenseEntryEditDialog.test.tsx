@@ -206,6 +206,41 @@ describe("ExpenseEntryEditDialog AI draft history", () => {
     },
   );
 
+  it("日付が空なら日付欄へエラーを結びつけて送信しない", () => {
+    render(
+      <ExpenseEntryEditDialog
+        categories={[{ _id: "cat-food", name: "食費" }]}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+        open
+        receipt={{
+          _id: "entry-1",
+          date: "2026-08-26",
+          type: "expense",
+          recordType: "expenseEntry",
+          amountYen: 100,
+          shopName: "店舗",
+          categoryId: "cat-food",
+          categoryName: "食費",
+          categoryColor: "#f97316",
+        }}
+      />,
+    );
+
+    const dateInput = screen.getByLabelText("日付");
+    fireEvent.change(dateInput, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+
+    expect(dateInput).toHaveAttribute("aria-invalid", "true");
+    expect(dateInput).toHaveAccessibleDescription("日付を入れると保存できます");
+    expect(updateExpenseEntryMock).not.toHaveBeenCalled();
+    expect(updateReceiptMock).not.toHaveBeenCalled();
+    expect(updateRegisteredDraftMock).not.toHaveBeenCalled();
+
+    fireEvent.change(dateInput, { target: { value: "2026-08-27" } });
+    expect(dateInput).toHaveAttribute("aria-invalid", "false");
+  });
+
   it("履歴で保存済みOCR明細を修正してdetailedへ切り替えられる", async () => {
     render(
       <ExpenseEntryEditDialog
