@@ -10,7 +10,6 @@ import {
 import type { useExpenseEntryForm } from "../hooks/useExpenseEntryForm";
 import {
   ExpenseEntryInputFields,
-  ExpenseEntrySuccessSnackbar,
   ExpenseEntryWorkbenchDialogs,
 } from "./ExpenseEntryWorkbenchSections";
 import { useExpenseEntryFavorites } from "./useExpenseEntryFavorites";
@@ -57,7 +56,6 @@ export function ExpenseEntryWorkbench(props: ExpenseEntryWorkbenchProps) {
       </Box>
 
       <ExpenseEntryWorkbenchDialogs favorites={favorites} props={props} />
-      <ExpenseEntrySuccessSnackbar props={props} />
     </AiExpenseQueuePanelProvider>
   );
 }

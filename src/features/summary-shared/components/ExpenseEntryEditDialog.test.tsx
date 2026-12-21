@@ -169,10 +169,10 @@ describe("ExpenseEntryEditDialog AI draft history", () => {
       const amountInput = screen.getByLabelText("金額");
       const titleInput = screen.getByLabelText(type === "income" ? "内容" : "タイトル");
       for (const [amount, title, field, message] of [
-        ["10000000", "給与", amountInput, "金額は 9,999,999 円以下です"],
-        ["0", "給与", amountInput, "金額は 1 円以上です"],
-        ["100", " ", titleInput, "内容は必須です"],
-        ["100", "給".repeat(101), titleInput, "内容は 100 文字以内です"],
+        ["10000000", "給与", amountInput, "金額は 9,999,999 円まで入れられます"],
+        ["0", "給与", amountInput, "金額は 1 円から入れられます"],
+        ["100", " ", titleInput, "内容を入れると保存できます"],
+        ["100", "給".repeat(101), titleInput, "内容は 100 文字まで入れられます"],
       ] as const) {
         fireEvent.change(amountInput, { target: { value: amount } });
         fireEvent.change(titleInput, { target: { value: title } });

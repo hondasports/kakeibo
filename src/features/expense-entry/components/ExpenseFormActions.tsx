@@ -1,9 +1,11 @@
-import { Button, Stack, Typography } from "@mui/material";
+import { Box, Button, Stack, Typography } from "@mui/material";
+import type { ReactNode } from "react";
 import { designTokens } from "../../../designTokens";
 import { AnimatedButton, focusVisibleOutlineSx } from "../../ui";
 import { stickyBottomBarSx } from "./stickyBottomBarSx";
 
 interface ExpenseFormActionsProps {
+  feedback?: ReactNode;
   isMultiMode: boolean;
   isOverExceeded: boolean;
   isSubmitting: boolean;
@@ -12,6 +14,7 @@ interface ExpenseFormActionsProps {
 }
 
 export function ExpenseFormActions({
+  feedback,
   isMultiMode,
   isOverExceeded,
   isSubmitting,
@@ -30,6 +33,7 @@ export function ExpenseFormActions({
         minWidth: 0,
       }}
     >
+      {feedback ? <Box sx={{ flexBasis: "100%", minWidth: 0 }}>{feedback}</Box> : null}
       {!isMultiMode && (
         <Button
           variant="text"

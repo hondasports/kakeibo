@@ -52,11 +52,12 @@ export function SingleEntryFields({
           カテゴリ
         </Typography>
         {categoryError && (
-          <Typography color="error" variant="caption">
+          <Typography color="error" id="expense-category-error" variant="caption">
             {categoryError}
           </Typography>
         )}
         <CategoryGrid
+          ariaDescribedBy={categoryError ? "expense-category-error" : undefined}
           ariaLabel="カテゴリ候補"
           categories={categories}
           selectedCategoryId={itemCategoryId}

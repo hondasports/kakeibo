@@ -113,11 +113,13 @@ describe("ExpenseEntryForm（single）", () => {
       expect(screen.getByRole("option", { name: /食費/ })).toHaveAttribute("aria-selected", "true");
     });
 
-    it("お気に入り操作ボタンはfocus-visibleの輪郭を持つ", () => {
+    it("お気に入り保存ボタンはfocus-visibleの輪郭を持ち、入力入口はチップ行へ置き換わる", () => {
       renderSingleExpenseEntryForm();
 
-      expectFocusVisibleOutline(screen.getByRole("button", { name: "お気に入りから入力" }));
-      expectFocusVisibleOutline(screen.getByRole("button", { name: "お気に入りに保存" }));
+      const saveFavoriteButton = screen.getByRole("button", { name: "お気に入りに保存" });
+      expectFocusVisibleOutline(saveFavoriteButton);
+      expect(findEmotionClassName(saveFavoriteButton, "align-self:\\s*flex-start")).toBeDefined();
+      expect(screen.queryByRole("button", { name: "お気に入りから入力" })).not.toBeInTheDocument();
     });
 
     it("支出ワークベンチをcontainer queryの幅コンテナで包む", () => {
@@ -290,7 +292,7 @@ describe("ExpenseEntryForm（single）", () => {
       await user.click(screen.getByRole("button", { name: "保存する" }));
 
       expect(createExpenseEntriesMock).not.toHaveBeenCalled();
-      expect(await screen.findByText("店舗名 / 支払先は必須です")).toBeInTheDocument();
+      expect(await screen.findByText("店舗名 / 支払先を入れると保存できます")).toBeInTheDocument();
     });
 
     it("金額が空の場合、保存せずエラーを表示する", async () => {
@@ -308,7 +310,7 @@ describe("ExpenseEntryForm（single）", () => {
       await user.click(screen.getByRole("button", { name: "保存する" }));
 
       expect(createExpenseEntriesMock).not.toHaveBeenCalled();
-      expect(await screen.findByText("金額は必須です")).toBeInTheDocument();
+      expect(await screen.findByText("金額を入れると保存できます")).toBeInTheDocument();
     });
 
     it("合計金額は数字以外を除去し、3桁カンマ区切りで表示する", () => {
@@ -416,7 +418,7 @@ describe("ExpenseEntryForm（single）", () => {
       await user.type(screen.getByLabelText("合計金額"), "2000");
       await user.click(screen.getByRole("button", { name: "保存する" }));
 
-      // 同じメッセージがAlertとSnackbarに二重表示されない
+      // 同じメッセージがフォーム上部と保存ボタン行へ二重表示されない
       await waitFor(() => {
         expect(screen.getAllByText("保存に失敗しました")).toHaveLength(1);
       });
@@ -424,7 +426,7 @@ describe("ExpenseEntryForm（single）", () => {
       expect(screen.getByLabelText("合計金額")).toHaveValue("2,000");
     });
 
-    it("保存成功時はSnackbarに店舗名・金額と「元に戻す」を表示する", async () => {
+    it("保存成功時は保存ボタンの近くに店舗名・金額と「元に戻す」を静かな1行で表示する", async () => {
       createExpenseEntriesMock.mockResolvedValueOnce(["entry-created-1"]);
       const user = userEvent.setup();
       renderWithProviders(
@@ -440,8 +442,15 @@ describe("ExpenseEntryForm（single）", () => {
       await user.type(screen.getByLabelText("合計金額"), "2000");
       await user.click(screen.getByRole("button", { name: "保存する" }));
 
-      expect(await screen.findByText("スーパー北浜 2,000円を保存しました")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "元に戻す" })).toBeInTheDocument();
+      const feedback = await screen.findByRole("status");
+      expect(feedback).toHaveTextContent("スーパー北浜 2,000円を保存しました");
+      expect(feedback.closest(".MuiSnackbar-root")).toBeNull();
+      expect(feedback.querySelector(".MuiAlert-root")).toBeNull();
+      expect(within(feedback).getByRole("button", { name: "元に戻す" })).toBeInTheDocument();
+      const saveButton = screen.getByRole("button", { name: "保存する" });
+      expect(
+        feedback.compareDocumentPosition(saveButton) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
     });
 
     it("保存成功通知の元に戻す・閉じるボタンはfocus-visibleの輪郭を持つ", async () => {
@@ -451,9 +460,9 @@ describe("ExpenseEntryForm（single）", () => {
       submitSingleExpenseEntry("スーパー北浜", "2000");
       await flushSingleExpenseEntrySave();
 
-      const alert = await screen.findByRole("alert");
-      expectFocusVisibleOutline(within(alert).getByRole("button", { name: "元に戻す" }));
-      expectFocusVisibleOutline(within(alert).getByRole("button", { name: "閉じる" }));
+      const feedback = await screen.findByRole("status");
+      expectFocusVisibleOutline(within(feedback).getByRole("button", { name: "元に戻す" }));
+      expectFocusVisibleOutline(within(feedback).getByRole("button", { name: "閉じる" }));
     });
 
     it("成功通知の表示中に入力欄をクリックしても「元に戻す」が残る", async () => {
@@ -486,26 +495,8 @@ describe("ExpenseEntryForm（single）", () => {
 
       submitSingleExpenseEntry("スーパー北浜", "2000");
       await flushSingleExpenseEntrySave();
-      const alert = screen.getByRole("alert");
-      fireEvent.click(within(alert).getByRole("button", { name: "閉じる" }));
-      act(() => {
-        vi.advanceTimersByTime(500);
-      });
-
-      expect(screen.queryByText("スーパー北浜 2,000円を保存しました")).not.toBeInTheDocument();
-    });
-
-    it("成功通知はEscapeキーで閉じる", async () => {
-      vi.useFakeTimers();
-      stubReducedMotion();
-      createExpenseEntriesMock.mockResolvedValueOnce(["entry-created-1"]);
-      renderSingleExpenseEntryForm();
-
-      submitSingleExpenseEntry("スーパー北浜", "2000");
-      await flushSingleExpenseEntrySave();
-      expect(screen.getByText("スーパー北浜 2,000円を保存しました")).toBeInTheDocument();
-
-      fireEvent.keyDown(screen.getByLabelText("店舗名 / 支払先"), { key: "Escape" });
+      const feedback = screen.getByRole("status");
+      fireEvent.click(within(feedback).getByRole("button", { name: "閉じる" }));
       act(() => {
         vi.advanceTimersByTime(500);
       });
@@ -778,7 +769,7 @@ describe("ExpenseEntryForm（single）", () => {
       fireEvent.change(screen.getByLabelText("メモ"), { target: { value: "あ".repeat(501) } });
       await user.click(screen.getByRole("button", { name: "保存する" }));
 
-      expect(await screen.findByText("メモは 500 文字以内です")).toBeInTheDocument();
+      expect(await screen.findByText("メモは 500 文字まで入れられます")).toBeInTheDocument();
       expect(createExpenseEntriesMock).not.toHaveBeenCalled();
       expect(screen.getByLabelText("店舗名 / 支払先")).toHaveValue("スーパー北浜");
     });

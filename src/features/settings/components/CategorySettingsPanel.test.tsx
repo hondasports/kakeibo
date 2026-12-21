@@ -272,7 +272,7 @@ describe("CategorySettingsPanel", () => {
     await user.click(screen.getByRole("button", { name: "カテゴリを追加" }));
     await user.click(screen.getByRole("button", { name: "追加する" }));
 
-    expect(await screen.findByText("カテゴリ名を入力してください")).toBeInTheDocument();
+    expect(await screen.findByText("カテゴリ名を入れると保存できます")).toBeInTheDocument();
     expect(createCategoryMock).not.toHaveBeenCalled();
   });
 

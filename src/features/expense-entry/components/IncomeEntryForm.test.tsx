@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   collectDocumentCssText,
   expectFocusVisibleOutline,
@@ -32,6 +32,10 @@ function expectInDocumentOrder(earlier: Element, later: Element) {
 describe("IncomeEntryForm", () => {
   beforeEach(() => {
     createIncomeEntry.mockReset().mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("収入では金額を先に、内容と日付を後に並べる", () => {
@@ -79,12 +83,39 @@ describe("IncomeEntryForm", () => {
     expect(screen.getByLabelText("収入の内容・メモ")).toHaveValue("");
   });
 
+  it("保存成功時は保存ボタンの近くに静かな1行を出し、3秒で消える", async () => {
+    vi.useFakeTimers();
+    render(<Form />);
+    fireEvent.change(screen.getByLabelText("金額"), { target: { value: "320000" } });
+    fireEvent.change(screen.getByLabelText("収入の内容・メモ"), { target: { value: "給与" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存する" }));
+    await act(async () => {});
+
+    const feedback = screen.getByRole("status");
+    expect(feedback).toHaveTextContent("収入を保存しました");
+    expect(feedback.closest(".MuiSnackbar-root")).toBeNull();
+    expect(feedback.querySelector(".MuiAlert-root")).toBeNull();
+    const saveButton = screen.getByRole("button", { name: "保存する" });
+    expect(
+      feedback.compareDocumentPosition(saveButton) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    act(() => {
+      vi.advanceTimersByTime(2999);
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("収入を保存しました");
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(screen.queryByText("収入を保存しました")).not.toBeInTheDocument();
+  });
+
   it.each([
-    ["", "給与", "金額", "金額は必須です"],
-    ["0", "給与", "金額", "金額は 1 円以上です"],
-    ["10000000", "給与", "金額", "金額は 9,999,999 円以下です"],
-    ["100", "   ", "収入の内容・メモ", "内容は必須です"],
-    ["100", "給".repeat(101), "収入の内容・メモ", "内容は 100 文字以内です"],
+    ["", "給与", "金額", "金額を入れると保存できます"],
+    ["0", "給与", "金額", "金額は 1 円から入れられます"],
+    ["10000000", "給与", "金額", "金額は 9,999,999 円まで入れられます"],
+    ["100", "   ", "収入の内容・メモ", "内容を入れると保存できます"],
+    ["100", "給".repeat(101), "収入の内容・メモ", "内容は 100 文字まで入れられます"],
   ])("金額 %s・内容の不正を該当欄で示して送信しない", (amount, title, field, message) => {
     render(<Form />);
     fireEvent.change(screen.getByLabelText("金額"), { target: { value: amount } });

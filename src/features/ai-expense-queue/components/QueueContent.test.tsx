@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_TEST_VIEWPORT_WIDTH, stubViewportWidth } from "../../../test/viewport";
@@ -12,6 +12,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -121,6 +122,39 @@ describe("QueueContent モバイル表示", () => {
     );
 
     expect(screen.getByRole("alert")).toHaveTextContent("登録に失敗しました");
+    expect(screen.queryByRole("region", { name: "確認待ち" })).not.toBeInTheDocument();
+  });
+
+  it("SPで折りたたみ中でも登録・レビュー保存の成功メッセージは折りたたみ領域の外に表示する", () => {
+    stubViewportWidth(390);
+    const reviewItem: AiExpenseQueueItem = {
+      ...registeredItem,
+      id: "review-with-save-feedback",
+      status: "needs_review",
+    };
+    renderQueueContent(
+      {
+        processing: [],
+        ready: [],
+        needs_review: [reviewItem],
+        failed: [],
+        registered: [],
+      },
+      undefined,
+      {
+        registrationSuccess: { message: "1件の下書きを登録しました" },
+        reviewSaveFeedback: {
+          message: "保存しました。確認待ちに残っています。",
+          severity: "success",
+        },
+        onClearRegistrationSuccess: vi.fn(),
+        onClearReviewSaveFeedback: vi.fn(),
+      },
+    );
+
+    const statuses = screen.getAllByRole("status");
+    expect(statuses[0]).toHaveTextContent("1件の下書きを登録しました");
+    expect(statuses[1]).toHaveTextContent("保存しました。確認待ちに残っています。");
     expect(screen.queryByRole("region", { name: "確認待ち" })).not.toBeInTheDocument();
   });
 
@@ -440,6 +474,24 @@ describe("まとめて登録ボタンの無効理由", () => {
   function renderActiveContent(overrides: Partial<QueueContentProps> = {}) {
     return render(<QueueActiveContent {...buildProps(overrides)} />);
   }
+
+  it("登録成功メッセージは4秒で閉じる", () => {
+    vi.useFakeTimers();
+    const onClearRegistrationSuccess = vi.fn();
+    renderActiveContent({
+      registrationSuccess: { message: "1件の下書きを登録しました" },
+      onClearRegistrationSuccess,
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(3999);
+    });
+    expect(onClearRegistrationSuccess).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(onClearRegistrationSuccess).toHaveBeenCalledTimes(1);
+  });
 
   it("未選択のときはチェックを促す理由をボタンに関連付けて表示する", () => {
     renderActiveContent();

@@ -6,11 +6,15 @@ const {
   createIncomeEntryMock,
   deleteExpenseEntryMock,
   aiExpenseDraftsByStatusQueryMock,
+  entryFavoritesQueryMock,
+  saveEntryFavoriteMock,
 } = vi.hoisted(() => ({
   createExpenseEntriesMock: vi.fn(),
   createIncomeEntryMock: vi.fn(),
   deleteExpenseEntryMock: vi.fn(),
   aiExpenseDraftsByStatusQueryMock: vi.fn(),
+  entryFavoritesQueryMock: vi.fn(),
+  saveEntryFavoriteMock: vi.fn(),
 }));
 
 vi.mock("../../../../convex/_generated/api", () => ({
@@ -93,6 +97,9 @@ vi.mock("convex/react", () => ({
     if (functionRef === "users.mutations.acceptReceiptImageExternalApiConsent") {
       return vi.fn().mockResolvedValue(undefined);
     }
+    if (functionRef === "entryFavorites.mutations.saveEntryFavorite") {
+      return saveEntryFavoriteMock;
+    }
     return vi.fn().mockResolvedValue(undefined);
   },
   useAction: (functionRef: string) => {
@@ -110,6 +117,9 @@ vi.mock("convex/react", () => ({
     }
     if (functionRef === "receiptAnalysisJobs.queries.listActiveJobs") {
       return [];
+    }
+    if (functionRef === "entryFavorites.queries.listEntryFavorites") {
+      return entryFavoritesQueryMock();
     }
     return undefined;
   },
@@ -150,6 +160,10 @@ beforeEach(() => {
   deleteExpenseEntryMock.mockResolvedValue(null);
   aiExpenseDraftsByStatusQueryMock.mockReset();
   aiExpenseDraftsByStatusQueryMock.mockReturnValue([]);
+  entryFavoritesQueryMock.mockReset();
+  entryFavoritesQueryMock.mockReturnValue(undefined);
+  saveEntryFavoriteMock.mockReset();
+  saveEntryFavoriteMock.mockResolvedValue("favorite-created");
 });
 
 export {
@@ -157,4 +171,6 @@ export {
   createExpenseEntriesMock,
   createIncomeEntryMock,
   deleteExpenseEntryMock,
+  entryFavoritesQueryMock,
+  saveEntryFavoriteMock,
 };
