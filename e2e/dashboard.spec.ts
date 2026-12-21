@@ -108,11 +108,17 @@ test.describe("ダッシュボード", () => {
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
 
-    // 概況文で前週との比較を確認できるよう、前週分を保存しておく
+    // 概況文で前週との比較を確認できるよう、前週と今週の分を保存しておく
     await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
+    const nextWeekButton = page.getByRole("button", { name: "次の週へ" });
+    await expect(nextWeekButton).toBeDisabled();
     await page.getByRole("button", { name: "前の週へ" }).click();
-    await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
-    await saveExpense(page, "前週比較用ストア", "7000");
+    await expect(nextWeekButton).toBeEnabled();
+    await saveExpense(page, "前週比較用ストア", "10000");
+
+    await nextWeekButton.click();
+    await expect(nextWeekButton).toBeDisabled();
+    await saveExpense(page, "今週比較用ストア", "3000");
 
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "今週のダッシュボード" })).toBeVisible();

@@ -3,6 +3,7 @@ import { tabUntilFocused } from "./helpers/accessibility";
 import { formatYearLabel, getCurrentYear } from "../lib/domain/common/year";
 import { gotoAuthenticated } from "./helpers/auth";
 import { cleanupE2eExpenseEntries } from "./helpers/cleanup";
+import { getWeekStartDateForDate } from "./helpers/currentPeriod";
 
 test.describe("年次サマリー（Issue #541）", () => {
   test.beforeEach(async ({ page }) => {
@@ -61,13 +62,17 @@ test.describe("年次サマリー（Issue #541）", () => {
     const currentYear = getCurrentYear(fixedNow);
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.reload();
-    await expect(
-      page.getByRole("heading", { name: "今週のダッシュボード", exact: true }),
-    ).toBeVisible({
+    const fixedWeekStartDate = getWeekStartDateForDate("2026-08-12");
+    await page.goto(`/weeks/${fixedWeekStartDate}`);
+    await expect(page.getByRole("heading", { name: "週次サマリー", level: 1 })).toBeVisible({
       timeout: 15_000,
     });
-    await page.getByRole("link", { name: "今年の年次サマリーを見る", exact: true }).click();
+    await page
+      .getByRole("link", {
+        name: `${formatYearLabel(currentYear)}の年次サマリーを見る`,
+        exact: true,
+      })
+      .click();
     await expect(page).toHaveURL(`/years/${currentYear}`);
 
     await expect(page.getByRole("heading", { name: "年次サマリー", level: 1 })).toBeVisible({
