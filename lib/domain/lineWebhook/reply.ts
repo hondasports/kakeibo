@@ -15,7 +15,7 @@ import { RECEIPT_ANALYSIS_DAILY_LIMIT_ERROR } from "../receiptAnalysisJobs/daily
 import type { LineImageJobStatus, LineImageSkipReason } from "./records";
 
 export const LINE_UNLINKED_GUIDANCE_MESSAGE =
-  "LINE連携が必要です。kakeiboのWeb設定からLINE連携を完了してください。";
+  "LINE連携が必要です。SuzumemoのWeb設定からLINE連携を完了してください。";
 
 export function replyForImageSkipReason(reason: LineImageSkipReason): string {
   switch (reason) {

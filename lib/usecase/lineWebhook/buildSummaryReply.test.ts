@@ -71,4 +71,43 @@ describe("サマリー返信のリンク確認", () => {
     });
     expect(deps.summaryData.getWeekSpendingEntries).toHaveBeenCalledWith("group-a", "2026-08-10");
   });
+
+  it("前週の支出合計を読み、週サマリーに前週との差を入れる", async () => {
+    const deps = createDeps([originalLink]);
+    vi.mocked(deps.summaryData.getWeekSpendingEntries).mockImplementation(
+      async (_groupId, weekStartDate) => {
+        if (weekStartDate === "2026-08-10") {
+          return [
+            {
+              _id: "current-expense",
+              date: "2026-08-11",
+              amountYen: 1000,
+              categoryId: "cat-food",
+              recordType: "expenseEntry",
+            },
+          ];
+        }
+        if (weekStartDate === "2026-08-03") {
+          return [
+            {
+              _id: "previous-expense",
+              date: "2026-08-04",
+              amountYen: 400,
+              categoryId: "cat-food",
+              recordType: "expenseEntry",
+            },
+          ];
+        }
+        return [];
+      },
+    );
+    vi.mocked(deps.summaryData.buildCategoryInfoMap).mockResolvedValue(
+      new Map([["cat-food", { name: "食費", color: "#f97316" }]]),
+    );
+
+    const result = await buildSummaryReply(deps, args);
+
+    expect(result.replyText).toContain("今週（8/10〜8/16）の支出: 1,000円（前週 +600円）");
+    expect(deps.summaryData.getWeekSpendingEntries).toHaveBeenCalledWith("group-a", "2026-08-03");
+  });
 });

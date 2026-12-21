@@ -13,6 +13,7 @@ import {
   useTheme,
 } from "@mui/material";
 import type { GroupDeletionPreviewCount as DomainGroupDeletionPreviewCount } from "../../../../lib/domain/groupDeletion/groupDeletionWorkflow";
+import { RECURRING_ENTRY_LABEL } from "../../../../lib/domain/recurringRules/recurringCopy";
 
 export type GroupDeletionPreviewCount = DomainGroupDeletionPreviewCount;
 
@@ -64,7 +65,7 @@ function buildDeletionImpactRows(preview: GroupDeletionPreview) {
     formatImpactLine("週次セッション", preview.weekSessions),
     // 既存表示と同じく監査ログと定期定義は区切りなしで連結する。
     formatImpactLine("管理操作の監査ログ", preview.managementAuditLogs) +
-      formatImpactLine("定期定義", preview.recurringRules),
+      formatImpactLine(RECURRING_ENTRY_LABEL, preview.recurringRules),
   ];
 }
 

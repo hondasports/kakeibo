@@ -3,6 +3,7 @@ import type { Doc } from "../../../../convex/_generated/dataModel";
 import { ENTRY_KIND_LABELS } from "../../../../lib/domain/common/entryKind";
 import { formatYen } from "../../../../lib/domain/common/currency";
 import { recurringRuleScheduleLabel } from "../../expense-entry";
+import { RECURRING_ENTRY_LABEL } from "../../../../lib/domain/recurringRules/recurringCopy";
 
 /** 定期定義の一覧と編集・停止操作を表示する。 */
 export function RecurringRuleList({
@@ -24,7 +25,7 @@ export function RecurringRuleList({
   if (rules.length === 0) {
     return (
       <Typography color="text.secondary" variant="body2">
-        定期定義はまだありません。
+        {RECURRING_ENTRY_LABEL}はまだありません。
       </Typography>
     );
   }
