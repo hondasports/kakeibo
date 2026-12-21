@@ -32,6 +32,13 @@ Agentの実行環境（Agent CLI・端末操作ツール）の名前・コマン
   - `scripts/collect-pr-findings.mjs`・`scripts/check-merge-ready.mjs` は、この応答を受けるとRESTに切り替えて動く。
   - RESTではreview threadの解決状態が取れない。そのため、inline commentがあるPRでは `check-merge-ready` が `READY` にならない。threadの状態はGitHubで確かめる。
   - `scripts/cleanup-worktrees.mjs` はRESTに切り替わらず、`KEEP: 未確認` を返す。
+- **クラウドセッションでのローカルE2E**: `.env.local` が無くても `pnpm run e2e:isolated -- <spec>` を実行できる。
+  - `scripts/start-ci-convex.mjs` は `.env.local` を読まず、`process.env` から値を取って匿名のlocal Convex backendを自分で起動する。仕組みの正本は同スクリプト冒頭コメントと `docs/environment-variables.md` の「Local開発環境」節の直前の段落。
+  - 前提の環境変数（名前のみ）: `CLERK_SECRET_KEY`・`VITE_CLERK_PUBLISHABLE_KEY`・`E2E_CLERK_USER_EMAIL`・`E2E_CLERK_USER_ID`。
+  - 事前確認は `node scripts/start-ci-convex.mjs --probe`（backendの起動と疎通だけを確かめる）。
+  - 実行中に `*.ingest.sentry.io`・`api.convex.dev`・`img.clerk.com` への通信がセッションのnetwork設定で拒否されることがあるが、テスト結果には影響しなかった。
+  - `.env.local` の有無だけで「ローカルE2Eを実行できない」と判断しない。
+  - `pnpm run dev`（共有のcloud dev Convexへ接続する経路）で `.env.local` が要るかは未確認。`e2e:isolated` とは別に扱う。
 
 ## Codex CLI
 
