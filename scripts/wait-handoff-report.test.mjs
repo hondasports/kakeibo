@@ -7,6 +7,7 @@ import {
   isReportReady,
   isWaitingApproval,
   parseArguments,
+  screenReadArgs,
   waitForReport,
 } from "./wait-handoff-report.mjs";
 
@@ -42,6 +43,19 @@ describe("isWaitingApproval", () => {
 
   it("never reports approval without a pattern", () => {
     expect(isWaitingApproval("Allow this command?", "")).toBe(false);
+  });
+});
+
+describe("screenReadArgs", () => {
+  it("builds the cmux 2.0 command for reading a terminal screen", () => {
+    expect(screenReadArgs("term_abc123")).toEqual([
+      "terminal",
+      "term_abc123",
+      "screen",
+      "read",
+      "--lines",
+      "15",
+    ]);
   });
 });
 
