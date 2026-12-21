@@ -55,7 +55,7 @@ test.describe("ダッシュボード", () => {
         await expectNoHorizontalOverflow(page);
       }
 
-      const todayCell = band.locator('li[aria-current="date"]');
+      const todayCell = band.locator('li:has(button[aria-current="date"])');
       await expect(todayCell).toHaveCount(1);
       await expect(todayCell).toContainText("今日");
 

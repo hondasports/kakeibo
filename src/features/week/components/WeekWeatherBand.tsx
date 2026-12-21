@@ -31,8 +31,12 @@ const expenseWeightBackgroundColors: Record<WeekBandDay["expenseWeightLevel"], s
   3: alpha(designTokens.color.primary.main, 0.18),
 };
 
+type WeekWeatherBandDayAction = "expense-list" | "input";
+
 type WeekWeatherBandProps = {
   days: readonly WeekBandDay[];
+  /** buttonで選んだ日の使い道。inputでは今日以前だけを選べる */
+  dayAction?: WeekWeatherBandDayAction;
   inputDate?: string | null;
   /** 集計待ちのとき、日付枠だけを先に出す */
   isLoading?: boolean;
@@ -40,20 +44,32 @@ type WeekWeatherBandProps = {
   markedDate?: string | null;
   /** PC幅では各マスに合計まで出す。スマホ幅は件数だけ */
   showTotals: boolean;
-  /** 指定したときだけ、日のマスを支出の有無に応じて選択できるbuttonにする */
+  /** 指定したときだけ、日のマスをdayActionに応じて選択できるbuttonにする */
   onDaySelect?: (day: WeekBandDay) => void;
 };
 
-function formatDayActionLabel(day: WeekBandDay, holidayName?: string): string {
+function formatDayDateLabel(day: WeekBandDay, holidayName?: string): string {
   const [month, date] = day.dateLabel.split("/").map(Number);
   const descriptors = [day.weekdayLabel, day.isToday ? "今日" : null, holidayName]
     .filter(Boolean)
     .join("・");
-  const dateLabel = `${month}月${date}日（${descriptors}）`;
+  return `${month}月${date}日（${descriptors}）`;
+}
+
+function formatDayActionLabel(day: WeekBandDay, holidayName?: string): string {
+  const dateLabel = formatDayDateLabel(day, holidayName);
   if (day.expenseCount > 0) {
     return `${dateLabel}の支出${day.expenseCount}件、合計${formatYen(day.expenseTotalYen)}へ移動`;
   }
   return `${dateLabel}は支出がありません`;
+}
+
+function formatDayInputLabel(day: WeekBandDay, holidayName?: string): string {
+  return `${formatDayDateLabel(day, holidayName)}に記録する`;
+}
+
+function isDaySelectable(day: WeekBandDay, dayAction: WeekWeatherBandDayAction): boolean {
+  return dayAction === "input" ? !day.isFuture : day.expenseCount > 0;
 }
 
 /** マスの中身（件数・合計、または空）。 */
@@ -143,6 +159,7 @@ function AnimatedDayRecord({ day, showTotals }: { day: WeekBandDay; showTotals: 
 /** 帯の1日分のマス。 */
 function WeekWeatherBandCell({
   day,
+  dayAction,
   holidayName,
   isInputTarget,
   isLoading,
@@ -151,6 +168,7 @@ function WeekWeatherBandCell({
   onDaySelect,
 }: {
   day: WeekBandDay;
+  dayAction: WeekWeatherBandDayAction;
   holidayName?: string;
   isInputTarget: boolean;
   isLoading: boolean;
@@ -170,6 +188,7 @@ function WeekWeatherBandCell({
       ? `inset 0 ${day.expenseWeightLevel}px 0 0 ${designTokens.color.primary.contrastText}`
       : null,
   ].filter(Boolean);
+  const canSelectDay = isDaySelectable(day, dayAction);
   const content = (
     <>
       <Typography
@@ -285,10 +304,14 @@ function WeekWeatherBandCell({
       {onDaySelect && !isLoading ? (
         <Box
           aria-current={day.isToday ? "date" : undefined}
-          aria-label={formatDayActionLabel(day, holidayName)}
+          aria-label={
+            dayAction === "input"
+              ? formatDayInputLabel(day, holidayName)
+              : formatDayActionLabel(day, holidayName)
+          }
           component="button"
           data-date={day.isoDate}
-          disabled={day.expenseCount === 0}
+          disabled={!canSelectDay}
           onClick={() => onDaySelect(day)}
           sx={[
             {
@@ -297,7 +320,7 @@ function WeekWeatherBandCell({
               bgcolor: "transparent",
               border: 0,
               color: "inherit",
-              cursor: day.expenseCount === 0 ? "not-allowed" : "pointer",
+              cursor: canSelectDay ? "pointer" : "not-allowed",
               display: "block",
               font: "inherit",
               height: "100%",
@@ -337,6 +360,7 @@ function WeekWeatherBandCell({
  */
 export function WeekWeatherBand({
   days,
+  dayAction = "expense-list",
   inputDate = null,
   isLoading = false,
   markedDate = null,
@@ -377,6 +401,7 @@ export function WeekWeatherBand({
       {days.map((day) => (
         <WeekWeatherBandCell
           day={day}
+          dayAction={dayAction}
           holidayName={holidayNames[day.isoDate]}
           isInputTarget={inputDate === day.isoDate}
           isLoading={isLoading}

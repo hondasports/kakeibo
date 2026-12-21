@@ -27,7 +27,7 @@ export function InputPage() {
   const weekSummary = useQuery(api.receipts.summaries.getWeekSummaryWithCategories, {
     weekStartDate,
   });
-  const { initialPrefill, prefillApplied } = useInputPagePrefill({
+  const { initialEntryDate, initialPrefill, initialValuesApplied } = useInputPagePrefill({
     categoriesLoaded: categories !== undefined,
     weekSessionReady: weekSession !== null,
   });
@@ -51,10 +51,11 @@ export function InputPage() {
       categories={categories}
       goToNextWeek={goToNextWeek}
       goToPreviousWeek={goToPreviousWeek}
+      initialEntryDate={initialEntryDate}
       initialPrefill={initialPrefill}
       isCompact={isCompact}
       isCurrentWeek={isCurrentWeek}
-      prefillApplied={prefillApplied}
+      initialValuesApplied={initialValuesApplied}
       weekEndDate={weekEndDate}
       weekStartDate={weekStartDate}
       weekSummary={weekSummary}

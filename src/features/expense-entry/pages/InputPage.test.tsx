@@ -81,11 +81,16 @@ function mockQueryResults({
   );
 }
 
-function renderInputPage(prefill?: ExpenseEntryPrefill) {
+function renderInputPage(prefill?: ExpenseEntryPrefill, initialEntryDate?: string) {
+  const state =
+    prefill || initialEntryDate
+      ? {
+          ...(prefill ? { prefill } : {}),
+          ...(initialEntryDate ? { initialEntryDate } : {}),
+        }
+      : null;
   return renderWithProviders(
-    <MemoryRouter
-      initialEntries={[{ pathname: "/weeks/current/input", state: prefill ? { prefill } : null }]}
-    >
+    <MemoryRouter initialEntries={[{ pathname: "/weeks/current/input", state }]}>
       <InputPage />
     </MemoryRouter>,
   );
@@ -109,6 +114,7 @@ function expectInDocumentOrder(earlier: Element, later: Element) {
 }
 
 type ExpenseEntryFormCapturedProps = {
+  initialEntryDate?: string;
   initialPrefill?: ExpenseEntryPrefill;
   todayDate?: string;
   onDateChange?: (date: string) => void;
@@ -208,6 +214,17 @@ describe("InputPage", () => {
     expect(expenseEntryFormPropsMock).toHaveBeenCalledWith(
       expect.objectContaining({ initialPrefill: prefill }),
     );
+  });
+
+  it("location state の初期日付だけをフォームへ渡す", () => {
+    mockQueryResults({ categories: [category], weekSummary: { receipts: [] } });
+
+    renderInputPage(undefined, "2026-06-16");
+
+    expect(expenseEntryFormPropsMock).toHaveBeenCalledWith(
+      expect.objectContaining({ initialEntryDate: "2026-06-16" }),
+    );
+    expect(latestExpenseEntryFormProps().initialEntryDate).toBeUndefined();
   });
 
   it("セッション読込エラー時はAlertと再試行ボタンを表示し、再試行を実行できる", async () => {

@@ -230,6 +230,33 @@ describe("WeekWeatherBand", () => {
     expect(getComputedStyle(getHolidayVisual(cell)).color).toBe("rgb(255, 255, 255)");
   });
 
+  it("入力用の操作では支出のない今日以前を選べ、未来日は押せない", async () => {
+    const user = userEvent.setup();
+    const onDaySelect = vi.fn();
+    const inputDays = buildWeekBandDays({
+      weekStartDate: "2026-12-07",
+      weekEndDate: "2026-12-13",
+      today: "2026-12-12",
+      expenses: [{ date: "2026-12-13", amountYen: 100 }],
+    });
+
+    renderWithProviders(
+      <WeekWeatherBand days={inputDays} dayAction="input" onDaySelect={onDaySelect} showTotals />,
+    );
+
+    const emptyDayButton = screen.getByRole("button", { name: "12月8日（火）に記録する" });
+    const todayButton = screen.getByRole("button", { name: "12月12日（土・今日）に記録する" });
+    const futureButton = screen.getByRole("button", { name: "12月13日（日）に記録する" });
+    expect(emptyDayButton).toBeEnabled();
+    expect(todayButton).toBeEnabled();
+    expect(futureButton).toBeDisabled();
+
+    await user.click(emptyDayButton);
+    expect(onDaySelect).toHaveBeenCalledWith(
+      expect.objectContaining({ isoDate: "2026-12-08", expenseCount: 0 }),
+    );
+  });
+
   it("支出のある日をキーボードで選べ、支出のない日は押せない", async () => {
     const user = userEvent.setup();
     const onDaySelect = vi.fn();

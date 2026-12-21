@@ -1,6 +1,6 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_TEST_VIEWPORT_WIDTH, stubViewportWidth } from "../../../test/viewport";
 import { DashboardPage } from "./DashboardPage";
@@ -83,6 +83,22 @@ function getDayCell(dateLabel: string) {
     .find((item) => item.textContent?.includes(dateLabel));
   if (!cell) throw new Error(`cell not found: ${dateLabel}`);
   return cell;
+}
+
+function getDayButton(dateLabel: string) {
+  return within(getDayCell(dateLabel)).getByRole("button");
+}
+
+function LocationProbe() {
+  const location = useLocation();
+  return (
+    <div
+      data-testid="location-probe"
+      data-pathname={location.pathname}
+      data-search={location.search}
+      data-state={JSON.stringify(location.state)}
+    />
+  );
 }
 
 describe("DashboardPage", () => {
@@ -168,7 +184,7 @@ describe("DashboardPage", () => {
     expect(items[6]).toHaveTextContent("日");
     expect(getDayCell("6/15")).toHaveTextContent("2件");
     expect(getDayCell("6/15")).toHaveTextContent("1,700円");
-    expect(getDayCell("6/17")).toHaveAttribute("aria-current", "date");
+    expect(getDayButton("6/17")).toHaveAttribute("aria-current", "date");
     expect(getDayCell("6/17")).toHaveTextContent("今日");
     expect(getDayCell("6/16")).toHaveTextContent("—");
     expect(getDayCell("6/16")).toHaveTextContent("記録なし");
@@ -177,6 +193,34 @@ describe("DashboardPage", () => {
     const inputLink = screen.getByRole("link", { name: "支出・収入を入力する" });
     expect(heading.compareDocumentPosition(band) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(band.compareDocumentPosition(inputLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("今日以前の帯のマスを押すと、日付だけをstateに入れて入力画面を開く", async () => {
+    const user = userEvent.setup();
+    mockWeekSummary();
+
+    render(
+      <MemoryRouter>
+        <DashboardPage />
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+
+    const emptyDayButton = screen.getByRole("button", { name: "6月16日（火）に記録する" });
+    const todayButton = screen.getByRole("button", { name: "6月17日（水・今日）に記録する" });
+    const futureButton = screen.getByRole("button", { name: "6月18日（木）に記録する" });
+    expect(emptyDayButton).toBeEnabled();
+    expect(todayButton).toBeEnabled();
+    expect(futureButton).toBeDisabled();
+
+    await user.click(emptyDayButton);
+
+    const probe = screen.getByTestId("location-probe");
+    expect(probe).toHaveAttribute("data-pathname", "/weeks/current/input");
+    expect(probe).toHaveAttribute("data-search", "");
+    expect(JSON.parse(probe.getAttribute("data-state") ?? "null")).toEqual({
+      initialEntryDate: "2026-06-16",
+    });
   });
 
   it("画面を開いたままJSTの日付が変わると、今日のマスが新しい日付へ移る", async () => {
@@ -188,16 +232,16 @@ describe("DashboardPage", () => {
       </MemoryRouter>,
     );
 
-    expect(getDayCell("6/17")).toHaveAttribute("aria-current", "date");
+    expect(getDayButton("6/17")).toHaveAttribute("aria-current", "date");
 
     todayInJapanState.value = "2026-06-18";
     await act(async () => {
       window.dispatchEvent(new Event("focus"));
     });
 
-    expect(getDayCell("6/18")).toHaveAttribute("aria-current", "date");
+    expect(getDayButton("6/18")).toHaveAttribute("aria-current", "date");
     expect(getDayCell("6/18")).toHaveTextContent("今日");
-    expect(getDayCell("6/17")).not.toHaveAttribute("aria-current");
+    expect(getDayButton("6/17")).not.toHaveAttribute("aria-current");
     expect(getDayCell("6/17")).not.toHaveTextContent("今日");
   });
 
