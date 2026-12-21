@@ -9,6 +9,8 @@ import {
   parseArguments,
   parseCodexReviewStates,
   runCheckMergeReady,
+  toChecksFromRest,
+  toPullRequestFromRest,
 } from "./check-merge-ready.mjs";
 
 const HEAD = "a".repeat(40);
@@ -20,6 +22,9 @@ const NEW_HEAD = "e".repeat(40);
 /** `gh` 1回分の応答。 */
 const ok = (value) => ({ status: 0, stdout: JSON.stringify(value), stderr: "" });
 const fail = (stderr, status = 1) => ({ status, stdout: "", stderr });
+// Claude Codeのクラウドセッションで実際に返った応答（#1924）
+const GRAPHQL_FORBIDDEN =
+  "HTTP 403: GitHub GraphQL is not available from Claude Code sessions; use the REST API (gh api repos/{owner}/{repo}/...)";
 
 function check(name, bucket, state = bucket.toUpperCase()) {
   return { name, bucket, state, workflow: "CI" };
@@ -85,12 +90,132 @@ function makeWorld(over = {}) {
   };
 }
 
+/** GraphQL形のworldを、RESTの応答（pulls・check-runs・comments等）に写す。 */
+const BUCKET_TO_REST = {
+  pass: { status: "completed", conclusion: "success" },
+  skipping: { status: "completed", conclusion: "neutral" },
+  fail: { status: "completed", conclusion: "failure" },
+  cancel: { status: "completed", conclusion: "cancelled" },
+  pending: { status: "in_progress", conclusion: null },
+};
+
+function restPull(pr) {
+  return {
+    number: pr.number,
+    html_url: pr.url,
+    title: "t",
+    state: pr.state === "OPEN" ? "open" : "closed",
+    merged: pr.state === "MERGED",
+    merged_at: pr.state === "MERGED" ? "2026-12-15T00:00:00Z" : null,
+    draft: pr.isDraft,
+    mergeable: { MERGEABLE: true, CONFLICTING: false }[pr.mergeable] ?? null,
+    mergeable_state: String(pr.mergeStateStatus).toLowerCase(),
+    head: { sha: pr.headRefOid },
+    base: { sha: pr.baseRefOid, ref: pr.baseRefName },
+    merge_commit_sha: pr.mergeCommit?.oid ?? "f".repeat(40),
+  };
+}
+
+const restUser = (author) => {
+  const login = author?.login ?? "ghost";
+  // RESTではbotのloginに [bot] が付く
+  return login === "hondasports"
+    ? { login, type: "User" }
+    : { login: `${login}[bot]`, type: "Bot" };
+};
+
+function restReviewComments(threads) {
+  const comments = [];
+  let id = 1000;
+  for (const thread of threads) {
+    const rootId = id;
+    thread.comments.nodes.forEach((node, index) => {
+      comments.push({
+        id,
+        node_id: `${thread.id}_c${index}`,
+        in_reply_to_id: index === 0 ? undefined : rootId,
+        path: thread.path,
+        line: thread.isOutdated ? null : thread.line,
+        body: node.body,
+        html_url: node.url,
+        created_at: node.createdAt,
+        updated_at: node.updatedAt,
+        user: restUser(node.author),
+      });
+      id += 1;
+    });
+  }
+  return comments;
+}
+
+function restRoute(world, endpoint) {
+  const [pathname] = endpoint.split("?");
+  if (/\/pulls\/\d+$/.test(pathname)) {
+    // gh pr view の stub と同じく、最後の1件は返し続ける
+    return world.prViews?.length > 1 ? world.prViews.shift() : (world.prViews?.[0] ?? world.pr);
+  }
+  if (pathname.endsWith("/comments") && pathname.includes("/pulls/"))
+    return restReviewComments(world.threads);
+  if (pathname.endsWith("/reviews")) {
+    return world.reviews.map((review) => ({
+      node_id: review.id,
+      state: review.state,
+      body: review.body,
+      html_url: review.url,
+      submitted_at: review.submittedAt,
+      user: restUser(review.author),
+    }));
+  }
+  if (pathname.endsWith("/comments") && pathname.includes("/issues/")) {
+    return world.comments.map((comment) => ({
+      node_id: comment.id,
+      body: comment.body,
+      html_url: comment.url,
+      created_at: comment.createdAt,
+      updated_at: comment.updatedAt,
+      user: restUser(comment.author),
+    }));
+  }
+  if (pathname.endsWith("/check-runs")) {
+    return {
+      check_runs: world.noChecksReported
+        ? []
+        : world.checks.map((c, index) => ({
+            name: c.name,
+            ...BUCKET_TO_REST[c.bucket],
+            started_at: `2026-12-15T00:00:${String(index).padStart(2, "0")}Z`,
+            check_suite: { id: 1 },
+          })),
+    };
+  }
+  if (pathname.endsWith("/status")) return { statuses: world.statuses ?? [] };
+  if (pathname.endsWith("/actions/runs")) {
+    return { workflow_runs: [{ check_suite_id: 1, name: "CI", event: "pull_request" }] };
+  }
+  return undefined;
+}
+
 function createGh(world) {
   const calls = [];
   const gh = (args) => {
     calls.push(args);
     const [command, sub] = args;
+    // GraphQLが使えない環境: 内部でGraphQLを使う呼び出しは403（`--json number` だけは通る）
+    if (world.graphqlUnavailable) {
+      const usesGraphql =
+        (command === "api" && sub === "graphql") ||
+        (command === "repo" && sub === "view") ||
+        (command === "pr" && sub === "checks") ||
+        (command === "pr" && sub === "view" && args.at(-1) !== "number");
+      if (usesGraphql) return fail(GRAPHQL_FORBIDDEN);
+    }
     if (command === "repo" && sub === "view") return ok({ owner: { login: "o" }, name: "r" });
+    if (command === "api" && sub !== "graphql") {
+      const routed = restRoute(world, sub);
+      if (routed !== undefined) {
+        return ok(/\/pulls\/\d+$/.test(sub.split("?")[0]) ? restPull(routed) : routed);
+      }
+    }
     if (command === "pr" && sub === "view") {
       // world.prViews があれば、呼び出しごとに順に返す（判定中にHEADが動く状況を作る）
       return ok(
@@ -181,7 +306,10 @@ function createDeps(world, over = {}) {
   const clock = createClock();
   return {
     gh: createGh(world),
-    execGraphql: createGraphql(world),
+    // GraphQLが使えない世界では、本物の gh api graphql の経路（403を返すstub）を通す
+    ...(world.graphqlUnavailable ? {} : { execGraphql: createGraphql(world) }),
+    readRemotes: () => [{ name: "origin", url: "https://github.com/o/r.git" }],
+    readHead: () => ({ owner: "o", branch: "feature/x" }),
     readHandled: () => new Map(),
     now: clock.now,
     sleep: clock.sleep,
@@ -936,7 +1064,8 @@ describe("runCheckMergeReady", () => {
       const baseGh = deps.gh;
       let evaluations = 0;
       const slowGh = (args) => {
-        if (args[0] === "repo") {
+        // 判定の最初の呼び出し（PRの取得）を1回の判定の始まりとみなす
+        if (args[0] === "pr" && args[1] === "view" && args.at(-1).includes("mergeStateStatus")) {
           evaluations += 1;
           deps.clock.time += 50_000; // 1回の判定に50秒かかる
         }
@@ -1016,5 +1145,391 @@ describe("runCheckMergeReady", () => {
       expect(code).toBe(EXIT_READY);
       expect(deps.clock.sleeps).toEqual([30_000]);
     });
+  });
+});
+
+describe("GraphQLが使えない環境（REST）", () => {
+  const thread = (id, { isResolved = false, isOutdated = false } = {}) => ({
+    id,
+    isResolved,
+    isOutdated,
+    path: "a.ts",
+    line: 1,
+    comments: {
+      pageInfo: { hasNextPage: false },
+      nodes: [
+        {
+          author: { login: "coderabbitai" },
+          body: "指摘",
+          url: `https://github.com/o/r/pull/7#discussion_${id}`,
+          createdAt: "2026-12-15T00:00:00Z",
+          updatedAt: "2026-12-15T00:00:00Z",
+        },
+      ],
+    },
+  });
+  const issueComment = {
+    id: "IC_1",
+    body: "指摘です",
+    url: "https://github.com/o/r/pull/7#issuecomment-1",
+    createdAt: "2026-12-15T00:00:00Z",
+    updatedAt: "2026-12-15T00:01:00Z",
+    author: { login: "coderabbitai" },
+  };
+
+  // threadの解決状態以外は、GraphQLとRESTで同じ判定になる
+  const scenarios = {
+    全て満たす: {},
+    draft: { pr: { ...makeWorld().pr, isDraft: true } },
+    conflict: { pr: { ...makeWorld().pr, mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" } },
+    mergeable未確定: {
+      pr: { ...makeWorld().pr, mergeable: "UNKNOWN", mergeStateStatus: "UNKNOWN" },
+    },
+    必須checkの失敗: { checks: [check("Lint", "fail"), check("Test", "pass")] },
+    必須checkのcancel: { checks: [check("Lint", "cancel"), check("Test", "pass")] },
+    必須checkの実行中: { checks: [check("Lint", "pending"), check("Test", "pass")] },
+    必須checkの未報告: { checks: [check("Lint", "pass")] },
+    checkが無い: { noChecksReported: true },
+    必須でないcheckの失敗: {
+      checks: [check("Lint", "pass"), check("Test", "pass"), check("E2E", "fail")],
+    },
+    未対応の会話コメント: { comments: [issueComment] },
+    最新HEADのCodexレビュー完了: {
+      comments: [codexComment({ sha: HEAD, status: "completed" })],
+      codex: true,
+    },
+    古いHEADのCodexレビューだけ: {
+      comments: [codexComment({ sha: OLD_HEAD, status: "completed" })],
+      codex: true,
+    },
+  };
+
+  for (const [name, over] of Object.entries(scenarios)) {
+    it(`判定がGraphQLと同じ: ${name}`, async () => {
+      const { codex, ...worldOver } = over;
+      const opts = options({ requireCodexReview: Boolean(codex) });
+      const viaGraphql = await evaluateMergeReady(opts, createDeps(makeWorld(worldOver)));
+      const restWorld = makeWorld({ ...worldOver, graphqlUnavailable: true });
+      const viaRest = await evaluateMergeReady(opts, createDeps(restWorld));
+      expect(viaGraphql.api).toBeUndefined();
+      expect(viaRest.api).toBe("rest");
+      expect(viaRest.result).toBe(viaGraphql.result);
+      expect(viaRest.judgments).toEqual(viaGraphql.judgments);
+      expect(viaRest.head).toBe(viaGraphql.head);
+    });
+  }
+
+  const graphqlCallsOf = (calls) =>
+    calls.filter(
+      ([command, sub, ...rest]) =>
+        (command === "api" && sub === "graphql") ||
+        (command === "repo" && sub === "view") ||
+        (command === "pr" && sub === "checks") ||
+        (command === "pr" && sub === "view" && rest.at(-1) !== "number"),
+    );
+
+  it("403を受けたらRESTに切り替え、以降はGraphQL系の呼び出しをしない", async () => {
+    const deps = createDeps(makeWorld({ graphqlUnavailable: true }));
+    const report = await evaluateMergeReady(options(), deps);
+    expect(report.result).toBe("READY");
+    // 最初の gh repo view で403を受けたあとは、GraphQL系を呼ばない
+    expect(graphqlCallsOf(deps.gh.calls)).toEqual([["repo", "view", "--json", "owner,name"]]);
+  });
+
+  it("--repo 指定で gh pr view が403のときも、そこからRESTに切り替える", async () => {
+    const deps = createDeps(makeWorld({ graphqlUnavailable: true }));
+    const report = await evaluateMergeReady(options({ repo: "o/r" }), deps);
+    expect(report.result).toBe("READY");
+    expect(graphqlCallsOf(deps.gh.calls)).toHaveLength(1);
+    expect(graphqlCallsOf(deps.gh.calls)[0].slice(0, 2)).toEqual(["pr", "view"]);
+  });
+
+  it("--wait の周回でも、RESTに切り替えた後はGraphQLを試し直さない", async () => {
+    const world = makeWorld({ graphqlUnavailable: true, checks: [check("Lint", "pass")] });
+    const deps = createDeps(world);
+    const flip = async (ms) => {
+      await deps.clock.sleep(ms);
+      world.checks = [check("Lint", "pass"), check("Test", "pass")];
+    };
+    const code = await runCheckMergeReady(options({ wait: true, repo: "o/r" }), {
+      ...deps,
+      sleep: flip,
+      log: () => {},
+    });
+    expect(code).toBe(EXIT_READY);
+    expect(deps.clock.sleeps).toHaveLength(1);
+    // 2回の判定で、GraphQL系の呼び出しは最初の1回だけ
+    expect(graphqlCallsOf(deps.gh.calls)).toHaveLength(1);
+  });
+
+  it("--wait の周回でも、最初に決めたリポジトリとPR番号を固定する", async () => {
+    // gh repo view は通り（o/r を選ぶ）、PRの取得から403になる環境。origin は別のリポジトリ
+    const world = makeWorld({ graphqlUnavailable: true, checks: [check("Lint", "pass")] });
+    const deps = createDeps(world, {
+      readRemotes: () => [{ name: "origin", url: "https://github.com/alice/r.git" }],
+    });
+    const baseGh = deps.gh;
+    deps.gh = (args) =>
+      args[0] === "repo" && args[1] === "view"
+        ? ok({ owner: { login: "o" }, name: "r" })
+        : baseGh(args);
+    const flip = async (ms) => {
+      await deps.clock.sleep(ms);
+      world.checks = [check("Lint", "pass"), check("Test", "pass")];
+    };
+    const code = await runCheckMergeReady(options({ wait: true }), {
+      ...deps,
+      sleep: flip,
+      log: () => {},
+    });
+    expect(code).toBe(EXIT_READY);
+    expect(deps.clock.sleeps).toHaveLength(1);
+    const restPaths = baseGh.calls.filter(([c, sub]) => c === "api" && sub !== "graphql");
+    expect(restPaths.some(([, path]) => path.startsWith("repos/alice/"))).toBe(false);
+    expect(
+      restPaths.filter(([, path]) => path.startsWith("repos/o/r/pulls/7")).length,
+    ).toBeGreaterThan(2);
+  });
+
+  it("--pr が無いときは、決めたリポジトリの中で現在のbranchのPRをRESTで探す", async () => {
+    const world = makeWorld({ graphqlUnavailable: true });
+    const deps = createDeps(world);
+    const baseGh = deps.gh;
+    const lookups = [];
+    deps.gh = (args) => {
+      if (args[0] === "api" && args[1].startsWith("repos/o/r/pulls?")) {
+        lookups.push(args[1]);
+        return ok([{ number: 7, state: "open" }]);
+      }
+      return baseGh(args);
+    };
+    const report = await evaluateMergeReady(options({ pr: undefined }), deps);
+    expect(report.pr).toBe(7);
+    expect(report.result).toBe("READY");
+    expect(lookups[0]).toContain(`head=${encodeURIComponent("o:feature/x")}`);
+    // ghのリポジトリ選択に頼る `gh pr view --json number` は使わない
+    expect(baseGh.calls.some((args) => args[0] === "pr" && args.at(-1) === "number")).toBe(false);
+  });
+
+  it("--api rest はGraphQLを1度も呼ばない", async () => {
+    const deps = createDeps(makeWorld());
+    const report = await evaluateMergeReady(options({ api: "rest" }), deps);
+    expect(report.result).toBe("READY");
+    expect(report.api).toBe("rest");
+    expect(
+      deps.gh.calls.some(
+        ([command, sub]) => (command === "api" && sub === "graphql") || command === "pr",
+      ),
+    ).toBe(false);
+  });
+
+  it("403以外の失敗ではRESTに切り替えず、エラーにする", async () => {
+    const deps = createDeps(makeWorld());
+    const baseGh = deps.gh;
+    deps.gh = (args) =>
+      args[0] === "pr" && args[1] === "view"
+        ? fail("HTTP 502: Bad Gateway (https://api.github.com/graphql)")
+        : baseGh(args);
+    await expect(evaluateMergeReady(options(), deps)).rejects.toThrow(/502/);
+  });
+
+  it("inline commentがあれば、解決状態が分からないのでREADYにせず理由を出す", async () => {
+    const world = makeWorld({ graphqlUnavailable: true, threads: [thread("t1")] });
+    const report = await evaluateMergeReady(options(), createDeps(world));
+    expect(judgmentOf(report, "review-threads").result).toBe("pending");
+    expect(judgmentOf(report, "review-threads").reason).toContain("RESTでは解決状態を取れない");
+    // 解決状態が分からないthreadは未対応findingに残る
+    expect(judgmentOf(report, "findings").result).toBe("blocked");
+    expect(report.result).toBe("BLOCKED");
+  });
+
+  it("GitHub上で解決済みのthreadでも、RESTではREADYにしない", async () => {
+    const world = makeWorld({
+      graphqlUnavailable: true,
+      threads: [thread("t1", { isResolved: true })],
+    });
+    const viaGraphql = await evaluateMergeReady(
+      options(),
+      createDeps({ ...world, graphqlUnavailable: false }),
+    );
+    expect(viaGraphql.result).toBe("READY");
+    const report = await evaluateMergeReady(options(), createDeps(world));
+    expect(report.result).not.toBe("READY");
+  });
+
+  it("判定中にHEADが変わったらRESTでもPENDING", async () => {
+    const world = makeWorld({ graphqlUnavailable: true });
+    world.prViews = [world.pr, { ...world.pr, headRefOid: NEW_HEAD }];
+    const report = await evaluateMergeReady(options(), createDeps(world));
+    expect(judgmentOf(report, "head-changed").result).toBe("pending");
+    expect(report.result).toBe("PENDING");
+  });
+
+  it("--after-merge もマージ先のSHAでデプロイを判定できる", async () => {
+    const world = makeWorld({
+      graphqlUnavailable: true,
+      pr: { ...makeWorld().pr, state: "MERGED", mergeCommit: { oid: MERGE_SHA } },
+      workflowRuns: {
+        "preview-deploy.yml": [{ status: "completed", conclusion: "success", createdAt: "x" }],
+      },
+    });
+    const deps = createDeps(world);
+    const report = await evaluateMergeReady(options({ afterMerge: true }), deps);
+    expect(report.result).toBe("READY");
+    expect(judgmentOf(report, "pr-merged").reason).toContain(MERGE_SHA.slice(0, 7));
+    expect(deps.gh.calls.runCommits).toEqual([MERGE_SHA]);
+  });
+
+  it("文字列出力の1行目にRESTで取得したことを出す", async () => {
+    const out = [];
+    await runCheckMergeReady(options(), {
+      ...createDeps(makeWorld({ graphqlUnavailable: true })),
+      log: (line) => out.push(line),
+    });
+    expect(out.join("\n").split("\n")[0]).toContain("api=rest");
+  });
+});
+
+describe("toPullRequestFromRest", () => {
+  const pull = {
+    number: 7,
+    html_url: "https://github.com/o/r/pull/7",
+    state: "open",
+    merged: false,
+    merged_at: null,
+    draft: false,
+    mergeable: true,
+    mergeable_state: "clean",
+    head: { sha: HEAD },
+    base: { sha: BASE_SHA, ref: "preview" },
+    merge_commit_sha: MERGE_SHA,
+  };
+
+  it("gh pr view と同じ値に写す", () => {
+    expect(toPullRequestFromRest(pull)).toEqual({
+      number: 7,
+      url: "https://github.com/o/r/pull/7",
+      state: "OPEN",
+      isDraft: false,
+      mergeable: "MERGEABLE",
+      mergeStateStatus: "CLEAN",
+      headRefOid: HEAD,
+      baseRefOid: BASE_SHA,
+      baseRefName: "preview",
+      // open中の merge_commit_sha はテスト用マージcommitなので使わない
+      mergeCommit: null,
+    });
+  });
+
+  it("mergeable の false は CONFLICTING、null は UNKNOWN", () => {
+    expect(toPullRequestFromRest({ ...pull, mergeable: false }).mergeable).toBe("CONFLICTING");
+    expect(toPullRequestFromRest({ ...pull, mergeable: null }).mergeable).toBe("UNKNOWN");
+    expect(toPullRequestFromRest({ ...pull, mergeable_state: null }).mergeStateStatus).toBe(
+      "UNKNOWN",
+    );
+  });
+
+  it("マージ済みは MERGED とマージcommit、閉じただけは CLOSED", () => {
+    const merged = toPullRequestFromRest({
+      ...pull,
+      state: "closed",
+      merged: true,
+      merged_at: "2026-12-15T00:00:00Z",
+    });
+    expect(merged.state).toBe("MERGED");
+    expect(merged.mergeCommit).toEqual({ oid: MERGE_SHA });
+    const closed = toPullRequestFromRest({ ...pull, state: "closed" });
+    expect(closed.state).toBe("CLOSED");
+    expect(closed.mergeCommit).toBeNull();
+  });
+});
+
+describe("toChecksFromRest（gh pr checks と同じ規則）", () => {
+  const run = (name, conclusion, startedAt, suite = 1, status = "completed") => ({
+    name,
+    status,
+    conclusion,
+    started_at: startedAt,
+    check_suite: { id: suite },
+  });
+  const workflowRuns = [
+    { check_suite_id: 1, name: "PR update spec", event: "pull_request" },
+    { check_suite_id: 2, name: "PR update spec", event: "pull_request" },
+    { check_suite_id: 3, name: "CI", event: "pull_request" },
+  ];
+
+  it("同じ name・workflow・event のrunは、開始時刻が最新の1件だけ残す", () => {
+    // 実PR #1925: 本文編集で Validate update spec が別のcheck suiteで2回走った
+    const checks = toChecksFromRest({
+      checkRuns: [
+        run("Validate update spec", "failure", "2026-12-20T12:34:44Z", 1),
+        run("Validate update spec", "success", "2026-12-20T12:42:49Z", 2),
+      ],
+      workflowRuns,
+    });
+    expect(checks).toEqual([
+      {
+        name: "Validate update spec",
+        state: "SUCCESS",
+        bucket: "pass",
+        workflow: "PR update spec",
+      },
+    ]);
+  });
+
+  it("workflowが違えば同じ名前でも両方残す（失敗を隠さない）", () => {
+    const checks = toChecksFromRest({
+      checkRuns: [
+        run("Lint", "failure", "2026-12-20T12:00:00Z", 3),
+        run("Lint", "success", "2026-12-20T12:10:00Z", 1),
+      ],
+      workflowRuns,
+    });
+    expect(checks.map((c) => c.bucket).sort()).toEqual(["fail", "pass"]);
+  });
+
+  it("状態からbucketを決める（ghと同じく STARTUP_FAILURE・STALE は pending）", () => {
+    const checks = toChecksFromRest({
+      checkRuns: [
+        run("a", "success", "2026-12-20T12:00:01Z", 10),
+        run("b", "skipped", "2026-12-20T12:00:02Z", 10),
+        run("c", "neutral", "2026-12-20T12:00:03Z", 10),
+        run("d", "action_required", "2026-12-20T12:00:04Z", 10),
+        run("e", "timed_out", "2026-12-20T12:00:05Z", 10),
+        run("f", "cancelled", "2026-12-20T12:00:06Z", 10),
+        run("g", "startup_failure", "2026-12-20T12:00:07Z", 10),
+        run("h", "stale", "2026-12-20T12:00:08Z", 10),
+        run("i", null, null, 10, "queued"),
+        run("j", null, "2026-12-20T12:00:09Z", 10, "in_progress"),
+      ],
+    });
+    const byName = Object.fromEntries(checks.map((c) => [c.name, `${c.state}:${c.bucket}`]));
+    expect(byName).toEqual({
+      a: "SUCCESS:pass",
+      b: "SKIPPED:skipping",
+      c: "NEUTRAL:skipping",
+      d: "ACTION_REQUIRED:fail",
+      e: "TIMED_OUT:fail",
+      f: "CANCELLED:cancel",
+      g: "STARTUP_FAILURE:pending",
+      h: "STALE:pending",
+      i: "QUEUED:pending",
+      j: "IN_PROGRESS:pending",
+    });
+  });
+
+  it("commit status は context を名前にする", () => {
+    const checks = toChecksFromRest({
+      statuses: [
+        { context: "Vercel", state: "success" },
+        { context: "deploy", state: "error" },
+        { context: "slow", state: "pending" },
+      ],
+    });
+    expect(checks).toEqual([
+      { name: "Vercel", state: "SUCCESS", bucket: "pass", workflow: "" },
+      { name: "deploy", state: "ERROR", bucket: "fail", workflow: "" },
+      { name: "slow", state: "PENDING", bucket: "pending", workflow: "" },
+    ]);
   });
 });
