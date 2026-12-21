@@ -14,6 +14,7 @@ export const designTokens = {
       sparrow: "#8B5E3C",
       leaf: "#A6B28B",
       coral: "#F4A27A",
+      coralDark: "#98441B",
       mist: "#AAB7C4",
     },
     primary: {
@@ -147,6 +148,7 @@ export const rootCssVariables: Record<CssVariableName, string> = {
   "--color-brand-sparrow": designTokens.color.brand.sparrow,
   "--color-brand-leaf": designTokens.color.brand.leaf,
   "--color-brand-coral": designTokens.color.brand.coral,
+  "--color-brand-coral-dark": designTokens.color.brand.coralDark,
   "--color-brand-mist": designTokens.color.brand.mist,
   "--color-primary-main": designTokens.color.primary.main,
   "--color-primary-light": designTokens.color.primary.light,

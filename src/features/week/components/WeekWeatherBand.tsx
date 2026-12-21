@@ -4,6 +4,7 @@ import { alpha } from "@mui/material/styles";
 import { designTokens } from "../../../designTokens";
 import { formatYen } from "../../../../lib/domain/common/currency";
 import { focusVisibleInnerOutlineSx, visuallyHiddenSx } from "../../ui";
+import { useWeekHolidayNames } from "../hooks/useWeekHolidayNames";
 import type { WeekBandDay } from "../lib/weekBand";
 
 const fillTransition = {
@@ -35,9 +36,11 @@ type WeekWeatherBandProps = {
   onDaySelect?: (day: WeekBandDay) => void;
 };
 
-function formatDayActionLabel(day: WeekBandDay): string {
+function formatDayActionLabel(day: WeekBandDay, holidayName?: string): string {
   const [month, date] = day.dateLabel.split("/").map(Number);
-  const descriptors = [day.weekdayLabel, day.isToday ? "今日" : null].filter(Boolean).join("・");
+  const descriptors = [day.weekdayLabel, day.isToday ? "今日" : null, holidayName]
+    .filter(Boolean)
+    .join("・");
   const dateLabel = `${month}月${date}日（${descriptors}）`;
   if (day.expenseCount > 0) {
     return `${dateLabel}の支出${day.expenseCount}件、合計${formatYen(day.expenseTotalYen)}へ移動`;
@@ -103,12 +106,14 @@ function AnimatedDayRecord({ day, showTotals }: { day: WeekBandDay; showTotals: 
 /** 帯の1日分のマス。 */
 function WeekWeatherBandCell({
   day,
+  holidayName,
   isInputTarget,
   isMarked,
   showTotals,
   onDaySelect,
 }: {
   day: WeekBandDay;
+  holidayName?: string;
   isInputTarget: boolean;
   isMarked: boolean;
   showTotals: boolean;
@@ -119,6 +124,7 @@ function WeekWeatherBandCell({
     : isInputTarget || !day.isFuture
       ? "text.primary"
       : "text.disabled";
+  const holidayTextColor = day.isToday ? "inherit" : designTokens.color.brand.coralDark;
   const cellShadows = [
     isInputTarget ? `inset 0 -4px 0 0 ${designTokens.color.secondary.main}` : null,
     day.isToday && day.expenseWeightLevel > 0
@@ -142,7 +148,36 @@ function WeekWeatherBandCell({
           typography: "caption",
         }}
       >
-        {day.dateLabel}
+        <Box
+          className={holidayName ? "week-band-holiday-date" : undefined}
+          component="span"
+          sx={{ color: holidayName ? holidayTextColor : "inherit" }}
+        >
+          {day.dateLabel}
+        </Box>
+        {holidayName ? (
+          <>
+            <Box
+              aria-hidden
+              className="week-band-holiday-visual"
+              component="span"
+              sx={{
+                color: holidayTextColor,
+                display: "block",
+                fontWeight: 700,
+                maxWidth: "100%",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {showTotals ? holidayName : "祝"}
+            </Box>
+            <Box component="span" sx={visuallyHiddenSx}>
+              {holidayName}
+            </Box>
+          </>
+        ) : null}
         {day.isToday ? (
           <Box component="span" sx={{ display: "block", fontWeight: 700 }}>
             今日
@@ -207,7 +242,7 @@ function WeekWeatherBandCell({
       {onDaySelect ? (
         <Box
           aria-current={day.isToday ? "date" : undefined}
-          aria-label={formatDayActionLabel(day)}
+          aria-label={formatDayActionLabel(day, holidayName)}
           component="button"
           data-date={day.isoDate}
           disabled={day.expenseCount === 0}
@@ -264,6 +299,7 @@ export function WeekWeatherBand({
   showTotals,
   onDaySelect,
 }: WeekWeatherBandProps) {
+  const holidayNames = useWeekHolidayNames(days);
   return (
     <Box
       aria-label="今週の記録"
@@ -284,6 +320,7 @@ export function WeekWeatherBand({
       {days.map((day) => (
         <WeekWeatherBandCell
           day={day}
+          holidayName={holidayNames[day.isoDate]}
           isInputTarget={inputDate === day.isoDate}
           isMarked={markedDate === day.isoDate}
           key={day.isoDate}

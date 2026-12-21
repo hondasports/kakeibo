@@ -23,6 +23,20 @@ const days = buildWeekBandDays({
   ],
 });
 
+const holidayDays = buildWeekBandDays({
+  weekStartDate: "2025-12-29",
+  weekEndDate: "2026-01-04",
+  today: "2026-01-02",
+  expenses: [{ date: "2026-01-01", amountYen: 300 }],
+});
+
+const holidayTodayDays = buildWeekBandDays({
+  weekStartDate: "2025-12-29",
+  weekEndDate: "2026-01-04",
+  today: "2026-01-01",
+  expenses: [{ date: "2026-01-01", amountYen: 300 }],
+});
+
 function getDayCell(dateLabel: string) {
   const list = screen.getByRole("list", { name: "今週の記録" });
   const cell = within(list)
@@ -30,6 +44,12 @@ function getDayCell(dateLabel: string) {
     .find((item) => item.textContent?.includes(dateLabel));
   if (!cell) throw new Error(`cell not found: ${dateLabel}`);
   return cell;
+}
+
+function getHolidayVisual(cell: HTMLElement) {
+  const visual = cell.querySelector(".week-band-holiday-visual");
+  if (!visual) throw new Error("holiday visual not found");
+  return visual;
 }
 
 describe("WeekWeatherBand", () => {
@@ -119,6 +139,50 @@ describe("WeekWeatherBand", () => {
     expect(todayStyle.backgroundColor).toBe("rgb(139, 94, 60)");
     expect(todayStyle.boxShadow).toContain("inset");
     expect(todayStyle.boxShadow).toContain("3px");
+  });
+
+  it("PC幅では祝日名を出し、日付をコーラル系の暗い色にする", async () => {
+    renderWithProviders(<WeekWeatherBand days={holidayDays} showTotals />);
+
+    const cell = getDayCell("1/1");
+    await within(cell).findAllByText("元日");
+    expect(getHolidayVisual(cell)).toHaveTextContent("元日");
+
+    const dateText = cell.querySelector(".week-band-holiday-date");
+    expect(dateText).not.toBeNull();
+    expect(getComputedStyle(dateText as Element).color).toBe("rgb(152, 68, 27)");
+  });
+
+  it("スマホ幅では祝の1字を出し、読み上げ用に祝日名の全文を残す", async () => {
+    renderWithProviders(<WeekWeatherBand days={holidayDays} showTotals={false} />);
+
+    const cell = getDayCell("1/1");
+    await within(cell).findAllByText("元日");
+    expect(getHolidayVisual(cell)).toHaveTextContent("祝");
+    const fullNameTexts = within(cell).getAllByText("元日");
+    expect(fullNameTexts).toHaveLength(1);
+    expect(fullNameTexts[0].closest('[aria-hidden="true"]')).toBeNull();
+  });
+
+  it("buttonの読み上げには画面幅によらず祝日名の全文を入れる", async () => {
+    renderWithProviders(
+      <WeekWeatherBand days={holidayDays} onDaySelect={vi.fn()} showTotals={false} />,
+    );
+
+    expect(
+      await screen.findByRole("button", {
+        name: "1月1日（木・元日）の支出1件、合計300円へ移動",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("今日が祝日のときは今日の強調を優先し、祝日名も今日の文字色で出す", async () => {
+    renderWithProviders(<WeekWeatherBand days={holidayTodayDays} showTotals />);
+
+    const cell = getDayCell("1/1");
+    await within(cell).findAllByText("元日");
+    expect(getComputedStyle(cell).backgroundColor).toBe("rgb(139, 94, 60)");
+    expect(getComputedStyle(getHolidayVisual(cell)).color).toBe("rgb(255, 255, 255)");
   });
 
   it("支出のある日をキーボードで選べ、支出のない日は押せない", async () => {

@@ -99,4 +99,21 @@ describe("WeekWeatherBand の文字コントラスト", () => {
       expect(ratio, text ?? "").toBeGreaterThanOrEqual(4.5);
     }
   });
+
+  it("最も濃い通常日が祝日でも、祝日の文字は背景に対して 4.5:1 以上になる", async () => {
+    const days = buildWeekBandDays({
+      weekStartDate: "2025-12-29",
+      weekEndDate: "2026-01-04",
+      today: "2026-01-04",
+      expenses: [{ date: "2026-01-01", amountYen: 300 }],
+    });
+    renderWithProviders(<WeekWeatherBand days={days} showTotals />);
+
+    const cell = getDayCell("1/1");
+    await within(cell).findAllByText("元日");
+    expect(cell).toHaveAttribute("data-expense-weight", "3");
+    for (const { text, ratio } of textContrasts(cell)) {
+      expect(ratio, text ?? "").toBeGreaterThanOrEqual(4.5);
+    }
+  });
 });
