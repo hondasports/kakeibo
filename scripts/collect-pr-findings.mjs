@@ -524,16 +524,44 @@ const REST_MAX_PAGES = 50;
  * RESTの一覧を全ページ取得する。`pick` で応答から配列を取り出す（配列そのものの応答なら省略）。
  * 上限ページを超えたら、途中までの結果を完全とみなさず例外にする。
  */
-export function fetchRestPages(restGet, pathname, pick = (body) => body) {
+const REST_STABLE_ATTEMPTS = 3;
+
+function fetchRestPagesOnce(restGet, pathname, pick) {
   const items = [];
   const separator = pathname.includes("?") ? "&" : "?";
   for (let page = 1; page <= REST_MAX_PAGES; page += 1) {
     const batch = pick(restGet(`${pathname}${separator}per_page=${REST_PAGE_SIZE}&page=${page}`));
     if (!Array.isArray(batch)) throw new Error(`REST応答が配列ではありません: ${pathname}`);
     items.push(...batch);
-    if (batch.length < REST_PAGE_SIZE) return items;
+    if (batch.length < REST_PAGE_SIZE) return { items, pages: page };
   }
   throw new Error(`REST応答が${REST_MAX_PAGES}ページを超えました: ${pathname}`);
+}
+
+const itemKey = (item) => String(item?.node_id ?? item?.id ?? JSON.stringify(item));
+
+/**
+ * RESTの一覧を全ページ取得する。`pick` で応答から配列を取り出す（配列そのものの応答なら省略）。
+ * 上限ページを超えたら、途中までの結果を完全とみなさず例外にする。
+ *
+ * ページ番号での取得は、取得の途中で前のページの項目が消えると、ページ境界をまたいで
+ * 前へずれた項目を読み落とす（GraphQLのカーソルでは起きない）。2ページ以上あったときは
+ * もう一度全件を取り、項目の並びが一致したときだけ完全とみなす。
+ */
+export function fetchRestPages(restGet, pathname, pick = (body) => body) {
+  let previous = fetchRestPagesOnce(restGet, pathname, pick);
+  if (previous.pages === 1) return previous.items;
+  for (let attempt = 1; attempt < REST_STABLE_ATTEMPTS; attempt += 1) {
+    const current = fetchRestPagesOnce(restGet, pathname, pick);
+    const same =
+      current.items.length === previous.items.length &&
+      current.items.every((item, index) => itemKey(item) === itemKey(previous.items[index]));
+    if (same) return current.items;
+    previous = current;
+  }
+  throw new Error(
+    `REST応答が取得中に変わり続け、全件を確定できません（${REST_STABLE_ATTEMPTS}回）: ${pathname}`,
+  );
 }
 
 /** RESTのuser（botは `name[bot]`）をGraphQLのauthor（botは `name`）に揃える。 */
@@ -572,8 +600,9 @@ export function toRestReviewThreads(reviewComments) {
     threads.set(comment.id, {
       id: comment.node_id,
       isResolved: null,
-      // 差分が変わって行を失ったコメントは line が null になる（GraphQLの isOutdated に当たる）
-      isOutdated: comment.line == null,
+      // 差分が変わって行を失ったコメントは line が null になる（GraphQLの isOutdated に当たる）。
+      // ファイル単位のコメント（subject_type: "file"）は初めから line を持たないので除く
+      isOutdated: comment.subject_type !== "file" && comment.line == null,
       path: comment.path,
       line: comment.line ?? null,
       comments: { pageInfo: { hasNextPage: false }, nodes: [toNode(comment)] },
@@ -647,12 +676,40 @@ function gitRemoteUrl(cwd) {
   });
 }
 
-/** `--repo`、無ければ origin のURLから owner/name を決める（`gh repo view` はGraphQLを使うため避ける）。 */
-export function resolveRepository({ repo, cwd, readRemoteUrl = gitRemoteUrl } = {}) {
+function ghRepoView(cwd) {
+  try {
+    const parsed = JSON.parse(gh(["repo", "view", "--json", "owner,name"], { cwd }));
+    return { owner: parsed.owner?.login, name: parsed.name };
+  } catch (error) {
+    const stderr = String(error?.stderr ?? error?.message ?? "");
+    if (isGraphqlUnavailable(stderr)) throw new GraphqlUnavailableError(stderr.trim());
+    throw error;
+  }
+}
+
+/**
+ * owner/name を決める。`resolvedBy` は決めた方法（"arg" | "gh" | "origin"）。
+ * `--repo` が無ければ今までどおり `gh repo view`（ghのリポジトリ選択）を使い、
+ * GraphQLが使えないとき（`api: "rest"` を含む）だけ origin のURLから取る。
+ */
+export function resolveRepository({
+  repo,
+  cwd,
+  api = "auto",
+  readRemoteUrl = gitRemoteUrl,
+  viewRepository = ghRepoView,
+} = {}) {
   if (repo) {
     const [owner, name] = String(repo).split("/");
     if (!owner || !name) throw new Error(`--repo は owner/name 形式で指定してください: ${repo}`);
-    return { owner, name };
+    return { owner, name, resolvedBy: "arg" };
+  }
+  if (api !== "rest") {
+    try {
+      return { ...viewRepository(cwd), resolvedBy: "gh" };
+    } catch (error) {
+      if (!(error instanceof GraphqlUnavailableError)) throw error;
+    }
   }
   let url;
   try {
@@ -668,15 +725,62 @@ export function resolveRepository({ repo, cwd, readRemoteUrl = gitRemoteUrl } = 
       `origin のURLから owner/name を読めません。--repo を指定してください: ${String(url).trim()}`,
     );
   }
-  return parsed;
+  return { ...parsed, resolvedBy: "origin" };
 }
 
-export function resolvePullRequest({ pr, cwd } = {}) {
+function gitCurrentBranch(cwd) {
+  return execFileSync("git", ["branch", "--show-current"], {
+    cwd,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  }).trim();
+}
+
+/**
+ * 決めたリポジトリの中で、現在のbranchをheadに持つPRの番号をRESTで探す。
+ * リポジトリとPR番号を一組で決めるため、ghのリポジトリ選択には頼らない。
+ * openなPRが1件ならそれ、openが無くPRが1件だけならそれ（マージ後の確認）。それ以外は --pr を求める。
+ */
+export function findPullRequestNumberRest({ owner, name, branch, restGet }) {
+  if (!branch) throw new Error("現在のbranchが分かりません。--pr を指定してください");
+  const pulls = fetchRestPages(
+    restGet,
+    `repos/${owner}/${name}/pulls?state=all&head=${encodeURIComponent(`${owner}:${branch}`)}`,
+  );
+  const open = pulls.filter((pull) => pull.state === "open");
+  const candidates = open.length > 0 ? open : pulls;
+  if (candidates.length === 1) return candidates[0].number;
+  throw new Error(
+    candidates.length === 0
+      ? `${owner}/${name} に branch ${branch} のPRが見つかりません。--pr を指定してください`
+      : `${owner}/${name} に branch ${branch} のPRが複数あります（${candidates.map((p) => `#${p.number}`).join(", ")}）。--pr を指定してください`,
+  );
+}
+
+/**
+ * PR番号を決める。`gh repo view` でリポジトリを決めたときは今までどおり `gh pr view` を使い、
+ * それ以外（--repo・origin）は、そのリポジトリの中でRESTで探す。
+ */
+export function resolvePullRequest({
+  pr,
+  cwd,
+  repository,
+  restGet = (pathname) => ghRest(pathname, { cwd }),
+  readBranch = gitCurrentBranch,
+} = {}) {
   if (pr) return Number(pr);
-  const parsed = JSON.parse(gh(["pr", "view", "--json", "number"], { cwd }));
-  if (!parsed.number)
-    throw new Error("現在のbranchに紐付くPRが見つかりません。--pr を指定してください");
-  return parsed.number;
+  if (repository?.resolvedBy === "gh") {
+    const parsed = JSON.parse(gh(["pr", "view", "--json", "number"], { cwd }));
+    if (!parsed.number)
+      throw new Error("現在のbranchに紐付くPRが見つかりません。--pr を指定してください");
+    return parsed.number;
+  }
+  return findPullRequestNumberRest({
+    owner: repository.owner,
+    name: repository.name,
+    branch: readBranch(cwd),
+    restGet,
+  });
 }
 
 // ---------------------------------------------------------------- 取得
@@ -778,19 +882,23 @@ export function runCollectPrFindings({
   execGraphql,
   restGet,
   readRemoteUrl,
+  viewRepository,
+  readBranch,
   handled,
   api = "auto",
   log = (line) => console.log(line),
 } = {}) {
-  const repository = resolveRepository({ repo, cwd, readRemoteUrl });
-  const number = resolvePullRequest({ pr, cwd });
+  const repository = resolveRepository({ repo, cwd, api, readRemoteUrl, viewRepository });
+  const number = resolvePullRequest({ pr, cwd, repository, restGet, readBranch });
   const { pullRequest, reviewThreads, reviews, comments, source } = fetchPullRequestFindings({
-    ...repository,
+    owner: repository.owner,
+    name: repository.name,
     number,
     cwd,
     execGraphql,
     restGet,
-    api,
+    // origin から決めたのは、GraphQLが使えないと分かったとき。残りもRESTで取る
+    api: repository.resolvedBy === "origin" ? "rest" : api,
   });
   const handledMap = handled === undefined ? undefined : readHandledFile(handled);
   const result = toFindings({ reviewThreads, reviews, comments, handled: handledMap });

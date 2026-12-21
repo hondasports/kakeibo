@@ -7,10 +7,12 @@ import {
   fetchConnectionPages,
   fetchPullRequestFindings,
   fetchRestPages,
+  findPullRequestNumberRest,
   isGraphqlUnavailable,
   parseArguments,
   parseHandledContent,
   parseRemoteRepository,
+  resolvePullRequest,
   resolveRepository,
   restReviewVersion,
   runCollectPrFindings,
@@ -770,34 +772,176 @@ describe("parseRemoteRepository", () => {
 });
 
 describe("resolveRepository", () => {
-  it("--repo を優先し、無ければ origin のURLから取る（gh repo view は使わない）", () => {
-    const readRemoteUrl = () => "git@github.com:o/r.git\n";
-    expect(resolveRepository({ repo: "a/b", readRemoteUrl })).toEqual({ owner: "a", name: "b" });
-    expect(resolveRepository({ readRemoteUrl })).toEqual({ owner: "o", name: "r" });
+  const unavailable = () => {
+    throw new GraphqlUnavailableError(GRAPHQL_FORBIDDEN);
+  };
+  const readRemoteUrl = () => "git@github.com:o/r.git\n";
+
+  it("--repo を最優先する", () => {
+    expect(resolveRepository({ repo: "a/b", readRemoteUrl, viewRepository: unavailable })).toEqual({
+      owner: "a",
+      name: "b",
+      resolvedBy: "arg",
+    });
+  });
+
+  it("GraphQLが使えるときは今までどおり gh repo view の選択を使う", () => {
+    const viewRepository = () => ({ owner: "upstream", name: "r" });
+    expect(resolveRepository({ readRemoteUrl, viewRepository })).toEqual({
+      owner: "upstream",
+      name: "r",
+      resolvedBy: "gh",
+    });
+  });
+
+  it("gh repo view が403なら origin のURLから取る。api: rest なら gh repo view を呼ばない", () => {
+    expect(resolveRepository({ readRemoteUrl, viewRepository: unavailable })).toEqual({
+      owner: "o",
+      name: "r",
+      resolvedBy: "origin",
+    });
+    let views = 0;
+    const counting = () => {
+      views += 1;
+      return { owner: "x", name: "y" };
+    };
+    expect(resolveRepository({ api: "rest", readRemoteUrl, viewRepository: counting })).toEqual({
+      owner: "o",
+      name: "r",
+      resolvedBy: "origin",
+    });
+    expect(views).toBe(0);
+  });
+
+  it("403以外の gh repo view の失敗は origin に逃がさない", () => {
+    const broken = () => {
+      throw new Error("HTTP 502");
+    };
+    expect(() => resolveRepository({ readRemoteUrl, viewRepository: broken })).toThrow(/502/);
   });
 
   it("origin を読めなければ --repo を促すエラー", () => {
-    const readRemoteUrl = () => {
+    const noRemote = () => {
       throw Object.assign(new Error("x"), { stderr: "error: No such remote 'origin'" });
     };
-    expect(() => resolveRepository({ readRemoteUrl })).toThrow(/--repo/);
-    expect(() => resolveRepository({ readRemoteUrl: () => "kakeibo" })).toThrow(/--repo/);
+    expect(() =>
+      resolveRepository({ readRemoteUrl: noRemote, viewRepository: unavailable }),
+    ).toThrow(/--repo/);
+    expect(() =>
+      resolveRepository({ readRemoteUrl: () => "kakeibo", viewRepository: unavailable }),
+    ).toThrow(/--repo/);
+  });
+});
+
+describe("resolvePullRequest・findPullRequestNumberRest", () => {
+  const lookup = (pulls) => {
+    const calls = [];
+    const restGet = (pathname) => {
+      calls.push(pathname);
+      return pulls;
+    };
+    restGet.calls = calls;
+    return restGet;
+  };
+
+  it("--pr があればそれを使う", () => {
+    expect(resolvePullRequest({ pr: "12", repository: { owner: "o", name: "r" } })).toBe(12);
+  });
+
+  it("origin・--repo で決めたリポジトリでは、その中で現在のbranchのPRを探す", () => {
+    const restGet = lookup([{ number: 7, state: "open" }]);
+    const number = resolvePullRequest({
+      repository: { owner: "o", name: "r", resolvedBy: "origin" },
+      restGet,
+      readBranch: () => "fix/a",
+    });
+    expect(number).toBe(7);
+    expect(restGet.calls[0]).toBe(
+      `repos/o/r/pulls?state=all&head=${encodeURIComponent("o:fix/a")}&per_page=100&page=1`,
+    );
+  });
+
+  it("openが1件ならそれ、openが無ければ1件だけのPR（マージ後）、それ以外は --pr を求める", () => {
+    const find = (pulls) =>
+      findPullRequestNumberRest({ owner: "o", name: "r", branch: "b", restGet: lookup(pulls) });
+    expect(
+      find([
+        { number: 3, state: "closed" },
+        { number: 5, state: "open" },
+      ]),
+    ).toBe(5);
+    expect(find([{ number: 3, state: "closed" }])).toBe(3);
+    expect(() => find([])).toThrow(/--pr/);
+    expect(() =>
+      find([
+        { number: 3, state: "closed" },
+        { number: 4, state: "closed" },
+      ]),
+    ).toThrow(/複数/);
+    expect(() =>
+      findPullRequestNumberRest({ owner: "o", name: "r", branch: "", restGet: lookup([]) }),
+    ).toThrow(/--pr/);
   });
 });
 
 describe("fetchRestPages", () => {
-  it("100件ちょうどのページの次も取り、短いページで止める", () => {
-    const pages = [Array.from({ length: 100 }, (_, i) => i), [100]];
+  /** ページ番号に応じて list を100件ずつ返す。list は呼び出しのたびに差し替えられる。 */
+  function pagedGet(lists) {
     const calls = [];
-    const items = fetchRestPages((pathname) => {
+    let pass = 0;
+    const restGet = (pathname) => {
       calls.push(pathname);
-      return pages.shift();
-    }, "repos/o/r/pulls/1/comments");
-    expect(items).toHaveLength(101);
-    expect(calls).toEqual([
+      const page = Number(new URL(`https://x/${pathname}`).searchParams.get("page"));
+      if (page === 1 && calls.length > 1) pass += 1;
+      const list = lists[Math.min(pass, lists.length - 1)];
+      return list.slice((page - 1) * 100, page * 100);
+    };
+    restGet.calls = calls;
+    return restGet;
+  }
+  const items = (from, to) => Array.from({ length: to - from }, (_, i) => ({ id: from + i }));
+
+  it("1ページで終われば取り直さない", () => {
+    const restGet = pagedGet([items(0, 3)]);
+    expect(fetchRestPages(restGet, "repos/o/r/pulls/1/comments")).toHaveLength(3);
+    expect(restGet.calls).toEqual(["repos/o/r/pulls/1/comments?per_page=100&page=1"]);
+  });
+
+  it("100件ちょうどのページの次も取り、2ページ以上なら全件を取り直して一致を確かめる", () => {
+    const restGet = pagedGet([items(0, 101)]);
+    expect(fetchRestPages(restGet, "repos/o/r/pulls/1/comments")).toHaveLength(101);
+    expect(restGet.calls).toEqual([
+      "repos/o/r/pulls/1/comments?per_page=100&page=1",
+      "repos/o/r/pulls/1/comments?per_page=100&page=2",
       "repos/o/r/pulls/1/comments?per_page=100&page=1",
       "repos/o/r/pulls/1/comments?per_page=100&page=2",
     ]);
+  });
+
+  it("取得中に項目が消えてページ境界の項目を読み落としても、取り直して全件を返す", () => {
+    // 1回目: page1 を取った後に id:0 が消え、id:100 が page1 へずれて読み落とす
+    const full = items(0, 102);
+    const afterDelete = full.slice(1);
+    const calls = [];
+    const restGet = (pathname) => {
+      calls.push(pathname);
+      const page = Number(new URL(`https://x/${pathname}`).searchParams.get("page"));
+      const list = calls.length === 1 ? full : afterDelete;
+      return list.slice((page - 1) * 100, page * 100);
+    };
+    const result = fetchRestPages(restGet, "p");
+    expect(result.map((item) => item.id)).toEqual(afterDelete.map((item) => item.id));
+    expect(result.some((item) => item.id === 100)).toBe(true);
+  });
+
+  it("取得のたびに一覧が変わり続けたら、不完全な結果を返さず例外にする", () => {
+    let version = 0;
+    const restGet = (pathname) => {
+      const page = Number(new URL(`https://x/${pathname}`).searchParams.get("page"));
+      if (page === 1) version += 1;
+      return items(version * 1000, version * 1000 + 150).slice((page - 1) * 100, page * 100);
+    };
+    expect(() => fetchRestPages(restGet, "p")).toThrow(/確定できません/);
   });
 
   it("既にクエリがあるpathには & で足し、pickで配列を取り出す", () => {
@@ -858,6 +1002,16 @@ describe("toRestReviewThreads", () => {
     ]);
     // 差分が変わって行を失ったコメントは outdated
     expect(threads[1]).toMatchObject({ id: "PRRC_12", isOutdated: true, line: null });
+  });
+
+  it("ファイル単位のコメント（subject_type: file）は line が無くても outdated にしない", () => {
+    const [fileLevel, outdated] = toRestReviewThreads([
+      reviewComment({ id: 30, node_id: "PRRC_30", line: null, subject_type: "file" }),
+      reviewComment({ id: 31, node_id: "PRRC_31", line: null, subject_type: "line" }),
+    ]);
+    expect(fileLevel).toMatchObject({ id: "PRRC_30", isOutdated: false });
+    expect(outdated).toMatchObject({ id: "PRRC_31", isOutdated: true });
+    expect(toFindings({ reviewThreads: [fileLevel, outdated] }).outdatedThreadCount).toBe(1);
   });
 
   it("返信元が見つからない返信も、取りこぼさず単独のthreadにする", () => {
@@ -1017,6 +1171,9 @@ describe("runCollectPrFindings（GraphQLが使えない環境）", () => {
     const code = runCollectPrFindings({
       pr: "1",
       readRemoteUrl: () => "https://github.com/o/r.git",
+      viewRepository: () => {
+        throw new GraphqlUnavailableError(GRAPHQL_FORBIDDEN);
+      },
       execGraphql: () => {
         throw new GraphqlUnavailableError(GRAPHQL_FORBIDDEN);
       },

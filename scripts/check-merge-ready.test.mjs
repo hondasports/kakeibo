@@ -204,10 +204,12 @@ function createGh(world) {
     if (world.graphqlUnavailable) {
       const usesGraphql =
         (command === "api" && sub === "graphql") ||
+        (command === "repo" && sub === "view") ||
         (command === "pr" && sub === "checks") ||
         (command === "pr" && sub === "view" && args.at(-1) !== "number");
       if (usesGraphql) return fail(GRAPHQL_FORBIDDEN);
     }
+    if (command === "repo" && sub === "view") return ok({ owner: { login: "o" }, name: "r" });
     if (command === "api" && sub !== "graphql") {
       const routed = restRoute(world, sub);
       if (routed !== undefined) {
@@ -307,6 +309,7 @@ function createDeps(world, over = {}) {
     // GraphQLが使えない世界では、本物の gh api graphql の経路（403を返すstub）を通す
     ...(world.graphqlUnavailable ? {} : { execGraphql: createGraphql(world) }),
     readRemoteUrl: () => "https://github.com/o/r.git\n",
+    readBranch: () => "feature/x",
     readHandled: () => new Map(),
     now: clock.now,
     sleep: clock.sleep,
@@ -1216,21 +1219,67 @@ describe("GraphQLが使えない環境（REST）", () => {
     });
   }
 
+  const graphqlCallsOf = (calls) =>
+    calls.filter(
+      ([command, sub, ...rest]) =>
+        (command === "api" && sub === "graphql") ||
+        (command === "repo" && sub === "view") ||
+        (command === "pr" && sub === "checks") ||
+        (command === "pr" && sub === "view" && rest.at(-1) !== "number"),
+    );
+
   it("403を受けたらRESTに切り替え、以降はGraphQL系の呼び出しをしない", async () => {
     const deps = createDeps(makeWorld({ graphqlUnavailable: true }));
     const report = await evaluateMergeReady(options(), deps);
     expect(report.result).toBe("READY");
-    const graphqlCalls = deps.gh.calls.filter(
-      ([command, sub, ...rest]) =>
-        (command === "api" && sub === "graphql") ||
-        (command === "pr" && sub === "checks") ||
-        (command === "pr" && sub === "view" && rest.at(-1) !== "number"),
-    );
-    // 最初の pr view で403を受けたあとは、GraphQL系を呼ばない
-    expect(graphqlCalls).toHaveLength(1);
-    expect(deps.gh.calls.some(([command, sub]) => command === "repo" && sub === "view")).toBe(
-      false,
-    );
+    // 最初の gh repo view で403を受けたあとは、GraphQL系を呼ばない
+    expect(graphqlCallsOf(deps.gh.calls)).toEqual([["repo", "view", "--json", "owner,name"]]);
+  });
+
+  it("--repo 指定で gh pr view が403のときも、そこからRESTに切り替える", async () => {
+    const deps = createDeps(makeWorld({ graphqlUnavailable: true }));
+    const report = await evaluateMergeReady(options({ repo: "o/r" }), deps);
+    expect(report.result).toBe("READY");
+    expect(graphqlCallsOf(deps.gh.calls)).toHaveLength(1);
+    expect(graphqlCallsOf(deps.gh.calls)[0].slice(0, 2)).toEqual(["pr", "view"]);
+  });
+
+  it("--wait の周回でも、RESTに切り替えた後はGraphQLを試し直さない", async () => {
+    const world = makeWorld({ graphqlUnavailable: true, checks: [check("Lint", "pass")] });
+    const deps = createDeps(world);
+    const flip = async (ms) => {
+      await deps.clock.sleep(ms);
+      world.checks = [check("Lint", "pass"), check("Test", "pass")];
+    };
+    const code = await runCheckMergeReady(options({ wait: true, repo: "o/r" }), {
+      ...deps,
+      sleep: flip,
+      log: () => {},
+    });
+    expect(code).toBe(EXIT_READY);
+    expect(deps.clock.sleeps).toHaveLength(1);
+    // 2回の判定で、GraphQL系の呼び出しは最初の1回だけ
+    expect(graphqlCallsOf(deps.gh.calls)).toHaveLength(1);
+  });
+
+  it("--pr が無いときは、決めたリポジトリの中で現在のbranchのPRをRESTで探す", async () => {
+    const world = makeWorld({ graphqlUnavailable: true });
+    const deps = createDeps(world);
+    const baseGh = deps.gh;
+    const lookups = [];
+    deps.gh = (args) => {
+      if (args[0] === "api" && args[1].startsWith("repos/o/r/pulls?")) {
+        lookups.push(args[1]);
+        return ok([{ number: 7, state: "open" }]);
+      }
+      return baseGh(args);
+    };
+    const report = await evaluateMergeReady(options({ pr: undefined }), deps);
+    expect(report.pr).toBe(7);
+    expect(report.result).toBe("READY");
+    expect(lookups[0]).toContain(`head=${encodeURIComponent("o:feature/x")}`);
+    // ghのリポジトリ選択に頼る `gh pr view --json number` は使わない
+    expect(baseGh.calls.some((args) => args[0] === "pr" && args.at(-1) === "number")).toBe(false);
   });
 
   it("--api rest はGraphQLを1度も呼ばない", async () => {
