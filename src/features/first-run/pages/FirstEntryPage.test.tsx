@@ -396,7 +396,8 @@ describe("FirstEntryPage", () => {
     expect(screen.getByRole("textbox", { name: "お店（任意）" })).toHaveValue("スーパー");
     const dateSelect = screen.getByRole("combobox", { name: "日付" });
     expect(dateSelect).not.toHaveDisplayValue("12/14（月）今日");
-    expect(dateSelect).toHaveAccessibleDescription(/日付を選び直してください/);
+    expect(dateSelect).toHaveAccessibleDescription(/日付を選び直すと保存できます/);
+    expect(within(dateSelect).getByRole("option", { name: "日付を選び直す" })).toBeInTheDocument();
     const submitButton = screen.getByRole("button", { name: "保存する" });
     expect(submitButton).toBeDisabled();
     fireEvent.submit(submitButton.closest("form")!);

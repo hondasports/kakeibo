@@ -15,9 +15,11 @@ type EditFormState = ReturnType<typeof useExpenseEntryEditFormState>;
 
 type SaveErrorState = {
   amountError: string;
+  dateError: string;
   error: string;
   saving: boolean;
   setAmountError: (error: string) => void;
+  setDateError: (error: string) => void;
   setError: (error: string) => void;
   setSaving: (saving: boolean) => void;
   setTitleError: (error: string) => void;
@@ -28,6 +30,7 @@ type SaveErrorState = {
 function useExpenseEntryEditSaveState(receipt: ReceiptItem | null): SaveErrorState {
   const [error, setError] = useState("");
   const [amountError, setAmountError] = useState("");
+  const [dateError, setDateError] = useState("");
   const [titleError, setTitleError] = useState("");
   const [saving, setSaving] = useState(false);
   const [prevReceipt, setPrevReceipt] = useState<ReceiptItem | null>(null);
@@ -36,14 +39,17 @@ function useExpenseEntryEditSaveState(receipt: ReceiptItem | null): SaveErrorSta
     if (receipt) {
       setError("");
       setAmountError("");
+      setDateError("");
       setTitleError("");
     }
   }
   return {
     amountError,
+    dateError,
     error,
     saving,
     setAmountError,
+    setDateError,
     setError,
     setSaving,
     setTitleError,
@@ -56,12 +62,14 @@ function prepareExpenseEntryEditSave({
   form,
   receipt,
   setAmountError,
+  setDateError,
   setError,
   setTitleError,
 }: {
   form: EditFormState;
   receipt: ReceiptItem;
   setAmountError: (error: string) => void;
+  setDateError: (error: string) => void;
   setError: (error: string) => void;
   setTitleError: (error: string) => void;
 }) {
@@ -81,7 +89,7 @@ function prepareExpenseEntryEditSave({
   }
   const parsedAmount = header.amountYen;
   if (!date.trim()) {
-    setError("日付を入れると保存できます");
+    setDateError("日付を入れると保存できます");
     return null;
   }
   const submittedItems = buildSubmittedDraftItems(draftItems);
@@ -120,9 +128,11 @@ export function useExpenseEntryEditSave({
   const saveState = useExpenseEntryEditSaveState(receipt);
   const {
     amountError,
+    dateError,
     error,
     saving,
     setAmountError,
+    setDateError,
     setError,
     setSaving,
     setTitleError,
@@ -169,6 +179,7 @@ export function useExpenseEntryEditSave({
       form,
       receipt,
       setAmountError,
+      setDateError,
       setError,
       setTitleError,
     });
@@ -183,7 +194,9 @@ export function useExpenseEntryEditSave({
   return {
     error,
     amountError,
+    dateError,
     setAmountError,
+    setDateError,
     titleError,
     setTitleError,
     saving,

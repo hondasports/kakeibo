@@ -5,7 +5,7 @@ export type FirstEntryDateOption = { isoDate: string; label: string };
 const WEEK_DATE_PENDING_NOTICE = "今週の日付を更新しています。更新が終わると保存できます。";
 const DATE_SYNC_NOTICE =
   "日付が切り替わりました。日付を確認してもう一度「保存する」を押してください。";
-const STALE_DATE_HELPER_TEXT = "日付を選び直してください";
+const STALE_DATE_HELPER_TEXT = "日付を選び直すと保存できます";
 
 type UseFirstEntryDateArgs = {
   dateOptions: readonly FirstEntryDateOption[];
