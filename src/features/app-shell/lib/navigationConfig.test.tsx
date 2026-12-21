@@ -3,6 +3,10 @@ import { getCurrentWeekStartDate } from "../../week";
 import { createNavItems, getBottomNavValue, isNavItemSelected } from "./navigationConfig";
 
 describe("navigationConfig", () => {
+  it("メインナビは使い方を除いた4項目にする", () => {
+    expect(createNavItems().map((item) => item.label)).toEqual(["ホーム", "入力", "履歴", "設定"]);
+  });
+
   it("支出関連の履歴ページでは履歴タブを選択する", () => {
     const navItems = createNavItems();
     const historyIndex = navItems.findIndex((item) => item.label === "履歴");

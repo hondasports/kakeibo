@@ -1,4 +1,4 @@
-import { Box, Button, Divider, Paper, Stack, Typography } from "@mui/material";
+import { Box, Button, Divider, Link, Paper, Stack, Typography } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 import { CategorySettingsPanel } from "../components/CategorySettingsPanel";
 import { GroupDangerZone, GroupSettingsPanel, GroupSettingsProvider } from "../../group-admin";
@@ -73,6 +73,14 @@ export function SettingsPage() {
                 <SettingsSectionErrorBoundary>
                   <LineLinkSettingsPanel />
                 </SettingsSectionErrorBoundary>
+              </Box>
+              <Divider />
+              <Box className="settings-ledger-section">
+                <Typography variant="body2">
+                  <Link component={RouterLink} to="/guide">
+                    使い方を見る
+                  </Link>
+                </Typography>
               </Box>
               <Divider />
               <Box className="settings-ledger-section">

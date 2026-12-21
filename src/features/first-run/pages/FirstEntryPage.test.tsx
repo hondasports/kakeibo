@@ -143,12 +143,13 @@ describe("FirstEntryPage", () => {
     expect(getDayCell("12/9")).toHaveTextContent("1件");
   });
 
-  it("AIレシート入力とダッシュボードへ進める", () => {
+  it("AIレシート入力・使い方・ダッシュボードへ進める", () => {
     renderPage();
 
     expect(
       screen.getByRole("link", { name: "レシートを撮ってAIに下書きしてもらう" }),
     ).toHaveAttribute("href", "/weeks/current/input");
+    expect(screen.getByRole("link", { name: "使い方を見る" })).toHaveAttribute("href", "/guide");
     expect(screen.getByRole("link", { name: "ダッシュボードへ" })).toHaveAttribute("href", "/");
   });
 

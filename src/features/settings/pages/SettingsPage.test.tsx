@@ -91,7 +91,7 @@ describe("SettingsPage", () => {
     expect(exportLink.querySelector(".MuiTouchRipple-root")).toBeNull();
   });
 
-  it("単一の設定台帳に説明と11セクションを順番どおり表示する", () => {
+  it("単一の設定台帳に説明と12セクションを順番どおり表示する", () => {
     renderWithProviders(
       <MemoryRouter>
         <SettingsPage />
@@ -104,7 +104,7 @@ describe("SettingsPage", () => {
 
     const ledger = screen.getByTestId("settings-ledger");
     expect(ledger).toBeVisible();
-    expect(ledger.querySelectorAll(":scope > .settings-ledger-section")).toHaveLength(11);
+    expect(ledger.querySelectorAll(":scope > .settings-ledger-section")).toHaveLength(12);
     expect(
       within(ledger)
         .getAllByRole("heading", { level: 2 })
@@ -122,5 +122,17 @@ describe("SettingsPage", () => {
       "アカウント",
       "危険な操作",
     ]);
+  });
+
+  it("書き出しとアカウントの並びに使い方への1行リンクを置く", () => {
+    renderWithProviders(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>,
+    );
+
+    const guideLink = screen.getByRole("link", { name: "使い方を見る" });
+    expect(guideLink).toHaveAttribute("href", "/guide");
+    expect(guideLink.closest(".settings-ledger-section")).toHaveTextContent("使い方を見る");
   });
 });
