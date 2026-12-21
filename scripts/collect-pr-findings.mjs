@@ -656,11 +656,38 @@ function isUsableCcrThread(element) {
   );
 }
 
+const CCR_ONLY_THREAD_NOTICE = "REST取得の後に追加されたthread（本文は未取得）。GitHubで確認する";
+
+/** ccr にだけある未解決の要素を、REST由来のthreadと同じ形の未解決threadにする。 */
+function toCcrOnlyThread(element) {
+  return {
+    id: `ccr:${element.comment_ids[0]}`,
+    isResolved: false,
+    isOutdated: typeof element.outdated === "boolean" ? element.outdated : false,
+    path: typeof element.path === "string" ? element.path : null,
+    line: typeof element.line === "number" ? element.line : null,
+    comments: {
+      pageInfo: { hasNextPage: false },
+      nodes: [
+        {
+          author: null,
+          body: CCR_ONLY_THREAD_NOTICE,
+          url: null,
+          createdAt: null,
+          updatedAt: null,
+        },
+      ],
+    },
+  };
+}
+
 /**
  * `ccr/review_threads`（Claude Codeのクラウドセッション用の経路）から、threadの解決状態を埋める。
  * 返信元コメントの `id` を `comment_ids` に含む要素の `resolved`・`outdated` を使う。
  * 呼び出しの失敗・応答の形の違い・対応する要素が無いthreadは、解決状態を不明（null）のままにする。
- * 戻り値の `filled` は、状態を埋めたthreadの数。
+ * RESTの取得とccrの呼び出しの間に追加されたthreadは、ccr にだけある。未解決（resolved: false）の
+ * ものは、判定から落とさないよう未解決のthreadとして足す（解決済みは判定に影響しないので足さない）。
+ * 戻り値の `filled` は、状態を埋めた（REST由来の）threadの数。
  */
 function fillThreadStateFromCcr({ restGet, base, number, reviewComments, threads }) {
   let elements;
@@ -673,11 +700,14 @@ function fillThreadStateFromCcr({ restGet, base, number, reviewComments, threads
   const usable = elements.filter(isUsableCcrThread);
   // threadの `id` は返信元コメントの node_id。ccrの `comment_ids` は数値の `id` で対応づける
   const rootIdByNodeId = new Map(reviewComments.map((comment) => [comment.node_id, comment.id]));
+  const restRootIds = new Set();
   let filled = 0;
   const merged = threads.map((thread) => {
     const rootId = rootIdByNodeId.get(thread.id);
+    if (rootId === undefined) return thread;
+    restRootIds.add(rootId);
     const element = usable.find((candidate) => candidate.comment_ids.includes(rootId));
-    if (rootId === undefined || !element) return thread;
+    if (!element) return thread;
     filled += 1;
     return {
       ...thread,
@@ -685,7 +715,11 @@ function fillThreadStateFromCcr({ restGet, base, number, reviewComments, threads
       isOutdated: typeof element.outdated === "boolean" ? element.outdated : thread.isOutdated,
     };
   });
-  return { threads: merged, filled };
+  const ccrOnly = usable
+    .filter((element) => element.resolved === false)
+    .filter((element) => !element.comment_ids.some((id) => restRootIds.has(id)))
+    .map(toCcrOnlyThread);
+  return { threads: [...merged, ...ccrOnly], filled };
 }
 
 /**

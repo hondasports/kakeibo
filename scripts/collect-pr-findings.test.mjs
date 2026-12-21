@@ -1424,6 +1424,58 @@ describe("fetchPullRequestFindings（ccr/review_threads で解決状態を埋め
     expect(findings.resolvedThreadCount).toBe(1);
   });
 
+  it("ccr にだけある未解決のthread（REST取得の後に追加）は、未解決のthreadとして足す", () => {
+    const { result } = fetchWith({
+      ccr: [
+        ccrElement([10, 11]),
+        ccrElement([20]),
+        ccrElement([99], { resolved: false, outdated: true, path: "c.ts", line: null }),
+      ],
+    });
+    expect(result.reviewThreads.map((t) => t.id)).toEqual(["PRRC_10", "PRRC_20", "ccr:99"]);
+    expect(result.reviewThreads[2]).toMatchObject({
+      isResolved: false,
+      isOutdated: true,
+      path: "c.ts",
+      line: null,
+    });
+    const findings = toFindings({ ...result, handled: new Map() });
+    expect(findings.unresolvedThreadCount).toBe(1);
+    expect(findings.unhandled.map((u) => u.id)).toEqual(["ccr:99"]);
+    // 本文が空だと分からないので、REST取得の後に追加されたことが本文で分かる
+    const added = findings.findings.find((f) => f.id === "ccr:99");
+    expect(added.body).toContain("REST取得の後に追加");
+    expect(added.path).toBe("c.ts");
+  });
+
+  it("ccr にだけある要素でも、解決済み（resolved: true）なら足さない", () => {
+    const { result } = fetchWith({
+      ccr: [ccrElement([10, 11]), ccrElement([20]), ccrElement([99], { resolved: true })],
+    });
+    expect(result.reviewThreads.map((t) => t.id)).toEqual(["PRRC_10", "PRRC_20"]);
+    expect(toFindings({ ...result, handled: new Map() }).unresolvedThreadCount).toBe(0);
+  });
+
+  it("形が違う、ccr にだけある要素は足さない（outdated が boolean でなければ false）", () => {
+    const { result } = fetchWith({
+      ccr: [
+        ccrElement([10, 11]),
+        ccrElement([20]),
+        ccrElement([98], { resolved: "false" }),
+        ccrElement([97], { resolved: false, outdated: "yes" }),
+      ],
+    });
+    expect(result.reviewThreads.map((t) => t.id)).toEqual(["PRRC_10", "PRRC_20", "ccr:97"]);
+    expect(result.reviewThreads[2].isOutdated).toBe(false);
+  });
+
+  it("REST側のthreadに対応する要素は、重複して足さない", () => {
+    const { result } = fetchWith({
+      ccr: [ccrElement([10, 11], { resolved: false }), ccrElement([20], { resolved: false })],
+    });
+    expect(result.reviewThreads.map((t) => t.id)).toEqual(["PRRC_10", "PRRC_20"]);
+  });
+
   it("threadが無ければ ccr を呼ばず、threadStateSource も出さない", () => {
     const restGet = restWorld({ ccr: [] });
     const result = fetchPullRequestFindings({

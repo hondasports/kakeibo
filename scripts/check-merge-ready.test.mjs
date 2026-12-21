@@ -1513,6 +1513,26 @@ describe("ccr/review_threads でthreadの解決状態を取る（REST）", () =>
     expect(report.result).not.toBe("READY");
   });
 
+  it("ccr にだけある未解決のthread（REST取得の後に追加）があれば、READYにせずblockedにする", async () => {
+    const world = withCcr({
+      ccr: [ccrElement(0), ccrElement(5, { comment_ids: [5000], resolved: false })],
+    });
+    const report = await evaluateMergeReady(options(), createDeps(world));
+    expect(judgmentOf(report, "review-threads").result).toBe("blocked");
+    expect(judgmentOf(report, "review-threads").reason).toContain("未解決のreview threadが1件");
+    expect(judgmentOf(report, "findings").result).toBe("blocked");
+    expect(report.result).toBe("BLOCKED");
+  });
+
+  it("ccr にだけある要素が解決済みなら、判定に影響しない（READY）", async () => {
+    const world = withCcr({
+      ccr: [ccrElement(0), ccrElement(5, { comment_ids: [5000], resolved: true })],
+    });
+    const report = await evaluateMergeReady(options(), createDeps(world));
+    expect(judgmentOf(report, "review-threads").result).toBe("ok");
+    expect(report.result).toBe("READY");
+  });
+
   // GraphQL系のどの呼び出しで受けた案内でも、後のREST取得で使う
   const sources = {
     "gh repo view": (args) => args[0] === "repo" && args[1] === "view",
