@@ -72,7 +72,7 @@ export function useExpenseEntryForm({
     saveCount: submit.saveCount,
     isUndoInProgress: submit.isUndoInProgress,
     apiError: submit.apiError,
-    snackbar: submit.snackbar,
+    saveFeedback: submit.saveFeedback,
     showConfirmDialog: submit.showConfirmDialog,
     pendingDifference: submit.pendingDifference,
     setShopName: (value: string) => {
@@ -124,7 +124,7 @@ export function useExpenseEntryForm({
     handleSubmit: submit.handleSubmit,
     handleConfirmSave: submit.handleConfirmSave,
     handleCancelConfirm: submit.handleCancelConfirm,
-    handleSnackbarClose: submit.handleSnackbarClose,
+    handleSaveFeedbackClose: submit.handleSaveFeedbackClose,
     handleUndoSavedExpense: submit.handleUndoSavedExpense,
   };
 }

@@ -1,7 +1,6 @@
-import CloseIcon from "@mui/icons-material/Close";
-import { Alert, Button, IconButton, Snackbar, Stack } from "@mui/material";
+import { Alert, Button, Stack } from "@mui/material";
 import { designTokens } from "../../../designTokens";
-import { focusVisibleOutlineSx } from "../../ui";
+import { focusVisibleOutlineSx, SaveFeedbackLine } from "../../ui";
 import { ConfirmDifferenceDialog } from "./ConfirmDifferenceDialog";
 import { EntryFavoritesDialog } from "./EntryFavoritesDialog";
 import { ExitMultiModeDialog } from "./ExitMultiModeDialog";
@@ -151,6 +150,7 @@ export function ExpenseEntryInputFields({
       <ExpenseEntryFavoriteMessage favorites={favorites} />
 
       <ExpenseFormActions
+        feedback={<ExpenseEntrySaveFeedback props={props} />}
         isMultiMode={isMultiMode}
         isOverExceeded={isOverExceeded}
         isSubmitting={status === "submitting"}
@@ -194,61 +194,33 @@ export function ExpenseEntryWorkbenchDialogs({
   );
 }
 
-/** 支出入力の成功通知を表示する。 */
-export function ExpenseEntrySuccessSnackbar({ props }: { props: ExpenseEntryWorkbenchProps }) {
-  const undo = props.snackbar.undo;
-  const keepOpen = props.snackbar.severity === "error" || undo?.status === "pending";
+/** 支出保存の結果を保存ボタンの近くへ表示する。 */
+export function ExpenseEntrySaveFeedback({ props }: { props: ExpenseEntryWorkbenchProps }) {
+  if (!props.saveFeedback.open) return null;
+
+  const undo = props.saveFeedback.undo;
+  const keepOpen = props.saveFeedback.severity === "error" || undo?.status === "pending";
   return (
-    <Snackbar
-      key={props.saveCount}
-      anchorOrigin={{ vertical: "top", horizontal: "center" }}
-      autoHideDuration={keepOpen ? null : 6000}
-      onClose={props.handleSnackbarClose}
-      open={props.snackbar.open}
-      sx={{
-        left: "50%",
-        right: "auto",
-        top: "calc(8px + env(safe-area-inset-top))",
-        transform: "translateX(-50%)",
-        width: { xs: "calc(100% - 24px)", sm: "min(560px, calc(100% - 48px))" },
-      }}
-    >
-      <Alert
-        action={
-          <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
-            {undo && (
-              <Button
-                color="inherit"
-                disabled={undo.status !== "idle"}
-                onClick={() => void props.handleUndoSavedExpense()}
-                size="small"
-                sx={{ minHeight: designTokens.size.buttonMinHeightSp, ...focusVisibleOutlineSx }}
-                type="button"
-              >
-                元に戻す
-              </Button>
-            )}
-            <IconButton
-              aria-label="閉じる"
-              color="inherit"
-              onClick={props.handleSnackbarClose}
-              size="small"
-              sx={{
-                ...focusVisibleOutlineSx,
-                minHeight: designTokens.size.buttonMinHeightSp,
-                minWidth: designTokens.size.buttonMinHeightSp,
-              }}
-            >
-              <CloseIcon fontSize="small" />
-            </IconButton>
-          </Stack>
-        }
-        severity={props.snackbar.severity}
-        sx={{ overflowWrap: "anywhere", width: "100%" }}
-        variant="filled"
-      >
-        {props.snackbar.message}
-      </Alert>
-    </Snackbar>
+    <SaveFeedbackLine
+      action={
+        undo ? (
+          <Button
+            color="inherit"
+            disabled={undo.status !== "idle"}
+            onClick={() => void props.handleUndoSavedExpense()}
+            size="small"
+            sx={{ minHeight: designTokens.size.buttonMinHeightSp, ...focusVisibleOutlineSx }}
+            type="button"
+          >
+            元に戻す
+          </Button>
+        ) : undefined
+      }
+      autoHideDuration={keepOpen ? undefined : 6000}
+      message={props.saveFeedback.message}
+      onClose={() => props.handleSaveFeedbackClose()}
+      resetKey={props.saveCount}
+      severity={props.saveFeedback.severity}
+    />
   );
 }

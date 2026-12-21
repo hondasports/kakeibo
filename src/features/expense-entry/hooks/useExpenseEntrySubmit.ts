@@ -1,7 +1,6 @@
 import { api } from "../../../../convex/_generated/api";
 import { useRef, useState } from "react";
 import { useMutation } from "convex/react";
-import type { SnackbarCloseReason } from "@mui/material";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { formatYen } from "../../../../lib/domain/common/currency";
 import {
@@ -14,7 +13,7 @@ import type { ExpenseItemState } from "./useExpenseEntryMode";
 
 type ItemValidationResult = ReturnType<typeof validateExpenseItems>;
 
-type ExpenseSnackbarState = {
+type ExpenseSaveFeedbackState = {
   open: boolean;
   message: string;
   severity: "success" | "error";
@@ -210,7 +209,7 @@ type UseExpenseEntrySubmitArgs = {
 function useExpenseSubmitState() {
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [apiError, setApiError] = useState("");
-  const [snackbar, setSnackbar] = useState<ExpenseSnackbarState>({
+  const [saveFeedback, setSaveFeedback] = useState<ExpenseSaveFeedbackState>({
     open: false,
     message: "",
     severity: "success",
@@ -226,10 +225,10 @@ function useExpenseSubmitState() {
     setPendingDifference,
     setSaveCount,
     setShowConfirmDialog,
-    setSnackbar,
+    setSaveFeedback,
     setStatus,
     showConfirmDialog,
-    snackbar,
+    saveFeedback,
     status,
   };
 }
@@ -270,7 +269,7 @@ function useExpenseEntrySave({
   isUndoInProgress,
   setApiError,
   setSaveCount,
-  setSnackbar,
+  setSaveFeedback,
   setStatus,
 }: {
   createExpenseEntries: (
@@ -280,7 +279,7 @@ function useExpenseEntrySave({
   isUndoInProgress: boolean;
   setApiError: (error: string) => void;
   setSaveCount: React.Dispatch<React.SetStateAction<number>>;
-  setSnackbar: React.Dispatch<React.SetStateAction<ExpenseSnackbarState>>;
+  setSaveFeedback: React.Dispatch<React.SetStateAction<ExpenseSaveFeedbackState>>;
   setStatus: (status: "idle" | "submitting" | "success" | "error") => void;
 }) {
   return async () => {
@@ -317,7 +316,7 @@ function useExpenseEntrySave({
       // 保存成功 → リセット
       input.resetAfterSave();
       setStatus("idle");
-      setSnackbar({
+      setSaveFeedback({
         open: true,
         message: buildSavedExpenseMessage({ shopName: input.shopName, validation }),
         severity: "success",
@@ -340,23 +339,23 @@ function useExpenseEntrySave({
 function useExpenseEntryUndo({
   deleteExpenseEntry,
   onUndoSuccess,
-  setSnackbar,
-  snackbar,
+  setSaveFeedback,
+  saveFeedback,
 }: {
   deleteExpenseEntry: (args: { expenseEntryId: Id<"expenseEntries"> }) => Promise<null>;
   onUndoSuccess?: () => void;
-  setSnackbar: React.Dispatch<React.SetStateAction<ExpenseSnackbarState>>;
-  snackbar: ExpenseSnackbarState;
+  setSaveFeedback: React.Dispatch<React.SetStateAction<ExpenseSaveFeedbackState>>;
+  saveFeedback: ExpenseSaveFeedbackState;
 }) {
   const undoRequestedForRef = useRef<Id<"expenseEntries"> | null>(null);
 
   return async () => {
-    const undo = snackbar.undo;
+    const undo = saveFeedback.undo;
     if (!undo || undo.status !== "idle" || undoRequestedForRef.current === undo.expenseEntryId) {
       return;
     }
     undoRequestedForRef.current = undo.expenseEntryId;
-    setSnackbar((prev) =>
+    setSaveFeedback((prev) =>
       prev.undo?.expenseEntryId === undo.expenseEntryId
         ? { ...prev, undo: { ...undo, status: "pending" } }
         : prev,
@@ -364,14 +363,14 @@ function useExpenseEntryUndo({
 
     try {
       await deleteExpenseEntry({ expenseEntryId: undo.expenseEntryId });
-      setSnackbar((prev) =>
+      setSaveFeedback((prev) =>
         prev.undo?.expenseEntryId === undo.expenseEntryId
           ? { ...prev, open: false, undo: { ...undo, status: "success" } }
           : prev,
       );
       onUndoSuccess?.();
     } catch {
-      setSnackbar((prev) =>
+      setSaveFeedback((prev) =>
         prev.undo?.expenseEntryId === undo.expenseEntryId
           ? {
               ...prev,
@@ -470,7 +469,7 @@ export function useExpenseEntrySubmit({
   const state = useExpenseSubmitState();
   const createExpenseEntries = useMutation(api.expenseEntries.mutations.createExpenseEntries);
   const deleteExpenseEntry = useMutation(api.expenseEntries.mutations.deleteExpenseEntry);
-  const isUndoInProgress = state.snackbar.undo?.status === "pending";
+  const isUndoInProgress = state.saveFeedback.undo?.status === "pending";
   const doSave = useExpenseEntrySave({
     createExpenseEntries,
     input: {
@@ -490,14 +489,14 @@ export function useExpenseEntrySubmit({
     isUndoInProgress,
     setApiError: state.setApiError,
     setSaveCount: state.setSaveCount,
-    setSnackbar: state.setSnackbar,
+    setSaveFeedback: state.setSaveFeedback,
     setStatus: state.setStatus,
   });
   const handleUndoSavedExpense = useExpenseEntryUndo({
     deleteExpenseEntry,
     onUndoSuccess,
-    setSnackbar: state.setSnackbar,
-    snackbar: state.snackbar,
+    setSaveFeedback: state.setSaveFeedback,
+    saveFeedback: state.saveFeedback,
   });
   const actions = useExpenseEntrySubmitActions({
     difference,
@@ -517,16 +516,12 @@ export function useExpenseEntrySubmit({
     saveCount: state.saveCount,
     isUndoInProgress,
     apiError: state.apiError,
-    snackbar: state.snackbar,
+    saveFeedback: state.saveFeedback,
     showConfirmDialog: state.showConfirmDialog,
     pendingDifference: state.pendingDifference,
     ...actions,
-    handleSnackbarClose: (
-      _event?: React.SyntheticEvent<any> | Event | null,
-      reason?: SnackbarCloseReason,
-    ) => {
-      if (reason === "clickaway") return;
-      state.setSnackbar((prev) => ({ ...prev, open: false }));
+    handleSaveFeedbackClose: () => {
+      state.setSaveFeedback((prev) => ({ ...prev, open: false }));
     },
     handleUndoSavedExpense,
   };

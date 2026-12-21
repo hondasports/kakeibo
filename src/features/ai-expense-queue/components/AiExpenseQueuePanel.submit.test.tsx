@@ -80,6 +80,15 @@ describe("AiExpenseQueuePanel（レビュー送信・一括登録）", () => {
     expect(registerReadyDraftsAsExpenseEntriesMock).toHaveBeenCalledWith({
       draftIds: ["draft-ready"],
     });
+
+    const feedback = await screen.findByRole("status");
+    expect(feedback).toHaveTextContent("1件の下書きを登録しました");
+    expect(feedback.closest(".MuiSnackbar-root")).toBeNull();
+    expect(feedback.querySelector(".MuiAlert-root")).toBeNull();
+    const registerButton = screen.getByRole("button", { name: /^まとめて登録（/ });
+    expect(
+      feedback.compareDocumentPosition(registerButton) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("確認が必要な下書きを編集して登録準備OKへ戻す", async () => {
@@ -334,7 +343,7 @@ describe("AiExpenseQueuePanel（レビュー送信・一括登録）", () => {
     expect(registerReadyDraftsAsExpenseEntriesMock).not.toHaveBeenCalled();
   });
 
-  it("保存結果がreadyならダイアログを閉じて登録可能のSnackbarを表示する", async () => {
+  it("保存結果がreadyならダイアログを閉じて登録可能の静かな1行を表示する", async () => {
     const user = userEvent.setup();
     updateForReviewMock.mockResolvedValueOnce({
       status: "ready",
@@ -366,8 +375,11 @@ describe("AiExpenseQueuePanel（レビュー送信・一括登録）", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
-    expect(screen.getByText(/保存しました。登録できます。/)).toBeInTheDocument();
-    expect(screen.getByText(/スーパー青葉・1,680円・食費/)).toBeInTheDocument();
+    const feedback = screen.getByRole("status");
+    expect(feedback).toHaveTextContent(/保存しました。登録できます。/);
+    expect(feedback).toHaveTextContent(/スーパー青葉・1,680円・食費/);
+    expect(feedback.closest(".MuiSnackbar-root")).toBeNull();
+    expect(feedback.querySelector(".MuiAlert-root")).toBeNull();
   });
 
   it("保存に失敗した場合はダイアログと入力値を保持する", async () => {

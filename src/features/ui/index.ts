@@ -11,6 +11,7 @@ export {
   type NavigationItem,
 } from "./components/NavigationListItemButton";
 export { SummaryStat, SummaryStatGrid } from "./components/SummaryStat";
+export { SaveFeedbackLine } from "./components/SaveFeedbackLine";
 export { StatusPageShell } from "./components/StatusPageShell";
 export { SuzumemoLogoLockup } from "./components/SuzumemoLogoLockup";
 export {

@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   collectDocumentCssText,
   expectFocusVisibleOutline,
@@ -32,6 +32,10 @@ function expectInDocumentOrder(earlier: Element, later: Element) {
 describe("IncomeEntryForm", () => {
   beforeEach(() => {
     createIncomeEntry.mockReset().mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("収入では金額を先に、内容と日付を後に並べる", () => {
@@ -77,6 +81,33 @@ describe("IncomeEntryForm", () => {
     );
     expect(screen.getByLabelText("金額")).toHaveValue("");
     expect(screen.getByLabelText("収入の内容・メモ")).toHaveValue("");
+  });
+
+  it("保存成功時は保存ボタンの近くに静かな1行を出し、3秒で消える", async () => {
+    vi.useFakeTimers();
+    render(<Form />);
+    fireEvent.change(screen.getByLabelText("金額"), { target: { value: "320000" } });
+    fireEvent.change(screen.getByLabelText("収入の内容・メモ"), { target: { value: "給与" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存する" }));
+    await act(async () => {});
+
+    const feedback = screen.getByRole("status");
+    expect(feedback).toHaveTextContent("収入を保存しました");
+    expect(feedback.closest(".MuiSnackbar-root")).toBeNull();
+    expect(feedback.querySelector(".MuiAlert-root")).toBeNull();
+    const saveButton = screen.getByRole("button", { name: "保存する" });
+    expect(
+      feedback.compareDocumentPosition(saveButton) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    act(() => {
+      vi.advanceTimersByTime(2999);
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("収入を保存しました");
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(screen.queryByText("収入を保存しました")).not.toBeInTheDocument();
   });
 
   it.each([
