@@ -3,7 +3,13 @@ import { Box, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import { designTokens } from "../../../designTokens";
 import { formatYen } from "../../../../lib/domain/common/currency";
-import { focusVisibleInnerOutlineSx, visuallyHiddenSx } from "../../ui";
+import {
+  focusVisibleInnerOutlineSx,
+  QuietLoadingLines,
+  recordPrimaryLineMinHeight,
+  recordSecondaryLineMinHeight,
+  visuallyHiddenSx,
+} from "../../ui";
 import { useWeekHolidayNames } from "../hooks/useWeekHolidayNames";
 import type { WeekBandDay } from "../lib/weekBand";
 
@@ -28,6 +34,8 @@ const expenseWeightBackgroundColors: Record<WeekBandDay["expenseWeightLevel"], s
 type WeekWeatherBandProps = {
   days: readonly WeekBandDay[];
   inputDate?: string | null;
+  /** 集計待ちのとき、日付枠だけを先に出す */
+  isLoading?: boolean;
   /** 保存した日。次の操作で呼び出し側が null に戻すまで目印を付ける */
   markedDate?: string | null;
   /** PC幅では各マスに合計まで出す。スマホ幅は件数だけ */
@@ -53,9 +61,26 @@ function DayRecord({ day, showTotals }: { day: WeekBandDay; showTotals: boolean 
   if (day.expenseCount === 0) {
     return (
       <>
-        <Box aria-hidden component="span" sx={{ display: "block" }}>
+        <Box
+          aria-hidden
+          className="week-band-record-line"
+          component="span"
+          sx={{ display: "block", minHeight: recordPrimaryLineMinHeight }}
+        >
           —
         </Box>
+        {showTotals ? (
+          <Box
+            aria-hidden
+            className="week-band-record-line"
+            component="span"
+            sx={{
+              display: "block",
+              minHeight: recordSecondaryLineMinHeight,
+              typography: "caption",
+            }}
+          />
+        ) : null}
         <Box component="span" sx={visuallyHiddenSx}>
           記録なし
         </Box>
@@ -64,11 +89,23 @@ function DayRecord({ day, showTotals }: { day: WeekBandDay; showTotals: boolean 
   }
   return (
     <>
-      <Box className="week-band-count" component="span" sx={{ display: "block", fontWeight: 700 }}>
+      <Box
+        className="week-band-count week-band-record-line"
+        component="span"
+        sx={{ display: "block", fontWeight: 700, minHeight: recordPrimaryLineMinHeight }}
+      >
         {day.expenseCount}件
       </Box>
       {showTotals ? (
-        <Box component="span" sx={{ display: "block", typography: "caption" }}>
+        <Box
+          className="week-band-record-line"
+          component="span"
+          sx={{
+            display: "block",
+            minHeight: recordSecondaryLineMinHeight,
+            typography: "caption",
+          }}
+        >
           {formatYen(day.expenseTotalYen)}
         </Box>
       ) : null}
@@ -108,6 +145,7 @@ function WeekWeatherBandCell({
   day,
   holidayName,
   isInputTarget,
+  isLoading,
   isMarked,
   showTotals,
   onDaySelect,
@@ -115,6 +153,7 @@ function WeekWeatherBandCell({
   day: WeekBandDay;
   holidayName?: string;
   isInputTarget: boolean;
+  isLoading: boolean;
   isMarked: boolean;
   showTotals: boolean;
   onDaySelect?: (day: WeekBandDay) => void;
@@ -198,7 +237,11 @@ function WeekWeatherBandCell({
           minHeight: showTotals ? "2.5em" : "1.25em",
         }}
       >
-        <AnimatedDayRecord day={day} showTotals={showTotals} />
+        {isLoading ? (
+          <QuietLoadingLines showTotalLine={showTotals} />
+        ) : (
+          <AnimatedDayRecord day={day} showTotals={showTotals} />
+        )}
       </Box>
       {isMarked ? (
         <Box
@@ -218,7 +261,7 @@ function WeekWeatherBandCell({
 
   return (
     <Box
-      aria-current={!onDaySelect && day.isToday ? "date" : undefined}
+      aria-current={(!onDaySelect || isLoading) && day.isToday ? "date" : undefined}
       component="li"
       data-expense-weight={day.expenseWeightLevel}
       data-input-target={isInputTarget ? "true" : undefined}
@@ -239,7 +282,7 @@ function WeekWeatherBandCell({
         "&:last-of-type": { borderRight: 0 },
       }}
     >
-      {onDaySelect ? (
+      {onDaySelect && !isLoading ? (
         <Box
           aria-current={day.isToday ? "date" : undefined}
           aria-label={formatDayActionLabel(day, holidayName)}
@@ -295,14 +338,28 @@ function WeekWeatherBandCell({
 export function WeekWeatherBand({
   days,
   inputDate = null,
+  isLoading = false,
   markedDate = null,
   showTotals,
   onDaySelect,
 }: WeekWeatherBandProps) {
   const holidayNames = useWeekHolidayNames(days);
+
+  if (isLoading && days.length === 0) {
+    return (
+      <Box
+        aria-busy="true"
+        aria-label="今週の記録を読み込み中"
+        role="list"
+        sx={{ height: showTotals ? 120 : 88 }}
+      />
+    );
+  }
+
   return (
     <Box
-      aria-label="今週の記録"
+      aria-busy={isLoading ? "true" : undefined}
+      aria-label={isLoading ? "今週の記録を読み込み中" : "今週の記録"}
       component="ol"
       role="list"
       sx={{
@@ -322,6 +379,7 @@ export function WeekWeatherBand({
           day={day}
           holidayName={holidayNames[day.isoDate]}
           isInputTarget={inputDate === day.isoDate}
+          isLoading={isLoading}
           isMarked={markedDate === day.isoDate}
           key={day.isoDate}
           showTotals={showTotals}

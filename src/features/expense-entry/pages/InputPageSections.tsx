@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { Alert, Box, Button, Skeleton, Stack } from "@mui/material";
+import { Alert, Box, Button, Stack } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 import { ExpenseEntryForm } from "../components/ExpenseEntryForm";
 import { RecurringDueSection } from "../components/RecurringDueSection";
@@ -145,14 +145,12 @@ export function InputPageContent({
   const [markedDate, setMarkedDate] = useState<string | null>(null);
   const bandDays = useMemo(
     () =>
-      weekSummary
-        ? buildWeekBandDays({
-            weekStartDate,
-            weekEndDate,
-            today,
-            expenses: weekSummary.receipts,
-          })
-        : null,
+      buildWeekBandDays({
+        weekStartDate,
+        weekEndDate,
+        today,
+        expenses: weekSummary?.receipts ?? [],
+      }),
     [today, weekEndDate, weekStartDate, weekSummary],
   );
   const handleDateChange = useCallback((date: string) => setInputDate(date), []);
@@ -172,21 +170,13 @@ export function InputPageContent({
           onNextWeek={goToNextWeek}
         />
 
-        {bandDays ? (
-          <WeekWeatherBand
-            days={bandDays}
-            inputDate={inputDate}
-            markedDate={markedDate}
-            showTotals={!isCompact}
-          />
-        ) : (
-          <Skeleton
-            aria-label="今週の記録を読み込み中"
-            height={isCompact ? 88 : 120}
-            sx={{ borderRadius: 1 }}
-            variant="rectangular"
-          />
-        )}
+        <WeekWeatherBand
+          days={bandDays}
+          inputDate={inputDate}
+          isLoading={weekSummary === undefined}
+          markedDate={markedDate}
+          showTotals={!isCompact}
+        />
 
         <InputPageEntrySection
           categories={categories}

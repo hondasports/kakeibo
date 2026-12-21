@@ -1,6 +1,6 @@
 import { api } from "../../../../convex/_generated/api";
 import { useQuery } from "convex/react";
-import { Alert, Box, Button, Skeleton, Stack, Typography, useMediaQuery } from "@mui/material";
+import { Alert, Box, Button, Stack, Typography, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import {
   buildWeekBandDays,
@@ -47,28 +47,17 @@ function DashboardSummarySection({
   const totalIncomeYen = summary?.totalIncomeYen ?? 0;
   const prevWeekTotalAmountYen = summary?.prevWeekTotalAmountYen ?? null;
   const byCategory = summary?.byCategory ?? [];
-  const bandDays = summary
-    ? buildWeekBandDays({
-        weekStartDate,
-        weekEndDate,
-        today,
-        expenses: summary.receipts,
-      })
-    : null;
+  const bandDays = buildWeekBandDays({
+    weekStartDate,
+    weekEndDate,
+    today,
+    expenses: summary?.receipts ?? [],
+  });
 
   return (
     <Stack spacing={{ xs: 2, md: 2.5 }}>
       <Stack spacing={1}>
-        {bandDays ? (
-          <WeekWeatherBand days={bandDays} showTotals={!isCompact} />
-        ) : (
-          <Skeleton
-            aria-label="今週の記録を読み込み中"
-            height={isCompact ? 88 : 120}
-            sx={{ borderRadius: 1 }}
-            variant="rectangular"
-          />
-        )}
+        <WeekWeatherBand days={bandDays} isLoading={isLoading} showTotals={!isCompact} />
         <DashboardWeekOverview
           count={count}
           currentTotalAmountYen={totalAmountYen}

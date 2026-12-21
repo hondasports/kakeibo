@@ -425,7 +425,7 @@ describe("DashboardPage", () => {
     consoleErrorSpy.mockRestore();
   });
 
-  it("サマリー読み込み中でもセッションの画面枠を表示する", () => {
+  it("サマリー読み込み中でもセッションの画面枠と帯の日付を表示する", () => {
     useQueryMock.mockReturnValue(undefined);
 
     render(
@@ -436,6 +436,9 @@ describe("DashboardPage", () => {
 
     expect(screen.getByRole("heading", { name: "今週のダッシュボード" })).toBeInTheDocument();
     expect(screen.queryByTestId("loading")).not.toBeInTheDocument();
-    expect(document.querySelectorAll(".MuiSkeleton-root").length).toBeGreaterThan(0);
+    const band = screen.getByRole("list", { name: "今週の記録を読み込み中" });
+    expect(within(band).getAllByRole("listitem")).toHaveLength(7);
+    expect(band).toHaveTextContent("6/15");
+    expect(band).not.toHaveTextContent("—");
   });
 });

@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { findEmotionClassName } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { buildWeekBandDays } from "../lib/weekBand";
 import { WeekWeatherBand } from "./WeekWeatherBand";
@@ -23,6 +24,13 @@ const days = buildWeekBandDays({
   ],
 });
 
+const emptyRecordDays = buildWeekBandDays({
+  weekStartDate: "2026-12-07",
+  weekEndDate: "2026-12-13",
+  today: "2026-12-12",
+  expenses: [],
+});
+
 const holidayDays = buildWeekBandDays({
   weekStartDate: "2025-12-29",
   weekEndDate: "2026-01-04",
@@ -37,8 +45,8 @@ const holidayTodayDays = buildWeekBandDays({
   expenses: [{ date: "2026-01-01", amountYen: 300 }],
 });
 
-function getDayCell(dateLabel: string) {
-  const list = screen.getByRole("list", { name: "今週の記録" });
+function getDayCell(dateLabel: string, bandName = "今週の記録") {
+  const list = screen.getByRole("list", { name: bandName });
   const cell = within(list)
     .getAllByRole("listitem")
     .find((item) => item.textContent?.includes(dateLabel));
@@ -119,6 +127,43 @@ describe("WeekWeatherBand", () => {
 
     expect(getDayCell("12/8")).toHaveTextContent("入力");
     expect(getDayCell("12/7")).not.toHaveTextContent("入力");
+  });
+
+  it("読み込み中は枠と曜日・日付を出し、件数と金額の場所だけ静かに待つ", () => {
+    renderWithProviders(<WeekWeatherBand days={days} isLoading onDaySelect={vi.fn()} showTotals />);
+
+    const band = screen.getByRole("list", { name: "今週の記録を読み込み中" });
+    expect(band).toHaveAttribute("aria-busy", "true");
+    expect(within(band).getAllByRole("listitem")).toHaveLength(7);
+    expect(getDayCell("12/7", "今週の記録を読み込み中")).toHaveTextContent("月");
+    expect(getDayCell("12/7", "今週の記録を読み込み中")).toHaveTextContent("12/7");
+    expect(band).not.toHaveTextContent("—");
+    expect(band).not.toHaveTextContent("2件");
+    expect(band).not.toHaveTextContent("1,700円");
+    expect(band.querySelectorAll(".quiet-loading-line")).toHaveLength(14);
+    expect(band.querySelector(".MuiSkeleton-root")).toBeNull();
+    expect(within(band).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("読み込み中と0件表示で、件数・金額エリアの行数を揃える", () => {
+    const loadingView = renderWithProviders(
+      <WeekWeatherBand days={emptyRecordDays} isLoading showTotals />,
+    );
+    const loadingCell = getDayCell("12/8", "今週の記録を読み込み中");
+    expect(loadingCell.querySelectorAll(".quiet-loading-line")).toHaveLength(2);
+    loadingView.unmount();
+
+    renderWithProviders(<WeekWeatherBand days={emptyRecordDays} showTotals />);
+    expect(getDayCell("12/8").querySelectorAll(".week-band-record-line")).toHaveLength(2);
+  });
+
+  it("週の日付が分かるまでは日付を出さず、従来と同じ高さの空白で待つ", () => {
+    renderWithProviders(<WeekWeatherBand days={[]} isLoading showTotals />);
+
+    const band = screen.getByRole("list", { name: "今週の記録を読み込み中" });
+    expect(within(band).queryByRole("listitem")).not.toBeInTheDocument();
+    expect(band).toBeEmptyDOMElement();
+    expect(findEmotionClassName(band, "height:\\s*120px")).toBeTruthy();
   });
 
   it("支出の重さを週内相対の段階でマスに対応付ける", () => {

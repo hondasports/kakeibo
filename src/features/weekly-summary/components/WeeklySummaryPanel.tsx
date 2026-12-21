@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { Alert, Box, Button, Skeleton, Stack, useMediaQuery } from "@mui/material";
+import { Alert, Box, Button, Stack, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { WeeklyTrendChart } from "./WeeklyTrendChart";
 import {
@@ -118,20 +118,12 @@ export function WeeklySummaryPanel({
   return (
     <QuietInteractionThemeProvider>
       <Stack className="weekly-summary-panel" spacing={2.5}>
-        {isLoading ? (
-          <Skeleton
-            aria-label="今週の記録を読み込み中"
-            height={isCompact ? 88 : 120}
-            sx={{ borderRadius: 1 }}
-            variant="rectangular"
-          />
-        ) : (
-          <WeekWeatherBand
-            days={weekBandDays}
-            showTotals={!isCompact}
-            onDaySelect={handleWeekBandDaySelect}
-          />
-        )}
+        <WeekWeatherBand
+          days={weekBandDays}
+          isLoading={isLoading}
+          showTotals={!isCompact}
+          onDaySelect={handleWeekBandDaySelect}
+        />
         <SummaryMetricsPanel
           isLoading={isLoading || trendStatus === "pending"}
           previousDiff={previousDiff}

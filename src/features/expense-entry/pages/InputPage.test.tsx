@@ -137,11 +137,14 @@ describe("InputPage", () => {
     vi.unstubAllGlobals();
   });
 
-  it("週集計の読み込み中は帯を0件で表示しない", () => {
+  it("週集計の読み込み中は帯の枠と日付を出し、0件には見せない", () => {
     renderInputPage();
 
-    expect(screen.queryByRole("list", { name: "今週の記録" })).not.toBeInTheDocument();
-    expect(screen.getByLabelText("今週の記録を読み込み中")).toBeInTheDocument();
+    const band = screen.getByRole("list", { name: "今週の記録を読み込み中" });
+    expect(within(band).getAllByRole("listitem")).toHaveLength(7);
+    expect(band).toHaveTextContent("6/15");
+    expect(band).not.toHaveTextContent("—");
+    expect(band).not.toHaveTextContent("0件");
   });
 
   it("週の支出を7日の帯へ集計し、PCでは合計も表示する", () => {
