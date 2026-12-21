@@ -4,10 +4,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   GraphqlUnavailableError,
+  createGraphqlState,
   fetchConnectionPages,
   fetchPullRequestFindings,
   fetchRestPages,
   findPullRequestNumberRest,
+  hasCcrReviewThreadsGuidance,
   isGraphqlUnavailable,
   parseArguments,
   parseHandledContent,
@@ -709,8 +711,15 @@ describe("stripInvisibleMarkup", () => {
 const GRAPHQL_FORBIDDEN =
   "HTTP 403: GitHub GraphQL is not available from Claude Code sessions; use the REST API (gh api repos/{owner}/{repo}/...)";
 
-/** REST応答の代役。値の形は実PR #1851 の pulls/{n}/comments・reviews・issues/{n}/comments に合わせた。 */
-function restWorld({ reviewComments = [], reviews = [], issueComments = [] } = {}) {
+// 案内あり: クラウドセッションで実際に返った応答（#1931 のIssueコメントの引用。後半は略）
+const GRAPHQL_FORBIDDEN_CCR =
+  "HTTP 403: GitHub GraphQL is not available from Claude Code sessions. For review threads, auto-merge, and draft/ready-for-review use the CCR routes on api.github.com: GET /repos/{owner}/{repo}/pulls/{n}/ccr/review_threads, POST /repos/{owner}/{repo}/pulls/{n}/ccr/comments/{comment_id}/resolve (or /unresolve), ...";
+
+/**
+ * REST応答の代役。値の形は実PR #1851 の pulls/{n}/comments・reviews・issues/{n}/comments に合わせた。
+ * `ccr` は ccr/review_threads の応答（省略すると、ローカルと同じ404）。
+ */
+function restWorld({ reviewComments = [], reviews = [], issueComments = [], ccr } = {}) {
   const calls = [];
   const restGet = (pathname) => {
     calls.push(pathname);
@@ -720,6 +729,10 @@ function restWorld({ reviewComments = [], reviews = [], issueComments = [] } = {
     if (route === "repos/o/r/pulls/1/comments") return reviewComments;
     if (route === "repos/o/r/pulls/1/reviews") return reviews;
     if (route === "repos/o/r/issues/1/comments") return issueComments;
+    if (route === "repos/o/r/pulls/1/ccr/review_threads") {
+      if (ccr === undefined) throw new Error("gh: Not Found (HTTP 404)");
+      return ccr;
+    }
     throw new Error(`想定外のREST呼び出し: ${pathname}`);
   };
   restGet.calls = calls;
@@ -1206,6 +1219,324 @@ describe("runCollectPrFindings（GraphQLが使えない環境）", () => {
       unresolvedThreadCount: 0,
       unknownResolutionThreadCount: 1,
     });
+  });
+});
+
+// ---------------------------------------------------------------- ccr/review_threads（#1931）
+
+const CCR_ROUTE = "repos/o/r/pulls/1/ccr/review_threads";
+const ccrElement = (commentIds, over = {}) => ({
+  resolved: true,
+  outdated: false,
+  path: "src/App.tsx",
+  line: 42,
+  comment_ids: commentIds,
+  ...over,
+});
+
+describe("hasCcrReviewThreadsGuidance", () => {
+  it("403の本文が ccr/review_threads を案内しているときだけ true", () => {
+    expect(hasCcrReviewThreadsGuidance(GRAPHQL_FORBIDDEN_CCR)).toBe(true);
+    expect(hasCcrReviewThreadsGuidance(GRAPHQL_FORBIDDEN)).toBe(false);
+    expect(hasCcrReviewThreadsGuidance("")).toBe(false);
+    expect(hasCcrReviewThreadsGuidance(undefined)).toBe(false);
+  });
+
+  it("GraphqlUnavailableError は、本文に案内があったかを後から読める", () => {
+    expect(new GraphqlUnavailableError(GRAPHQL_FORBIDDEN_CCR).ccrReviewThreadsAdvised).toBe(true);
+    expect(new GraphqlUnavailableError(GRAPHQL_FORBIDDEN).ccrReviewThreadsAdvised).toBe(false);
+  });
+});
+
+describe("resolveRepository（案内の記録）", () => {
+  it("gh repo view が受けた案内を、実行中の状態に記録する", () => {
+    const graphqlState = createGraphqlState();
+    resolveRepository({
+      readRemotes: () => [{ name: "origin", url: "git@github.com:o/r.git" }],
+      viewRepository: () => {
+        throw new GraphqlUnavailableError(GRAPHQL_FORBIDDEN_CCR);
+      },
+      graphqlState,
+    });
+    expect(graphqlState.ccrReviewThreads).toBe(true);
+  });
+
+  it("案内の無い403では記録しない", () => {
+    const graphqlState = createGraphqlState();
+    resolveRepository({
+      readRemotes: () => [{ name: "origin", url: "git@github.com:o/r.git" }],
+      viewRepository: () => {
+        throw new GraphqlUnavailableError(GRAPHQL_FORBIDDEN);
+      },
+      graphqlState,
+    });
+    expect(graphqlState.ccrReviewThreads).toBe(false);
+  });
+});
+
+describe("fetchPullRequestFindings（ccr/review_threads で解決状態を埋める）", () => {
+  const advised = () => {
+    throw new GraphqlUnavailableError(GRAPHQL_FORBIDDEN_CCR);
+  };
+  const notAdvised = () => {
+    throw new GraphqlUnavailableError(GRAPHQL_FORBIDDEN);
+  };
+  // thread A: 返信元 id 10（返信 11）、thread B: 返信元 id 20
+  const reviewComments = [
+    reviewComment({ id: 10, node_id: "PRRC_10" }),
+    reviewComment({ id: 11, node_id: "PRRC_11", in_reply_to_id: 10, body: "返信" }),
+    reviewComment({ id: 20, node_id: "PRRC_20", path: "b.ts", line: 5 }),
+  ];
+  const fetchWith = ({ ccr, execGraphql = advised, ...over } = {}) => {
+    const restGet = restWorld({ reviewComments, ccr });
+    const result = fetchPullRequestFindings({
+      owner: "o",
+      name: "r",
+      number: 1,
+      execGraphql,
+      restGet,
+      ...over,
+    });
+    return { result, restGet };
+  };
+  const stateOf = (result) =>
+    Object.fromEntries(
+      result.reviewThreads.map((t) => [
+        t.id,
+        [t.isResolved, t.isOutdated] /* 解決状態, outdated */,
+      ]),
+    );
+
+  it("案内つき403なら ccr を1回呼び、返信元の id を含む要素の resolved・outdated を使う", () => {
+    const { result, restGet } = fetchWith({
+      ccr: [
+        ccrElement([10, 11], { resolved: true, outdated: true, line: null }),
+        ccrElement([20], { resolved: false, outdated: false }),
+      ],
+    });
+    expect(restGet.calls.filter((c) => c.startsWith(CCR_ROUTE))).toEqual([CCR_ROUTE]);
+    expect(stateOf(result)).toEqual({ PRRC_10: [true, true], PRRC_20: [false, false] });
+    expect(result.threadStateSource).toBe("ccr");
+    // 解決済みthreadは未対応findingに残らない。未解決は残る
+    const findings = toFindings({ ...result, handled: new Map() });
+    expect(findings.resolvedThreadCount).toBe(1);
+    expect(findings.unresolvedThreadCount).toBe(1);
+    expect(findings).not.toHaveProperty("unknownResolutionThreadCount");
+    expect(findings.unhandled.map((u) => u.id)).toEqual(["PRRC_20"]);
+  });
+
+  it("案内なし403では ccr を呼ばず、threadは不明のまま", () => {
+    const { result, restGet } = fetchWith({
+      execGraphql: notAdvised,
+      ccr: [ccrElement([10, 11]), ccrElement([20])],
+    });
+    expect(restGet.calls.some((c) => c.includes("/ccr/"))).toBe(false);
+    expect(stateOf(result)).toEqual({ PRRC_10: [null, false], PRRC_20: [null, false] });
+    expect(result).not.toHaveProperty("threadStateSource");
+  });
+
+  it("api: rest で強制しても、案内を見ていなければ ccr を呼ばない", () => {
+    const { result, restGet } = fetchWith({ api: "rest", ccr: [ccrElement([10, 11])] });
+    expect(restGet.calls.some((c) => c.includes("/ccr/"))).toBe(false);
+    expect(result).not.toHaveProperty("threadStateSource");
+  });
+
+  it("api: rest でも、実行中の状態に案内が記録されていれば ccr を呼ぶ", () => {
+    const { result, restGet } = fetchWith({
+      api: "rest",
+      graphqlState: { ccrReviewThreads: true },
+      ccr: [ccrElement([10, 11]), ccrElement([20])],
+    });
+    expect(restGet.calls.filter((c) => c.startsWith(CCR_ROUTE))).toHaveLength(1);
+    expect(stateOf(result)).toEqual({ PRRC_10: [true, false], PRRC_20: [true, false] });
+  });
+
+  it("GraphQLが使えるときは ccr を呼ばず、threadStateSource も出さない", () => {
+    const empty = { pageInfo: { hasNextPage: false }, nodes: [] };
+    const restGet = restWorld({ ccr: [] });
+    const result = fetchPullRequestFindings({
+      owner: "o",
+      name: "r",
+      number: 1,
+      execGraphql: () => ({
+        repository: {
+          pullRequest: {
+            number: 1,
+            url: "u",
+            title: "t",
+            reviewThreads: empty,
+            reviews: empty,
+            comments: empty,
+          },
+        },
+      }),
+      restGet,
+    });
+    expect(result.source).toBe("graphql");
+    expect(restGet.calls).toEqual([]);
+    expect(result).not.toHaveProperty("threadStateSource");
+  });
+
+  it("ccr の呼び出しが失敗（404）しても例外にせず、threadは不明のまま", () => {
+    const { result } = fetchWith({ ccr: undefined });
+    expect(stateOf(result)).toEqual({ PRRC_10: [null, false], PRRC_20: [null, false] });
+    expect(result.source).toBe("rest");
+    expect(result).not.toHaveProperty("threadStateSource");
+  });
+
+  const malformed = {
+    "配列でない（オブジェクト）": { resolved: true, comment_ids: [10, 20] },
+    "配列でない（null）": null,
+    "resolved が文字列": [
+      ccrElement([10, 11], { resolved: "true" }),
+      ccrElement([20], { resolved: "false" }),
+    ],
+    "resolved が無い": [
+      ccrElement([10, 11], { resolved: undefined }),
+      ccrElement([20], { resolved: undefined }),
+    ],
+    "comment_ids が無い": [ccrElement(undefined), ccrElement(undefined)],
+    "comment_ids が文字列の配列": [ccrElement(["10", "11"]), ccrElement(["20"])],
+    "comment_ids が配列でない": [ccrElement(10), ccrElement(20)],
+    要素がオブジェクトでない: [null, "x", 3],
+  };
+  for (const [name, ccr] of Object.entries(malformed)) {
+    it(`形が違う応答は使わず、不明のまま: ${name}`, () => {
+      const { result } = fetchWith({ ccr });
+      expect(stateOf(result)).toEqual({ PRRC_10: [null, false], PRRC_20: [null, false] });
+      expect(result).not.toHaveProperty("threadStateSource");
+    });
+  }
+
+  it("形が違う要素だけを使わず、正しい要素は使う", () => {
+    const { result } = fetchWith({
+      ccr: [ccrElement([10, 11], { resolved: "true" }), ccrElement([20], { resolved: true })],
+    });
+    expect(stateOf(result)).toEqual({ PRRC_10: [null, false], PRRC_20: [true, false] });
+    expect(result.threadStateSource).toBe("ccr");
+  });
+
+  it("ccr の応答に無いthreadだけが不明のまま残る", () => {
+    const { result } = fetchWith({ ccr: [ccrElement([20], { resolved: true })] });
+    expect(stateOf(result)).toEqual({ PRRC_10: [null, false], PRRC_20: [true, false] });
+    const findings = toFindings({ ...result, handled: new Map() });
+    expect(findings.unknownResolutionThreadCount).toBe(1);
+    expect(findings.resolvedThreadCount).toBe(1);
+  });
+
+  it("ccr にだけある未解決のthread（REST取得の後に追加）は、未解決のthreadとして足す", () => {
+    const { result } = fetchWith({
+      ccr: [
+        ccrElement([10, 11]),
+        ccrElement([20]),
+        ccrElement([99], { resolved: false, outdated: true, path: "c.ts", line: null }),
+      ],
+    });
+    expect(result.reviewThreads.map((t) => t.id)).toEqual(["PRRC_10", "PRRC_20", "ccr:99"]);
+    expect(result.reviewThreads[2]).toMatchObject({
+      isResolved: false,
+      isOutdated: true,
+      path: "c.ts",
+      line: null,
+    });
+    const findings = toFindings({ ...result, handled: new Map() });
+    expect(findings.unresolvedThreadCount).toBe(1);
+    expect(findings.unhandled.map((u) => u.id)).toEqual(["ccr:99"]);
+    // 本文が空だと分からないので、REST取得の後に追加されたことが本文で分かる
+    const added = findings.findings.find((f) => f.id === "ccr:99");
+    expect(added.body).toContain("REST取得の後に追加");
+    expect(added.path).toBe("c.ts");
+  });
+
+  it("ccr にだけある要素でも、解決済み（resolved: true）なら足さない", () => {
+    const { result } = fetchWith({
+      ccr: [ccrElement([10, 11]), ccrElement([20]), ccrElement([99], { resolved: true })],
+    });
+    expect(result.reviewThreads.map((t) => t.id)).toEqual(["PRRC_10", "PRRC_20"]);
+    expect(toFindings({ ...result, handled: new Map() }).unresolvedThreadCount).toBe(0);
+  });
+
+  it("形が違う、ccr にだけある要素は足さない（outdated が boolean でなければ false）", () => {
+    const { result } = fetchWith({
+      ccr: [
+        ccrElement([10, 11]),
+        ccrElement([20]),
+        ccrElement([98], { resolved: "false" }),
+        ccrElement([97], { resolved: false, outdated: "yes" }),
+      ],
+    });
+    expect(result.reviewThreads.map((t) => t.id)).toEqual(["PRRC_10", "PRRC_20", "ccr:97"]);
+    expect(result.reviewThreads[2].isOutdated).toBe(false);
+  });
+
+  it("REST側のthreadに対応する要素は、重複して足さない", () => {
+    const { result } = fetchWith({
+      ccr: [ccrElement([10, 11], { resolved: false }), ccrElement([20], { resolved: false })],
+    });
+    expect(result.reviewThreads.map((t) => t.id)).toEqual(["PRRC_10", "PRRC_20"]);
+  });
+
+  it("threadが無ければ ccr を呼ばず、threadStateSource も出さない", () => {
+    const restGet = restWorld({ ccr: [] });
+    const result = fetchPullRequestFindings({
+      owner: "o",
+      name: "r",
+      number: 1,
+      execGraphql: advised,
+      restGet,
+    });
+    expect(restGet.calls.some((c) => c.includes("/ccr/"))).toBe(false);
+    expect(result).not.toHaveProperty("threadStateSource");
+  });
+});
+
+describe("runCollectPrFindings（ccr/review_threads）", () => {
+  const run = ({ forbidden, ccr }) => {
+    const lines = [];
+    const restGet = restWorld({
+      reviewComments: [reviewComment({ id: 10, node_id: "PRRC_10" })],
+      ccr,
+    });
+    const code = runCollectPrFindings({
+      pr: "1",
+      readRemotes: () => [{ name: "origin", url: "https://github.com/o/r.git" }],
+      viewRepository: () => {
+        throw new GraphqlUnavailableError(forbidden);
+      },
+      restGet,
+      log: (line) => lines.push(line),
+    });
+    return { code, report: JSON.parse(lines[1]), restGet };
+  };
+
+  it("gh repo view が受けた案内で ccr を使い、埋めたときだけ threadStateSource: ccr を出す", () => {
+    const { code, report, restGet } = run({
+      forbidden: GRAPHQL_FORBIDDEN_CCR,
+      ccr: [ccrElement([10])],
+    });
+    expect(code).toBe(0);
+    expect(restGet.calls.filter((c) => c.includes("/ccr/"))).toHaveLength(1);
+    expect(report).toMatchObject({
+      source: "rest",
+      threadStateSource: "ccr",
+      resolvedThreadCount: 1,
+      unresolvedThreadCount: 0,
+      unhandledCount: 0,
+    });
+    expect(report).not.toHaveProperty("unknownResolutionThreadCount");
+  });
+
+  it("案内が無ければ ccr を呼ばず、threadStateSource を出さない", () => {
+    const { report, restGet } = run({ forbidden: GRAPHQL_FORBIDDEN, ccr: [ccrElement([10])] });
+    expect(restGet.calls.some((c) => c.includes("/ccr/"))).toBe(false);
+    expect(report).not.toHaveProperty("threadStateSource");
+    expect(report.unknownResolutionThreadCount).toBe(1);
+  });
+
+  it("案内があっても ccr が404なら、threadStateSource を出さず不明のまま", () => {
+    const { report } = run({ forbidden: GRAPHQL_FORBIDDEN_CCR, ccr: undefined });
+    expect(report).not.toHaveProperty("threadStateSource");
+    expect(report.unknownResolutionThreadCount).toBe(1);
   });
 });
 

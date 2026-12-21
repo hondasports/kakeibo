@@ -25,6 +25,9 @@ const fail = (stderr, status = 1) => ({ status, stdout: "", stderr });
 // Claude Codeのクラウドセッションで実際に返った応答（#1924）
 const GRAPHQL_FORBIDDEN =
   "HTTP 403: GitHub GraphQL is not available from Claude Code sessions; use the REST API (gh api repos/{owner}/{repo}/...)";
+// ccr/review_threads を案内する版（#1931のIssueコメントに引用された、実際の応答。後半は略）
+const GRAPHQL_FORBIDDEN_CCR =
+  "HTTP 403: GitHub GraphQL is not available from Claude Code sessions. For review threads, auto-merge, and draft/ready-for-review use the CCR routes on api.github.com: GET /repos/{owner}/{repo}/pulls/{n}/ccr/review_threads, POST /repos/{owner}/{repo}/pulls/{n}/ccr/comments/{comment_id}/resolve (or /unresolve), ...";
 
 function check(name, bucket, state = bucket.toUpperCase()) {
   return { name, bucket, state, workflow: "CI" };
@@ -207,7 +210,11 @@ function createGh(world) {
         (command === "repo" && sub === "view") ||
         (command === "pr" && sub === "checks") ||
         (command === "pr" && sub === "view" && args.at(-1) !== "number");
-      if (usesGraphql) return fail(GRAPHQL_FORBIDDEN);
+      if (usesGraphql) return fail(world.graphqlForbidden?.(args) ?? GRAPHQL_FORBIDDEN);
+    }
+    // ローカル（api.github.com）と同じく、world.ccr が無ければ404
+    if (command === "api" && String(sub).split("?")[0].endsWith("/ccr/review_threads")) {
+      return world.ccr === undefined ? fail("gh: Not Found (HTTP 404)") : ok(world.ccr);
     }
     if (command === "repo" && sub === "view") return ok({ owner: { login: "o" }, name: "r" });
     if (command === "api" && sub !== "graphql") {
@@ -1387,6 +1394,196 @@ describe("GraphQLが使えない環境（REST）", () => {
       log: (line) => out.push(line),
     });
     expect(out.join("\n").split("\n")[0]).toContain("api=rest");
+  });
+});
+
+describe("ccr/review_threads でthreadの解決状態を取る（REST）", () => {
+  const thread = (id) => ({
+    id,
+    isResolved: false,
+    isOutdated: false,
+    path: "a.ts",
+    line: 1,
+    comments: {
+      pageInfo: { hasNextPage: false },
+      nodes: [
+        {
+          author: { login: "coderabbitai" },
+          body: "指摘",
+          url: `https://github.com/o/r/pull/7#discussion_${id}`,
+          createdAt: "2026-12-15T00:00:00Z",
+          updatedAt: "2026-12-15T00:00:00Z",
+        },
+      ],
+    },
+  });
+  // restReviewComments のidは 1000 から、threadごとに1件ずつ振られる（返信なし）
+  const ccrElement = (index, over = {}) => ({
+    resolved: true,
+    outdated: false,
+    path: "a.ts",
+    line: 1,
+    comment_ids: [1000 + index],
+    ...over,
+  });
+  const ccrCallsOf = (calls) =>
+    calls.filter(([command, sub]) => command === "api" && String(sub).includes("/ccr/"));
+  const graphqlCallsOf = (calls) =>
+    calls.filter(
+      ([command, sub, ...rest]) =>
+        (command === "api" && sub === "graphql") ||
+        (command === "repo" && sub === "view") ||
+        (command === "pr" && sub === "checks") ||
+        (command === "pr" && sub === "view" && rest.at(-1) !== "number"),
+    );
+  const forbidden = (message) => () => message;
+  const withCcr = (over = {}) =>
+    makeWorld({
+      graphqlUnavailable: true,
+      graphqlForbidden: forbidden(GRAPHQL_FORBIDDEN_CCR),
+      threads: [thread("t1")],
+      ccr: [ccrElement(0)],
+      ...over,
+    });
+
+  it("案内つき403で、全threadが解決済みならthreadは未対応findingに残らずREADYになる", async () => {
+    const deps = createDeps(withCcr());
+    const report = await evaluateMergeReady(options(), deps);
+    expect(judgmentOf(report, "review-threads").result).toBe("ok");
+    expect(judgmentOf(report, "findings").result).toBe("ok");
+    expect(report.result).toBe("READY");
+    expect(report.api).toBe("rest");
+    expect(ccrCallsOf(deps.gh.calls)).toHaveLength(1);
+  });
+
+  it("案内つき403でも、resolved: false のthreadは今までどおり未解決（blocked）", async () => {
+    const world = withCcr({ ccr: [ccrElement(0, { resolved: false })] });
+    const report = await evaluateMergeReady(options(), createDeps(world));
+    expect(judgmentOf(report, "review-threads").result).toBe("blocked");
+    expect(judgmentOf(report, "review-threads").reason).toContain("未解決のreview threadが1件");
+    expect(judgmentOf(report, "findings").result).toBe("blocked");
+    expect(report.result).toBe("BLOCKED");
+  });
+
+  it("案内なし403では ccr を呼ばず、threadは不明のままでREADYにならない", async () => {
+    const world = withCcr({ graphqlForbidden: undefined });
+    const deps = createDeps(world);
+    const report = await evaluateMergeReady(options(), deps);
+    expect(ccrCallsOf(deps.gh.calls)).toHaveLength(0);
+    expect(judgmentOf(report, "review-threads").result).toBe("pending");
+    expect(report.result).not.toBe("READY");
+  });
+
+  it("--api rest で強制しても、案内を見ていなければ ccr を呼ばない", async () => {
+    const world = makeWorld({ threads: [thread("t1")], ccr: [ccrElement(0)] });
+    const deps = createDeps(world);
+    const report = await evaluateMergeReady(options({ api: "rest" }), deps);
+    expect(ccrCallsOf(deps.gh.calls)).toHaveLength(0);
+    expect(judgmentOf(report, "review-threads").result).toBe("pending");
+    expect(report.result).not.toBe("READY");
+  });
+
+  it("ccr が404なら、例外にせず不明のまま（READYにしない）", async () => {
+    const deps = createDeps(withCcr({ ccr: undefined }));
+    const report = await evaluateMergeReady(options(), deps);
+    expect(ccrCallsOf(deps.gh.calls)).toHaveLength(1);
+    expect(judgmentOf(report, "review-threads").result).toBe("pending");
+    expect(report.result).not.toBe("READY");
+  });
+
+  const malformed = {
+    配列でない: { resolved: true, comment_ids: [1000] },
+    "resolved が文字列": [ccrElement(0, { resolved: "true" })],
+    "comment_ids が無い": [ccrElement(0, { comment_ids: undefined })],
+    "comment_ids が数値でない": [ccrElement(0, { comment_ids: ["1000"] })],
+  };
+  for (const [name, ccr] of Object.entries(malformed)) {
+    it(`形が違う応答は使わず、不明のまま: ${name}`, async () => {
+      const report = await evaluateMergeReady(options(), createDeps(withCcr({ ccr })));
+      expect(judgmentOf(report, "review-threads").result).toBe("pending");
+      expect(report.result).not.toBe("READY");
+    });
+  }
+
+  it("ccr の応答に無いthreadだけが不明のまま残る（blockedではなくpending）", async () => {
+    const world = withCcr({ threads: [thread("t1"), thread("t2")], ccr: [ccrElement(1)] });
+    const report = await evaluateMergeReady(options(), createDeps(world));
+    expect(judgmentOf(report, "review-threads").result).toBe("pending");
+    expect(judgmentOf(report, "review-threads").reason).toContain("1件");
+    expect(report.result).not.toBe("READY");
+  });
+
+  it("ccr にだけある未解決のthread（REST取得の後に追加）があれば、READYにせずblockedにする", async () => {
+    const world = withCcr({
+      ccr: [ccrElement(0), ccrElement(5, { comment_ids: [5000], resolved: false })],
+    });
+    const report = await evaluateMergeReady(options(), createDeps(world));
+    expect(judgmentOf(report, "review-threads").result).toBe("blocked");
+    expect(judgmentOf(report, "review-threads").reason).toContain("未解決のreview threadが1件");
+    expect(judgmentOf(report, "findings").result).toBe("blocked");
+    expect(report.result).toBe("BLOCKED");
+  });
+
+  it("ccr にだけある要素が解決済みなら、判定に影響しない（READY）", async () => {
+    const world = withCcr({
+      ccr: [ccrElement(0), ccrElement(5, { comment_ids: [5000], resolved: true })],
+    });
+    const report = await evaluateMergeReady(options(), createDeps(world));
+    expect(judgmentOf(report, "review-threads").result).toBe("ok");
+    expect(report.result).toBe("READY");
+  });
+
+  // GraphQL系のどの呼び出しで受けた案内でも、後のREST取得で使う
+  const sources = {
+    "gh repo view": (args) => args[0] === "repo" && args[1] === "view",
+    "gh pr view": (args) => args[0] === "pr" && args[1] === "view",
+    "gh pr checks": (args) => args[0] === "pr" && args[1] === "checks",
+    "gh api graphql": (args) => args[0] === "api" && args[1] === "graphql",
+  };
+  for (const [name, matches] of Object.entries(sources)) {
+    it(`${name} で受けた案内を、後のREST取得で使う`, async () => {
+      const world = makeWorld({ threads: [thread("t1")], ccr: [ccrElement(0)] });
+      const deps = createDeps(world, { execGraphql: undefined });
+      const baseGh = deps.gh;
+      deps.gh = (args) => (matches(args) ? fail(GRAPHQL_FORBIDDEN_CCR) : baseGh(args));
+      const report = await evaluateMergeReady(options(), deps);
+      expect(report.api).toBe("rest");
+      expect(ccrCallsOf(baseGh.calls)).toHaveLength(1);
+      expect(judgmentOf(report, "review-threads").result).toBe("ok");
+      expect(report.result).toBe("READY");
+    });
+  }
+
+  it("--wait の2周目でも ccr を使い、GraphQLを試し直さない", async () => {
+    const world = withCcr({ checks: [check("Lint", "pass")] });
+    const deps = createDeps(world);
+    const flip = async (ms) => {
+      await deps.clock.sleep(ms);
+      world.checks = [check("Lint", "pass"), check("Test", "pass")];
+    };
+    const code = await runCheckMergeReady(options({ wait: true }), {
+      ...deps,
+      sleep: flip,
+      log: () => {},
+    });
+    expect(code).toBe(EXIT_READY);
+    expect(deps.clock.sleeps).toHaveLength(1);
+    // 1周目は案内を受けた gh repo view だけがGraphQL系。2周目はGraphQLも gh repo view も呼ばない
+    expect(graphqlCallsOf(deps.gh.calls)).toHaveLength(1);
+    // 2周目は案内を受けていないが、1周目の案内を引き継いで ccr を使う
+    expect(ccrCallsOf(deps.gh.calls)).toHaveLength(2);
+  });
+
+  it("GraphQLが使える環境では ccr を呼ばず、出力も変わらない", async () => {
+    const world = makeWorld({
+      threads: [{ ...thread("t1"), isResolved: true }],
+      ccr: [ccrElement(0, { resolved: false })],
+    });
+    const deps = createDeps(world);
+    const report = await evaluateMergeReady(options(), deps);
+    expect(ccrCallsOf(deps.gh.calls)).toHaveLength(0);
+    expect(report.result).toBe("READY");
+    expect(report).not.toHaveProperty("api");
   });
 });
 

@@ -30,7 +30,9 @@ Agentの実行環境（Agent CLI・端末操作ツール）の名前・コマン
 - **indexion**: MCPに登録していないので、CLIを使う（`skills/impact-analysis`）。
 - **クラウドセッションのGitHub**: セッションの中継がGitHub GraphQLを `HTTP 403: GitHub GraphQL is not available from Claude Code sessions` で拒否する。内部でGraphQLを使う `gh pr view`（`--json number` を除く）・`gh pr checks` も同じく拒否される。
   - `scripts/collect-pr-findings.mjs`・`scripts/check-merge-ready.mjs` は、この応答を受けるとRESTに切り替えて動く。
-  - RESTではreview threadの解決状態が取れない。そのため、inline commentがあるPRでは `check-merge-ready` が `READY` にならない。threadの状態はGitHubで確かめる。
+  - RESTにはreview threadの解決状態が無い。403の本文が `ccr/review_threads` を案内しているときだけ、RESTに切り替えたあとで `GET /repos/{owner}/{repo}/pulls/{n}/ccr/review_threads` を1回呼び、解決状態（`resolved`・`outdated`）を埋める。`pulls/{n}/comments` のthreadとは、返信元コメントの `id` が `comment_ids` に含まれる要素で対応づける。`ccr/review_threads` にだけある未解決の要素（`pulls/{n}/comments` の取得の後に追加されたthread）は、`ccr:<comment_idsの先頭>` のidの未解決threadとして足す（解決済みは足さない）。埋めたときは `collect-pr-findings` の出力に `threadStateSource: "ccr"` が付く。案内は、403を受けた `gh repo view`・`gh pr view`・`gh pr checks`・`gh api graphql` のどれの本文からでも拾い、`check-merge-ready --wait` の周回をまたいで引き継ぐ。実行環境の名前では分岐しない。
+  - 案内が無い、`ccr/review_threads` が失敗する（404等）、応答の形が違う、対応する要素が無い、のどれかなら、そのthreadの解決状態は不明のまま。inline commentがあるPRでは `check-merge-ready` が `READY` にならない。threadの状態はGitHubで確かめる。`--api rest` で強制しても、案内を見ていなければ呼ばない。
+  - `ccr/review_threads` はローカル（`api.github.com`）では404になる。`ccr/comments/{comment_id}/resolve` は使わない。
   - `scripts/cleanup-worktrees.mjs` はRESTに切り替わらず、`KEEP: 未確認` を返す。
 - **クラウドセッションでのローカルE2E**: `.env.local` が無くても `pnpm run e2e:isolated -- <spec>` を実行できる。
   - `scripts/start-ci-convex.mjs` は `.env.local` を読まず、`process.env` から値を取って匿名のlocal Convex backendを自分で起動する。仕組みの正本は同スクリプト冒頭コメントと `docs/environment-variables.md` の「Local開発環境」節の直前の段落。
