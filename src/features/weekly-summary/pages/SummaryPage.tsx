@@ -34,12 +34,31 @@ import { CURRENT_WEEK_INPUT_PATH } from "../../../../lib/domain/common/appRoutes
 type WeeklySummarySectionProps = {
   currentWeekStartDate: string;
   weekStartDate: string;
+  weeklyStartDay: number;
   onRetry: () => void;
 };
+
+function resolveLatestRecordWeekStartDate(
+  latestRecordDate: string | null | undefined,
+  weeklyStartDay: number,
+  currentWeekStartDate: string,
+): string | null {
+  if (latestRecordDate == null) {
+    return null;
+  }
+  const latestRecordWeekStartDate = normalizeWeekStartDate(latestRecordDate, weeklyStartDay);
+  if (latestRecordWeekStartDate === null) {
+    return null;
+  }
+  return isFutureWeek(latestRecordWeekStartDate, currentWeekStartDate)
+    ? currentWeekStartDate
+    : latestRecordWeekStartDate;
+}
 
 function WeeklySummarySection({
   currentWeekStartDate,
   weekStartDate,
+  weeklyStartDay,
   onRetry,
 }: WeeklySummarySectionProps) {
   const navigate = useNavigate();
@@ -51,9 +70,16 @@ function WeeklySummarySection({
     fourWeeksResult,
     weeklyExpenseTrend,
     receipts,
+    latestRecordDate,
+    isLatestRecordLoading,
   } = summaryData;
   const bulkSelection = useWeeklyBulkSelection(receipts, weekStartDate);
   const recordActions = useWeeklyRecordActions({ bulkSelection });
+  const latestRecordWeekStartDate = resolveLatestRecordWeekStartDate(
+    latestRecordDate,
+    weeklyStartDay,
+    currentWeekStartDate,
+  );
 
   if (weeklySummary === undefined) {
     return (
@@ -97,6 +123,9 @@ function WeeklySummarySection({
         weeklyExpenseTrend={weeklyExpenseTrend}
         fourWeeksStatus={fourWeeksResult.status}
         onTrendRetry={onRetry}
+        currentWeekStartDate={currentWeekStartDate}
+        latestRecordWeekStartDate={latestRecordWeekStartDate}
+        isLatestRecordLoading={isLatestRecordLoading}
         onCopyReceipt={(receipt) =>
           navigate(CURRENT_WEEK_INPUT_PATH, {
             state: { prefill: receiptItemToEntryPrefill(receipt) },
@@ -237,6 +266,7 @@ export function SummaryPage() {
             key={sectionRetryKey}
             currentWeekStartDate={currentWeekStartDate}
             weekStartDate={weekStartDate}
+            weeklyStartDay={weeklyStartDay}
             onRetry={() => setSectionRetryKey((key) => key + 1)}
           />
         </SummarySectionErrorBoundary>

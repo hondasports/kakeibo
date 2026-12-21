@@ -1,5 +1,15 @@
 import { useMemo, useRef, useState } from "react";
-import { Alert, Box, Button, Skeleton, Stack, useMediaQuery } from "@mui/material";
+import { Link as RouterLink } from "react-router-dom";
+import {
+  Alert,
+  Box,
+  Button,
+  Link as MuiLink,
+  Skeleton,
+  Stack,
+  Typography,
+  useMediaQuery,
+} from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { WeeklyTrendChart } from "./WeeklyTrendChart";
 import {
@@ -17,7 +27,8 @@ import {
   type ReceiptItem,
 } from "../../summary-shared/types/types";
 import { buildOrderedReceiptGroups } from "../../summary-shared/components/receiptListModel";
-import { QuietInteractionThemeProvider } from "../../ui";
+import { focusVisibleOutlineSx, QuietInteractionThemeProvider } from "../../ui";
+import { CURRENT_WEEK_INPUT_PATH } from "../../../../lib/domain/common/appRoutes";
 import {
   buildWeekBandDays,
   getWeekEndDate,
@@ -30,6 +41,52 @@ function mapIncomeHandler(
   handler: ((receipt: ReceiptItem) => void) | undefined,
 ): ((income: IncomeItem) => void) | undefined {
   return handler ? (income) => handler(incomeItemToReceiptItem(income)) : undefined;
+}
+
+function WeeklyEmptyRecordNotice({
+  isCurrentWeek,
+  latestRecordWeekStartDate,
+}: {
+  isCurrentWeek: boolean;
+  latestRecordWeekStartDate?: string | null;
+}) {
+  const showLatestRecordLink = !isCurrentWeek && latestRecordWeekStartDate != null;
+
+  return (
+    <Typography
+      color="text.secondary"
+      component="p"
+      data-testid="weekly-empty-record-notice"
+      variant="body2"
+    >
+      この週は記録がありません
+      {"（"}
+      {showLatestRecordLink && (
+        <>
+          <MuiLink
+            component={RouterLink}
+            sx={focusVisibleOutlineSx}
+            to={`/weeks/${latestRecordWeekStartDate}`}
+            underline="hover"
+            variant="body2"
+          >
+            最後に記録した週を見る
+          </MuiLink>
+          {"／"}
+        </>
+      )}
+      <MuiLink
+        component={RouterLink}
+        sx={focusVisibleOutlineSx}
+        to={CURRENT_WEEK_INPUT_PATH}
+        underline="hover"
+        variant="body2"
+      >
+        今週の1件を書く
+      </MuiLink>
+      {"）"}
+    </Typography>
+  );
 }
 
 export function WeeklySummaryPanel({
@@ -45,6 +102,9 @@ export function WeeklySummaryPanel({
   weeklyExpenseTrend,
   fourWeeksStatus,
   onTrendRetry,
+  currentWeekStartDate,
+  latestRecordWeekStartDate,
+  isLatestRecordLoading = false,
   onDeleteReceipt,
   onCopyReceipt,
   onEditReceipt,
@@ -63,6 +123,9 @@ export function WeeklySummaryPanel({
   onBulkDelete,
 }: WeeklySummaryPanelProps) {
   const trendStatus = fourWeeksStatus ?? (weeklyExpenseTrend === undefined ? "pending" : "success");
+  const hasAnyRecord = count + incomeCount > 0;
+  const showEmptyRecordState = !isLoading && !hasAnyRecord;
+  const isCurrentWeek = currentWeekStartDate === weekStartDate;
   const targetWeek = weeklyExpenseTrend?.items.at(-1);
   const fallbackPreviousDiff = calcWeeklySummaryPrevWeekDiff(
     totalAmountYen,
@@ -132,77 +195,98 @@ export function WeeklySummaryPanel({
             onDaySelect={handleWeekBandDaySelect}
           />
         )}
-        <SummaryMetricsPanel
-          isLoading={isLoading || trendStatus === "pending"}
-          previousDiff={previousDiff}
-          totalAmountYen={totalAmountYen}
-          totalIncomeYen={totalIncomeYen}
-        />
-
-        <Box className="weekly-summary-analysis-grid">
-          {trendStatus === "error" ? (
-            <Stack className="weekly-trend-panel weekly-trend-panel-content" spacing={1.5}>
-              <Alert severity="error" variant="outlined">
-                週別支出推移を読み込めませんでした。
-              </Alert>
-              {onTrendRetry && (
-                <Button onClick={onTrendRetry} sx={{ alignSelf: "flex-start" }} variant="outlined">
-                  再試行
-                </Button>
-              )}
-            </Stack>
+        {showEmptyRecordState ? (
+          isLatestRecordLoading ? (
+            <Skeleton
+              data-testid="weekly-empty-record-notice-loading"
+              sx={{ maxWidth: 420, width: "100%" }}
+              variant="text"
+            />
           ) : (
-            weeklyExpenseTrend !== null && (
-              <WeeklyTrendChart
-                chartData={weeklyExpenseTrend}
-                isLoading={weeklyExpenseTrend === undefined}
+            <WeeklyEmptyRecordNotice
+              isCurrentWeek={isCurrentWeek}
+              latestRecordWeekStartDate={latestRecordWeekStartDate}
+            />
+          )
+        ) : (
+          <>
+            <SummaryMetricsPanel
+              isLoading={isLoading || trendStatus === "pending"}
+              previousDiff={previousDiff}
+              totalAmountYen={totalAmountYen}
+              totalIncomeYen={totalIncomeYen}
+            />
+
+            <Box className="weekly-summary-analysis-grid">
+              {trendStatus === "error" ? (
+                <Stack className="weekly-trend-panel weekly-trend-panel-content" spacing={1.5}>
+                  <Alert severity="error" variant="outlined">
+                    週別支出推移を読み込めませんでした。
+                  </Alert>
+                  {onTrendRetry && (
+                    <Button
+                      onClick={onTrendRetry}
+                      sx={{ alignSelf: "flex-start" }}
+                      variant="outlined"
+                    >
+                      再試行
+                    </Button>
+                  )}
+                </Stack>
+              ) : (
+                weeklyExpenseTrend !== null && (
+                  <WeeklyTrendChart
+                    chartData={weeklyExpenseTrend}
+                    isLoading={weeklyExpenseTrend === undefined}
+                  />
+                )
+              )}
+              <CategoryBreakdownCard
+                byCategory={byCategory}
+                count={count}
+                dataTestId="weekly-category-breakdown"
+                isLoading={isLoading}
+                showPercentage
+                surface="flat"
+                totalAmountYen={totalAmountYen}
               />
-            )
-          )}
-          <CategoryBreakdownCard
-            byCategory={byCategory}
-            count={count}
-            dataTestId="weekly-category-breakdown"
-            isLoading={isLoading}
-            showPercentage
-            surface="flat"
-            totalAmountYen={totalAmountYen}
-          />
-        </Box>
+            </Box>
 
-        <ReceiptListCard
-          key={`expense-${weekStartDate}`}
-          count={count}
-          focusTarget={receiptFocusTarget}
-          isLoading={isLoading}
-          receipts={receipts}
-          onDeleteReceipt={onDeleteReceipt}
-          onCopyReceipt={onCopyReceipt}
-          onEditReceipt={onEditReceipt}
-          isSelected={isSelected}
-          limitMessage={limitMessage}
-          previewCategory={previewCategory}
-          saving={saving}
-          selectedCount={selectedCount}
-          selectionEnabled={selectionEnabled}
-          onBulkChangeCategory={onBulkChangeCategory}
-          onBulkDelete={onBulkDelete}
-          onClearSelection={onClearSelection}
-          onDeselectVisible={onDeselectVisible}
-          onSelectVisible={onSelectVisible}
-          onToggleSelection={onToggleSelection}
-          surface="flat"
-        />
+            <ReceiptListCard
+              key={`expense-${weekStartDate}`}
+              count={count}
+              focusTarget={receiptFocusTarget}
+              isLoading={isLoading}
+              receipts={receipts}
+              onDeleteReceipt={onDeleteReceipt}
+              onCopyReceipt={onCopyReceipt}
+              onEditReceipt={onEditReceipt}
+              isSelected={isSelected}
+              limitMessage={limitMessage}
+              previewCategory={previewCategory}
+              saving={saving}
+              selectedCount={selectedCount}
+              selectionEnabled={selectionEnabled}
+              onBulkChangeCategory={onBulkChangeCategory}
+              onBulkDelete={onBulkDelete}
+              onClearSelection={onClearSelection}
+              onDeselectVisible={onDeselectVisible}
+              onSelectVisible={onSelectVisible}
+              onToggleSelection={onToggleSelection}
+              surface="flat"
+            />
 
-        <IncomeListCard
-          key={`income-${weekStartDate}`}
-          count={incomeCount}
-          incomes={incomes}
-          isLoading={isLoading}
-          onDeleteIncome={mapIncomeHandler(onDeleteReceipt)}
-          onEditIncome={mapIncomeHandler(onEditReceipt)}
-          surface="flat"
-        />
+            <IncomeListCard
+              key={`income-${weekStartDate}`}
+              count={incomeCount}
+              incomes={incomes}
+              isLoading={isLoading}
+              onDeleteIncome={mapIncomeHandler(onDeleteReceipt)}
+              onEditIncome={mapIncomeHandler(onEditReceipt)}
+              surface="flat"
+            />
+          </>
+        )}
       </Stack>
     </QuietInteractionThemeProvider>
   );
