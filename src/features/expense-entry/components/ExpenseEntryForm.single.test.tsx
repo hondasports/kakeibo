@@ -290,7 +290,7 @@ describe("ExpenseEntryForm（single）", () => {
       await user.click(screen.getByRole("button", { name: "保存する" }));
 
       expect(createExpenseEntriesMock).not.toHaveBeenCalled();
-      expect(await screen.findByText("店舗名 / 支払先は必須です")).toBeInTheDocument();
+      expect(await screen.findByText("店舗名 / 支払先を入れると保存できます")).toBeInTheDocument();
     });
 
     it("金額が空の場合、保存せずエラーを表示する", async () => {
@@ -308,7 +308,7 @@ describe("ExpenseEntryForm（single）", () => {
       await user.click(screen.getByRole("button", { name: "保存する" }));
 
       expect(createExpenseEntriesMock).not.toHaveBeenCalled();
-      expect(await screen.findByText("金額は必須です")).toBeInTheDocument();
+      expect(await screen.findByText("金額を入れると保存できます")).toBeInTheDocument();
     });
 
     it("合計金額は数字以外を除去し、3桁カンマ区切りで表示する", () => {
@@ -778,7 +778,7 @@ describe("ExpenseEntryForm（single）", () => {
       fireEvent.change(screen.getByLabelText("メモ"), { target: { value: "あ".repeat(501) } });
       await user.click(screen.getByRole("button", { name: "保存する" }));
 
-      expect(await screen.findByText("メモは 500 文字以内です")).toBeInTheDocument();
+      expect(await screen.findByText("メモは 500 文字まで入れられます")).toBeInTheDocument();
       expect(createExpenseEntriesMock).not.toHaveBeenCalled();
       expect(screen.getByLabelText("店舗名 / 支払先")).toHaveValue("スーパー北浜");
     });

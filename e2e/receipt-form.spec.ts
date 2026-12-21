@@ -655,12 +655,12 @@ test.describe("入力画面リニューアル（Issue #77 受け入れ確認）"
     await title.fill(`${incomeTitle}超`);
     await saveButton.click();
     await expect(title).toHaveAttribute("aria-invalid", "true");
-    await expect(page.getByText("内容は 100 文字以内です")).toBeVisible();
+    await expect(page.getByText("内容は 100 文字まで入れられます")).toBeVisible();
     await amount.fill("10000000");
     await title.fill(incomeTitle);
     await saveButton.click();
     await expect(amount).toHaveAttribute("aria-invalid", "true");
-    await expect(page.getByText("金額は 9,999,999 円以下です")).toBeVisible();
+    await expect(page.getByText("金額は 9,999,999 円まで入れられます")).toBeVisible();
     await expect(title).toHaveAttribute("aria-invalid", "false");
     await expectNoHorizontalOverflow(page);
     await page.screenshot({
@@ -692,7 +692,7 @@ test.describe("入力画面リニューアル（Issue #77 受け入れ確認）"
     await editAmount.fill("10000000");
     await dialog.getByRole("button", { name: "保存", exact: true }).click();
     await expect(editAmount).toHaveAttribute("aria-invalid", "true");
-    await expect(dialog.getByText("金額は 9,999,999 円以下です")).toBeVisible();
+    await expect(dialog.getByText("金額は 9,999,999 円まで入れられます")).toBeVisible();
     await expectNoHorizontalOverflow(page);
     await editAmount.fill("9999998");
     await dialog.getByRole("button", { name: "保存", exact: true }).click();

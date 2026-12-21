@@ -81,7 +81,7 @@ function prepareExpenseEntryEditSave({
   }
   const parsedAmount = header.amountYen;
   if (!date.trim()) {
-    setError("日付を入力してください。");
+    setError("日付を入れると保存できます");
     return null;
   }
   const submittedItems = buildSubmittedDraftItems(draftItems);
@@ -94,7 +94,7 @@ function prepareExpenseEntryEditSave({
       submittedItems,
     })
   ) {
-    setError("明細名、明細金額、カテゴリを確認してください。");
+    setError("明細名・明細金額・カテゴリを入れると保存できます");
     return null;
   }
   return { parsedAmount, submittedItems, title: header.title };

@@ -71,11 +71,11 @@ function validateSingleModeEntry({
 }) {
   let hasError = false;
   if (!shopName.trim()) {
-    setShopNameError("店舗名 / 支払先は必須です");
+    setShopNameError("店舗名 / 支払先を入れると保存できます");
     hasError = true;
   }
   if (!sourceAmount || parseInt(sourceAmount, 10) <= 0) {
-    setSourceAmountError("金額は必須です");
+    setSourceAmountError("金額を入れると保存できます");
     hasError = true;
   }
   return !hasError;
@@ -99,7 +99,7 @@ function applyItemValidationFailure({
     return;
   }
   if (validation.reason === "no_items") {
-    setApiError("支出項目を1件以上入力してください");
+    setApiError("支出項目を 1 件入れると保存できます");
     setStatus("error");
     return;
   }
