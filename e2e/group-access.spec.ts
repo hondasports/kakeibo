@@ -216,6 +216,10 @@ test.describe("グループアクセス", () => {
       await createGroup(targetGroupName);
       // 後に作ったグループが利用中になる
       await createGroup(currentGroupName);
+      await page.goto("/");
+      await expect(page.getByRole("heading", { name: "今週のダッシュボード" })).toBeVisible({
+        timeout: 15_000,
+      });
 
       const activeGroupLink = page.getByRole("link", {
         name: `家計簿：${currentGroupName}を切り替える`,
