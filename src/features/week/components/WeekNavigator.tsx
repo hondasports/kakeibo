@@ -10,6 +10,7 @@ type WeekNavigatorProps = {
   weekEndDate: string;
   isCurrentWeek: boolean;
   compactOnMobile?: boolean;
+  onCurrentWeek?: () => void;
   onPreviousWeek: () => void;
   onNextWeek: () => void;
 };
@@ -19,6 +20,7 @@ export function WeekNavigator({
   weekEndDate,
   isCurrentWeek,
   compactOnMobile = false,
+  onCurrentWeek,
   onPreviousWeek,
   onNextWeek,
 }: WeekNavigatorProps) {
@@ -51,9 +53,25 @@ export function WeekNavigator({
           前の週へ
         </Box>
       </Button>
-      <Typography component="p" sx={{ fontWeight: 700, textAlign: "center" }}>
-        {formatWeekPeriod(weekStartDate, weekEndDate)}
-      </Typography>
+      {!isCurrentWeek && onCurrentWeek ? (
+        <Stack spacing={0.25} sx={{ alignItems: "center", minWidth: 0 }}>
+          <Typography component="p" sx={{ fontWeight: 700, textAlign: "center" }}>
+            {formatWeekPeriod(weekStartDate, weekEndDate)}
+          </Typography>
+          <Button
+            onClick={onCurrentWeek}
+            size="small"
+            sx={{ ...focusVisibleOutlineSx, minWidth: 0, px: 1, py: 0.25 }}
+            variant="text"
+          >
+            今週へ戻る
+          </Button>
+        </Stack>
+      ) : (
+        <Typography component="p" sx={{ fontWeight: 700, textAlign: "center" }}>
+          {formatWeekPeriod(weekStartDate, weekEndDate)}
+        </Typography>
+      )}
       <Button
         aria-label="次の週へ"
         disabled={isCurrentWeek}

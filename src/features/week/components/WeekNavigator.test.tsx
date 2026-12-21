@@ -46,6 +46,56 @@ describe("WeekNavigator", () => {
     expect(onNextWeek).toHaveBeenCalledOnce();
   });
 
+  it("過去週で今週へ戻る操作を渡すと1操作で戻れる", async () => {
+    const user = userEvent.setup();
+    const onCurrentWeek = vi.fn();
+
+    render(
+      <WeekNavigator
+        weekStartDate="2026-05-11"
+        weekEndDate="2026-05-17"
+        isCurrentWeek={false}
+        onCurrentWeek={onCurrentWeek}
+        onPreviousWeek={vi.fn()}
+        onNextWeek={vi.fn()}
+      />,
+    );
+
+    const currentWeekButton = screen.getByRole("button", { name: "今週へ戻る" });
+    expectFocusVisibleOutline(currentWeekButton);
+
+    await user.click(currentWeekButton);
+
+    expect(onCurrentWeek).toHaveBeenCalledOnce();
+  });
+
+  it("今週表示または操作を渡さないときは今週へ戻るボタンを表示しない", () => {
+    const { rerender } = render(
+      <WeekNavigator
+        weekStartDate="2026-05-18"
+        weekEndDate="2026-05-24"
+        isCurrentWeek={true}
+        onCurrentWeek={vi.fn()}
+        onPreviousWeek={vi.fn()}
+        onNextWeek={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: "今週へ戻る" })).not.toBeInTheDocument();
+
+    rerender(
+      <WeekNavigator
+        weekStartDate="2026-05-11"
+        weekEndDate="2026-05-17"
+        isCurrentWeek={false}
+        onPreviousWeek={vi.fn()}
+        onNextWeek={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: "今週へ戻る" })).not.toBeInTheDocument();
+  });
+
   it("コンパクト表示でも前後週ボタンのアクセシブル名を維持する", () => {
     render(
       <WeekNavigator

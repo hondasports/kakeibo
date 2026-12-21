@@ -9,11 +9,13 @@ const BATCH_RECEIPT_COPY = `${EMPTY_WEEK_COPY}。溜まったレシートはま�
 
 const withRecord = {
   hasAnyRecord: true,
+  isCurrentWeek: true,
   latestRecordDate: "2026-06-10",
   today: TODAY,
 };
 const withoutRecord = {
   hasAnyRecord: false,
+  isCurrentWeek: true,
   latestRecordDate: null,
   today: TODAY,
 };
@@ -122,6 +124,7 @@ describe("buildDashboardWeekOverview", () => {
         currentTotalAmountYen: 0,
         prevWeekTotalAmountYen: null,
         hasAnyRecord: false,
+        isCurrentWeek: true,
         latestRecordDate: "2026-06-04",
         today: TODAY,
       },
@@ -134,10 +137,37 @@ describe("buildDashboardWeekOverview", () => {
         currentTotalAmountYen: 0,
         prevWeekTotalAmountYen: null,
         hasAnyRecord: false,
+        isCurrentWeek: true,
         latestRecordDate: "2026-06-03",
         today: TODAY,
       },
       expected: BATCH_RECEIPT_COPY,
+    },
+    {
+      name: "過去週0件はまとめ読み取りを案内せず中性の一文にする",
+      input: {
+        count: 0,
+        currentTotalAmountYen: 0,
+        prevWeekTotalAmountYen: null,
+        hasAnyRecord: false,
+        isCurrentWeek: false,
+        latestRecordDate: "2026-06-03",
+        today: TODAY,
+      },
+      expected: "この週は記録がありません",
+    },
+    {
+      name: "過去週で収入だけあるときは支出なしを現在週と区別して言う",
+      input: {
+        count: 0,
+        currentTotalAmountYen: 0,
+        prevWeekTotalAmountYen: null,
+        hasAnyRecord: true,
+        isCurrentWeek: false,
+        latestRecordDate: "2026-06-10",
+        today: TODAY,
+      },
+      expected: "この週は支出の記録がありません",
     },
   ])("$name は期待する文言を返し、記号や責める語調を含まない", ({ input, expected }) => {
     const result = buildDashboardWeekOverview(input);

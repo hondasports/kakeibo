@@ -14,6 +14,7 @@ function hexToRgb(hex: string): string {
 
 const defaultProps = {
   hasAnyRecord: true,
+  isCurrentWeek: true,
   latestRecordDate: "2026-06-10",
   today: "2026-06-17",
 };
@@ -83,6 +84,7 @@ describe("DashboardWeekOverview", () => {
         count={0}
         currentTotalAmountYen={0}
         hasAnyRecord={false}
+        isCurrentWeek={true}
         latestRecordDate={null}
         prevWeekTotalAmountYen={null}
         today="2026-06-17"

@@ -17,6 +17,7 @@ const cellPaddingSx = {
 } as const;
 
 type WeekWeatherBandProps = {
+  ariaLabel?: string;
   days: readonly WeekBandDay[];
   inputDate?: string | null;
   /** 保存した日。次の操作で呼び出し側が null に戻すまで目印を付ける */
@@ -237,10 +238,11 @@ function WeekWeatherBandCell({
 }
 
 /**
- * 週間天気の帯。今週7日を1本の帯で見せ、今日を主色で強調する。
+ * 週間天気の帯。7日を1本の帯で見せ、今日を主色で強調する。
  * 並び順は渡された days の順（週の開始曜日は呼び出し側の週範囲で決まる）。
  */
 export function WeekWeatherBand({
+  ariaLabel = "今週の記録",
   days,
   inputDate = null,
   markedDate = null,
@@ -249,7 +251,7 @@ export function WeekWeatherBand({
 }: WeekWeatherBandProps) {
   return (
     <Box
-      aria-label="今週の記録"
+      aria-label={ariaLabel}
       component="ol"
       role="list"
       sx={{
