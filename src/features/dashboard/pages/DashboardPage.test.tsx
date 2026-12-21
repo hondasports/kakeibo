@@ -57,11 +57,12 @@ function mockWeekSummary(
   latestRecordDate: string | null | undefined = "2026-06-10",
 ) {
   useQueryMock.mockImplementation((...args: unknown[]) => {
+    const queryArgs = args[1] as { month?: string; weekStartDate?: string } | "skip" | undefined;
+    if (queryArgs === "skip") return undefined;
     const queryName = getFunctionName(args[0] as Parameters<typeof getFunctionName>[0]);
     if (queryName === "receipts/summaries:getLatestRecordDate") {
       return latestRecordDate;
     }
-    const queryArgs = args[1] as { month?: string; weekStartDate?: string } | undefined;
     if (queryArgs?.weekStartDate) {
       return {
         byCategory: [],
@@ -133,15 +134,16 @@ function mockWeekSummaryByWeek() {
   };
 
   useQueryMock.mockImplementation((...args: unknown[]) => {
+    const queryArgs = args[1] as { month?: string; weekStartDate?: string } | "skip" | undefined;
+    if (queryArgs === "skip") return undefined;
     const queryName = getFunctionName(args[0] as Parameters<typeof getFunctionName>[0]);
     if (queryName === "receipts/summaries:getLatestRecordDate") {
       return "2026-06-10";
     }
-    const queryArgs = args[1] as { month?: string; weekStartDate?: string } | "skip" | undefined;
-    if (queryArgs && queryArgs !== "skip" && queryArgs.weekStartDate) {
+    if (queryArgs?.weekStartDate) {
       return summaries[queryArgs.weekStartDate];
     }
-    if (queryArgs && queryArgs !== "skip" && queryArgs.month) {
+    if (queryArgs?.month) {
       return { totalAmountYen: 40_000 };
     }
     return { monthlyBudgetYen: 100_000 };
@@ -402,12 +404,13 @@ describe("DashboardPage", () => {
     const user = userEvent.setup();
     mockWeekSummaryByWeek();
     useQueryMock.mockImplementation((...args: unknown[]) => {
+      const queryArgs = args[1] as { month?: string; weekStartDate?: string } | "skip" | undefined;
+      if (queryArgs === "skip") return undefined;
       const queryName = getFunctionName(args[0] as Parameters<typeof getFunctionName>[0]);
       if (queryName === "receipts/summaries:getLatestRecordDate") {
         return "2026-06-10";
       }
-      const queryArgs = args[1] as { month?: string; weekStartDate?: string } | "skip" | undefined;
-      if (queryArgs && queryArgs !== "skip" && queryArgs.weekStartDate === "2026-06-08") {
+      if (queryArgs?.weekStartDate === "2026-06-08") {
         return {
           byCategory: [],
           count: 0,
@@ -418,7 +421,7 @@ describe("DashboardPage", () => {
           totalIncomeYen: 0,
         };
       }
-      if (queryArgs && queryArgs !== "skip" && queryArgs.weekStartDate === "2026-06-15") {
+      if (queryArgs?.weekStartDate === "2026-06-15") {
         return {
           byCategory: [],
           count: 1,
@@ -429,7 +432,7 @@ describe("DashboardPage", () => {
           totalIncomeYen: 0,
         };
       }
-      if (queryArgs && queryArgs !== "skip" && queryArgs.month) {
+      if (queryArgs?.month) {
         return { totalAmountYen: 40_000 };
       }
       return { monthlyBudgetYen: 100_000 };
@@ -860,8 +863,14 @@ describe("DashboardPage", () => {
   it("サマリー取得に失敗しても見出しを残してセクション内エラーと再試行を表示する", async () => {
     const user = userEvent.setup();
     const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    useQueryMock.mockImplementation(() => {
-      throw new Error("summary failure");
+    useQueryMock.mockImplementation((...args: unknown[]) => {
+      const queryArgs = args[1] as { weekStartDate?: string } | "skip" | undefined;
+      if (queryArgs === "skip") return undefined;
+      const queryName = getFunctionName(args[0] as Parameters<typeof getFunctionName>[0]);
+      if (queryName === "receipts/summaries:getWeekSummaryWithCategories") {
+        throw new Error("summary failure");
+      }
+      return undefined;
     });
 
     render(
