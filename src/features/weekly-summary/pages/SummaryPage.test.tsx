@@ -381,7 +381,10 @@ describe("SummaryPage", () => {
   });
 
   it("週次サマリーの取得に失敗した場合はエラーを表示する", () => {
-    useQueryMock.mockReset().mockReturnValue(null);
+    useQueryMock.mockReset().mockImplementation((_reference: string, args: unknown) => {
+      if (args === "skip") return undefined;
+      return null;
+    });
 
     renderSummaryPage();
 

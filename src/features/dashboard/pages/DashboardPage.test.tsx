@@ -863,8 +863,14 @@ describe("DashboardPage", () => {
   it("サマリー取得に失敗しても見出しを残してセクション内エラーと再試行を表示する", async () => {
     const user = userEvent.setup();
     const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    useQueryMock.mockImplementation(() => {
-      throw new Error("summary failure");
+    useQueryMock.mockImplementation((...args: unknown[]) => {
+      const queryArgs = args[1] as { weekStartDate?: string } | "skip" | undefined;
+      if (queryArgs === "skip") return undefined;
+      const queryName = getFunctionName(args[0] as Parameters<typeof getFunctionName>[0]);
+      if (queryName === "receipts/summaries:getWeekSummaryWithCategories") {
+        throw new Error("summary failure");
+      }
+      return undefined;
     });
 
     render(
