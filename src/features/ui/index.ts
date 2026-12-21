@@ -1,6 +1,7 @@
 export { AnimatedButton } from "./components/AnimatedButton";
 export { CollapsibleHelp } from "./components/CollapsibleHelp";
 export { AnimatedCounter } from "./components/AnimatedCounter";
+export { FirstRunSteps } from "./components/FirstRunSteps";
 export { PageTransition } from "./components/PageTransition";
 export { QuietInteractionThemeProvider } from "./components/QuietInteractionThemeProvider";
 export { QuietLoadingLines } from "./components/QuietLoadingLines";

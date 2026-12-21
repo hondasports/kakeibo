@@ -16,6 +16,8 @@ export type WeeklySummaryPanelProps = {
   fourWeeksStatus?: "pending" | "success" | "error";
   onTrendRetry?: () => void;
   currentWeekStartDate?: string;
+  latestRecordWeekStartDate?: string | null;
+  isLatestRecordLoading?: boolean;
   onCopyReceipt?: (receipt: ReceiptItem) => void;
   onDeleteReceipt?: (receipt: ReceiptItem) => void;
   onEditReceipt?: (receipt: ReceiptItem) => void;

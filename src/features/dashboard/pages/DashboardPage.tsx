@@ -1,13 +1,19 @@
 import { api } from "../../../../convex/_generated/api";
 import { useQuery } from "convex/react";
+import { motion, useReducedMotion } from "framer-motion";
 import { Alert, Box, Button, Stack, Typography, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
+import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
+import { designTokens } from "../../../designTokens";
 import {
+  addWeeks,
   buildWeekBandDays,
+  getWeekEndDate,
   useJapanToday,
   useRefreshWeekSessionOnDayChange,
   WEEK_SESSION_LOAD_ERROR_MESSAGE,
+  WeekNavigator,
   WeekWeatherBand,
   type WeekBandDay,
 } from "../../week";
@@ -26,6 +32,34 @@ import { CURRENT_WEEK_INPUT_PATH } from "../../../../lib/domain/common/appRoutes
 import { getCurrentMonth } from "../../../../lib/domain/common/month";
 import { getCurrentYear } from "../../../../lib/domain/common/year";
 
+const weekFlipTransition = {
+  duration: designTokens.motion.duration.medium / 1000,
+  ease: designTokens.motion.easing.standard,
+};
+
+function DashboardWeekFlip({ children }: { children: ReactNode }) {
+  const shouldReduceMotion = useReducedMotion();
+
+  if (shouldReduceMotion) {
+    return (
+      <Box data-week-flip-motion="none">
+        <Stack spacing={1}>{children}</Stack>
+      </Box>
+    );
+  }
+
+  return (
+    <motion.div
+      animate={{ opacity: 1, y: 0 }}
+      data-week-flip-motion="fill"
+      initial={{ opacity: 0, y: 6 }}
+      transition={weekFlipTransition}
+    >
+      <Stack spacing={1}>{children}</Stack>
+    </motion.div>
+  );
+}
+
 function DashboardSummarySection({
   currentMonth,
   currentYear,
@@ -39,84 +73,152 @@ function DashboardSummarySection({
   today: string;
   weekSession: WeekSession;
 }) {
-  const summary = useQuery(api.receipts.summaries.getWeekSummaryWithCategories, {
-    weekStartDate: weekSession.weekStartDate,
-  });
+  const currentWeekStartDate = weekSession.weekStartDate;
+  const [viewedWeekStartDate, setViewedWeekStartDate] = useState(currentWeekStartDate);
+  const isViewingCurrentWeek = viewedWeekStartDate === currentWeekStartDate;
+  const viewedWeekEndDate = isViewingCurrentWeek
+    ? weekSession.weekEndDate
+    : getWeekEndDate(viewedWeekStartDate);
   const navigate = useNavigate();
 
-  const { weekEndDate, weekStartDate } = weekSession;
-  const isLoading = summary === undefined;
-  const count = summary?.count ?? 0;
-  const totalAmountYen = summary?.totalAmountYen ?? 0;
-  const totalIncomeYen = summary?.totalIncomeYen ?? 0;
-  const prevWeekTotalAmountYen = summary?.prevWeekTotalAmountYen ?? null;
-  const byCategory = summary?.byCategory ?? [];
+  const currentSummary = useQuery(api.receipts.summaries.getWeekSummaryWithCategories, {
+    weekStartDate: currentWeekStartDate,
+  });
+  const pastWeekSummary = useQuery(
+    api.receipts.summaries.getWeekSummaryWithCategories,
+    isViewingCurrentWeek ? "skip" : { weekStartDate: viewedWeekStartDate },
+  );
+  const displayedSummary = isViewingCurrentWeek ? currentSummary : pastWeekSummary;
+  const isDisplayedSummaryLoading = displayedSummary === undefined;
+
+  const displayedCount = displayedSummary?.count ?? 0;
+  const displayedIncomeCount = displayedSummary?.incomeCount ?? 0;
+  const displayedHasAnyRecord = displayedCount + displayedIncomeCount > 0;
+  const displayedTotalAmountYen = displayedSummary?.totalAmountYen ?? 0;
+  const displayedPrevWeekTotalAmountYen = displayedSummary?.prevWeekTotalAmountYen ?? null;
+
+  const isCurrentSummaryLoading = currentSummary === undefined;
+  const currentCount = currentSummary?.count ?? 0;
+  const currentIncomeCount = currentSummary?.incomeCount ?? 0;
+  const currentHasAnyRecord = currentCount + currentIncomeCount > 0;
+  const currentTotalAmountYen = currentSummary?.totalAmountYen ?? 0;
+  const currentTotalIncomeYen = currentSummary?.totalIncomeYen ?? 0;
+  const currentPrevWeekTotalAmountYen = currentSummary?.prevWeekTotalAmountYen ?? null;
+  const currentByCategory = currentSummary?.byCategory ?? [];
+  const hasNoRecordsThisWeek = !isCurrentSummaryLoading && !currentHasAnyRecord;
+
+  const shouldLoadLatestRecordDate =
+    isViewingCurrentWeek && !isCurrentSummaryLoading && !currentHasAnyRecord;
+  const latestRecordDate = useQuery(
+    api.receipts.summaries.getLatestRecordDate,
+    shouldLoadLatestRecordDate ? {} : "skip",
+  );
+  const isOverviewLoading =
+    isDisplayedSummaryLoading || (shouldLoadLatestRecordDate && latestRecordDate === undefined);
+
   const bandDays = buildWeekBandDays({
-    weekStartDate,
-    weekEndDate,
+    weekStartDate: viewedWeekStartDate,
+    weekEndDate: viewedWeekEndDate,
     today,
-    expenses: summary?.receipts ?? [],
+    expenses: displayedSummary?.receipts ?? [],
   });
   const handleDaySelect = (day: WeekBandDay) => {
-    if (day.isFuture || day.isoDate < weekStartDate || day.isoDate > weekEndDate) {
+    if (day.isFuture || day.isoDate < viewedWeekStartDate || day.isoDate > viewedWeekEndDate) {
       return;
     }
     navigate(CURRENT_WEEK_INPUT_PATH, { state: { initialEntryDate: day.isoDate } });
   };
 
+  const goToPreviousWeek = () => {
+    setViewedWeekStartDate((weekStartDate) => addWeeks(weekStartDate, -1));
+  };
+  const goToNextWeek = () => {
+    setViewedWeekStartDate((weekStartDate) => {
+      const nextWeekStartDate = addWeeks(weekStartDate, 1);
+      return nextWeekStartDate > currentWeekStartDate ? currentWeekStartDate : nextWeekStartDate;
+    });
+  };
+  const goToCurrentWeek = () => {
+    setViewedWeekStartDate(currentWeekStartDate);
+  };
+
+  const weekOverview = (
+    <DashboardWeekOverview
+      count={displayedCount}
+      currentTotalAmountYen={displayedTotalAmountYen}
+      hasAnyRecord={displayedHasAnyRecord}
+      isCurrentWeek={isViewingCurrentWeek}
+      isLoading={isOverviewLoading}
+      latestRecordDate={latestRecordDate ?? null}
+      prevWeekTotalAmountYen={displayedPrevWeekTotalAmountYen}
+      today={today}
+    />
+  );
+
   return (
     <Stack spacing={{ xs: 2, md: 2.5 }}>
       <Stack spacing={1}>
-        <WeekWeatherBand
-          days={bandDays}
-          dayAction="input"
-          isLoading={isLoading}
-          showTotals={!isCompact}
-          onDaySelect={handleDaySelect}
+        <WeekNavigator
+          compactOnMobile={isCompact}
+          isCurrentWeek={isViewingCurrentWeek}
+          onCurrentWeek={goToCurrentWeek}
+          onNextWeek={goToNextWeek}
+          onPreviousWeek={goToPreviousWeek}
+          weekEndDate={viewedWeekEndDate}
+          weekStartDate={viewedWeekStartDate}
         />
-        <DashboardWeekOverview
-          count={count}
-          currentTotalAmountYen={totalAmountYen}
-          isLoading={isLoading}
-          prevWeekTotalAmountYen={prevWeekTotalAmountYen}
-        />
+        <DashboardWeekFlip key={viewedWeekStartDate}>
+          <WeekWeatherBand
+            ariaLabel={isViewingCurrentWeek ? "今週の記録" : "表示中の週の記録"}
+            days={bandDays}
+            dayAction="input"
+            isLoading={isDisplayedSummaryLoading}
+            showTotals={!isCompact}
+            onDaySelect={handleDaySelect}
+          />
+          {weekOverview}
+        </DashboardWeekFlip>
       </Stack>
 
-      <DashboardInputPanel isLoading={isLoading} />
+      <DashboardInputPanel isLoading={isCurrentSummaryLoading} />
 
-      <DashboardSummaryRow
-        count={count}
-        currentTotalAmountYen={totalAmountYen}
-        totalIncomeYen={totalIncomeYen}
-        isLoading={isLoading}
-        prevWeekTotalAmountYen={prevWeekTotalAmountYen}
-      />
+      {!hasNoRecordsThisWeek && (
+        <>
+          <DashboardSummaryRow
+            count={currentCount}
+            currentTotalAmountYen={currentTotalAmountYen}
+            totalIncomeYen={currentTotalIncomeYen}
+            isLoading={isCurrentSummaryLoading}
+            prevWeekTotalAmountYen={currentPrevWeekTotalAmountYen}
+          />
 
-      <Box
-        aria-label="期間サマリーへの導線"
-        component="nav"
-        sx={{
-          alignItems: { xs: "stretch", sm: "center" },
-          display: "flex",
-          flexDirection: { xs: "column", sm: "row" },
-          flexWrap: "wrap",
-          gap: { xs: 0.5, sm: 1.5 },
-        }}
-      >
-        <DashboardSummaryLink weekStartDate={weekStartDate} />
-        <DashboardMonthlySummaryLink month={currentMonth} />
-        <DashboardYearlySummaryLink year={currentYear} />
-      </Box>
+          <Box
+            aria-label="期間サマリーへの導線"
+            component="nav"
+            sx={{
+              alignItems: { xs: "stretch", sm: "center" },
+              display: "flex",
+              flexDirection: { xs: "column", sm: "row" },
+              flexWrap: "wrap",
+              gap: { xs: 0.5, sm: 1.5 },
+            }}
+          >
+            <DashboardSummaryLink weekStartDate={currentWeekStartDate} />
+            <DashboardMonthlySummaryLink month={currentMonth} />
+            <DashboardYearlySummaryLink year={currentYear} />
+          </Box>
 
-      <CategoryBreakdownCard
-        byCategory={byCategory}
-        count={count}
-        emptyMessage="まだ記録がありません"
-        isLoading={isLoading}
-        showPercentage
-        title="支出カテゴリ"
-        totalAmountYen={totalAmountYen}
-      />
+          <CategoryBreakdownCard
+            byCategory={currentByCategory}
+            count={currentCount}
+            emptyMessage="まだ記録がありません"
+            isLoading={isCurrentSummaryLoading}
+            showPercentage
+            title="支出カテゴリ"
+            totalAmountYen={currentTotalAmountYen}
+          />
+        </>
+      )}
     </Stack>
   );
 }
@@ -197,6 +299,7 @@ export function DashboardPage() {
 
         <SummarySectionErrorBoundary message="今週のサマリーを読み込めませんでした。">
           <DashboardSummarySection
+            key={weekSession.weekStartDate}
             currentMonth={currentMonth}
             currentYear={currentYear}
             isCompact={isCompact}

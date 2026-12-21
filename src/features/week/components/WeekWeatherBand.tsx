@@ -34,6 +34,7 @@ const expenseWeightBackgroundColors: Record<WeekBandDay["expenseWeightLevel"], s
 type WeekWeatherBandDayAction = "expense-list" | "input";
 
 type WeekWeatherBandProps = {
+  ariaLabel?: string;
   days: readonly WeekBandDay[];
   /** buttonで選んだ日の使い道。inputでは今日以前だけを選べる */
   dayAction?: WeekWeatherBandDayAction;
@@ -355,10 +356,11 @@ function WeekWeatherBandCell({
 }
 
 /**
- * 週間天気の帯。今週7日を1本の帯で見せ、今日を主色で強調する。
+ * 週間天気の帯。7日を1本の帯で見せ、今日を主色で強調する。
  * 並び順は渡された days の順（週の開始曜日は呼び出し側の週範囲で決まる）。
  */
 export function WeekWeatherBand({
+  ariaLabel = "今週の記録",
   days,
   dayAction = "expense-list",
   inputDate = null,
@@ -373,7 +375,7 @@ export function WeekWeatherBand({
     return (
       <Box
         aria-busy="true"
-        aria-label="今週の記録を読み込み中"
+        aria-label={`${ariaLabel}を読み込み中`}
         role="list"
         sx={{ height: showTotals ? 120 : 88 }}
       />
@@ -383,7 +385,7 @@ export function WeekWeatherBand({
   return (
     <Box
       aria-busy={isLoading ? "true" : undefined}
-      aria-label={isLoading ? "今週の記録を読み込み中" : "今週の記録"}
+      aria-label={isLoading ? `${ariaLabel}を読み込み中` : ariaLabel}
       component="ol"
       role="list"
       sx={{

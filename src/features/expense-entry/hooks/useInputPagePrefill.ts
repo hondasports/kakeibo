@@ -2,6 +2,13 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { ExpenseEntryPrefill } from "../types/prefill";
 
+export function readInitialEntryDate(state: unknown): string | undefined {
+  const navigationState = state as { initialEntryDate?: unknown } | null;
+  return typeof navigationState?.initialEntryDate === "string"
+    ? navigationState.initialEntryDate
+    : undefined;
+}
+
 /** 入力画面への初期指定を初回だけ保持し、フォーム側で消費できたかを管理する。 */
 export function useInputPagePrefill({
   categoriesLoaded,
@@ -22,8 +29,7 @@ export function useInputPagePrefill({
     } | null;
     return {
       prefill: state?.prefill,
-      initialEntryDate:
-        typeof state?.initialEntryDate === "string" ? state.initialEntryDate : undefined,
+      initialEntryDate: readInitialEntryDate(state),
     };
   });
   const initialPrefill = initialNavigationState.prefill;

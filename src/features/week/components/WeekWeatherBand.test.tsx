@@ -145,6 +145,15 @@ describe("WeekWeatherBand", () => {
     expect(within(band).queryByRole("button")).not.toBeInTheDocument();
   });
 
+  it("週のラベルを変えたときも、読み込み中はその週の読み込み中ラベルにする", () => {
+    renderWithProviders(
+      <WeekWeatherBand ariaLabel="表示中の週の記録" days={days} isLoading showTotals />,
+    );
+
+    const band = screen.getByRole("list", { name: "表示中の週の記録を読み込み中" });
+    expect(band).toHaveAttribute("aria-busy", "true");
+  });
+
   it("読み込み中と0件表示で、件数・金額エリアの行数を揃える", () => {
     const loadingView = renderWithProviders(
       <WeekWeatherBand days={emptyRecordDays} isLoading showTotals />,

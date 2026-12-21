@@ -3,6 +3,7 @@ import { Alert, Box, Button, Stack } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 import { ExpenseEntryForm } from "../components/ExpenseEntryForm";
 import { RecurringDueSection } from "../components/RecurringDueSection";
+import { ActiveGroupLink } from "../../group-admin";
 import type { ExpenseEntryPrefill } from "../types/prefill";
 import {
   buildWeekBandDays,
@@ -166,6 +167,7 @@ export function InputPageContent({
   return (
     <Box className="app-main" sx={{ minWidth: 0, maxWidth: "100%" }}>
       <Stack spacing={3}>
+        {isCompact ? <ActiveGroupLink /> : null}
         <WeekNavigator
           compactOnMobile={isCompact}
           weekStartDate={weekStartDate}

@@ -546,11 +546,12 @@ test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", (
     await expect(page.getByRole("heading", { name: "週次サマリー", level: 1 })).toBeVisible({
       timeout: 15_000,
     });
-    // getFourWeeksSummary クエリロード完了を待機（グラフかプレースホルダーのどちらかが出るまで）
+    // 週次サマリーのクエリロード完了を待機（記録がある週はグラフかプレースホルダー、0件の週は空状態が出るまで）
     await expect(
       page
         .getByRole("img", { name: "週別支出推移グラフ" })
-        .or(page.getByText("週別の支出データがあると表示されます")),
+        .or(page.getByText("週別の支出データがあると表示されます"))
+        .or(page.getByText("この週は記録がありません")),
     ).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole("button", { name: "次の週へ" })).toBeDisabled();
 
