@@ -17,7 +17,10 @@
  * - owner/name は `--repo`、無ければ `gh repo view`。GraphQLが使えないときは git remote から取る
  *   （`gh repo set-default` の印を優先し、remoteが複数のリポジトリを指していれば --repo を求める）。
  * - GitHub GraphQL（`gh pr view`・`gh pr checks` も内部で使う）が403を返す環境では、その実行の残りを
- *   RESTに切り替える（`--api rest` で最初からREST）。RESTではreview threadの解決状態が取れないので、
+ *   RESTに切り替える（`--api rest` で最初からREST）。RESTにはreview threadの解決状態が無い。
+ *   403の本文が `ccr/review_threads` を案内しているときだけ、そこから解決状態を取る（`--wait` の
+ *   周回をまたいで引き継ぐ。`--api rest` でも、案内を見ていなければ呼ばない）。取れない
+ *   （案内が無い・404・形が違う・対応するthreadが無い）threadは解決状態が不明のままで、
  *   inline commentがあれば review-threads を pending にする（READYにしない）。
  *
  * 終了コード: 0 READY / 1 BLOCKED・引数エラー・実行エラー / 2 PENDING（`--wait` は期限切れ）
@@ -30,12 +33,14 @@ import { fileURLToPath } from "node:url";
 import {
   API_MODES,
   GraphqlUnavailableError,
+  createGraphqlState,
   fetchPullRequestFindings,
   fetchRestPages,
   findPullRequestNumberRest,
   gitHead,
   isGraphqlUnavailable,
   readHandledFile,
+  recordGraphqlUnavailable,
   resolveRepository,
   toFindings,
 } from "./collect-pr-findings.mjs";
@@ -493,7 +498,7 @@ function fetchWorkflowRuns(gh, repoArg, workflow, sha, extraArgs = []) {
  * GraphQLが使えるうちは `gh pr view`・`gh pr checks`・GraphQLで取り、GraphQLが使えない応答を
  * 受けたら、その実行の残りをRESTで取る（`api: "rest"` なら最初からREST）。
  */
-function createGithubReader({ gh, execGraphql, repository, prArg, api, readHead }) {
+function createGithubReader({ gh, execGraphql, repository, prArg, api, readHead, graphqlState }) {
   const repoArg = ["--repo", `${repository.owner}/${repository.name}`];
   const restGet = (pathname) => ghJson(gh, ["api", pathname]);
   const state = { source: api === "rest" ? "rest" : "graphql" };
@@ -505,6 +510,7 @@ function createGithubReader({ gh, execGraphql, repository, prArg, api, readHead 
       return viaGraphql();
     } catch (error) {
       if (!(error instanceof GraphqlUnavailableError)) throw error;
+      recordGraphqlUnavailable(graphqlState, error);
       state.source = "rest";
       return viaRest();
     }
@@ -553,6 +559,7 @@ function createGithubReader({ gh, execGraphql, repository, prArg, api, readHead 
         execGraphql,
         restGet,
         api: state.source === "rest" ? "rest" : "auto",
+        graphqlState,
       });
       if (collected.source === "rest") state.source = "rest";
       return collected;
@@ -567,9 +574,12 @@ export async function evaluateMergeReady(options, deps = {}) {
   const readHandled = deps.readHandled ?? readHandledFile;
 
   const api = options.api ?? "auto";
+  // GraphQLの403で受けた案内は、この実行（`--wait` の全周回）で共有する
+  const graphqlState = deps.graphqlState ?? createGraphqlState();
   const repository = resolveRepository({
     repo: options.repo,
     api,
+    graphqlState,
     readRemotes: deps.readRemotes,
     viewRepository: () => {
       const parsed = ghGraphqlBackedJson(gh, ["repo", "view", "--json", "owner,name"]);
@@ -584,6 +594,7 @@ export async function evaluateMergeReady(options, deps = {}) {
     // git remote から決めたのは、GraphQLが使えないと分かったとき。残りもRESTで取る
     api: repository.resolvedBy === "remote" ? "rest" : api,
     readHead: deps.readHead ?? (() => gitHead(process.cwd())),
+    graphqlState,
   });
   const { repoArg } = reader;
   const pr = reader.viewPullRequest(PR_FIELDS);
@@ -678,7 +689,7 @@ const EXIT_CODES = { READY: EXIT_READY, BLOCKED: EXIT_BLOCKED, PENDING: EXIT_PEN
 
 function formatReport(report) {
   const lines = [
-    `MERGE_READY: PR #${report.pr} base=${report.base} head=${report.head}${report.api === "rest" ? " api=rest（threadの解決状態は取れない）" : ""}`,
+    `MERGE_READY: PR #${report.pr} base=${report.base} head=${report.head}${report.api === "rest" ? " api=rest（threadの解決状態は ccr/review_threads でだけ取れる）" : ""}`,
   ];
   for (const j of report.judgments) lines.push(`[${j.result}] ${j.name}: ${j.reason}`);
   lines.push(`RESULT: ${report.result}`);
@@ -699,8 +710,10 @@ export async function runCheckMergeReady(options, deps = {}) {
   const logError = deps.logError ?? ((line) => console.error(line));
 
   const deadline = now() + options.timeoutMinutes * 60_000;
+  // 周回をまたいで、GraphQLの403で受けた案内を引き継ぐ（2周目以降はGraphQLを試さないため）
+  const evaluationDeps = { ...deps, graphqlState: deps.graphqlState ?? createGraphqlState() };
   let current = options;
-  let report = await evaluateMergeReady(current, deps);
+  let report = await evaluateMergeReady(current, evaluationDeps);
   while (options.wait && report.result === "PENDING") {
     const remaining = deadline - now();
     if (remaining <= 0) break;
@@ -713,7 +726,7 @@ export async function runCheckMergeReady(options, deps = {}) {
     if (report.api === "rest") {
       current = { ...current, api: "rest", repo: report.repo, pr: String(report.pr) };
     }
-    report = await evaluateMergeReady(current, deps);
+    report = await evaluateMergeReady(current, evaluationDeps);
   }
   log(
     options.json

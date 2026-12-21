@@ -487,12 +487,38 @@ export function isGraphqlUnavailable(message) {
   return GRAPHQL_UNAVAILABLE_PATTERN.test(String(message ?? ""));
 }
 
-/** GraphQLが使えないことを表す例外。受け取った側はRESTに切り替える。 */
+// クラウドセッションの403は、本文でthreadの解決状態を取るRESTの経路（ccr）を案内することがある
+const CCR_REVIEW_THREADS_PATTERN = /ccr\/review_threads/;
+
+/** GraphQLが使えない応答の本文が、`ccr/review_threads` を案内しているか。 */
+export function hasCcrReviewThreadsGuidance(message) {
+  return CCR_REVIEW_THREADS_PATTERN.test(String(message ?? ""));
+}
+
+/**
+ * GraphQLが使えないことを表す例外。受け取った側はRESTに切り替える。
+ * `ccrReviewThreadsAdvised` は、その応答の本文が `ccr/review_threads` を案内していたか。
+ */
 export class GraphqlUnavailableError extends Error {
   constructor(message) {
     super(message);
     this.name = "GraphqlUnavailableError";
+    this.ccrReviewThreadsAdvised = hasCcrReviewThreadsGuidance(message);
   }
+}
+
+/**
+ * 1回の実行で共有する、GraphQLが使えない応答から分かったこと。どこで403を受けても
+ * （`gh repo view`・`gh pr view`・`gh pr checks`・`gh api graphql`）記録し、REST取得で使う。
+ * `--wait` のように取得を繰り返す呼び出し側は、周回をまたいで同じものを渡す。
+ */
+export function createGraphqlState() {
+  return { ccrReviewThreads: false };
+}
+
+/** GraphQLが使えない応答を受けたとき、その応答が案内していた経路を状態に残す。 */
+export function recordGraphqlUnavailable(state, error) {
+  if (state && error?.ccrReviewThreadsAdvised) state.ccrReviewThreads = true;
 }
 
 export const API_MODES = ["auto", "rest"];
@@ -620,8 +646,60 @@ export function toRestReviewThreads(reviewComments) {
   return [...threads.values()];
 }
 
-/** RESTで、GraphQL版と同じ形の { pullRequest, reviewThreads, reviews, comments } を返す。 */
-export function fetchPullRequestFindingsRest({ owner, name, number, restGet }) {
+/** `ccr/review_threads` の1要素が、解決状態として使える形か（形が違う要素は使わない）。 */
+function isUsableCcrThread(element) {
+  return (
+    typeof element?.resolved === "boolean" &&
+    Array.isArray(element.comment_ids) &&
+    element.comment_ids.length > 0 &&
+    element.comment_ids.every((id) => typeof id === "number")
+  );
+}
+
+/**
+ * `ccr/review_threads`（Claude Codeのクラウドセッション用の経路）から、threadの解決状態を埋める。
+ * 返信元コメントの `id` を `comment_ids` に含む要素の `resolved`・`outdated` を使う。
+ * 呼び出しの失敗・応答の形の違い・対応する要素が無いthreadは、解決状態を不明（null）のままにする。
+ * 戻り値の `filled` は、状態を埋めたthreadの数。
+ */
+function fillThreadStateFromCcr({ restGet, base, number, reviewComments, threads }) {
+  let elements;
+  try {
+    elements = restGet(`${base}/pulls/${number}/ccr/review_threads`);
+  } catch {
+    return { threads, filled: 0 };
+  }
+  if (!Array.isArray(elements)) return { threads, filled: 0 };
+  const usable = elements.filter(isUsableCcrThread);
+  // threadの `id` は返信元コメントの node_id。ccrの `comment_ids` は数値の `id` で対応づける
+  const rootIdByNodeId = new Map(reviewComments.map((comment) => [comment.node_id, comment.id]));
+  let filled = 0;
+  const merged = threads.map((thread) => {
+    const rootId = rootIdByNodeId.get(thread.id);
+    const element = usable.find((candidate) => candidate.comment_ids.includes(rootId));
+    if (rootId === undefined || !element) return thread;
+    filled += 1;
+    return {
+      ...thread,
+      isResolved: element.resolved,
+      isOutdated: typeof element.outdated === "boolean" ? element.outdated : thread.isOutdated,
+    };
+  });
+  return { threads: merged, filled };
+}
+
+/**
+ * RESTで、GraphQL版と同じ形の { pullRequest, reviewThreads, reviews, comments } を返す。
+ * `ccrReviewThreads` が true（GraphQLの403が `ccr/review_threads` を案内していた）のときだけ、
+ * threadの解決状態をそこから埋める。埋めたときだけ `threadStateSource: "ccr"` を付ける。
+ */
+export function fetchPullRequestFindingsRest({
+  owner,
+  name,
+  number,
+  restGet,
+  ccrReviewThreads = false,
+}) {
   const base = `repos/${owner}/${name}`;
   const pull = restGet(`${base}/pulls/${number}`);
   const reviewComments = fetchRestPages(restGet, `${base}/pulls/${number}/comments`);
@@ -642,11 +720,25 @@ export function fetchPullRequestFindingsRest({ owner, name, number, restGet }) {
     updatedAt: comment.updated_at,
     author: toAuthor(comment.user),
   }));
+  let reviewThreads = toRestReviewThreads(reviewComments);
+  let threadStateSource;
+  if (ccrReviewThreads && reviewThreads.length > 0) {
+    const filled = fillThreadStateFromCcr({
+      restGet,
+      base,
+      number,
+      reviewComments,
+      threads: reviewThreads,
+    });
+    reviewThreads = filled.threads;
+    if (filled.filled > 0) threadStateSource = "ccr";
+  }
   return {
     pullRequest: { number: pull.number, url: pull.html_url, title: pull.title },
-    reviewThreads: toRestReviewThreads(reviewComments),
+    reviewThreads,
     reviews,
     comments,
+    ...(threadStateSource ? { threadStateSource } : {}),
   };
 }
 
@@ -754,6 +846,7 @@ export function resolveRepository({
   api = "auto",
   readRemotes = gitRemotes,
   viewRepository = ghRepoView,
+  graphqlState,
 } = {}) {
   if (repo) {
     const [owner, name] = String(repo).split("/");
@@ -765,6 +858,7 @@ export function resolveRepository({
       return { ...viewRepository(cwd), resolvedBy: "gh" };
     } catch (error) {
       if (!(error instanceof GraphqlUnavailableError)) throw error;
+      recordGraphqlUnavailable(graphqlState, error);
     }
   }
   let remotes;
@@ -896,6 +990,8 @@ function fetchPullRequestFindingsGraphql({ owner, name, number, execGraphql }) {
  * PRの指摘候補を取る。`api: "auto"` はGraphQLで取り、GraphQLが使えない応答
  * （GraphqlUnavailableError）のときだけRESTに切り替える。`api: "rest"` は最初からREST。
  * 戻り値の `source` は実際に使った経路（"graphql" | "rest"）。
+ * RESTでは、GraphQLの403が `ccr/review_threads` を案内していたとき（`graphqlState` に記録済みを含む）
+ * だけ、threadの解決状態をそこから埋める。埋めたときは `threadStateSource: "ccr"` が付く。
  */
 export function fetchPullRequestFindings({
   owner,
@@ -905,14 +1001,20 @@ export function fetchPullRequestFindings({
   execGraphql,
   restGet,
   api = "auto",
+  graphqlState = createGraphqlState(),
 } = {}) {
   const rest = restGet ?? ((pathname) => ghRest(pathname, { cwd }));
-  if (api === "rest") {
-    return {
-      ...fetchPullRequestFindingsRest({ owner, name, number, restGet: rest }),
-      source: "rest",
-    };
-  }
+  const viaRest = () => ({
+    ...fetchPullRequestFindingsRest({
+      owner,
+      name,
+      number,
+      restGet: rest,
+      ccrReviewThreads: graphqlState.ccrReviewThreads,
+    }),
+    source: "rest",
+  });
+  if (api === "rest") return viaRest();
   const exec = execGraphql ?? (({ query, variables }) => ghGraphql({ query, variables, cwd }));
   try {
     return {
@@ -921,10 +1023,8 @@ export function fetchPullRequestFindings({
     };
   } catch (error) {
     if (!(error instanceof GraphqlUnavailableError)) throw error;
-    return {
-      ...fetchPullRequestFindingsRest({ owner, name, number, restGet: rest }),
-      source: "rest",
-    };
+    recordGraphqlUnavailable(graphqlState, error);
+    return viaRest();
   }
 }
 
@@ -967,18 +1067,28 @@ export function runCollectPrFindings({
   api = "auto",
   log = (line) => console.log(line),
 } = {}) {
-  const repository = resolveRepository({ repo, cwd, api, readRemotes, viewRepository });
-  const number = resolvePullRequest({ pr, cwd, repository, restGet, readHead });
-  const { pullRequest, reviewThreads, reviews, comments, source } = fetchPullRequestFindings({
-    owner: repository.owner,
-    name: repository.name,
-    number,
+  const graphqlState = createGraphqlState();
+  const repository = resolveRepository({
+    repo,
     cwd,
-    execGraphql,
-    restGet,
-    // git remote から決めたのは、GraphQLが使えないと分かったとき。残りもRESTで取る
-    api: repository.resolvedBy === "remote" ? "rest" : api,
+    api,
+    readRemotes,
+    viewRepository,
+    graphqlState,
   });
+  const number = resolvePullRequest({ pr, cwd, repository, restGet, readHead });
+  const { pullRequest, reviewThreads, reviews, comments, source, threadStateSource } =
+    fetchPullRequestFindings({
+      owner: repository.owner,
+      name: repository.name,
+      number,
+      cwd,
+      execGraphql,
+      restGet,
+      // git remote から決めたのは、GraphQLが使えないと分かったとき。残りもRESTで取る
+      api: repository.resolvedBy === "remote" ? "rest" : api,
+      graphqlState,
+    });
   const handledMap = handled === undefined ? undefined : readHandledFile(handled);
   const result = toFindings({ reviewThreads, reviews, comments, handled: handledMap });
 
@@ -989,6 +1099,8 @@ export function runCollectPrFindings({
     title: pullRequest.title,
     // GraphQLで取れたときは今までと同じ出力にするため、RESTのときだけ載せる
     ...(source === "rest" ? { source: "rest" } : {}),
+    // ccr/review_threads でthreadの解決状態を埋めたときだけ載せる
+    ...(threadStateSource ? { threadStateSource } : {}),
     ...result,
   };
 
