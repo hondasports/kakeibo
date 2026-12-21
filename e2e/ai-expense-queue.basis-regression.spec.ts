@@ -49,6 +49,7 @@ test(`@smoke #890 税抜補正・再保存・登録で税込${receipt.paidYen}�
     await page.reload();
     await row.getByRole("button", { name: "修正する", exact: true }).click();
     await expect(matched).toBeVisible();
+    await dialog.getByRole("button", { name: "明細を開く", exact: true }).click();
     let registeredTotalYen = 0;
     for (const [index, amount] of receipt.amounts.entries()) {
       const name = `商品${index + 1}`;

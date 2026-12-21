@@ -123,6 +123,7 @@ test.describe("Issue #672 税判定回帰の代表E2E", () => {
     await readyItem.getByRole("button", { name: "修正する" }).click();
     const reopenedDialog = page.getByRole("dialog", { name: "下書き確認" });
     await expect(reopenedDialog).toBeVisible();
+    await reopenedDialog.getByRole("button", { name: "明細を開く", exact: true }).click();
     for (const [itemName, expectedRate] of Object.entries(expectedMixedTaxRates)) {
       await expectItemTaxRate(reopenedDialog, itemName, expectedRate);
     }
