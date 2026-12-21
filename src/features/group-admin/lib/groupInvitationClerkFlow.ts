@@ -1,4 +1,4 @@
-import { OAUTH_CALLBACK_PATH } from "../../app-shell";
+import { OAUTH_CALLBACK_PATH } from "../../auth";
 import {
   getMissingFields,
   hasPasswordField,
