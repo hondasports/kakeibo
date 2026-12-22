@@ -1,7 +1,7 @@
-import { ConvexError, v } from "convex/values";
+import { v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
-import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
+import { requireSystemAdminTokenIdentifier } from "./lib/systemAdminAuth";
 import {
   createSystemAdminMutationDeps,
   createSystemAdminQueryDeps,
@@ -11,12 +11,6 @@ import {
   getPendingInvitationForSystemAdmin as getPendingInvitationForSystemAdminUsecase,
   recordRevokeFailure as recordRevokeFailureUsecase,
 } from "../lib/usecase/systemAdmin";
-
-async function requireTokenIdentifier(ctx: Pick<QueryCtx, "auth"> | Pick<MutationCtx, "auth">) {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new ConvexError("システム管理者権限が必要です");
-  return identity.tokenIdentifier;
-}
 
 export const getPendingInvitationForSystemAdmin = internalQuery({
   args: {
@@ -33,7 +27,7 @@ export const getPendingInvitationForSystemAdmin = internalQuery({
     reason: v.string(),
   }),
   handler: async (ctx, args) => {
-    const tokenIdentifier = await requireTokenIdentifier(ctx);
+    const tokenIdentifier = await requireSystemAdminTokenIdentifier(ctx);
     const result = await getPendingInvitationForSystemAdminUsecase(
       createSystemAdminQueryDeps(ctx),
       { tokenIdentifier, ...args },
@@ -55,7 +49,7 @@ export const completePendingInvitation = internalMutation({
   },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const tokenIdentifier = await requireTokenIdentifier(ctx);
+    const tokenIdentifier = await requireSystemAdminTokenIdentifier(ctx);
     return await completePendingInvitationUsecase(createSystemAdminMutationDeps(ctx), {
       tokenIdentifier,
       ...args,
@@ -71,7 +65,7 @@ export const recordRevokeFailure = internalMutation({
   },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const tokenIdentifier = await requireTokenIdentifier(ctx);
+    const tokenIdentifier = await requireSystemAdminTokenIdentifier(ctx);
     return await recordRevokeFailureUsecase(createSystemAdminMutationDeps(ctx), {
       tokenIdentifier,
       ...args,

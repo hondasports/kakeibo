@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import { httpAction } from "../_generated/server";
 
 const E2E_ALLOWED_APP_ENVS = new Set(["development"]);
@@ -54,6 +55,39 @@ export function requireE2eUserId(requestedUserId: string | null | undefined): Re
     return jsonResponse({ error: "Forbidden." }, 403);
   }
   return null;
+}
+
+export function assertE2eFixtureEnvironment({
+  prefix,
+  actorUserId,
+  prefixPattern,
+  maxPrefixLength,
+}: {
+  prefix: string;
+  actorUserId: string;
+  prefixPattern: RegExp;
+  maxPrefixLength: number;
+}) {
+  if (!isE2eAppEnvironment()) throw new ConvexError("E2E fixture is disabled in production");
+  const configuredUserId = getConfiguredE2eUserId();
+  if (!configuredUserId || actorUserId !== configuredUserId)
+    throw new ConvexError("E2E actor is not authorized");
+  if (prefix.length > maxPrefixLength || !prefixPattern.test(prefix)) {
+    throw new ConvexError("invalid fixture prefix");
+  }
+}
+
+export type E2eActorFixtureBody = { actorUserId?: string; prefix?: string };
+
+export async function readE2eActorFixtureBody(
+  req: Request,
+): Promise<E2eActorFixtureBody | Response> {
+  const result = await readE2eJsonObject<E2eActorFixtureBody>(req);
+  if (result instanceof Response) return result;
+  if (typeof result.actorUserId !== "string" || typeof result.prefix !== "string") {
+    return invalidJsonResponse();
+  }
+  return result;
 }
 
 export async function readE2eJsonObject<T extends Record<string, unknown>>(
