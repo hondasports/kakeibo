@@ -1,5 +1,5 @@
 import { act, screen } from "@testing-library/react";
-import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { createMemoryRouter, RouterProvider, useLocation } from "react-router-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { designTokens } from "../../../designTokens";
 import { renderWithProviders } from "../../../test/render";
@@ -34,7 +34,18 @@ function InputPageProbe() {
   );
 }
 
-function renderAppShell() {
+function WeeklySummaryProbe() {
+  const location = useLocation();
+
+  return (
+    <div>
+      <h1>週次サマリーprobe</h1>
+      <span data-testid="weekly-probe-pathname">{location.pathname}</span>
+    </div>
+  );
+}
+
+function renderAppShell(initialPath = "/") {
   const testRouter = createMemoryRouter(
     [
       {
@@ -42,10 +53,12 @@ function renderAppShell() {
         children: [
           { path: "/", element: <div>ホームprobe</div> },
           { path: "/weeks/current/input", element: <InputPageProbe /> },
+          { path: "/weeks/2026-04-27", element: <WeeklySummaryProbe /> },
+          { path: "/months/2026-04", element: <div>月次サマリーprobe</div> },
         ],
       },
     ],
-    { initialEntries: ["/"] },
+    { initialEntries: [initialPath] },
   );
   renderWithProviders(<RouterProvider router={testRouter} />);
   return testRouter;
@@ -76,9 +89,10 @@ describe("AppLayout のページ切り替え", () => {
     vi.useRealTimers();
   });
 
-  it("退出中の画面で入力画面を作らず、location state の初期日付を新しい入力画面へ届ける", async () => {
+  it("ページ切り替えで古い画面を残さず、location state の初期日付を新しい入力画面へ届ける", async () => {
     const testRouter = renderAppShell();
     await settlePageTransition();
+    expect(screen.getByText("ホームprobe")).toBeInTheDocument();
 
     await act(async () => {
       await testRouter.navigate("/weeks/current/input", {
@@ -86,8 +100,8 @@ describe("AppLayout のページ切り替え", () => {
       });
     });
 
-    expect(screen.getByText("ホームprobe")).toBeInTheDocument();
-    expect(screen.queryByTestId("input-page-probe")).not.toBeInTheDocument();
+    expect(screen.queryByText("ホームprobe")).not.toBeInTheDocument();
+    expect(screen.getByTestId("input-page-probe")).toBeInTheDocument();
 
     await settlePageTransition();
 
@@ -96,7 +110,7 @@ describe("AppLayout のページ切り替え", () => {
     expect(screen.getByTestId("captured-initial-entry-date")).toHaveTextContent("2026-06-16");
   });
 
-  it("退出中の画面で入力画面を作らず、location state の複写内容を新しい入力画面へ届ける", async () => {
+  it("ページ切り替えで古い画面を残さず、location state の複写内容を新しい入力画面へ届ける", async () => {
     const prefill: ExpenseEntryPrefill = {
       title: "スーパー北浜",
       amountYen: 4280,
@@ -104,18 +118,35 @@ describe("AppLayout のページ切り替え", () => {
     };
     const testRouter = renderAppShell();
     await settlePageTransition();
+    expect(screen.getByText("ホームprobe")).toBeInTheDocument();
 
     await act(async () => {
       await testRouter.navigate("/weeks/current/input", { state: { prefill } });
     });
 
-    expect(screen.getByText("ホームprobe")).toBeInTheDocument();
-    expect(screen.queryByTestId("input-page-probe")).not.toBeInTheDocument();
+    expect(screen.queryByText("ホームprobe")).not.toBeInTheDocument();
+    expect(screen.getByTestId("input-page-probe")).toBeInTheDocument();
 
     await settlePageTransition();
 
     expect(screen.queryByText("ホームprobe")).not.toBeInTheDocument();
     expect(screen.getByTestId("input-page-probe")).toBeInTheDocument();
     expect(screen.getByTestId("captured-prefill-title")).toHaveTextContent("スーパー北浜");
+  });
+
+  it("ページ切り替え直後に古いページを新しいURLのDOMへ残さない", async () => {
+    const testRouter = renderAppShell("/weeks/2026-04-27");
+    await settlePageTransition();
+    expect(screen.getByText("週次サマリーprobe")).toBeInTheDocument();
+    expect(screen.getByTestId("weekly-probe-pathname")).toHaveTextContent("/weeks/2026-04-27");
+
+    await act(async () => {
+      await testRouter.navigate("/months/2026-04");
+    });
+
+    expect(testRouter.state.location.pathname).toBe("/months/2026-04");
+    expect(screen.queryByText("週次サマリーprobe")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("weekly-probe-pathname")).not.toBeInTheDocument();
+    expect(screen.getByText("月次サマリーprobe")).toBeInTheDocument();
   });
 });

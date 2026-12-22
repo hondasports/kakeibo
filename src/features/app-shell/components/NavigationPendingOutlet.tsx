@@ -1,9 +1,8 @@
-import type { ReactElement } from "react";
-import { useNavigation } from "react-router-dom";
+import { Outlet, useNavigation } from "react-router-dom";
 import { MonthlySummaryRouteFallback } from "./MonthlySummaryRouteFallback";
 import { YearlySummaryRouteFallback } from "./YearlySummaryRouteFallback";
 
-export function NavigationPendingOutlet({ outlet }: { outlet: ReactElement | null }) {
+export function NavigationPendingOutlet() {
   const navigation = useNavigation();
   const pendingPath = navigation.location?.pathname ?? "";
   const isMonthlyNavigationPending =
@@ -17,5 +16,5 @@ export function NavigationPendingOutlet({ outlet }: { outlet: ReactElement | nul
   if (isYearlyNavigationPending) {
     return <YearlySummaryRouteFallback />;
   }
-  return outlet;
+  return <Outlet />;
 }
