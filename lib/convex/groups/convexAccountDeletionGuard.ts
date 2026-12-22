@@ -4,12 +4,16 @@
  */
 import type { MutationCtx } from "../../../convex/_generated/server";
 import type { AccountDeletionGuard } from "../../domain/groups/groupServices";
-import { assertAccountDeletionNotInProgress } from "../../../convex/accountDeletion";
+import { createAccountDeletionRequestReader } from "../accountDeletion/convexAccountDeletionRequestStore";
+import { assertAccountDeletionNotInProgress } from "../../usecase/accountDeletion/classification";
 
 export function createAccountDeletionGuard(ctx: Pick<MutationCtx, "db">): AccountDeletionGuard {
   return {
     async assertNotInProgress(userId) {
-      await assertAccountDeletionNotInProgress(ctx, userId);
+      await assertAccountDeletionNotInProgress(
+        { requests: createAccountDeletionRequestReader(ctx) },
+        userId,
+      );
     },
   };
 }

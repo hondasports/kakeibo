@@ -1,27 +1,16 @@
 /**
  * accountDeletion の Convex エンドポイント層（presentation）。
  * 実体は lib/usecase/accountDeletion + lib/convex/accountDeletion アダプタへ分離済み。
- * 既存の直接 import 互換（loadAccountDeletionClassification /
- * deleteOrphanedGroupMemberships / assertAccountDeletionNotInProgress）を維持する。
  */
 import { v } from "convex/values";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
-import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { requireAuthenticatedUserId } from "./users/auth";
 import {
   createAccountDeletionMutationDeps,
   createAccountDeletionQueryDeps,
 } from "../lib/convex/accountDeletion/accountDeletionDeps";
-import { createGroupMembershipReadRepository } from "../lib/convex/groups/convexGroupMembershipRepository";
-import { createGroupMembershipRepository } from "../lib/convex/groups/convexGroupMembershipRepository";
-import { createGroupReadRepository } from "../lib/convex/groups/convexGroupRepository";
 import { createAccountDeletionRequestReader } from "../lib/convex/accountDeletion/convexAccountDeletionRequestStore";
-import {
-  assertAccountDeletionNotInProgress as assertAccountDeletionNotInProgressUsecase,
-  deleteOrphanedGroupMemberships as deleteOrphanedGroupMembershipsUsecase,
-  loadAccountDeletionClassification as loadAccountDeletionClassificationUsecase,
-} from "../lib/usecase/accountDeletion/classification";
 import {
   getAccountDeletionPreview as getAccountDeletionPreviewUsecase,
   getMyAccountDeletionStatus as getMyAccountDeletionStatusUsecase,
@@ -40,49 +29,6 @@ import {
 import { recoverStrandedAccountDeletions as recoverStrandedAccountDeletionsUsecase } from "../lib/usecase/accountDeletion/recoverStrandedAccountDeletions";
 import { finalizeAccountDeletion as finalizeAccountDeletionUsecase } from "../lib/usecase/accountDeletion/finalizeAccountDeletion";
 import { ACCOUNT_DELETION_PURGE_OUTCOMES } from "../lib/domain/accountDeletion/request";
-
-/** テスト・他ドメインからの直接 import 互換シム。 */
-export async function loadAccountDeletionClassification(ctx: Pick<QueryCtx, "db">, userId: string) {
-  const result = await loadAccountDeletionClassificationUsecase(
-    {
-      memberships: createGroupMembershipReadRepository(ctx),
-      groups: createGroupReadRepository(ctx),
-    },
-    userId,
-  );
-  return {
-    classification: result.classification,
-    // 既存呼び出し側は Convex ドキュメント形状（_id）を期待する。
-    orphanMemberships: result.orphanMemberships.map((membership) => ({
-      _id: membership.id as Id<"groupMembers">,
-      groupId: membership.groupId as Id<"groups">,
-      userId: membership.userId,
-      role: membership.role,
-      createdAt: membership.createdAt,
-      updatedAt: membership.updatedAt,
-    })),
-  };
-}
-
-export async function deleteOrphanedGroupMemberships(
-  ctx: Pick<MutationCtx, "db">,
-  memberships: Array<{ _id: Id<"groupMembers"> }>,
-) {
-  await deleteOrphanedGroupMembershipsUsecase(
-    { memberships: createGroupMembershipRepository(ctx) },
-    memberships.map((membership) => ({ id: membership._id })),
-  );
-}
-
-export async function assertAccountDeletionNotInProgress(
-  ctx: Pick<QueryCtx, "db">,
-  userId: string,
-) {
-  await assertAccountDeletionNotInProgressUsecase(
-    { requests: createAccountDeletionRequestReader(ctx) },
-    userId,
-  );
-}
 
 export const getAccountDeletionPreview = query({
   args: {},

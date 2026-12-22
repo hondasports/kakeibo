@@ -436,7 +436,7 @@ feature 間の import に循環は無い（`src/featureImportBoundary.test.ts` �
   （`GroupInvitationCleanupService`）を interface として宣言する。監査ログのポートは
   `lib/domain/groups/managementAuditLogRepository.ts`（`ManagementAuditLogReadRepository`・
   `ManagementAuditLogRecorder`）にある。`lib/convex/groups/` のアダプタは次の既存実装へ委譲する。
-  メール通知は `convex/email/jobs.ts`、アカウント削除ガードは `convex/accountDeletion.ts`、
+  メール通知は `convex/email/jobs.ts`、アカウント削除ガードは `lib/convex/groups/convexAccountDeletionGuard.ts`、
   最後の owner 保護は `convex/groups/adminGuards.ts`、招待クリーンアップは
   `lib/convex/groups/invitationHandlers/`（`revoke`・`staleCleanup`）。
   監査ログのアダプタ（`convexManagementAuditLog.ts`）は委譲せず `ctx.db` を直接使う。
@@ -480,9 +480,7 @@ feature 間の import に循環は無い（`src/featureImportBoundary.test.ts` �
   進行中ガードの共有 helper と、プレビュー/ステータス参照、退会リクエスト開始、
   リトライ、failed purge リセット、準備バッチ、purge 進捗確認、mark 系、
   finalize、完了リクエスト掃除を 1 操作 1 関数で提供する。
-- **プレゼンテーション**: `convex/accountDeletion.ts` は endpoint 定義と
-  `loadAccountDeletionClassification` / `deleteOrphanedGroupMemberships` /
-  `assertAccountDeletionNotInProgress` の互換シムのみを持ち、
+- **プレゼンテーション**: `convex/accountDeletion.ts` は endpoint 定義のみを持ち、
   ctx.db/ctx.scheduler の直接アクセスはゼロ。退会開始 mutation は internal で、
   公開入口は `convex/accountDeletionActions.ts` の `"use node"` action である。
   この action は退会開始の本人再認証の条件（正本は `docs/auth-guard.md`）を検証し、
@@ -534,10 +532,10 @@ feature 間の import に循環は無い（`src/featureImportBoundary.test.ts` �
   ゲート、管理者コンテキスト/一覧/監査一覧、grant/revoke/bootstrap/recover、
   メンバーシップ 5 操作・ロール 2 操作・ownerless 復旧、検索 4 件
   （監査 insert つき）、pending 招待 3 件、削除ジョブ一覧/再開を提供する。
-- **プレゼンテーション**: `convex/systemAdmin*.ts` は endpoint 定義と
-  `requireSystemAdmin` 互換シムのみを持ち、ctx.db/ctx.scheduler の直接アクセスは
-  ゼロ。`systemAdminPendingInvitationAction.ts` は `"use node"` の Clerk 連携
-  action として据え置き。
+- **プレゼンテーション**: `convex/systemAdmin*.ts` は endpoint 定義のみを持ち、
+  ctx.db/ctx.scheduler の直接アクセスはゼロ。action 公開入口の事前認可は
+  `convex/lib/systemAdminAuth.ts` が `requireSystemAdminActor` へ委譲する。
+  `systemAdminPendingInvitationAction.ts` は `"use node"` の Clerk 連携 action として据え置き。
 - **監査フィールド・通知 dedupe キー（`auditId:recipientUserId` /
   `auditId:user:...` / `auditId:email:...`）・payloadJson・エラー文言・
   発生順序は不変**。
@@ -1010,8 +1008,9 @@ Convex関数を実装する時点で、未認証の場合に拒否されるこ�
 ### 6.4 システム管理者の認可
 
 システム管理者権限は `groupMembers.role` や Clerk metadata から分離し、Convex の
-`systemAdmins` を正本とする。全管理 API は `requireSystemAdmin` を入口で実行し、
-active record が確認できない場合は fail closed にする。
+`systemAdmins` を正本とする。全管理 API は `requireSystemAdminActor` による
+active admin 確認を入口または公開actionの事前認可で実行し、active record が確認できない場合は
+fail closed にする。
 
 システム管理者は管理情報だけを扱い、家計データのグループ認可を迂回できない。
 現行コードでは `systemAdmins` テーブル、関連 API、`/admin` UI は実装済みである。
