@@ -111,12 +111,12 @@ export function SystemAdminSearchResults<TItem>({
   return (
     <SystemAdminSection title="検索結果">
       <Stack aria-live="polite" spacing={1}>
-        <Typography color="text.secondary" variant="body2">
+        <Typography sx={{ color: "text.secondary" }} variant="body2">
           {resultStart}〜{resultEnd}件目を表示
           {result.isDone ? "（最後のページです）" : "（続きがあります）"}
         </Typography>
         {isLoading ? (
-          <Typography color="text.secondary" variant="body2">
+          <Typography sx={{ color: "text.secondary" }} variant="body2">
             読み込んでいます…
           </Typography>
         ) : null}
@@ -143,7 +143,7 @@ export function SystemAdminSearchResults<TItem>({
 /** 初回検索中の状態を表示する。 */
 export function SystemAdminInitialSearchLoading() {
   return (
-    <Typography aria-live="polite" color="text.secondary" role="status" variant="body2">
+    <Typography aria-live="polite" sx={{ color: "text.secondary" }} role="status" variant="body2">
       検索しています…
     </Typography>
   );

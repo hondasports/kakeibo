@@ -55,7 +55,9 @@ export function QueueItemPreviewDialog({
             }}
           />
         ) : (
-          <Typography color="text.secondary">このセッションでは画像を表示できません</Typography>
+          <Typography sx={{ color: "text.secondary" }}>
+            このセッションでは画像を表示できません
+          </Typography>
         )}
       </DialogContent>
     </Dialog>

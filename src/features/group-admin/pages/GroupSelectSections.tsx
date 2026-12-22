@@ -30,7 +30,7 @@ function SelectableGroupSummary({ group }: { group: SelectableGroup }) {
         </Typography>
         {group.isActive ? <ActiveGroupLabel /> : null}
       </Stack>
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         {formatGroupRoleLabel(group.role)}・作成 {formatDateTimeForDisplay(group.createdAt)}
       </Typography>
     </Box>
@@ -114,7 +114,7 @@ export function GroupSelectDescription() {
       <Typography component="h1" sx={{ fontWeight: 700 }} variant="h4">
         グループを選択
       </Typography>
-      <Typography color="text.secondary">
+      <Typography sx={{ color: "text.secondary" }}>
         家計データはグループ単位で共有されます。一緒に記録する場所を選んでください。
       </Typography>
     </Box>
@@ -125,7 +125,7 @@ export function GroupSelectDescription() {
 export function GroupCreateSection({ onCreate }: { onCreate: () => void }) {
   return (
     <Box>
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         新しいグループを作成すると、そのグループが利用中になります。
       </Typography>
       <Button onClick={onCreate} sx={{ "&:focus-visible": focusVisibleOutline }} variant="text">

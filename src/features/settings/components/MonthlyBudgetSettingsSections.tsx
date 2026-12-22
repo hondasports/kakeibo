@@ -20,7 +20,7 @@ export function MonthlyBudgetDescription() {
       <Typography component="h2" variant="h5">
         月予算
       </Typography>
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         月ごとの支出の上限。月次サマリーとダッシュボードで消化率と残額を確認できます。
       </Typography>
     </>

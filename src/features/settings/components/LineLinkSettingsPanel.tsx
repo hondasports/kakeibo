@@ -22,7 +22,7 @@ export function LineLinkSettingsPanel() {
         <Typography component="h2" variant="h5">
           LINE連携
         </Typography>
-        <Typography color="text.secondary" variant="body2">
+        <Typography sx={{ color: "text.secondary" }} variant="body2">
           LINEから家計を確認できるように、あなたのLINEアカウントを連携します。
         </Typography>
       </Box>

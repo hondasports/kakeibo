@@ -13,7 +13,7 @@ export function QueueEmptyState({
       <Typography sx={{ fontWeight: 700 }} variant="body1">
         まだ下書きはありません
       </Typography>
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         画像を解析して下書きを作成します。登録前に内容を確認できます。
       </Typography>
       {onAddReceipt && (
@@ -28,7 +28,7 @@ export function QueueEmptyState({
         </Button>
       )}
       <CollapsibleHelp summary="詳しい説明">
-        <Typography color="text.secondary" variant="body2">
+        <Typography sx={{ color: "text.secondary" }} variant="body2">
           読み取り時は画像を外部APIへ送信します（初回は同意が必要です）。
         </Typography>
       </CollapsibleHelp>

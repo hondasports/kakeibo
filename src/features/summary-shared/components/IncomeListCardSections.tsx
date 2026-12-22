@@ -107,7 +107,7 @@ export function IncomeListContent({
   if (isLoading) return <IncomeListLoadingRows />;
   if (count === 0) {
     return (
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         {emptyMessage}
       </Typography>
     );

@@ -30,7 +30,7 @@ export function ConfirmDifferenceDialog({
           </Typography>{" "}
           未配分のまま保存しますか？
         </Typography>
-        <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: "block" }}>
+        <Typography variant="caption" sx={{ color: "text.secondary", mt: 1, display: "block" }}>
           ※ 後から支出項目を追加して配分できます
         </Typography>
       </DialogContent>

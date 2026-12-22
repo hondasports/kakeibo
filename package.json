@@ -8,7 +8,7 @@
     "dev": "node scripts/start-local-convex.mjs --start \"pnpm run dev:frontend\"",
     "dev:frontend": "vite",
     "build": "tsc -b && vite build",
-    "lint": "oxlint",
+    "lint": "oxlint && node scripts/check-typography-color-props.mjs",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "preview": "vite preview",
@@ -60,6 +60,7 @@
     "valibot": "^1.6.0"
   },
   "devDependencies": {
+    "@babel/parser": "^7.29.11",
     "@clerk/testing": "^2.2.55",
     "@edge-runtime/vm": "5.0.0",
     "@playwright/test": "^1.65.2",

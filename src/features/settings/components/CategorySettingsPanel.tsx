@@ -16,7 +16,7 @@ export function CategorySettingsPanel() {
         <Typography component="h2" variant="h5">
           カテゴリ
         </Typography>
-        <Typography color="text.secondary" variant="body2">
+        <Typography sx={{ color: "text.secondary" }} variant="body2">
           支出入力に使うカテゴリと利用状態を確認します。分類ヒントは、レシート明細をカテゴリー分類するときのAI判断に使用します。
         </Typography>
       </Box>

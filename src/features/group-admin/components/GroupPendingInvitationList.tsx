@@ -28,7 +28,7 @@ export function GroupPendingInvitationList({
           borderRadius: 1,
         }}
       >
-        <Typography color="text.secondary" variant="body2">
+        <Typography sx={{ color: "text.secondary" }} variant="body2">
           送信済みの招待はありません。
         </Typography>
       </Box>
@@ -49,7 +49,10 @@ export function GroupPendingInvitationList({
               <Typography sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>
                 {invitation.email}
               </Typography>
-              <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }} variant="body2">
+              <Typography
+                sx={{ color: "text.secondary", overflowWrap: "anywhere" }}
+                variant="body2"
+              >
                 {getInvitationSentAtLabel(invitation.createdAt)}
               </Typography>
             </Box>

@@ -67,13 +67,13 @@ function CategoryBreakdownContent({
             {title}
           </Typography>
           {scopeLabel && (
-            <Typography color="text.secondary" variant="caption">
+            <Typography sx={{ color: "text.secondary" }} variant="caption">
               {scopeLabel}
             </Typography>
           )}
         </Stack>
         {showAmountHeader && (
-          <Typography color="text.secondary" variant="body2">
+          <Typography sx={{ color: "text.secondary" }} variant="body2">
             金額 (円)
           </Typography>
         )}
@@ -86,7 +86,7 @@ function CategoryBreakdownContent({
           <CategorySkeleton animated={animated} />
         </>
       ) : count === 0 ? (
-        <Typography color="text.secondary" variant="body2">
+        <Typography sx={{ color: "text.secondary" }} variant="body2">
           {emptyMessage}
         </Typography>
       ) : (
@@ -126,7 +126,7 @@ function CategoryBreakdownContent({
                       <Typography sx={{ minWidth: 0, overflowWrap: "anywhere" }} variant="body2">
                         {category.categoryName}
                       </Typography>
-                      <Typography color="text.secondary" sx={{ flexShrink: 0 }} variant="caption">
+                      <Typography sx={{ color: "text.secondary", flexShrink: 0 }} variant="caption">
                         <CategoryNumber animated={animated} suffix="件" value={category.count} />
                       </Typography>
                     </Box>

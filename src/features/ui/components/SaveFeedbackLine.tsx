@@ -102,9 +102,14 @@ export function SaveFeedbackLine({
       }}
     >
       <Typography
-        color="text.secondary"
         component="div"
-        sx={{ flexGrow: 1, minWidth: 0, overflowWrap: "anywhere", whiteSpace: "pre-line" }}
+        sx={{
+          color: "text.secondary",
+          flexGrow: 1,
+          minWidth: 0,
+          overflowWrap: "anywhere",
+          whiteSpace: "pre-line",
+        }}
         variant="body2"
       >
         {message}

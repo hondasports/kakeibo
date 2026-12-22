@@ -112,12 +112,11 @@ export function ReviewDialogBasicsSection({
           <Typography
             component="summary"
             variant="body2"
-            color="text.secondary"
             onClick={(event) => {
               event.preventDefault();
               onToggleDocument();
             }}
-            sx={{ cursor: "pointer" }}
+            sx={{ color: "text.secondary", cursor: "pointer" }}
           >
             書類種別：{documentTypeLabels[form.documentType]}
           </Typography>

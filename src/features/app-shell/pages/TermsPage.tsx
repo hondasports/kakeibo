@@ -15,7 +15,7 @@ export function TermsPage() {
       lastRevisedDate={TERMS_LAST_REVISED_DATE}
       title="利用規約"
     >
-      <Typography color="text.secondary" variant="body1">
+      <Typography sx={{ color: "text.secondary" }} variant="body1">
         本利用規約（以下「本規約」）は、Suzumemo（以下「本サービス」）の利用条件を定めるものです。
         ユーザーは本規約およびプライバシーポリシーに同意のうえ、本サービスを利用してください。
         Google アカウントでログインした時点で、本規約に同意したものとみなします。

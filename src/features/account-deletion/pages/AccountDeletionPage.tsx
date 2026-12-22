@@ -78,7 +78,7 @@ function AccountDeletionPageContent() {
         <Typography sx={{ fontWeight: 700, mt: 1.25 }} variant="body1">
           この操作は取り消せません。
         </Typography>
-        <Typography color="text.secondary" sx={{ mt: 0.75 }} variant="body1">
+        <Typography sx={{ color: "text.secondary", mt: 0.75 }} variant="body1">
           Suzumemoのアカウントを完全に削除します。開始前に影響範囲を確認してください。
         </Typography>
       </Box>

@@ -235,7 +235,7 @@ export function ReviewItemInlineTaxEditor({
             </MenuItem>
           </TextField>
         </Stack>
-        <Typography color="text.secondary" variant="caption">
+        <Typography sx={{ color: "text.secondary" }} variant="caption">
           {item.persistedItemId
             ? "税率・税込／税抜の変更は、その都度下書きに保存されます"
             : "税率・税込／税抜は「下書きを保存」で保存されます"}
@@ -279,13 +279,13 @@ export function ReviewItemTaxStatusMessages({
           </Typography>
         )}
       {showRegistrationAmount && item.normalizedAmountYen != null && (
-        <Typography color="text.secondary" variant="body2">
+        <Typography sx={{ color: "text.secondary" }} variant="body2">
           登録額: {formatYen(item.normalizedAmountYen)}（税込）
         </Typography>
       )}
 
       {taxContext.status === "resolved" && (
-        <Typography color="text.secondary" variant="body2">
+        <Typography sx={{ color: "text.secondary" }} variant="body2">
           税率 {taxVm.taxRateLabel}
         </Typography>
       )}

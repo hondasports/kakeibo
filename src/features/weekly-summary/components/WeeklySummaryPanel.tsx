@@ -54,7 +54,7 @@ function WeeklyEmptyRecordNotice({
 
   return (
     <Typography
-      color="text.secondary"
+      sx={{ color: "text.secondary" }}
       component="p"
       data-testid="weekly-empty-record-notice"
       variant="body2"

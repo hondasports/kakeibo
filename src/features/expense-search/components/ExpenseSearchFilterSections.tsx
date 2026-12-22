@@ -44,7 +44,7 @@ const filterControlSx = {
 export function EntryTypeFilterSection({ state, onChange }: SectionProps) {
   return (
     <Stack spacing={1}>
-      <Typography color="text.secondary" component="h3" variant="subtitle2">
+      <Typography sx={{ color: "text.secondary" }} component="h3" variant="subtitle2">
         記録種別
       </Typography>
       <ToggleButtonGroup
@@ -82,7 +82,7 @@ export function SortOrderFilterSection({ state, onChange }: SectionProps) {
   const isCompact = !useMediaQuery(theme.breakpoints.up("md"));
   return (
     <Stack spacing={1}>
-      <Typography color="text.secondary" component="h3" variant="subtitle2">
+      <Typography sx={{ color: "text.secondary" }} component="h3" variant="subtitle2">
         並び順
       </Typography>
       <ToggleButtonGroup
@@ -179,7 +179,7 @@ export function DatePresetFilterSection({
   };
   return (
     <Stack spacing={1}>
-      <Typography color="text.secondary" component="h3" variant="subtitle2">
+      <Typography sx={{ color: "text.secondary" }} component="h3" variant="subtitle2">
         期間
       </Typography>
       <Stack
@@ -291,7 +291,7 @@ export function AmountDateRangeFilterSection({
           value={dateFromIso(state.endDate)}
         />
       </Box>
-      <Typography color="text.secondary" sx={{ mt: 1 }} variant="caption">
+      <Typography sx={{ color: "text.secondary", mt: 1 }} variant="caption">
         金額は、支出はレシートごとの合計、収入は1件ごとの金額で比較します
       </Typography>
     </>
@@ -319,7 +319,7 @@ export function ExpenseSearchFilterActions({
         </Button>
       ) : null}
       {hasUnappliedChanges ? (
-        <Typography color="text.secondary" variant="caption">
+        <Typography sx={{ color: "text.secondary" }} variant="caption">
           変更はまだ適用されていません。「絞り込む」を押すと反映されます
         </Typography>
       ) : null}

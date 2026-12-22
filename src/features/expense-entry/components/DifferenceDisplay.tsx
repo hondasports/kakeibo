@@ -21,7 +21,7 @@ export function DifferenceDisplay({
 
   return (
     <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
         差額
       </Typography>
       <Typography aria-label="差額" variant="body2" sx={{ color, fontWeight: 700 }}>

@@ -70,14 +70,14 @@ export function SystemAdminHomePage() {
                   {item.label}
                 </Link>
               </Typography>
-              <Typography color="text.secondary" variant="body2">
+              <Typography sx={{ color: "text.secondary" }} variant="body2">
                 {item.description}
               </Typography>
             </SystemAdminLedgerRow>
           ))}
         </SystemAdminLedgerList>
       </SystemAdminSection>
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         家計データは表示されません。管理操作はすべて監査ログに記録されます。
       </Typography>
     </SystemAdminPageFrame>

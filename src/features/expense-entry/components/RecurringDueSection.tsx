@@ -77,7 +77,7 @@ export function RecurringDueSection() {
             設定で変える
           </Link>
         </Stack>
-        <Typography color="text.secondary" variant="body2">
+        <Typography sx={{ color: "text.secondary" }} variant="body2">
           期日が来た分を、その日付の支出・収入として記録します。
         </Typography>
         {message ? <Alert severity="success">{message}</Alert> : null}
@@ -105,7 +105,7 @@ export function RecurringDueSection() {
                 <Typography variant="body2">
                   {ENTRY_KIND_LABELS[rule.kind]}・{rule.title}・{formatYen(rule.amountYen)}
                 </Typography>
-                <Typography color="text.secondary" variant="caption">
+                <Typography sx={{ color: "text.secondary" }} variant="caption">
                   {recurringRuleScheduleLabel(rule)}
                 </Typography>
               </Stack>

@@ -67,7 +67,7 @@ export function StatusPageShell({
             <Typography component="h1" variant="h4">
               {title}
             </Typography>
-            <Typography color="text.secondary" variant="body1">
+            <Typography sx={{ color: "text.secondary" }} variant="body1">
               {description}
             </Typography>
           </Stack>

@@ -39,7 +39,7 @@ export function ExportPageHeading() {
       <Typography component="h1" variant="h4">
         データの書き出し
       </Typography>
-      <Typography color="text.secondary" sx={{ mt: 0.75 }} variant="body2">
+      <Typography sx={{ color: "text.secondary", mt: 0.75 }} variant="body2">
         期間と対象データを選んで、現在のグループの支出・収入をCSVで書き出します。バックアップや他サービスへの移行に使えます。
       </Typography>
     </Box>
@@ -61,7 +61,7 @@ function ExportStepHeading({
       <Typography component="h2" id={id} sx={{ fontWeight: 700 }} variant="h6">
         {title}
       </Typography>
-      <Typography color="text.secondary" sx={{ mt: 0.5 }} variant="body2">
+      <Typography sx={{ color: "text.secondary", mt: 0.5 }} variant="body2">
         {description}
       </Typography>
     </Box>

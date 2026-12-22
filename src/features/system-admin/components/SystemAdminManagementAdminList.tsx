@@ -120,12 +120,12 @@ function AdminRevokeRestrictionNote({
   return (
     <>
       {self ? (
-        <Typography color="text.secondary" variant="caption">
+        <Typography sx={{ color: "text.secondary" }} variant="caption">
           自分自身は剥奪できません。
         </Typography>
       ) : null}
       {!self && admin.status === "active" && !hasAnotherActiveAdmin ? (
-        <Typography color="text.secondary" variant="caption">
+        <Typography sx={{ color: "text.secondary" }} variant="caption">
           最後の有効な管理者のため剥奪できません。
         </Typography>
       ) : null}
@@ -247,17 +247,17 @@ function BoxText({ item }: { item: SystemAdminListItem }) {
   return (
     <Stack spacing={0.25}>
       <SystemAdminLedgerRowHeading>{item.displayName}</SystemAdminLedgerRowHeading>
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         {item.email ?? "メールアドレス未登録"}
       </Typography>
-      <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }} variant="body2">
+      <Typography sx={{ color: "text.secondary", overflowWrap: "anywhere" }} variant="body2">
         userId: {item.targetUserId}
       </Typography>
-      <Typography color="text.secondary" variant="caption">
+      <Typography sx={{ color: "text.secondary" }} variant="caption">
         付与: {formatDateTimeForDisplay(item.grantedAt)}
       </Typography>
       {item.revokedAt ? (
-        <Typography color="text.secondary" variant="caption">
+        <Typography sx={{ color: "text.secondary" }} variant="caption">
           剥奪: {formatDateTimeForDisplay(item.revokedAt)}
         </Typography>
       ) : null}

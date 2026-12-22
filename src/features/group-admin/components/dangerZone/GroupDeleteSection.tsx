@@ -11,7 +11,7 @@ export function GroupDeleteSection({ disabled, onRequestDelete }: GroupDeleteSec
       <Typography component="h3" sx={{ mb: 1 }} variant="subtitle1">
         グループの削除
       </Typography>
-      <Typography color="text.secondary" sx={{ mb: 1.5 }} variant="body2">
+      <Typography sx={{ color: "text.secondary", mb: 1.5 }} variant="body2">
         このグループと紐づく家計データを完全に削除します。復旧はできません。
       </Typography>
       <Button

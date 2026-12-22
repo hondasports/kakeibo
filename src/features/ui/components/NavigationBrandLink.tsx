@@ -48,8 +48,8 @@ export function NavigationBrandLink({
         </Typography>
         <Typography
           component="span"
-          color="text.secondary"
           sx={{
+            color: "text.secondary",
             display: "block",
             fontSize: designTokens.typography.caption.fontSize,
             fontWeight: 700,

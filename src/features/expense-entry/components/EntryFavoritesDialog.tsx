@@ -57,11 +57,11 @@ export function EntryFavoritesDialog({
           </Alert>
         )}
         {favorites === undefined ? (
-          <Typography color="text.secondary" variant="body2">
+          <Typography sx={{ color: "text.secondary" }} variant="body2">
             読み込んでいます…
           </Typography>
         ) : favorites.length === 0 ? (
-          <Typography color="text.secondary" variant="body2">
+          <Typography sx={{ color: "text.secondary" }} variant="body2">
             お気に入りはまだありません。「お気に入りに保存」で登録できます。
           </Typography>
         ) : (

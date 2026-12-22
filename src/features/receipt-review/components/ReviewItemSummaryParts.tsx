@@ -11,8 +11,12 @@ export function ReviewItemIndexLabel({ index }: { index: number }) {
   return (
     <Typography
       variant="body2"
-      color="text.secondary"
-      sx={{ width: "1.5em", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}
+      sx={{
+        color: "text.secondary",
+        width: "1.5em",
+        flexShrink: 0,
+        fontVariantNumeric: "tabular-nums",
+      }}
     >
       {index + 1}
     </Typography>
@@ -77,7 +81,7 @@ export function ReviewItemTaxSummary({
       <Typography variant="body2" sx={{ whiteSpace: "nowrap" }}>
         {formatTaxRateLabel(item.taxRatePercent)}
       </Typography>
-      <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+      <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
         {getAmountBasisLabel(item.amountBasis ?? "unknown")}
       </Typography>
       {confirmationStatusLabel && (
@@ -146,8 +150,12 @@ export function ReviewItemMobileSupplementary({
   return (
     <Typography
       variant="caption"
-      color="text.secondary"
-      sx={{ display: { xs: "block", sm: "none" }, mt: 0.5, overflowWrap: "anywhere" }}
+      sx={{
+        color: "text.secondary",
+        display: { xs: "block", sm: "none" },
+        mt: 0.5,
+        overflowWrap: "anywhere",
+      }}
     >
       <ReviewItemIssueLabel hasRequired={hasRequired} issueLabel={issueLabel} />
       {supplementary}
@@ -171,8 +179,12 @@ export function ReviewItemDesktopSupplementary({
   return (
     <Typography
       variant="caption"
-      sx={{ display: { xs: "none", sm: "block" }, mt: 0.5, overflowWrap: "anywhere" }}
-      color="text.secondary"
+      sx={{
+        color: "text.secondary",
+        display: { xs: "none", sm: "block" },
+        mt: 0.5,
+        overflowWrap: "anywhere",
+      }}
     >
       <ReviewItemIssueLabel hasRequired={hasRequired} issueLabel={issueLabel} />
       {discount ? `割引対象：${targetName ?? "未確定"}` : ""}

@@ -94,7 +94,7 @@ function InvitationRow({
             />
           ) : null}
         </Stack>
-        <Typography color="text.secondary" variant="body2">
+        <Typography sx={{ color: "text.secondary" }} variant="body2">
           招待元: <InvitationOrigin invitation={invitation} /> / 作成:{" "}
           {formatDateTimeForDisplay(invitation.createdAt)}
           {invitation.expiresAt
@@ -230,7 +230,7 @@ export function SystemAdminInvitationList({
             <Button disabled={loading || page === 0} onClick={() => onPageChange(page - 1)}>
               前へ
             </Button>
-            <Typography aria-live="polite" color="text.secondary" variant="body2">
+            <Typography aria-live="polite" sx={{ color: "text.secondary" }} variant="body2">
               {totalCount}件中 {from}〜{to}件
             </Typography>
             <Button disabled={loading || !hasNext} onClick={() => onPageChange(page + 1)}>

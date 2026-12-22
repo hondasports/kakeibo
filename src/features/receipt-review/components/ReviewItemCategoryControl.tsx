@@ -66,7 +66,7 @@ export function ReviewItemCategoryControl({
   }
 
   return (
-    <Typography color="text.secondary" variant="body2">
+    <Typography sx={{ color: "text.secondary" }} variant="body2">
       {item.usesReceiptCategory
         ? `カテゴリ：レシート全体（${categoryName ?? "未分類"}）`
         : `カテゴリ：${categoryName ?? "未分類"}`}

@@ -196,14 +196,22 @@ export function YearlyTrendChartBody({
   }
   if (mode === "balance" && !config.hasBalanceData) {
     return (
-      <Typography color="text.secondary" data-testid="yearly-trend-chart-empty" variant="body2">
+      <Typography
+        sx={{ color: "text.secondary" }}
+        data-testid="yearly-trend-chart-empty"
+        variant="body2"
+      >
         月ごとの収支データがあると表示されます
       </Typography>
     );
   }
   if (mode === "category" && !config.hasCategoryData) {
     return (
-      <Typography color="text.secondary" data-testid="yearly-trend-chart-empty" variant="body2">
+      <Typography
+        sx={{ color: "text.secondary" }}
+        data-testid="yearly-trend-chart-empty"
+        variant="body2"
+      >
         カテゴリ別の支出データがあると表示されます
       </Typography>
     );

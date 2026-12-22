@@ -37,8 +37,7 @@ export function ExpenseSearchSection({
           </Typography>
           {description !== undefined ? (
             <Typography
-              color="text.secondary"
-              sx={{ fontVariantNumeric: "tabular-nums", mt: 0.5 }}
+              sx={{ color: "text.secondary", fontVariantNumeric: "tabular-nums", mt: 0.5 }}
               variant="body2"
             >
               {description}

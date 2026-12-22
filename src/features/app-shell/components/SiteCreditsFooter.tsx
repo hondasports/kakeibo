@@ -49,7 +49,7 @@ function FooterLinkRow({ links }: { links: FooterLink[] }) {
       {links.map((link, index) => (
         <Stack direction="row" key={link.label} spacing={0.75} sx={{ alignItems: "center" }}>
           {index > 0 ? (
-            <Typography color="text.secondary" component="span" variant="caption">
+            <Typography sx={{ color: "text.secondary" }} component="span" variant="caption">
               /
             </Typography>
           ) : null}
@@ -71,10 +71,10 @@ function FooterLinkRow({ links }: { links: FooterLink[] }) {
           )}
         </Stack>
       ))}
-      <Typography color="text.secondary" component="span" variant="caption">
+      <Typography sx={{ color: "text.secondary" }} component="span" variant="caption">
         /
       </Typography>
-      <Typography color="text.secondary" component="span" variant="caption">
+      <Typography sx={{ color: "text.secondary" }} component="span" variant="caption">
         {SITE_METADATA.serviceName}
       </Typography>
     </Stack>

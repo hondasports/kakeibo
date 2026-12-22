@@ -21,7 +21,7 @@ function Metric({
     tone === "good" ? "success.main" : tone === "warning" ? "error.main" : "text.primary";
   return (
     <Box aria-label={label} className="weekly-summary-metric" role="group">
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         {label}
       </Typography>
       <Typography

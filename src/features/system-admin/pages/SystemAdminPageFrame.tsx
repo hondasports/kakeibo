@@ -18,9 +18,7 @@ export function SystemAdminPageFrame({
           {title}
         </Typography>
         {description ? (
-          <Typography color="text.secondary" sx={{ mt: 1 }}>
-            {description}
-          </Typography>
+          <Typography sx={{ color: "text.secondary", mt: 1 }}>{description}</Typography>
         ) : null}
       </Box>
       {children}
@@ -122,7 +120,7 @@ export function SystemAdminEmptyState({ message }: { message: string }) {
         textAlign: "center",
       }}
     >
-      <Typography color="text.secondary">{message}</Typography>
+      <Typography sx={{ color: "text.secondary" }}>{message}</Typography>
     </Box>
   );
 }

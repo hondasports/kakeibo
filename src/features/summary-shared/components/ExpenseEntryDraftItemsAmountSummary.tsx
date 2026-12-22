@@ -25,7 +25,7 @@ function AmountBasisLine({
 }) {
   return (
     <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1 }}>
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
         明細の金額
       </Typography>
       <Typography variant="body2">

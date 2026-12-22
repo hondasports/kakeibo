@@ -21,7 +21,11 @@ export function HistoryTrendChartLoading({ height }: { height: number }) {
 /** 推移グラフの空状態を表示する。 */
 export function HistoryTrendChartEmpty() {
   return (
-    <Typography color="text.secondary" data-testid="history-trend-chart-empty" variant="body2">
+    <Typography
+      sx={{ color: "text.secondary" }}
+      data-testid="history-trend-chart-empty"
+      variant="body2"
+    >
       期間内の支出・収入データがあると表示されます
     </Typography>
   );
@@ -51,7 +55,7 @@ export function HistoryTrendPeriodSelect({
 }) {
   return (
     <Stack spacing={0.75} sx={{ mt: 1 }}>
-      <Typography color="text.secondary" variant="caption">
+      <Typography sx={{ color: "text.secondary" }} variant="caption">
         グラフをクリックするか、期間選択から選ぶと、その期間で絞り込めます
       </Typography>
       <Box

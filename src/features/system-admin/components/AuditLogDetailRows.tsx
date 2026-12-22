@@ -115,7 +115,7 @@ function AuditLogSupplementalRows({ selected }: { selected: SystemAdminAuditItem
       {selected.reason ? (
         <Typography sx={{ overflowWrap: "anywhere" }}>理由: {selected.reason}</Typography>
       ) : null}
-      <Typography color="text.secondary" variant="caption">
+      <Typography sx={{ color: "text.secondary" }} variant="caption">
         検索語の中身・token・secret・家計データは表示しません。
       </Typography>
     </>
