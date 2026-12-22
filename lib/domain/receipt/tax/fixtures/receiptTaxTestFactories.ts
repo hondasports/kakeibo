@@ -9,7 +9,6 @@ export function createReceiptTaxItem(
     amountBasis: "unknown",
     taxRatePercent: null,
     markers: [],
-    taxMarker: undefined,
     categoryName: undefined,
     quantity: 1,
     unitPriceYen: undefined,
