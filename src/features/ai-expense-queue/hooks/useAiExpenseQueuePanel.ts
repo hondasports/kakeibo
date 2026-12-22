@@ -248,8 +248,7 @@ export function useAiExpenseQueuePanel({
   initialReviewDrafts,
   initialReviewDraftItems,
   onReviewSubmit,
-}: Required<Pick<AiExpenseQueuePanelProps, "categories" | "initialReviewDrafts">> &
-  Pick<AiExpenseQueuePanelProps, "initialItems" | "initialReviewDraftItems" | "onReviewSubmit">) {
+}: AiExpenseQueuePanelArgs) {
   const dependencies = useAiExpenseQueuePanelDependencies({
     initialItems,
     categories,

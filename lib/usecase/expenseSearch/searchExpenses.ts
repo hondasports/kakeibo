@@ -26,6 +26,8 @@ import {
 import type { CategoryInfoMap } from "../../domain/receipt/summaryEntries";
 import type { IncomeListEntry, SpendingEntry } from "../../domain/receipt/spendingEntry";
 
+export type SearchHistoryFetchOrder = "asc" | "desc";
+
 export type SearchHistorySource = {
   entries: SpendingEntry[];
   incomes: IncomeListEntry[];
@@ -38,7 +40,7 @@ export type ExpenseSearchStore = {
     groupId: string,
     startDate: string | undefined,
     endDate: string | undefined,
-    order?: "asc" | "desc",
+    order?: SearchHistoryFetchOrder,
     maxRecords?: number,
   ) => Promise<SearchHistorySource>;
   buildCategoryInfoMap: (groupId: string, categoryIds: string[]) => Promise<CategoryInfoMap>;
@@ -60,7 +62,7 @@ async function loadMatchingHistory(
   store: ExpenseSearchStore,
   groupId: string,
   filters: ExpenseSearchFilters,
-  order: "asc" | "desc",
+  order: SearchHistoryFetchOrder,
 ) {
   const { entries, incomes, truncated } = await store.loadHistoryEntries(
     groupId,

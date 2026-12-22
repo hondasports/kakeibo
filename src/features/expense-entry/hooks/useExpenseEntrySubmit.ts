@@ -1,4 +1,5 @@
 import { api } from "../../../../convex/_generated/api";
+import type { SaveFeedbackSeverity } from "../../ui";
 import { useRef, useState } from "react";
 import { useMutation } from "convex/react";
 import type { Id } from "../../../../convex/_generated/dataModel";
@@ -13,10 +14,12 @@ import type { ExpenseItemState } from "./useExpenseEntryMode";
 
 type ItemValidationResult = ReturnType<typeof validateExpenseItems>;
 
+type ExpenseEntrySubmitStatus = "idle" | "submitting" | "success" | "error";
+
 type ExpenseSaveFeedbackState = {
   open: boolean;
   message: string;
-  severity: "success" | "error";
+  severity: SaveFeedbackSeverity;
   undo?: {
     expenseEntryId: Id<"expenseEntries">;
     status: "idle" | "pending" | "success" | "failed";
@@ -90,7 +93,7 @@ function applyItemValidationFailure({
   validation: Extract<ItemValidationResult, { success: false }>;
   setItemErrors: (errors: ExpenseItemEntryErrors[]) => void;
   setApiError: (error: string) => void;
-  setStatus: (status: "idle" | "submitting" | "success" | "error") => void;
+  setStatus: (status: ExpenseEntrySubmitStatus) => void;
 }) {
   if (validation.reason === "item_errors") {
     setItemErrors(validation.itemErrors);
@@ -130,7 +133,7 @@ function prepareExpenseSubmission({
   setMemoError: (error: string) => void;
   setItemErrors: (errors: ExpenseItemEntryErrors[]) => void;
   setApiError: (error: string) => void;
-  setStatus: (status: "idle" | "submitting" | "success" | "error") => void;
+  setStatus: (status: ExpenseEntrySubmitStatus) => void;
 }) {
   // 支出全体のメモは明細とは別のフォーム状態。保存データの形（明細ごとの memo）に
   // 合わせて先頭明細へ割り当てる。検証失敗時はメモ欄にエラーを出す
@@ -207,7 +210,7 @@ type UseExpenseEntrySubmitArgs = {
 
 /** 支出保存の進行・エラー・確認dialog状態を保持する。 */
 function useExpenseSubmitState() {
-  const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
+  const [status, setStatus] = useState<ExpenseEntrySubmitStatus>("idle");
   const [apiError, setApiError] = useState("");
   const [saveFeedback, setSaveFeedback] = useState<ExpenseSaveFeedbackState>({
     open: false,
@@ -280,7 +283,7 @@ function useExpenseEntrySave({
   setApiError: (error: string) => void;
   setSaveCount: React.Dispatch<React.SetStateAction<number>>;
   setSaveFeedback: React.Dispatch<React.SetStateAction<ExpenseSaveFeedbackState>>;
-  setStatus: (status: "idle" | "submitting" | "success" | "error") => void;
+  setStatus: (status: ExpenseEntrySubmitStatus) => void;
 }) {
   return async () => {
     if (isUndoInProgress) return;
@@ -405,7 +408,7 @@ function useExpenseEntrySubmitActions({
   setShowConfirmDialog: (open: boolean) => void;
   setShopNameError: (error: string) => void;
   setSourceAmountError: (error: string) => void;
-  setStatus: (status: "idle" | "submitting" | "success" | "error") => void;
+  setStatus: (status: ExpenseEntrySubmitStatus) => void;
   shopName: string;
   sourceAmount: string;
 }) {

@@ -1,3 +1,4 @@
+import { RECEIPT_ITEM_TAX_CONFIRMED_FIELDS } from "../types";
 import type { ReinterpretDraftTaxInput } from "../reinterpretDraftTax";
 import type { ReceiptRawObservationLine } from "../../observations";
 import type { DraftItemTaxFields } from "../draftTaxMapping";
@@ -31,7 +32,7 @@ export function pointFooterReceipt(): ReinterpretDraftTaxInput {
     amountBasis: "tax_included",
     taxResolutionStatus: "resolved",
     taxResolutionSource: "item_explicit",
-    taxConfirmedFields: ["amountBasis", "taxRatePercent"],
+    taxConfirmedFields: [...RECEIPT_ITEM_TAX_CONFIRMED_FIELDS],
   };
   return {
     amountYen: 2508,

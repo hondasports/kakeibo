@@ -1,5 +1,6 @@
 import { Box, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
+import { ENTRY_KINDS } from "../../../../lib/domain/common/entryKind";
 import {
   groupedMaxYen,
   stackedMaxYen,
@@ -7,14 +8,12 @@ import {
   yAxisWidthForLabels,
   yenAxisTickLabels,
 } from "../../../utils/chartAxisLayout";
-import type { YearlyTrendChartData } from "../utils/yearlyTrendChartData";
+import type { YearlyChartMode, YearlyTrendChartData } from "../utils/yearlyTrendChartData";
 import {
   YearlyTrendChartBody,
   YearlyTrendChartHeader,
   type YearlyChartRenderConfig,
 } from "./YearlyTrendChartSections";
-
-export type YearlyChartMode = "balance" | "category";
 
 type YearlyTrendChartProps = {
   chartData?: YearlyTrendChartData;
@@ -42,7 +41,7 @@ function deriveYearlyChartRenderConfig({
   // 描かない収入を含めると、支出だけの軸が万円表記に丸められて読めなくなるため。
   const axisMaxYen =
     mode === "balance"
-      ? groupedMaxYen(dataset, ["expense", "income"])
+      ? groupedMaxYen(dataset, ENTRY_KINDS)
       : stackedMaxYen(
           dataset,
           series.map((entry) => entry.dataKey),

@@ -36,6 +36,24 @@ export type SystemAdminMutationDeps = {
   accountDeletionRequests: AccountDeletionRequestReader;
 };
 
+/** グループ内の権限・メンバーシップを systemAdmin 操作で変えるユースケースに共通の依存。 */
+export type SystemAdminGroupOperationDeps = Pick<
+  SystemAdminMutationDeps,
+  | "admins"
+  | "users"
+  | "groups"
+  | "memberships"
+  | "auditLogs"
+  | "notifications"
+  | "accountDeletionRequests"
+>;
+
+/** グループownerとactive system adminを通知先として集めるユースケースに共通の依存。 */
+export type SystemAdminNotificationRecipientDeps = Pick<
+  SystemAdminMutationDeps,
+  "memberships" | "users" | "admins" | "notifications"
+>;
+
 export type SystemAdminQueryDeps = {
   admins: Pick<SystemAdminStore, "findByUserDocId" | "takeByStatus" | "paginateByStatus">;
   auditLogs: Pick<SystemAdminAuditLogStore, "paginate">;

@@ -10,9 +10,12 @@ import {
   Typography,
 } from "@mui/material";
 import { isInvitationEmailType } from "../../../../lib/domain/email/model";
-import { NOTIFICATION_CATALOG } from "../../../../lib/domain/notifications/model";
+import {
+  NOTIFICATION_CATALOG,
+  type NotificationChannel,
+} from "../../../../lib/domain/notifications/model";
 
-type Channel = "email" | "line";
+type Channel = NotificationChannel;
 type NotificationSettings = {
   emailEnabled: boolean;
   emailGloballyEnabled?: boolean;

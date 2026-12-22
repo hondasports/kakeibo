@@ -1,4 +1,5 @@
 import { api } from "../../../../convex/_generated/api";
+import type { SaveFeedbackSeverity } from "../../ui";
 import { validateMonthlyIncome } from "../../../../lib/domain/users/rules";
 import { formatYen } from "../../../../lib/domain/common/currency";
 import { useState } from "react";
@@ -6,7 +7,7 @@ import { useMutation, useQuery } from "convex/react";
 
 type Feedback = {
   message: string;
-  severity: "success" | "error";
+  severity: SaveFeedbackSeverity;
 } | null;
 
 /** 月収入入力を数値と入力エラーへ変換する。 */

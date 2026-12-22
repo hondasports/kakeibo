@@ -45,6 +45,16 @@ export const RECEIPT_TAX_GOLDEN_UNAVAILABLE_MISSING_EVIDENCE = [
   "registration_outcome",
 ] as const;
 
+const INCLUDED_EXTERNAL_MIXED_TAX_FAILURE_CLASSES: ReceiptTaxGoldenFailureClass[] = [
+  "included_external_confusion",
+  "mixed_tax_rates",
+];
+
+const FIRST_ITEM_UNRESOLVED_TAX_WARNING_CODES = [
+  "unresolved_tax_rate:items[0]",
+  "unresolved_amount_basis:items[0]",
+];
+
 type ReceiptTaxGoldenObservationLine = {
   rawText: string;
   amountText?: string;
@@ -343,7 +353,7 @@ const availableCases: ReceiptTaxGoldenCase[] = [
     id: "R003",
     sourceAvailability: "anonymized_lines",
     fixtureOrigin: "survey_anonymized",
-    failureClasses: ["included_external_confusion", "mixed_tax_rates"],
+    failureClasses: [...INCLUDED_EXTERNAL_MIXED_TAX_FAILURE_CLASSES],
     input: {
       amountYen: 320,
       items: [item("商品A", 100, 8, "tax_included"), item("商品B", 200, 10, "tax_excluded")],
@@ -547,7 +557,7 @@ const availableCases: ReceiptTaxGoldenCase[] = [
     id: "R008",
     sourceAvailability: "anonymized_lines",
     fixtureOrigin: "synthetic",
-    failureClasses: ["included_external_confusion", "mixed_tax_rates"],
+    failureClasses: [...INCLUDED_EXTERNAL_MIXED_TAX_FAILURE_CLASSES],
     input: {
       amountYen: 320,
       receiptTotalSource: "explicit_label",
@@ -685,7 +695,7 @@ const availableCases: ReceiptTaxGoldenCase[] = [
       resolutionSource: "ai",
       registrationMode: "requiresUserConfirmation",
       registeredAmountYen: null,
-      warningCodes: ["unresolved_tax_rate:items[0]", "unresolved_amount_basis:items[0]"],
+      warningCodes: [...FIRST_ITEM_UNRESOLVED_TAX_WARNING_CODES],
       excludedFromItems: [2],
     },
     groundTruthReviewed: true,
@@ -754,7 +764,7 @@ const availableCases: ReceiptTaxGoldenCase[] = [
       resolutionSource: "ai",
       registrationMode: "requiresUserConfirmation",
       registeredAmountYen: null,
-      warningCodes: ["unresolved_tax_rate:items[0]", "unresolved_amount_basis:items[0]"],
+      warningCodes: [...FIRST_ITEM_UNRESOLVED_TAX_WARNING_CODES],
       excludedFromItems: [2, 3],
     },
     groundTruthReviewed: true,
@@ -788,7 +798,7 @@ const availableCases: ReceiptTaxGoldenCase[] = [
       resolutionSource: "ai",
       registrationMode: "requiresUserConfirmation",
       registeredAmountYen: null,
-      warningCodes: ["unresolved_tax_rate:items[0]", "unresolved_amount_basis:items[0]"],
+      warningCodes: [...FIRST_ITEM_UNRESOLVED_TAX_WARNING_CODES],
       excludedFromItems: [2],
     },
     groundTruthReviewed: true,
@@ -959,7 +969,7 @@ const availableCases: ReceiptTaxGoldenCase[] = [
       resolutionSource: "ai",
       registrationMode: "totalOnly",
       registeredAmountYen: 1200,
-      warningCodes: ["unresolved_tax_rate:items[0]", "unresolved_amount_basis:items[0]"],
+      warningCodes: [...FIRST_ITEM_UNRESOLVED_TAX_WARNING_CODES],
       excludedFromItems: [],
     },
     groundTruthReviewed: true,

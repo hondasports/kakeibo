@@ -14,7 +14,12 @@ export {
 } from "./components/NavigationListItemButton";
 export { SummaryStat, SummaryStatGrid } from "./components/SummaryStat";
 export { SaveFeedbackLine } from "./components/SaveFeedbackLine";
-export { StatusPageShell } from "./components/StatusPageShell";
+export type { SaveFeedbackSeverity } from "./feedback";
+export {
+  StatusPageShell,
+  type StatusPageComponent,
+  type StatusPageLabelTone,
+} from "./components/StatusPageShell";
 export { SuzumemoLogoLockup } from "./components/SuzumemoLogoLockup";
 export {
   focusVisibleInnerOutline,

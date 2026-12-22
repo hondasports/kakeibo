@@ -13,6 +13,7 @@ import {
 } from "@mui/material";
 import type {
   AiExpenseDraft,
+  EditableReviewItemField,
   ReviewFormValues,
   ReviewItemValues,
 } from "../../../../lib/domain/aiExpenseDrafts/reviewTypes";
@@ -49,11 +50,7 @@ type ReviewDialogProps = {
   reviewSubmitting: boolean;
   onClose: () => void;
   onFieldChange: (field: keyof ReviewFormValues, value: string) => void;
-  onItemChange: (
-    itemId: string,
-    field: keyof Pick<ReviewItemValues, "itemName" | "amountYen" | "categoryId" | "lineType">,
-    value: string,
-  ) => void;
+  onItemChange: (itemId: string, field: EditableReviewItemField, value: string) => void;
   onAddItem: () => void;
   onRemoveItem: (itemId: string) => void;
   onCategorySplitChange: (split: boolean) => void;

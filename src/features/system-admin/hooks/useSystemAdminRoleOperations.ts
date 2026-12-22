@@ -10,8 +10,9 @@ import type { Id } from "../../../../convex/_generated/dataModel";
 import type { GroupRole } from "../../../../lib/domain/groups/role";
 import { displayLabel, groupRoleLabels } from "../lib/displayLabels";
 import type { GroupDetailMember } from "./useSystemAdminGroupDetail";
+import type { SystemAdminRoleOperationKind } from "../lib/roleOperationKind";
 
-type RoleOperation = "role_change" | "owner_transfer";
+type RoleOperation = SystemAdminRoleOperationKind;
 
 /** UIの操作種別をConvex mutationの操作名へ変換する。 */
 function toRoleMutationOperation(operation: RoleOperation): "change_role" | "transfer_owner" {

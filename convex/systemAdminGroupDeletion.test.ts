@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { convexTestModules } from "./test.setup";
-import { zeroDeletedCounts } from "./groups/groupDeletion.test.fixtures";
+import { zeroDeletedCounts } from "../lib/domain/groupDeletion/counts";
 import { createClerkTestIdentity as identity } from "./testUtils/common";
 
 describe("system admin group deletion operations", () => {

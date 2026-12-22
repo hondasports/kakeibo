@@ -9,43 +9,27 @@ import {
 import { parseAppEnvironmentLabel } from "../../domain/systemAdmin/environment";
 import type { GroupRole } from "../../domain/groups/role";
 import { assertAccountDeletionNotInProgress } from "../accountDeletion/classification";
-import type { SystemAdminMutationDeps } from "./deps";
+import type { SystemAdminGroupOperationDeps, SystemAdminNotificationRecipientDeps } from "./deps";
+import { collectSystemAdminGroupNotificationRecipients } from "./groupNotificationRecipients";
 import { requireSystemAdminActor } from "./actor";
 import { MAX_GROUP_OWNERS } from "../../domain/groups/role";
-import { MAX_ACTIVE_SYSTEM_ADMINS } from "../../domain/systemAdmin/systemAdminStore";
 import type { SystemAdminRoleOperation } from "../../domain/systemAdmin/roleOperation";
 
-type Deps = Pick<
-  SystemAdminMutationDeps,
-  | "admins"
-  | "users"
-  | "groups"
-  | "memberships"
-  | "auditLogs"
-  | "notifications"
-  | "accountDeletionRequests"
->;
+type Deps = SystemAdminGroupOperationDeps;
 
 async function notify(
-  deps: Pick<Deps, "memberships" | "users" | "admins" | "notifications">,
+  deps: SystemAdminNotificationRecipientDeps,
   auditId: string,
   targetUserId: string,
   groupId: string,
   operation: string,
   extraRecipientUserId?: string,
 ) {
-  const recipients = new Set<string>([targetUserId]);
-  if (extraRecipientUserId) recipients.add(extraRecipientUserId);
-  const owners = await deps.memberships.listByGroupAndRole(groupId, "owner", MAX_GROUP_OWNERS + 1);
-  if (owners.length > MAX_GROUP_OWNERS) throw new ConvexError("owner数が上限を超えています");
-  for (const owner of owners) {
-    const user = await deps.users.findByUserId(owner.userId);
-    if (user) recipients.add(user.docId);
-  }
-  const admins = await deps.admins.takeByStatus("active", MAX_ACTIVE_SYSTEM_ADMINS + 1);
-  if (admins.length > MAX_ACTIVE_SYSTEM_ADMINS)
-    throw new ConvexError("active system admin数が上限を超えています");
-  for (const admin of admins) recipients.add(admin.userId);
+  const recipients = await collectSystemAdminGroupNotificationRecipients(
+    deps,
+    groupId,
+    extraRecipientUserId === undefined ? [targetUserId] : [targetUserId, extraRecipientUserId],
+  );
   for (const recipientUserId of recipients) {
     const dedupeKey = `${auditId}:${recipientUserId}`;
     const existing = await deps.notifications.findByDedupeKey(dedupeKey);

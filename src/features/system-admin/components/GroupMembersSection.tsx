@@ -1,4 +1,5 @@
 import type { GroupDetail, GroupDetailMember } from "../hooks/useSystemAdminGroupDetail";
+import type { SystemAdminRoleOperationKind } from "../lib/roleOperationKind";
 import type { GroupRole } from "../../../../lib/domain/groups/role";
 import {
   SystemAdminEmptyState,
@@ -17,12 +18,12 @@ export type GroupMembersSectionProps = {
   ownerless: boolean;
   ownerCount: number;
   roleTarget: GroupDetailMember | null;
-  roleOperation: "role_change" | "owner_transfer" | null;
+  roleOperation: SystemAdminRoleOperationKind | null;
   roleSource: GroupDetailMember | null;
   onRequestRemove: (member: GroupDetailMember) => void;
   onRequestRoleChange: (
     member: GroupDetailMember,
-    operation: "role_change" | "owner_transfer",
+    operation: SystemAdminRoleOperationKind,
     newRole?: GroupRole,
   ) => void;
   onSelectRoleSource: (member: GroupDetailMember) => void;

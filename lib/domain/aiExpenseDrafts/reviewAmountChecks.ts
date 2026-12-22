@@ -10,10 +10,12 @@ import {
   itemPrintedYen,
   summaryAmountBasis,
 } from "./reviewCheckUtils";
+/** external = 外税2段階比較、direct = 明細合計と支払額の直接比較 */
+export type ReviewAmountCheckVariant = "external" | "direct";
+
 export type ReviewAmountCheck = {
   status: ReviewCheckStatus;
-  /** external = 外税2段階比較、direct = 明細合計と支払額の直接比較 */
-  variant: "external" | "direct";
+  variant: ReviewAmountCheckVariant;
   paidTotalYen?: number;
   /** 明細の印字額合計（外税時の税抜小計との比較用） */
   itemsPrintedTotalYen?: number;
@@ -66,7 +68,7 @@ function shouldUseExternalAmountCheck(
 /** 比較開始前の未確定条件を順に検査する。 */
 function findPrecomparisonFailure(
   args: AmountCheckArgs,
-  variant: "external" | "direct",
+  variant: ReviewAmountCheckVariant,
   paidTotalYen: number | undefined,
   summaries: NonNullable<AmountCheckArgs["taxSummaries"]>,
 ): ReviewAmountCheck | null {
@@ -302,7 +304,7 @@ export function buildAmountCheck(args: AmountCheckArgs): ReviewAmountCheck {
   const summaries = args.taxSummaries ?? [];
   const paidTotalYen = args.paidTotalYen;
   const external = shouldUseExternalAmountCheck(args.items, summaries);
-  const variant: "external" | "direct" = external ? "external" : "direct";
+  const variant: ReviewAmountCheckVariant = external ? "external" : "direct";
   const precomparisonFailure = findPrecomparisonFailure(args, variant, paidTotalYen, summaries);
   if (precomparisonFailure) return precomparisonFailure;
   const totals = calculateItemAmountTotals(args.items);

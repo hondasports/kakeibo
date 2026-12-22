@@ -1,4 +1,5 @@
 import { api } from "../../../../../convex/_generated/api";
+import type { SaveFeedbackSeverity } from "../../../ui";
 import { useState } from "react";
 import {
   getSystemAdminWriteErrorMessage,
@@ -36,7 +37,7 @@ function useNotificationSettingChangeState() {
   const [confirmed, setConfirmed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{
-    severity: "success" | "error";
+    severity: SaveFeedbackSeverity;
     message: string;
   } | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);

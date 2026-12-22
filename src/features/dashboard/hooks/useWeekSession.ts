@@ -2,10 +2,11 @@ import { api } from "../../../../convex/_generated/api";
 import { useCallback, useEffect, useState } from "react";
 import { useMutation } from "convex/react";
 import { WEEK_SESSION_LOAD_ERROR_MESSAGE } from "../../week";
+import type { WeekSessionStatus } from "../../../../lib/domain/weekSessions/store";
 export type WeekSession = {
   weekStartDate: string;
   weekEndDate: string;
-  status: "draft" | "completed";
+  status: WeekSessionStatus;
   reviewMemo?: string;
 };
 

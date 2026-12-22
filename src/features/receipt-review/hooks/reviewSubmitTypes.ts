@@ -1,8 +1,9 @@
 import type { Dispatch, SetStateAction } from "react";
+import type { SaveFeedbackSeverity } from "../../ui";
 
 export type ReviewSaveFeedback = {
   message: string;
-  severity: "success" | "error";
+  severity: SaveFeedbackSeverity;
 } | null;
 
 export type ReviewSubmitStateActions = {

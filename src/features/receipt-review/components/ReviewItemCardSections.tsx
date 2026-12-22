@@ -15,6 +15,7 @@ import {
 } from "@mui/material";
 import type {
   AiExpenseDraft,
+  EditableReviewItemField,
   ReviewItemValues,
 } from "../../../../lib/domain/aiExpenseDrafts/reviewTypes";
 import {
@@ -30,11 +31,7 @@ import {
 import { ReceiptItemTaxDetail } from "./ReceiptItemTaxDetail";
 import { TaxRateSelect } from "./TaxRateSelect";
 
-type OnItemChange = (
-  itemId: string,
-  field: keyof Pick<ReviewItemValues, "itemName" | "amountYen" | "categoryId" | "lineType">,
-  value: string,
-) => void;
+type OnItemChange = (itemId: string, field: EditableReviewItemField, value: string) => void;
 
 /** 明細番号・警告ラベル・削除操作を表示する。 */
 export function ReviewItemHeader({

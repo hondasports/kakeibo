@@ -10,17 +10,20 @@ import {
 import { groupRoleValidator } from "./groups/validators";
 import { transactionalEmailTypeValidator } from "./email/model";
 import { notificationChannelValidator } from "./notifications/model";
+import { SYSTEM_ADMIN_STATUSES } from "../lib/domain/systemAdmin/systemAdminStore";
+import { runSystemAdminReverifiedOperation } from "./systemAdminReverification";
 import {
-  runSystemAdminReverifiedOperation,
-  systemAdminReverificationHintValidator,
-  type SystemAdminReverificationHint,
-} from "./systemAdminReverification";
+  strictReverificationHintValidator,
+  type StrictReverificationHint,
+} from "./lib/strictReverificationHint";
+
+const [activeSystemAdminStatus, revokedSystemAdminStatus] = SYSTEM_ADMIN_STATUSES;
 
 const grantResultValidator = v.object({
-  status: v.literal("active"),
+  status: v.literal(activeSystemAdminStatus),
   regranted: v.boolean(),
 });
-const revokeResultValidator = v.object({ status: v.literal("revoked") });
+const revokeResultValidator = v.object({ status: v.literal(revokedSystemAdminStatus) });
 const membershipResultValidator = v.object({
   operation: systemAdminMembershipOperationValidator,
   status: v.literal("success"),
@@ -36,11 +39,11 @@ export const grantSystemAdmin = action({
     reason: v.string(),
     sessionToken: v.string(),
   },
-  returns: v.union(grantResultValidator, systemAdminReverificationHintValidator),
+  returns: v.union(grantResultValidator, strictReverificationHintValidator),
   handler: async (
     ctx,
     args,
-  ): Promise<Infer<typeof grantResultValidator> | SystemAdminReverificationHint> =>
+  ): Promise<Infer<typeof grantResultValidator> | StrictReverificationHint> =>
     await runSystemAdminReverifiedOperation(ctx, args, async (writeArgs) =>
       ctx.runMutation(internal.systemAdmins.grantSystemAdmin, writeArgs),
     ),
@@ -52,11 +55,11 @@ export const revokeSystemAdmin = action({
     reason: v.string(),
     sessionToken: v.string(),
   },
-  returns: v.union(revokeResultValidator, systemAdminReverificationHintValidator),
+  returns: v.union(revokeResultValidator, strictReverificationHintValidator),
   handler: async (
     ctx,
     args,
-  ): Promise<Infer<typeof revokeResultValidator> | SystemAdminReverificationHint> =>
+  ): Promise<Infer<typeof revokeResultValidator> | StrictReverificationHint> =>
     await runSystemAdminReverifiedOperation(ctx, args, async (writeArgs) =>
       ctx.runMutation(internal.systemAdmins.revokeSystemAdmin, writeArgs),
     ),
@@ -71,11 +74,11 @@ export const systemAdminMembershipOperation = action({
     reason: v.string(),
     sessionToken: v.string(),
   },
-  returns: v.union(membershipResultValidator, systemAdminReverificationHintValidator),
+  returns: v.union(membershipResultValidator, strictReverificationHintValidator),
   handler: async (
     ctx,
     args,
-  ): Promise<Infer<typeof membershipResultValidator> | SystemAdminReverificationHint> =>
+  ): Promise<Infer<typeof membershipResultValidator> | StrictReverificationHint> =>
     await runSystemAdminReverifiedOperation(ctx, args, async (writeArgs) =>
       ctx.runMutation(internal.systemAdminMembership.systemAdminMembershipOperation, writeArgs),
     ),
@@ -91,8 +94,8 @@ export const systemAdminRoleOperation = action({
     reason: v.string(),
     sessionToken: v.string(),
   },
-  returns: v.union(v.null(), systemAdminReverificationHintValidator),
-  handler: async (ctx, args): Promise<null | SystemAdminReverificationHint> =>
+  returns: v.union(v.null(), strictReverificationHintValidator),
+  handler: async (ctx, args): Promise<null | StrictReverificationHint> =>
     await runSystemAdminReverifiedOperation(ctx, args, async (writeArgs) =>
       ctx.runMutation(internal.systemAdminRoleOperations.systemAdminRoleOperation, writeArgs),
     ),
@@ -105,8 +108,8 @@ export const recoverOwnerlessGroup = action({
     reason: v.string(),
     sessionToken: v.string(),
   },
-  returns: v.union(v.null(), systemAdminReverificationHintValidator),
-  handler: async (ctx, args): Promise<null | SystemAdminReverificationHint> =>
+  returns: v.union(v.null(), strictReverificationHintValidator),
+  handler: async (ctx, args): Promise<null | StrictReverificationHint> =>
     await runSystemAdminReverifiedOperation(ctx, args, async (writeArgs) =>
       ctx.runMutation(internal.systemAdminOwnerlessGroupRecovery.recoverOwnerlessGroup, writeArgs),
     ),
@@ -118,8 +121,8 @@ export const resumeGroupDeletion = action({
     reason: v.string(),
     sessionToken: v.string(),
   },
-  returns: v.union(v.null(), systemAdminReverificationHintValidator),
-  handler: async (ctx, args): Promise<null | SystemAdminReverificationHint> =>
+  returns: v.union(v.null(), strictReverificationHintValidator),
+  handler: async (ctx, args): Promise<null | StrictReverificationHint> =>
     await runSystemAdminReverifiedOperation(ctx, args, async (writeArgs) =>
       ctx.runMutation(internal.systemAdminGroupDeletion.resumeGroupDeletion, writeArgs),
     ),
@@ -134,11 +137,11 @@ export const updateNotificationSetting = action({
     confirmMandatoryEmailDisable: v.optional(v.boolean()),
     sessionToken: v.string(),
   },
-  returns: v.union(notificationSettingResultValidator, systemAdminReverificationHintValidator),
+  returns: v.union(notificationSettingResultValidator, strictReverificationHintValidator),
   handler: async (
     ctx,
     args,
-  ): Promise<Infer<typeof notificationSettingResultValidator> | SystemAdminReverificationHint> =>
+  ): Promise<Infer<typeof notificationSettingResultValidator> | StrictReverificationHint> =>
     await runSystemAdminReverifiedOperation(ctx, args, async (writeArgs) =>
       ctx.runMutation(internal.notificationSettings.updateNotificationSetting, writeArgs),
     ),

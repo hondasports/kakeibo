@@ -3,6 +3,11 @@ import { useEffect, useState } from "react";
 import { useAction } from "convex/react";
 
 export type GroupCandidate = { id: string; name: string; status: string; createdAt: number };
+export type SystemAdminGroupCandidateSearchState = "idle" | "loading" | "done" | "error";
+type SystemAdminGroupCandidateOutcomeState = Exclude<
+  SystemAdminGroupCandidateSearchState,
+  "idle" | "loading"
+>;
 
 /** activeグループ候補の検索状態と再試行を管理する。 */
 export function useSystemAdminGroupCandidates() {
@@ -12,7 +17,7 @@ export function useSystemAdminGroupCandidates() {
   // 先頭20件で打ち切られたか。0件メッセージの文言に使う（true=先頭に無いだけの可能性）。
   const [candidatesTruncated, setCandidatesTruncated] = useState(false);
   const [candidateOutcome, setCandidateOutcome] = useState<
-    { query: string; tick: number; state: "done" | "error" } | undefined
+    { query: string; tick: number; state: SystemAdminGroupCandidateOutcomeState } | undefined
   >();
   const [candidateRetryTick, setCandidateRetryTick] = useState(0);
 
@@ -42,7 +47,7 @@ export function useSystemAdminGroupCandidates() {
     };
   }, [groupQuery, searchGroups, candidateRetryTick]);
 
-  const candidateSearch: "idle" | "loading" | "done" | "error" =
+  const candidateSearch: SystemAdminGroupCandidateSearchState =
     groupQuery.trim().length === 0
       ? "idle"
       : candidateOutcome?.query === groupQuery && candidateOutcome.tick === candidateRetryTick

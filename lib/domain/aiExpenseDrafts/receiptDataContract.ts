@@ -124,6 +124,13 @@ export type DerivedRegistrationSnapshot<TCategoryId = string> = {
   registeredAt: number;
 };
 
+/** 税再解釈でユーザー上書きスナップショットへ記録する項目。税系ユースケースで同じ集合を使う。 */
+export const TAX_REINTERPRETATION_OVERRIDE_FIELDS = [
+  "items",
+  "receiptTotalResolution",
+  "receiptTaxDecision",
+] as const;
+
 const TOP_LEVEL_OVERRIDE_FIELDS = [
   "documentType",
   "shopName",

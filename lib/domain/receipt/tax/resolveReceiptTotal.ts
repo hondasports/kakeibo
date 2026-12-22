@@ -1,5 +1,10 @@
 import { EXPENSE_ENTRY_AMOUNT_MAX } from "../../expenseEntries/expenseEntryItem";
-import type { ExtractedTaxSummary, ReceiptTotalCandidate, ReceiptTotalResolution } from "./types";
+import type {
+  ExtractedTaxSummary,
+  ReceiptTotalCandidate,
+  ReceiptTotalResolution,
+  ReceiptTotalSource,
+} from "./types";
 import { distinctTaxSummaryAmounts } from "./taxAmountBasis";
 
 function addCandidate(candidates: ReceiptTotalCandidate[], candidate: ReceiptTotalCandidate) {
@@ -51,13 +56,11 @@ function collectTaxCandidates(
 
 type ResolveReceiptTotalArgs = {
   amountYen: number | null;
-  source?: "explicit_label" | "user_confirmed" | "ai_estimate";
+  source?: ReceiptTotalSource;
   confidence?: number;
   supportingCandidates?: ReceiptTotalCandidate[];
   taxSummaries: ExtractedTaxSummary[];
 };
-
-type ReceiptTotalSource = NonNullable<ResolveReceiptTotalArgs["source"]>;
 
 /** 明示合計・補助候補・税サマリ候補を重複なく集める。 */
 function collectReceiptTotalCandidates(

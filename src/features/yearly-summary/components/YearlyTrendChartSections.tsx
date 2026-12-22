@@ -7,9 +7,9 @@ import { focusVisibleOutlineSx, motionTransitions, resolveMotionTransition } fro
 import {
   buildYearlyChartAriaLabel,
   buildYearlyLineSeries,
+  type YearlyChartMode,
   type YearlyTrendChartData,
 } from "../utils/yearlyTrendChartData";
-import type { YearlyChartMode } from "./YearlyTrendChart";
 
 export type YearlyChartRenderConfig = {
   axisMaxYen: number;

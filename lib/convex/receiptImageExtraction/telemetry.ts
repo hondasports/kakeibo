@@ -1,5 +1,7 @@
 type ReceiptExtractionStage = "openai_http" | "json_parse" | "domain_validation" | "save";
 
+type ReceiptExtractionSaveKind = "result_draft" | "failure_draft";
+
 type ReceiptExtractionTelemetry = {
   telemetryId?: string;
   stage: ReceiptExtractionStage;
@@ -13,7 +15,7 @@ type ReceiptExtractionTelemetry = {
   totalTokens?: number;
   failureKind?: string;
   failureDetail?: string;
-  saveKind?: "result_draft" | "failure_draft";
+  saveKind?: ReceiptExtractionSaveKind;
 };
 
 /** レシート本文・画像を含めない、段階別の構造化ログ。 */
@@ -23,7 +25,7 @@ export function logReceiptExtractionStage(event: ReceiptExtractionTelemetry) {
 
 export async function measureReceiptExtractionSave<T>(
   telemetryId: string | undefined,
-  saveKind: "result_draft" | "failure_draft",
+  saveKind: ReceiptExtractionSaveKind,
   operation: () => Promise<T>,
 ): Promise<T> {
   const startedAt = Date.now();

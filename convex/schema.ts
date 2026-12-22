@@ -18,6 +18,11 @@ import { GROUP_LIFECYCLE_STATUSES } from "../lib/domain/groups/lifecycle";
 import { GROUP_INVITATION_STATUSES } from "../lib/domain/groups/groupInvitation";
 import { GROUP_MEMBERSHIP_STATUSES, GROUP_ROLES } from "../lib/domain/groups/role";
 import { LINE_NOTIFICATION_EVENT_OUTCOMES } from "../lib/domain/notifications/records";
+import { AI_REVIEW_REQUIRED_NOTIFICATION_TYPE } from "../lib/domain/notifications/model";
+import {
+  SERVICE_INVITATION_REVOCATION_OPERATION_STATUSES,
+  SERVICE_INVITATION_REVOCATION_OPERATION_TYPE,
+} from "../lib/domain/systemAdmin/serviceInvitation";
 import {
   systemAdminAuditActionValidator,
   systemAdminAuditActorTypeValidator,
@@ -337,12 +342,14 @@ export default defineSchema({
 
   systemAdminInvitationOperations: defineTable({
     operationId: v.string(),
-    type: v.literal("revoke"),
+    type: v.literal(SERVICE_INVITATION_REVOCATION_OPERATION_TYPE),
     clerkInvitationId: v.string(),
     email: v.string(),
     actorUserId: v.id("users"),
     reason: v.string(),
-    status: v.union(v.literal("started"), v.literal("completed")),
+    status: v.union(
+      ...SERVICE_INVITATION_REVOCATION_OPERATION_STATUSES.map((status) => v.literal(status)),
+    ),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -718,7 +725,7 @@ export default defineSchema({
   lineNotificationJobs: defineTable({
     userId: v.string(),
     batchId: v.id("receiptAnalysisBatches"),
-    type: v.literal("ai_review_required"),
+    type: v.literal(AI_REVIEW_REQUIRED_NOTIFICATION_TYPE),
     pendingCount: v.number(),
     linkId: v.id("lineAccountLinks"),
     linkedAtSnapshot: v.number(),
@@ -744,7 +751,7 @@ export default defineSchema({
   lineNotificationEvents: defineTable({
     userId: v.string(),
     batchId: v.id("receiptAnalysisBatches"),
-    type: v.literal("ai_review_required"),
+    type: v.literal(AI_REVIEW_REQUIRED_NOTIFICATION_TYPE),
     dedupeKey: v.string(),
     outcome: v.union(...LINE_NOTIFICATION_EVENT_OUTCOMES.map((value) => v.literal(value))),
     reason: v.optional(v.string()),

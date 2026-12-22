@@ -17,6 +17,8 @@ export type ResolvedAmountBasis = Exclude<AmountBasis, "unknown">;
 export const TAX_MODES = ["external", "included", "mixed", "unknown"] as const;
 
 export type TaxMode = (typeof TAX_MODES)[number];
+/** 算術で確定できる税区分。mixed/unknownを除く。 */
+export type ResolvedTaxMode = Extract<TaxMode, "included" | "external">;
 export const ROUNDING_METHODS = ["floor", "round", "ceil", "unknown"] as const;
 
 export type RoundingMethod = (typeof ROUNDING_METHODS)[number];

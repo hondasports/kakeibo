@@ -3,6 +3,7 @@ import { invalidateItemTaxRateConfirmation } from "../../../../lib/domain/receip
 import type { Dispatch, SetStateAction } from "react";
 import type {
   AiExpenseDraft,
+  EditableReviewItemField,
   ReviewFormValues,
   ReviewItemValues,
 } from "../../../../lib/domain/aiExpenseDrafts/reviewTypes";
@@ -17,11 +18,6 @@ import {
   buildReviewTaxEvidence,
 } from "../../../../lib/domain/aiExpenseDrafts/reviewItemsTaxPreview";
 import { reconcileNegativeLineWarnings } from "../utils/negativeLineWarnings";
-
-type EditableReviewItemField = keyof Pick<
-  ReviewItemValues,
-  "itemName" | "amountYen" | "categoryId" | "lineType"
->;
 
 function hasNegativeAmountLineTypeRecord(item: ReviewItemValues) {
   return item.lineTypeBeforeNegativeAmount !== undefined;

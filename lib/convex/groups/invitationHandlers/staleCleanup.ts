@@ -6,7 +6,10 @@ import {
   normalizeEmail,
 } from "../../../../convex/groups/lib/groupEmailMatching";
 import { readQueryDoc, readQueryDocs } from "../../../../convex/groups/lib/groupQueryHelpers";
-import { assessGroupInvitationStaleness } from "../../../domain/groups/groupInvitation";
+import {
+  assessGroupInvitationStaleness,
+  type GroupInvitationStatus,
+} from "../../../domain/groups/groupInvitation";
 import { createInvitationOpenEmailJobCanceller } from "../../email/invitationEmailJobs";
 
 export async function assertGroupInvitationIssuedAfterLastRemoval(
@@ -60,7 +63,7 @@ export async function assertGroupInvitationIssuedAfterLastRemoval(
 
 type StaleCheckInvitation = {
   _id: Id<"groupInvitations">;
-  status: "pending" | "accepted" | "revoked" | "expired";
+  status: GroupInvitationStatus;
   email: string;
   acceptedByUserId?: string;
 };

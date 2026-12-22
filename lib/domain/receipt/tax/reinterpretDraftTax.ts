@@ -1,3 +1,4 @@
+import { RECEIPT_ITEM_TAX_CONFIRMED_FIELDS } from "./types";
 import {
   draftItemToExtractedReceiptItem,
   interpretedItemToDraftFields,
@@ -272,7 +273,7 @@ function resolveConfirmedFields(
     if (override?.taxRatePercent !== undefined || bulk) confirmed.add("taxRatePercent");
     if (item.taxRatePercent === null || needsRateConfirmation[index])
       confirmed.delete("taxRatePercent");
-    return (["amountBasis", "taxRatePercent"] as const).filter((field) => confirmed.has(field));
+    return RECEIPT_ITEM_TAX_CONFIRMED_FIELDS.filter((field) => confirmed.has(field));
   });
 }
 

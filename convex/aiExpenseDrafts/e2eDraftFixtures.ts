@@ -16,15 +16,18 @@ import {
   draftItemDocToFields,
 } from "../../lib/convex/aiExpenseDrafts/draftRecordMapping";
 
-export type E2eTaxReviewReceiptCase =
-  | "unproven1003"
-  | "printed1003"
-  | "basis890"
-  | "summary892"
-  | "summary892_unknown"
-  | "summary892_tax52"
-  | "summary892_conflict10"
-  | "summary892_conflictBoth";
+export const E2E_TAX_REVIEW_RECEIPT_CASES = [
+  "unproven1003",
+  "printed1003",
+  "basis890",
+  "summary892",
+  "summary892_unknown",
+  "summary892_tax52",
+  "summary892_conflict10",
+  "summary892_conflictBoth",
+] as const;
+
+export type E2eTaxReviewReceiptCase = (typeof E2E_TAX_REVIEW_RECEIPT_CASES)[number];
 
 export type DeleteDraftsByUserBatchArgs = {
   groupId: Id<"groups">;
@@ -38,6 +41,9 @@ export type CreateE2eReadyDraftForUserArgs = {
   categoryId: Id<"categories">;
   secondaryCategoryId?: Id<"categories">;
 };
+
+/** 税確認が必要なfixtureに共通のreview理由。判定順（確認要求→金額不一致）を1か所に置く。 */
+const E2E_TAX_REVIEW_REASONS = ["user_confirmation_required", "amount_mismatch"] as const;
 
 // fixture も書き込み経路と同じく、明細を含む最終状態から listSummary を保存する。
 // 一覧は明細を読まないため、保存値が無い下書きは未解決として扱われる（組み立ては buildDraftListSummary だけが担う。SSoT）。
@@ -261,7 +267,7 @@ export async function createE2eTaxReviewDraftForUserHandler(
       ],
     },
     warnings: ["unresolved_tax_rate:items[0]"],
-    reviewReasons: ["user_confirmation_required", "amount_mismatch"],
+    reviewReasons: [...E2E_TAX_REVIEW_REASONS],
     createdAt: now,
     updatedAt: now,
   });
@@ -349,7 +355,7 @@ async function createE2eSummaryReviewDraft(
     },
     warnings: [],
     // 読み取り時に保存される理由。一覧は現在の判定と食い違わないこと（#997）。
-    reviewReasons: ["user_confirmation_required", "amount_mismatch"],
+    reviewReasons: [...E2E_TAX_REVIEW_REASONS],
     createdAt: now,
     updatedAt: now,
   });
@@ -426,7 +432,7 @@ async function createE2eCrossBasisTaxDraft(ctx: MutationCtx, args: CreateE2eRead
       })),
     },
     warnings: [],
-    reviewReasons: ["user_confirmation_required", "amount_mismatch"],
+    reviewReasons: [...E2E_TAX_REVIEW_REASONS],
     createdAt: now,
     updatedAt: now,
   });
@@ -696,7 +702,7 @@ export async function createE2eUnallocatedTaxDraftForUserHandler(
     registrationMode: "detailed",
     taxSummaries: fixture.taxSummaries,
     confidence: { documentType: 1, shopName: 1, date: 1, amountYen: 1, categoryId: 1 },
-    reviewReasons: ["user_confirmation_required", "amount_mismatch"],
+    reviewReasons: [...E2E_TAX_REVIEW_REASONS],
     createdAt: now,
     updatedAt: now,
   });

@@ -16,20 +16,11 @@ import type { SystemAdminAuditAction } from "../../domain/systemAdmin/auditLog";
 import { parseAppEnvironmentLabel } from "../../domain/systemAdmin/environment";
 import type { GroupMembershipStatus } from "../../domain/groups/role";
 import { assertAccountDeletionNotInProgress } from "../accountDeletion/classification";
-import type { SystemAdminMutationDeps } from "./deps";
+import type { SystemAdminGroupOperationDeps } from "./deps";
 import { requireSystemAdminActor } from "./actor";
 import { MAX_GROUP_OWNERS } from "../../domain/groups/role";
 
-type Deps = Pick<
-  SystemAdminMutationDeps,
-  | "admins"
-  | "users"
-  | "groups"
-  | "memberships"
-  | "auditLogs"
-  | "notifications"
-  | "accountDeletionRequests"
->;
+type Deps = SystemAdminGroupOperationDeps;
 
 type MembershipOperationArgs = {
   tokenIdentifier: string;

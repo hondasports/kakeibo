@@ -1,10 +1,12 @@
 import type { ReceiptRawObservationLine } from "../observations";
-import type { ExtractedTaxSummary, TaxRatePercent } from "./types";
+import type { ExtractedTaxSummary, ResolvedTaxMode, TaxRatePercent } from "./types";
+
+type PrintedTaxMode = ResolvedTaxMode;
 
 type TaxParts = {
   target?: number;
   tax?: number;
-  mode?: "included" | "external";
+  mode?: PrintedTaxMode;
   ambiguous?: boolean;
   includedTarget?: number;
   externalTarget?: number;
@@ -15,7 +17,7 @@ type PrintedTaxLine = {
   rate: TaxRatePercent;
   isTarget: boolean;
   isTax: boolean;
-  mode?: "included" | "external";
+  mode?: PrintedTaxMode;
 };
 
 const RATE_PATTERN = /(?:税率\s*)?(0|8|10)\s*%/;

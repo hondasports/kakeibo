@@ -2,6 +2,7 @@ import { ConvexError } from "convex/values";
 import type { TransactionalEmailType } from "../../email/model";
 import {
   NOTIFICATION_CATALOG,
+  NOTIFICATION_CHANNELS,
   NOTIFICATION_CHANNEL_LABELS,
   defaultNotificationEnabled,
   getNotificationCatalogEntry,
@@ -44,7 +45,7 @@ export async function listNotificationSettings(
   );
   const items: AdminNotificationSettingItem[] = [];
   for (const entry of NOTIFICATION_CATALOG) {
-    for (const channel of ["email", "line"] as const) {
+    for (const channel of NOTIFICATION_CHANNELS) {
       if (!supportsNotificationChannel(entry.type, channel)) continue;
       const setting = stored.get(`${entry.type}:${channel}`);
       items.push({

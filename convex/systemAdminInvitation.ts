@@ -21,6 +21,7 @@ import {
   prepareServiceInvitationSend,
 } from "../lib/usecase/systemAdmin/serviceInvitation";
 import { transactionalEmailJobStatusValidator } from "./email/model";
+import { SERVICE_INVITATION_REVOCATION_OPERATION_TYPE } from "../lib/domain/systemAdmin/serviceInvitation";
 
 /**
  * 管理者画面のシステム招待が使う internal 関数。action（systemAdminInvitationAction）からだけ呼ぶ。
@@ -153,7 +154,9 @@ export const findRevokeOperation = internalQuery({
     const operations = await ctx.db
       .query("systemAdminInvitationOperations")
       .withIndex("by_clerk_invitation_id_and_type", (q) =>
-        q.eq("clerkInvitationId", args.clerkInvitationId).eq("type", "revoke"),
+        q
+          .eq("clerkInvitationId", args.clerkInvitationId)
+          .eq("type", SERVICE_INVITATION_REVOCATION_OPERATION_TYPE),
       )
       .take(10);
     const operation = operations.reduce<(typeof operations)[number] | null>(

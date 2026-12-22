@@ -7,12 +7,9 @@ import type { MutationCtx } from "../../../convex/_generated/server";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { ConvexError } from "convex/values";
 import { consumeReceiptAnalysisDailyUsage } from "../../convex/receiptAnalysisJobs/dailyUsageConsumption";
+import type { LineImageAnalysisQuotaOutcome } from "../../domain/lineWebhook/actionRunner";
 
-export type ConsumeAnalysisQuotaOutcome =
-  | { outcome: "consumed" }
-  | { outcome: "already_consumed" }
-  | { outcome: "capped" }
-  | { outcome: "membership_lost" };
+export type ConsumeAnalysisQuotaOutcome = { outcome: LineImageAnalysisQuotaOutcome };
 
 /**
  * job ごとに高々1回だけ日次枠を消費する。

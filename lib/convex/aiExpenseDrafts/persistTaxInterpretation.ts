@@ -5,6 +5,7 @@ import type {
   BulkUnresolvedTaxOverride,
   DraftTaxOverride,
 } from "../../domain/receipt/tax/reinterpretDraftTax";
+import type { ReceiptTotalSource } from "../../domain/receipt/tax/types";
 import type { AiExpenseDraftReviewReason } from "../../../lib/domain/aiExpenseDrafts/constants";
 import type { AiExpenseDraftFields } from "../../../lib/domain/aiExpenseDrafts/aiExpenseDraft";
 import type { AiExpenseDraftItemFields } from "../../../lib/domain/aiExpenseDrafts/aiExpenseDraftItem";
@@ -30,7 +31,7 @@ type PersistDraftTaxInterpretationArgs = {
   preservedNonTaxReasons?: AiExpenseDraftReviewReason[];
   override?: DraftTaxOverride;
   bulkUnresolvedOverride?: BulkUnresolvedTaxOverride;
-  receiptTotalSource?: "explicit_label" | "user_confirmed" | "ai_estimate";
+  receiptTotalSource?: ReceiptTotalSource;
 };
 
 type PersistDraftTaxInterpretationResult = {

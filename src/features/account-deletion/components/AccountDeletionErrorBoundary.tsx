@@ -1,9 +1,10 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import type { StatusPageComponent } from "../../ui";
 import { PublicStatusPage } from "../../app-shell";
 
 type Props = {
   children: ReactNode;
-  component?: "main" | "div";
+  component?: StatusPageComponent;
 };
 
 type State = {

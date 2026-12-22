@@ -1,8 +1,9 @@
+import type { RequiredTextValidationError } from "../common/string";
 import { validateExpenseAmount, type ExpenseAmountError } from "../expenseEntries/expenseEntryItem";
 import { isValidIsoDateString } from "../week/weekDates";
 import { isPlausibleReceiptYear } from "./receiptDate";
 
-type ReceiptShopNameError = "empty" | "too_long";
+type ReceiptShopNameError = RequiredTextValidationError;
 
 const RECEIPT_SHOP_NAME_MAX_LENGTH = 100;
 

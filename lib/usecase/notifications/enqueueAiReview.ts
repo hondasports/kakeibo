@@ -6,6 +6,7 @@ import {
   defaultNotificationEnabled,
   resolveNotificationDelivery,
 } from "../../domain/notifications/model";
+import type { LineNotificationEventOutcome } from "../../domain/notifications/records";
 import {
   buildAiReviewEmailDedupeKey,
   buildAiReviewLineDedupeKey,
@@ -146,7 +147,7 @@ function resolveLineNotificationOutcome({
   });
 
   const activeLink = resolveActiveLink(activeLinks);
-  let outcome: "queued" | "skipped" = "queued";
+  let outcome: LineNotificationEventOutcome = "queued";
   let skipReason: string | undefined;
   if (existingLineJob) outcome = "queued";
   else if (!lineDecision.enabled) {
@@ -181,7 +182,7 @@ async function recordLineNotificationConsumption({
   >;
   lineDedupeKey: string;
   now: number;
-  outcome: "queued" | "skipped";
+  outcome: LineNotificationEventOutcome;
   skipReason: string | undefined;
 }) {
   if (!existingLineEvent) {

@@ -30,9 +30,16 @@ export function isLineNotificationJobDue(
   return (job.leaseUntil ?? 0) <= now;
 }
 
+type LineNotificationRetryState = Pick<
+  LineNotificationJobRecord,
+  "attemptCount" | "firstAttemptAt"
+>;
+
+type LineNotificationRetryErrorCode = "max_attempts_reached" | "retry_key_expired";
+
 type LineNotificationRetryPlan =
   | { kind: "retry"; nextRetryAt: number; delayMs: number }
-  | { kind: "exhausted"; errorCode: string };
+  | { kind: "exhausted"; errorCode: LineNotificationRetryErrorCode };
 
 export function planLineNotificationRetry(args: {
   attemptCount: number;
@@ -55,9 +62,9 @@ export function planLineNotificationRetry(args: {
 }
 
 export function getLineNotificationExhaustionErrorCode(
-  job: Pick<LineNotificationJobRecord, "attemptCount" | "firstAttemptAt">,
+  job: LineNotificationRetryState,
   now: number,
-): "max_attempts_reached" | "retry_key_expired" | null {
+): LineNotificationRetryErrorCode | null {
   if (job.attemptCount >= DEFAULT_MAX_RETRY_ATTEMPTS) {
     return "max_attempts_reached";
   }
@@ -68,9 +75,9 @@ export function getLineNotificationExhaustionErrorCode(
 }
 
 export function getLineNotificationSendAuthorizationErrorCode(
-  job: Pick<LineNotificationJobRecord, "attemptCount" | "firstAttemptAt">,
+  job: LineNotificationRetryState,
   now: number,
-): "max_attempts_reached" | "retry_key_expired" | null {
+): LineNotificationRetryErrorCode | null {
   if (job.attemptCount > DEFAULT_MAX_RETRY_ATTEMPTS) {
     return "max_attempts_reached";
   }

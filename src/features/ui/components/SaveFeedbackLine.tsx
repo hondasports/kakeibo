@@ -1,4 +1,5 @@
 import CloseIcon from "@mui/icons-material/Close";
+import type { SaveFeedbackSeverity } from "../feedback";
 import { Alert, IconButton, Stack, Typography } from "@mui/material";
 import { useEffect, useRef, type ReactNode } from "react";
 import { designTokens } from "../../../designTokens";
@@ -42,7 +43,7 @@ function useSaveFeedbackAutoHide({
   message: string;
   onClose: () => void;
   resetKey: unknown;
-  severity: "success" | "error";
+  severity: SaveFeedbackSeverity;
 }) {
   const onCloseRef = useRef(onClose);
   useEffect(() => {
@@ -72,7 +73,7 @@ export function SaveFeedbackLine({
   message: string;
   onClose: () => void;
   resetKey: unknown;
-  severity: "success" | "error";
+  severity: SaveFeedbackSeverity;
 }) {
   useSaveFeedbackAutoHide({ autoHideDuration, message, onClose, resetKey, severity });
 

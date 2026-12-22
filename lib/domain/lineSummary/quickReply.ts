@@ -7,19 +7,22 @@ const LINE_QUICK_REPLY_WEB_LABEL = "Webで見る";
 const LINE_QUICK_REPLY_MAX_ITEMS = 13;
 const LINE_QUICK_REPLY_LABEL_MAX_LENGTH = 20;
 
-export type LineReplyKind =
-  | "unlinked"
-  | "unavailable"
-  | "no_group"
-  | "unresolved"
-  | "help"
-  | "week_summary"
-  | "week_expense"
-  | "week_income"
-  | "week_categories"
-  | "week_trend"
-  | "category_lookup"
-  | "receipt_guide";
+export const LINE_REPLY_KINDS = [
+  "unlinked",
+  "unavailable",
+  "no_group",
+  "unresolved",
+  "help",
+  "week_summary",
+  "week_expense",
+  "week_income",
+  "week_categories",
+  "week_trend",
+  "category_lookup",
+  "receipt_guide",
+] as const;
+
+export type LineReplyKind = (typeof LINE_REPLY_KINDS)[number];
 
 export type LineQuickReplyAction =
   | { type: "message"; label: string; text: string }
