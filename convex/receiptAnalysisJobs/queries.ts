@@ -23,10 +23,6 @@ const jobDocumentValidator = v.object({
   _creationTime: v.number(),
 });
 
-function convexError(error: unknown): never {
-  toConvexEndpointError(error, [ReceiptAnalysisJobDomainError]);
-}
-
 export async function listActiveJobsHandler(ctx: QueryCtx) {
   const { groupId } = await requireGroupMembership(ctx);
   return (
@@ -48,7 +44,7 @@ export async function listJobsByBatchHandler(
       )
     ).map(jobRecordToDoc);
   } catch (error) {
-    convexError(error);
+    toConvexEndpointError(error, [ReceiptAnalysisJobDomainError]);
   }
 }
 

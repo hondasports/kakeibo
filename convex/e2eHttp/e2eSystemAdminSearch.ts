@@ -5,8 +5,8 @@ import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import {
-  isE2eAppEnvironment,
-  readE2eJsonObject,
+  assertE2eFixtureEnvironment,
+  readE2eActorFixtureBody,
   requireE2eSecret,
   requireE2eUserId,
 } from "./e2eAuth";
@@ -16,16 +16,6 @@ const prefixPattern = /^e2e-system-admin-504-[a-z0-9-]+$/;
 const MAX_PREFIX_LENGTH = 80;
 const SEARCH_USER_COUNT = 25;
 const SEARCH_GROUP_COUNT = 24;
-
-function assertFixtureEnvironment(prefix: string, actorUserId: string) {
-  if (!isE2eAppEnvironment()) throw new ConvexError("E2E fixture is disabled in production");
-  const configuredUserId = process.env.E2E_CLERK_USER_ID?.trim().replace(/^['"]+|['"]+$/g, "");
-  if (!configuredUserId || actorUserId !== configuredUserId)
-    throw new ConvexError("E2E actor is not authorized");
-  if (prefix.length > MAX_PREFIX_LENGTH || !prefixPattern.test(prefix)) {
-    throw new ConvexError("invalid fixture prefix");
-  }
-}
 
 async function deleteFixture(ctx: MutationCtx, prefix: string) {
   const fixture = await ctx.db
@@ -65,7 +55,12 @@ async function deleteFixture(ctx: MutationCtx, prefix: string) {
 export const seedSystemAdminSearchFixture = internalMutation({
   args: { actorUserId: v.string(), prefix: v.string() },
   handler: async (ctx, args) => {
-    assertFixtureEnvironment(args.prefix, args.actorUserId);
+    assertE2eFixtureEnvironment({
+      prefix: args.prefix,
+      actorUserId: args.actorUserId,
+      prefixPattern,
+      maxPrefixLength: MAX_PREFIX_LENGTH,
+    });
     await deleteFixture(ctx, args.prefix);
 
     const actor = await ctx.db
@@ -135,30 +130,21 @@ export const seedSystemAdminSearchFixture = internalMutation({
 export const cleanupSystemAdminSearchFixture = internalMutation({
   args: { actorUserId: v.string(), prefix: v.string() },
   handler: async (ctx, args) => {
-    assertFixtureEnvironment(args.prefix, args.actorUserId);
+    assertE2eFixtureEnvironment({
+      prefix: args.prefix,
+      actorUserId: args.actorUserId,
+      prefixPattern,
+      maxPrefixLength: MAX_PREFIX_LENGTH,
+    });
     await deleteFixture(ctx, args.prefix);
     return { ok: true };
   },
 });
 
-type FixtureBody = { actorUserId?: string; prefix?: string };
-
-async function readBody(req: Request): Promise<FixtureBody | Response> {
-  const result = await readE2eJsonObject<FixtureBody>(req);
-  if (result instanceof Response) return result;
-  if (typeof result.actorUserId !== "string" || typeof result.prefix !== "string") {
-    return new Response(JSON.stringify({ error: "Invalid JSON body." }), {
-      status: 400,
-      headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-    });
-  }
-  return result;
-}
-
 export const seedSystemAdminSearchHandler = httpAction(async (ctx, req) => {
   const authError = requireE2eSecret(req, "E2E fixture is not enabled in this environment.");
   if (authError) return authError;
-  const body = await readBody(req);
+  const body = await readE2eActorFixtureBody(req);
   if (body instanceof Response || !body.actorUserId || !body.prefix)
     return body instanceof Response
       ? body
@@ -188,7 +174,7 @@ export const seedSystemAdminSearchHandler = httpAction(async (ctx, req) => {
 export const cleanupSystemAdminSearchHandler = httpAction(async (ctx, req) => {
   const authError = requireE2eSecret(req, "E2E fixture is not enabled in this environment.");
   if (authError) return authError;
-  const body = await readBody(req);
+  const body = await readE2eActorFixtureBody(req);
   if (body instanceof Response || !body.actorUserId || !body.prefix)
     return body instanceof Response
       ? body

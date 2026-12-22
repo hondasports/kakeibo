@@ -1,24 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { designTokens, rootCssVariables } from "./designTokens";
 import { theme } from "./theme";
+import { contrastRatio } from "./test/colorContrast";
 
 // 値そのものは designTokens.ts が正本。ここでは値を書き写さず、CSS 変数と theme への導出だけを確かめる。
 function hexToChannels(hex: string) {
   return [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16)).join(" ");
-}
-
-function relativeLuminance(hex: string) {
-  const [red, green, blue] = [1, 3, 5].map((index) => {
-    const srgb = Number.parseInt(hex.slice(index, index + 2), 16) / 255;
-    return srgb <= 0.03928 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-}
-
-function contrastRatio(foreground: string, background: string) {
-  const lighter = Math.max(relativeLuminance(foreground), relativeLuminance(background));
-  const darker = Math.min(relativeLuminance(foreground), relativeLuminance(background));
-  return (lighter + 0.05) / (darker + 0.05);
 }
 
 describe("designTokens", () => {
