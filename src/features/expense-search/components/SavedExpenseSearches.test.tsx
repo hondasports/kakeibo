@@ -1,9 +1,10 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiMockWith } from "../../../test/apiMock";
 import { expectFocusVisibleOutline } from "../../../test/cssText";
+import { LocationProbe } from "../../../test/LocationProbe";
 import { EMPTY_EXPENSE_SEARCH_FORM } from "../lib/searchParams";
 import { SavedExpenseSearches } from "./SavedExpenseSearches";
 
@@ -25,11 +26,6 @@ vi.mock("../../../../convex/_generated/api", () => ({
   }),
 }));
 
-function LocationProbe() {
-  const location = useLocation();
-  return <div data-testid="location">{`${location.pathname}${location.search}`}</div>;
-}
-
 let list: unknown;
 const onApplyMock = vi.fn();
 
@@ -37,7 +33,7 @@ function renderComponent(applied = EMPTY_EXPENSE_SEARCH_FORM, isValid = true) {
   return render(
     <MemoryRouter initialEntries={["/search"]}>
       <SavedExpenseSearches applied={applied} isValid={isValid} onApply={onApplyMock} />
-      <LocationProbe />
+      <LocationProbe testId="location" />
     </MemoryRouter>,
   );
 }

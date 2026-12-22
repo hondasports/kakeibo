@@ -1,14 +1,10 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { renderWithProviders } from "../../../test/render";
+import { LocationProbe } from "../../../test/LocationProbe";
 import { ExpenseSearchBox } from "./ExpenseSearchBox";
-
-function LocationProbe() {
-  const location = useLocation();
-  return <div>{`${location.pathname}${location.search}`}</div>;
-}
 
 describe("ExpenseSearchBox", () => {
   it("店名を入力して送信すると検索ページへ遷移する", async () => {
