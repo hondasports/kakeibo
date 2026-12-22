@@ -10,7 +10,7 @@ import { convexTestModules } from "../test.setup";
 import {
   registrationModeIdentity as identity,
   seedRegisteredDraftWithExpenseEntries as seed,
-} from "./registrationModeTestSeed";
+} from "../../lib/convex/aiExpenseDrafts/registrationModeTestSeed";
 
 describe("判定窓を超える下書きの保存", () => {
   it.each(["updateForReview", "updateRegisteredDraft"] as const)(

@@ -1,8 +1,8 @@
 import { convexTest } from "convex-test";
 import type { FunctionArgs } from "convex/server";
-import { api } from "../_generated/api";
-import schema from "../schema";
-import { convexTestModules } from "../test.setup";
+import { api } from "../../../convex/_generated/api";
+import schema from "../../../convex/schema";
+import { convexTestModules } from "../../../convex/test.setup";
 
 export const reviewFormTestIdentity = {
   tokenIdentifier: "target-user",

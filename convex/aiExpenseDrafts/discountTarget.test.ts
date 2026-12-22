@@ -22,7 +22,7 @@ import { api, internal } from "../_generated/api";
 import {
   reviewFormTestIdentity as identity,
   setupReviewFormTest as setup,
-} from "./reviewFormTestSetup";
+} from "../../lib/convex/aiExpenseDrafts/reviewFormTestSetup";
 
 describe("割引対象の保存", () => {
   it("新規商品を対象に保存し、削除時に参照を外す", async () => {

@@ -6,7 +6,7 @@ import { api } from "../_generated/api";
 import {
   reviewFormTestIdentity as identity,
   setupReviewFormTest as setup,
-} from "./reviewFormTestSetup";
+} from "../../lib/convex/aiExpenseDrafts/reviewFormTestSetup";
 import {
   draftDocToFields,
   draftItemDocToFields,

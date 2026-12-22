@@ -8,7 +8,7 @@ import { convexTestModules } from "../test.setup";
 import {
   registrationModeIdentity as identity,
   seedRegisteredDraftWithExpenseEntries as seed,
-} from "./registrationModeTestSeed";
+} from "../../lib/convex/aiExpenseDrafts/registrationModeTestSeed";
 
 describe("registrationMode persistence and aggregation", () => {
   it("旧クライアントの全体税設定を受け付けても明細設定を変更しない", async () => {
