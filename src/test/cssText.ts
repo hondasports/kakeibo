@@ -119,3 +119,9 @@ export function mediaMinWidthRule(
     `@media \\(min-width:\\s*${minWidth}\\)\\s*\\{(?:[^{}]|\\{[^}]*\\})*\\.${className}\\s*\\{[^}]*${declarations}`,
   );
 }
+
+/** 指定classへ `@media (min-width)` ruleを作るmatcher factoryを返す。 */
+export function mediaMinWidthRuleForClass(className: string) {
+  return (minWidth: string, declarations: string) =>
+    mediaMinWidthRule(className, minWidth, declarations);
+}
