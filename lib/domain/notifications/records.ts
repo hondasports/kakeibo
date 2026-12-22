@@ -1,5 +1,5 @@
 import type { TransactionalEmailType } from "../email/model";
-import type { NotificationChannel } from "./model";
+import { AI_REVIEW_REQUIRED_NOTIFICATION_TYPE, type NotificationChannel } from "./model";
 
 export type NotificationSettingRecord = {
   id: string;
@@ -43,7 +43,7 @@ export type LineNotificationJobRecord = {
   creationTime?: number;
   userId: string;
   batchId: string;
-  type: "ai_review_required";
+  type: typeof AI_REVIEW_REQUIRED_NOTIFICATION_TYPE;
   pendingCount: number;
   linkId: string;
   linkedAtSnapshot: number;
@@ -70,7 +70,7 @@ export type LineNotificationEventRecord = {
   id: string;
   userId: string;
   batchId: string;
-  type: "ai_review_required";
+  type: typeof AI_REVIEW_REQUIRED_NOTIFICATION_TYPE;
   dedupeKey: string;
   outcome: LineNotificationEventOutcome;
   reason?: string;

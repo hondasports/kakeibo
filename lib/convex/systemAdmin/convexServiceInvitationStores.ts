@@ -4,6 +4,7 @@
 import type { Doc } from "../../../convex/_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../../convex/_generated/server";
 import { INVITATION_EMAIL_TYPES } from "../../domain/email/model";
+import { SERVICE_INVITATION_REVOCATION_OPERATION_TYPE } from "../../domain/systemAdmin/serviceInvitation";
 import {
   createInvitationOpenEmailJobCanceller as createSharedInvitationOpenEmailJobCanceller,
   readInvitationEmailJobs,
@@ -87,7 +88,9 @@ export function createServiceInvitationOperationStore(ctx: Pick<MutationCtx, "db
       const docs = await ctx.db
         .query("systemAdminInvitationOperations")
         .withIndex("by_clerk_invitation_id_and_type", (q) =>
-          q.eq("clerkInvitationId", clerkInvitationId).eq("type", "revoke"),
+          q
+            .eq("clerkInvitationId", clerkInvitationId)
+            .eq("type", SERVICE_INVITATION_REVOCATION_OPERATION_TYPE),
         )
         .take(10);
       const latest = docs.reduce<InvitationRevocationOperationDoc | null>(
@@ -113,7 +116,7 @@ export function createServiceInvitationOperationStore(ctx: Pick<MutationCtx, "db
     }) {
       const id = await ctx.db.insert("systemAdminInvitationOperations", {
         operationId: args.operationId,
-        type: "revoke",
+        type: SERVICE_INVITATION_REVOCATION_OPERATION_TYPE,
         clerkInvitationId: args.clerkInvitationId,
         email: args.email,
         actorUserId: args.actorUserId as never,

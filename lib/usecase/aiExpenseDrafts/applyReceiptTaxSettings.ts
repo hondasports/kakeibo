@@ -9,6 +9,7 @@ import {
   deriveBulkTaxSettings,
   getBulkTaxSettingsErrorMessage,
 } from "../../domain/aiExpenseDrafts/applyReceiptTaxSettings";
+import { TAX_REINTERPRETATION_OVERRIDE_FIELDS } from "../../domain/aiExpenseDrafts/receiptDataContract";
 import type { AiExpenseDraftReadRepository } from "../../domain/aiExpenseDrafts/aiExpenseDraftRepository";
 import type {
   DraftOverrideSnapshotService,
@@ -48,7 +49,7 @@ export async function applyReceiptTaxSettings(
   const updatedDraft = await deps.overrideSnapshots.persist({
     draftId: args.draftId,
     groupId: ctx.groupId,
-    fields: ["items", "receiptTotalResolution", "receiptTaxDecision"],
+    fields: [...TAX_REINTERPRETATION_OVERRIDE_FIELDS],
     draft: result.draft,
     items: result.items,
   });

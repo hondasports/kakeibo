@@ -12,6 +12,7 @@ import type {
   DraftOverrideSnapshotService,
   DraftTaxInterpretationService,
 } from "../../domain/aiExpenseDrafts/draftWorkflowServices";
+import { TAX_REINTERPRETATION_OVERRIDE_FIELDS } from "../../domain/aiExpenseDrafts/receiptDataContract";
 import type { AmountBasis, TaxRatePercent } from "../../domain/receipt/tax/types";
 import type { UsecaseGroupContext } from "../context";
 import { toConvexError } from "../errors";
@@ -66,7 +67,7 @@ export async function updateDraftItemTaxOverrides(
   const updatedDraft = await deps.overrideSnapshots.persist({
     draftId: args.draftId,
     groupId: ctx.groupId,
-    fields: ["items", "receiptTotalResolution", "receiptTaxDecision"],
+    fields: [...TAX_REINTERPRETATION_OVERRIDE_FIELDS],
     draft: result.draft,
     items: result.items,
   });

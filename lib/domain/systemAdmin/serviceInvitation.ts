@@ -17,6 +17,13 @@ export const SERVICE_INVITATION_SOURCE = "system_admin";
 export const SERVICE_INVITATION_STATUSES = ["pending", "accepted", "revoked", "expired"] as const;
 export type ServiceInvitationStatus = (typeof SERVICE_INVITATION_STATUSES)[number];
 
+/** Clerk取消とConvex確定の間を回復する操作記録の種別。現状はrevokeだけ。 */
+export const SERVICE_INVITATION_REVOCATION_OPERATION_TYPE = "revoke" as const;
+/** 取消操作記録の状態遷移。started後にcompletedへ確定する。 */
+export const SERVICE_INVITATION_REVOCATION_OPERATION_STATUSES = ["started", "completed"] as const;
+export type ServiceInvitationRevocationOperationStatus =
+  (typeof SERVICE_INVITATION_REVOCATION_OPERATION_STATUSES)[number];
+
 export function isServiceInvitationStatus(value: unknown): value is ServiceInvitationStatus {
   return (SERVICE_INVITATION_STATUSES as readonly unknown[]).includes(value);
 }

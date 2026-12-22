@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "../_generated/api";
 import schema from "../schema";
 import { convexTestModules } from "../test.setup";
-import { zeroDeletedCounts } from "./groupDeletion.test.fixtures";
+import { zeroDeletedCounts } from "../../lib/domain/groupDeletion/counts";
 
 beforeEach(() => {
   vi.stubEnv("APP_BASE_URL", "https://suzumemo.test");
