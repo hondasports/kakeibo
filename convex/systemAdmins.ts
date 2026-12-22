@@ -10,8 +10,7 @@ import { ConvexError, v } from "convex/values";
 import type { Infer } from "convex/values";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { internalMutation, query } from "./_generated/server";
-import type { MutationCtx, QueryCtx } from "./_generated/server";
-import type { Doc, Id } from "./_generated/dataModel";
+import type { Id } from "./_generated/dataModel";
 import {
   getResolveAppEnvironmentErrorMessage,
   resolveAppEnvironment,
@@ -29,7 +28,6 @@ import {
   listSystemAdminAuditLogs as listSystemAdminAuditLogsUsecase,
   listSystemAdmins as listSystemAdminsUsecase,
   recoverSystemAdmin as recoverSystemAdminUsecase,
-  requireSystemAdminActor,
   revokeSystemAdmin as revokeSystemAdminUsecase,
 } from "../lib/usecase/systemAdmin";
 
@@ -102,30 +100,6 @@ const listSystemAdminsResultValidator = v.object({
 const listAuditLogsResultValidator = v.object({
   ...paginationResultValidator(systemAdminAuditItemValidator).fields,
 });
-
-type DbCtx = Pick<QueryCtx, "db" | "auth"> | Pick<MutationCtx, "db" | "auth">;
-
-/**
- * システム管理者認可ゲート（互換シム）。
- * 旧実装の返却 shape（identity/user Doc/admin Doc）を維持する。
- */
-export async function requireSystemAdmin(ctx: DbCtx): Promise<{
-  identity: { tokenIdentifier: string };
-  user: Doc<"users">;
-  admin: Doc<"systemAdmins">;
-}> {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new ConvexError("システム管理者権限が必要です");
-  const actor = await requireSystemAdminActor(
-    createSystemAdminQueryDeps(ctx),
-    identity.tokenIdentifier,
-  );
-  return {
-    identity,
-    user: { ...actor.user, _id: actor.user.docId } as unknown as Doc<"users">,
-    admin: { ...actor.admin, _id: actor.admin.id } as unknown as Doc<"systemAdmins">,
-  };
-}
 
 export const getMySystemAdminContext = query({
   args: {},

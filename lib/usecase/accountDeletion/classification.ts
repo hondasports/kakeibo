@@ -1,7 +1,5 @@
 /**
  * アカウント削除のグループ分類・ガードのユースケース。
- * 既存 accountDeletion.ts の loadAccountDeletionClassification /
- * deleteOrphanedGroupMemberships / assertAccountDeletionNotInProgress の移植。
  */
 import { ConvexError } from "convex/values";
 import {
