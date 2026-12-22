@@ -1,6 +1,6 @@
-type ExtractorMode = "mock" | "real";
-
 import { APP_ENV_INVALID_MESSAGE, parseKnownAppEnv } from "../common/appEnv";
+
+export type ExtractorMode = "mock" | "real";
 
 type ResolveExtractorModeError = "missing_required" | "invalid" | "invalid_app_env";
 

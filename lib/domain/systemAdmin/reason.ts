@@ -1,6 +1,8 @@
+import type { RequiredTextValidationError } from "../common/string";
+
 export const MAX_REASON_LENGTH = 500;
 
-type NormalizeReasonError = "empty" | "too_long";
+type NormalizeReasonError = RequiredTextValidationError;
 
 const normalizeReasonErrorMessages: Record<NormalizeReasonError, string> = {
   empty: "理由は1〜500文字で入力してください",

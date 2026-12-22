@@ -1,4 +1,5 @@
 import { api } from "../../../../convex/_generated/api";
+import type { SaveFeedbackSeverity } from "../../ui/feedback";
 import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import type { SelectChangeEvent } from "@mui/material";
@@ -13,7 +14,7 @@ export function useWeekDaySettings() {
   const [isSaving, setIsSaving] = useState(false);
   const [feedback, setFeedback] = useState<{
     message: string;
-    severity: "success" | "error";
+    severity: SaveFeedbackSeverity;
   } | null>(null);
 
   const [prevUserProfile, setPrevUserProfile] = useState<typeof userProfile>(undefined);

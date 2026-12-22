@@ -6,6 +6,7 @@ import { getImageFileErrorMessage, resizeImageFileToDataUrl } from "../../../uti
 import type { AiExpenseUploadBatch } from "../types/types";
 
 type CreatedUploadJob = { _id: Id<"receiptAnalysisImageJobs"> };
+type ConsentSaveStatus = "idle" | "saving";
 type CreateBatchResult = {
   batch: { _id: Id<"receiptAnalysisBatches"> };
   jobs: CreatedUploadJob[];
@@ -144,11 +145,11 @@ async function acceptConsentAndProcessFiles({
   setUploadError,
 }: {
   pendingConsentFiles: File[] | null;
-  consentStatus: "idle" | "saving";
+  consentStatus: ConsentSaveStatus;
   acceptConsent: () => Promise<unknown>;
   processFiles: (files: File[]) => Promise<void>;
   setPendingConsentFiles: Dispatch<SetStateAction<File[] | null>>;
-  setConsentStatus: Dispatch<SetStateAction<"idle" | "saving">>;
+  setConsentStatus: Dispatch<SetStateAction<ConsentSaveStatus>>;
   setUploadError: Dispatch<SetStateAction<string>>;
 }) {
   if (!pendingConsentFiles || consentStatus === "saving") {
@@ -207,7 +208,7 @@ export function useImageUpload() {
   const [pendingImageDataUrls, setPendingImageDataUrls] = useState<Map<string, string>>(new Map());
   const [sessionBatches, setSessionBatches] = useState<AiExpenseUploadBatch[]>([]);
   const [pendingConsentFiles, setPendingConsentFiles] = useState<File[] | null>(null);
-  const [consentStatus, setConsentStatus] = useState<"idle" | "saving">("idle");
+  const [consentStatus, setConsentStatus] = useState<ConsentSaveStatus>("idle");
   const [uploadError, setUploadError] = useState("");
   const [autoReviewJobId, setAutoReviewJobId] = useState<string | null>(null);
   const [imageUploadVersion, setImageUploadVersion] = useState(0);

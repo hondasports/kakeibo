@@ -48,15 +48,18 @@ function GroupMemberRemoveAction({
   );
 }
 
+type GroupMemberRoleChangeActionProps = { member: GroupDetailMember } & Pick<
+  Props,
+  "ownerless" | "stale" | "onRequestRoleChange"
+>;
+
 /** memberをownerへ昇格する操作を表示する。 */
 function GroupMemberPromoteAction({
   member,
   ownerless,
   stale,
   onRequestRoleChange,
-}: {
-  member: GroupDetailMember;
-} & Pick<Props, "ownerless" | "stale" | "onRequestRoleChange">) {
+}: GroupMemberRoleChangeActionProps) {
   if (member.role !== "member" || !member.userDocumentId || ownerless) return null;
   return (
     <Button
@@ -98,9 +101,7 @@ function GroupMemberTransferTargetAction({
   ownerless,
   stale,
   onRequestRoleChange,
-}: {
-  member: GroupDetailMember;
-} & Pick<Props, "ownerless" | "stale" | "onRequestRoleChange">) {
+}: GroupMemberRoleChangeActionProps) {
   if (member.role !== "member" || !member.userDocumentId || ownerless) return null;
   return (
     <Button
@@ -144,6 +145,18 @@ function GroupMemberTransferSourceAction({
   );
 }
 
+type GroupMemberActionsProps = { member: GroupDetailMember } & Pick<
+  Props,
+  | "ownerCount"
+  | "ownerless"
+  | "roleOperation"
+  | "roleTarget"
+  | "stale"
+  | "onRequestRemove"
+  | "onRequestRoleChange"
+  | "onSelectRoleSource"
+>;
+
 /** メンバー1件のロール・解除・付替え操作を表示する。 */
 function GroupMemberActionButtons({
   member,
@@ -155,19 +168,7 @@ function GroupMemberActionButtons({
   onRequestRemove,
   onRequestRoleChange,
   onSelectRoleSource,
-}: {
-  member: GroupDetailMember;
-} & Pick<
-  Props,
-  | "ownerCount"
-  | "ownerless"
-  | "roleOperation"
-  | "roleTarget"
-  | "stale"
-  | "onRequestRemove"
-  | "onRequestRoleChange"
-  | "onSelectRoleSource"
->) {
+}: GroupMemberActionsProps) {
   return (
     <>
       <GroupMemberUserDetailLink member={member} />
@@ -202,22 +203,7 @@ function GroupMemberActionButtons({
 }
 
 /** グループメンバー1件の表示と操作を並べる。 */
-export function SystemAdminGroupMemberListItem({
-  member,
-  ...props
-}: {
-  member: GroupDetailMember;
-} & Pick<
-  Props,
-  | "ownerCount"
-  | "ownerless"
-  | "roleOperation"
-  | "roleTarget"
-  | "stale"
-  | "onRequestRemove"
-  | "onRequestRoleChange"
-  | "onSelectRoleSource"
->) {
+export function SystemAdminGroupMemberListItem({ member, ...props }: GroupMemberActionsProps) {
   return (
     <SystemAdminLedgerRow>
       <SystemAdminLedgerRowHeading>

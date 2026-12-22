@@ -10,6 +10,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
+import type { SaveFeedbackSeverity } from "../../ui/feedback";
 import { formatYen } from "../../../../lib/domain/common/currency";
 import { MAX_MONTHLY_BUDGET_YEN } from "../../../../lib/domain/groups/monthlyBudget";
 
@@ -158,7 +159,7 @@ export function MonthlyBudgetFeedbackSnackbar({
   feedback,
   onClose,
 }: {
-  feedback: { message: string; severity: "success" | "error" } | null;
+  feedback: { message: string; severity: SaveFeedbackSeverity } | null;
   onClose: () => void;
 }) {
   return (

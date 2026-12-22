@@ -8,6 +8,8 @@ import { designTokens } from "../../../designTokens";
 import { focusVisibleOutlineSx } from "../../ui";
 import { formatMonthLabel, normalizeMonth } from "../../../../lib/domain/common/month";
 
+type MonthPickerView = "year" | "month";
+
 type MonthNavigatorProps = {
   month: string;
   currentMonth: string;
@@ -74,7 +76,7 @@ function MonthPicker({
   normalizedMonth: string | null;
   onMonthChange: (month: string) => void;
   pickerButtonLabel: string;
-  pickerViewRef: React.RefObject<"year" | "month">;
+  pickerViewRef: React.RefObject<MonthPickerView>;
 }) {
   const handlePickerChange = (value: Dayjs | null) => {
     if (value === null || !value.isValid() || pickerViewRef.current !== "month") {
@@ -132,7 +134,7 @@ export function MonthNavigator({
   onCurrentMonth,
   onMonthChange,
 }: MonthNavigatorProps) {
-  const pickerViewRef = useRef<"year" | "month">("month");
+  const pickerViewRef = useRef<MonthPickerView>("month");
   const normalizedMonth = normalizeMonth(month);
   const normalizedCurrentMonth = normalizeMonth(currentMonth);
   const monthLabel = normalizedMonth ? formatMonthLabel(normalizedMonth) : "年月";

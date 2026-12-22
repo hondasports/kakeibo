@@ -5,10 +5,9 @@ import {
   focusVisibleOutlineSx,
   reducedMotionTransitionNoneSx,
   StatusPageShell,
+  type StatusPageLabelTone,
   SuzumemoLoadingState,
 } from "../../ui";
-
-type GroupDeletionStatusLabelTone = "neutral" | "error";
 
 type GroupDeletionStatusPrimaryAction = {
   label: string;
@@ -36,7 +35,7 @@ export function GroupDeletionStatusShell({
   children,
 }: {
   label: string;
-  labelTone?: GroupDeletionStatusLabelTone;
+  labelTone?: StatusPageLabelTone;
   title: string;
   description: string;
   primaryAction?: GroupDeletionStatusPrimaryAction;

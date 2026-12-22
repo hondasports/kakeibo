@@ -1,3 +1,5 @@
+import type { RequiredTextValidationError } from "../common/string";
+
 /**
  * 支出項目（expense entry item）に関するドメインルール。
  * UI / Convex の両方から利用できる純粋関数のみを含む。
@@ -61,7 +63,7 @@ export function parseExpenseAmountString(
 }
 
 /** タイトルの検証失敗理由。 */
-type ExpenseTitleError = "empty" | "too_long";
+type ExpenseTitleError = RequiredTextValidationError;
 
 /**
  * 支出項目タイトルを trim し、空文字・長さ超過を検証する。

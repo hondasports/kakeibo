@@ -2,6 +2,7 @@ import { TextField } from "@mui/material";
 import type { MembershipOperation } from "../../../../lib/domain/systemAdmin/membershipOperation";
 import type { MembershipDialogGroup } from "./SystemAdminMembershipChangeDialog";
 import type { GroupCandidate, UserDetail } from "../hooks/useSystemAdminUserDetail";
+import type { SystemAdminGroupCandidateSearchState } from "../hooks/useSystemAdminGroupCandidates";
 import {
   SystemAdminEmptyState,
   SystemAdminLedgerList,
@@ -20,7 +21,7 @@ export type UserMembershipsSectionProps = {
   groupQuery: string;
   candidates: GroupCandidate[];
   candidatesTruncated: boolean;
-  candidateSearch: "idle" | "loading" | "done" | "error";
+  candidateSearch: SystemAdminGroupCandidateSearchState;
   selectedSource?: MembershipDialogGroup;
   onGroupQueryChange: (query: string) => void;
   onSelectSource: (source: MembershipDialogGroup) => void;

@@ -47,6 +47,10 @@ export type ExpenseSearchFilters = {
   endDate?: string;
 };
 
+type ExpenseSearchTextAndCategoryFilters = Pick<ExpenseSearchFilters, "shopQuery" | "categoryId">;
+type ExpenseSearchAmountRangeFilters = Pick<ExpenseSearchFilters, "minAmountYen" | "maxAmountYen">;
+type ExpenseSearchDateRangeFilters = Pick<ExpenseSearchFilters, "startDate" | "endDate">;
+
 type ExpenseSearchFilterInput = {
   entryType?: string;
   sortOrder?: string;
@@ -284,7 +288,7 @@ function matchesCategoryFilter(group: SearchableHistoryGroup, categoryId: string
 /** 履歴グループが金額範囲に入るか判定する。 */
 function matchesAmountRangeFilter(
   group: SearchableHistoryGroup,
-  filters: Pick<ExpenseSearchFilters, "minAmountYen" | "maxAmountYen">,
+  filters: ExpenseSearchAmountRangeFilters,
 ): boolean {
   if (filters.minAmountYen !== undefined && group.amountYen < filters.minAmountYen) {
     return false;
@@ -298,7 +302,7 @@ function matchesAmountRangeFilter(
 /** 履歴グループが日付範囲に入るか判定する。 */
 function matchesDateRangeFilter(
   group: SearchableHistoryGroup,
-  filters: Pick<ExpenseSearchFilters, "startDate" | "endDate">,
+  filters: ExpenseSearchDateRangeFilters,
 ): boolean {
   if (filters.startDate !== undefined && group.date < filters.startDate) {
     return false;
@@ -500,8 +504,8 @@ function parseHistoryOrderFilters(
 function parseTextAndCategoryFilters(
   input: ExpenseSearchFilterInput,
   entryType: HistoryEntryType,
-): FilterParseResult<Pick<ExpenseSearchFilters, "shopQuery" | "categoryId">> {
-  const filters: Pick<ExpenseSearchFilters, "shopQuery" | "categoryId"> = {};
+): FilterParseResult<ExpenseSearchTextAndCategoryFilters> {
+  const filters: ExpenseSearchTextAndCategoryFilters = {};
   const shopQuery = input.shopQuery?.trim();
   if (shopQuery) {
     const shopQueryError = getShopQueryError(shopQuery);
@@ -520,8 +524,8 @@ function parseTextAndCategoryFilters(
 /** 金額条件と金額範囲を検証して返す。 */
 function parseAmountFilters(
   input: ExpenseSearchFilterInput,
-): FilterParseResult<Pick<ExpenseSearchFilters, "minAmountYen" | "maxAmountYen">> {
-  const filters: Pick<ExpenseSearchFilters, "minAmountYen" | "maxAmountYen"> = {};
+): FilterParseResult<ExpenseSearchAmountRangeFilters> {
+  const filters: ExpenseSearchAmountRangeFilters = {};
   if (input.minAmountYen !== undefined) {
     const amountError = getAmountYenError(input.minAmountYen);
     if (amountError !== null) {
@@ -548,8 +552,8 @@ function parseAmountFilters(
 /** 日付条件と日付範囲を検証して返す。 */
 function parseDateFilters(
   input: ExpenseSearchFilterInput,
-): FilterParseResult<Pick<ExpenseSearchFilters, "startDate" | "endDate">> {
-  const filters: Pick<ExpenseSearchFilters, "startDate" | "endDate"> = {};
+): FilterParseResult<ExpenseSearchDateRangeFilters> {
+  const filters: ExpenseSearchDateRangeFilters = {};
   if (input.startDate !== undefined && input.startDate.length > 0) {
     const dateError = getIsoDateError(input.startDate);
     if (dateError !== null) {

@@ -2,12 +2,13 @@ import {
   LINE_LINK_FEEDBACK_CODES,
   type LineLinkFeedbackCode,
 } from "../../../../lib/domain/lineLink/feedback";
+import type { SaveFeedbackSeverity } from "../../ui/feedback";
 
 type LineLinkNavigationState = { lineLinkFeedback?: unknown };
 
 export const lineLinkFeedbackMessages: Record<
   LineLinkFeedbackCode,
-  { message: string; severity: "success" | "error" }
+  { message: string; severity: SaveFeedbackSeverity }
 > = {
   success: { message: "LINEアカウントを連携しました", severity: "success" },
   expired: { message: "連携の有効期限が切れました。もう一度お試しください", severity: "error" },
