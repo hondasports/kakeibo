@@ -13,10 +13,6 @@ import {
 import { getOrCreateWeekSession as getOrCreateWeekSessionUsecase } from "../../lib/usecase/weekSessions";
 import { toConvexEndpointError } from "../lib/errors";
 
-function convexError(error: unknown): never {
-  toConvexEndpointError(error, [WeekSessionDomainError]);
-}
-
 /** getOrCreateCurrentWeekSession mutation の handler ロジック（テスト用に export） */
 export async function getOrCreateCurrentWeekSessionHandler(ctx: MutationCtx) {
   const { userId } = await requireGroupMembership(ctx);
@@ -48,7 +44,7 @@ export async function getOrCreateWeekSessionHandler(
     );
     return weekSessionRecordToDoc(session);
   } catch (error) {
-    convexError(error);
+    toConvexEndpointError(error, [WeekSessionDomainError]);
   }
 }
 
