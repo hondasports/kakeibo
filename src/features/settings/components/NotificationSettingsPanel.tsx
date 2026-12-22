@@ -10,8 +10,9 @@ import {
   NotificationSettingsLoading,
 } from "./NotificationSettingsSections";
 import { SettingsSectionErrorBoundary } from "./SettingsSectionErrorBoundary";
+import type { NotificationChannel } from "../../../../lib/domain/notifications/model";
 
-type Channel = "email" | "line";
+type Channel = NotificationChannel;
 
 export function NotificationSettingsPanel() {
   return (

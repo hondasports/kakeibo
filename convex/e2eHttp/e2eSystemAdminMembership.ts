@@ -6,6 +6,8 @@ import type { MutationCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 import {
   assertE2eFixtureEnvironment,
+  e2eJsonResponse,
+  invalidJsonResponse,
   readE2eActorFixtureBody,
   requireE2eSecret,
   requireE2eUserId,
@@ -179,12 +181,7 @@ export const seedSystemAdminMembershipHandler = httpAction(async (ctx, req) => {
   if (authError) return authError;
   const body = await readE2eActorFixtureBody(req);
   if (body instanceof Response || !body.actorUserId || !body.prefix)
-    return body instanceof Response
-      ? body
-      : new Response(JSON.stringify({ error: "Invalid JSON body." }), {
-          status: 400,
-          headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-        });
+    return body instanceof Response ? body : invalidJsonResponse();
   const userAuthorizationError = requireE2eUserId(body.actorUserId);
   if (userAuthorizationError) return userAuthorizationError;
   const args = { actorUserId: body.actorUserId, prefix: body.prefix };
@@ -194,15 +191,9 @@ export const seedSystemAdminMembershipHandler = httpAction(async (ctx, req) => {
         internal.e2eHttp.e2eSystemAdminMembership.seedSystemAdminMembershipFixture,
         args,
       );
-    return new Response(JSON.stringify(result), {
-      status: 200,
-      headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-    });
+    return e2eJsonResponse(result, 200);
   } catch {
-    return new Response(JSON.stringify({ error: "fixture seed failed" }), {
-      status: 400,
-      headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-    });
+    return e2eJsonResponse({ error: "fixture seed failed" }, 400);
   }
 });
 
@@ -211,12 +202,7 @@ export const cleanupSystemAdminMembershipHandler = httpAction(async (ctx, req) =
   if (authError) return authError;
   const body = await readE2eActorFixtureBody(req);
   if (body instanceof Response || !body.actorUserId || !body.prefix)
-    return body instanceof Response
-      ? body
-      : new Response(JSON.stringify({ error: "Invalid JSON body." }), {
-          status: 400,
-          headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-        });
+    return body instanceof Response ? body : invalidJsonResponse();
   const userAuthorizationError = requireE2eUserId(body.actorUserId);
   if (userAuthorizationError) return userAuthorizationError;
   const args = { actorUserId: body.actorUserId, prefix: body.prefix };
@@ -225,14 +211,8 @@ export const cleanupSystemAdminMembershipHandler = httpAction(async (ctx, req) =
       internal.e2eHttp.e2eSystemAdminMembership.cleanupSystemAdminMembershipFixture,
       args,
     );
-    return new Response(JSON.stringify({ ok: true }), {
-      status: 200,
-      headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-    });
+    return e2eJsonResponse({ ok: true }, 200);
   } catch {
-    return new Response(JSON.stringify({ error: "fixture cleanup failed" }), {
-      status: 400,
-      headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-    });
+    return e2eJsonResponse({ error: "fixture cleanup failed" }, 400);
   }
 });

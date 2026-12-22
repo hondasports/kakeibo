@@ -5,7 +5,7 @@ import { httpAction, internalAction, internalMutation, internalQuery } from "./_
 import type { ActionCtx, QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { isE2eAppEnvironment, requireE2eSecret } from "./e2eHttp/e2eAuth";
+import { e2eJsonResponse, isE2eAppEnvironment, requireE2eSecret } from "./e2eHttp/e2eAuth";
 import { deleteAllGroupScopedData } from "./groups/lib/deleteGroupPhysically";
 import { TERMINAL_EMAIL_JOB_STATUSES } from "../lib/domain/email/rules";
 
@@ -449,8 +449,5 @@ export const e2ePurgeOrphansHandler = httpAction(async (ctx, req) => {
   const stats = emptyStats();
   const { hasMore } = await drainPurgeSteps(ctx, stats, PURGE_ACTION_BUDGET_MS);
 
-  return new Response(JSON.stringify({ ok: true, hasMore, stats }), {
-    status: 200,
-    headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-  });
+  return e2eJsonResponse({ ok: true, hasMore, stats }, 200);
 });

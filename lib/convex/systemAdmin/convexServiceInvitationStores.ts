@@ -3,6 +3,7 @@
  */
 import type { Doc } from "../../../convex/_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../../convex/_generated/server";
+import { INVITATION_EMAIL_TYPES } from "../../domain/email/model";
 import {
   createInvitationOpenEmailJobCanceller as createSharedInvitationOpenEmailJobCanceller,
   readInvitationEmailJobs,
@@ -18,7 +19,7 @@ export function createInvitationEmailStatusReader(ctx: Pick<QueryCtx, "db">) {
     async findLatest(clerkInvitationId: string) {
       // Clerk invitation IDは種別ごとに一意なので、まずシステム招待のキーだけを読み、
       // 無いときだけグループ招待のキーを読む。Dashboard作成などジョブが無い招待では2回読む。
-      for (const type of ["service_invitation", "group_invitation"] as const) {
+      for (const type of INVITATION_EMAIL_TYPES) {
         const jobs = await readInvitationEmailJobs(ctx, clerkInvitationId, type);
         if (jobs.length === 0) continue;
         const latest = jobs.reduce<Doc<"transactionalEmailJobs"> | null>((best, job) => {

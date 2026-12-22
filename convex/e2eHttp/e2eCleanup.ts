@@ -4,6 +4,7 @@ import type { ActionCtx } from "../_generated/server";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import {
+  e2eJsonResponse,
   getConfiguredE2eUserId,
   readE2eJsonObject,
   requireE2eSecret,
@@ -46,13 +47,6 @@ const BOOLEAN_FIELDS = [
   "clearNotificationData",
   "clearSavedExpenseSearches",
 ] as const;
-
-function badRequest(message: string) {
-  return new Response(JSON.stringify({ error: message }), {
-    status: 400,
-    headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-  });
-}
 
 function validateCleanupBody(body: E2eCleanupBody) {
   for (const field of STRING_FIELDS) {
@@ -202,10 +196,7 @@ class CleanupHttpError extends Error {
 }
 
 function jsonErrorResponse(message: string, status: number) {
-  return new Response(JSON.stringify({ error: message }), {
-    status,
-    headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-  });
+  return e2eJsonResponse({ error: message }, status);
 }
 
 function forbiddenResponse() {
@@ -442,7 +433,7 @@ async function seedGroupMemberForCleanup(
     return null;
   }
   if (!resolvedGroupId) {
-    throw new CleanupHttpError(badRequest("groupId is required."));
+    throw new CleanupHttpError(jsonErrorResponse("groupId is required.", 400));
   }
 
   const displayName = body.seedGroupMember.displayName?.trim();
@@ -498,11 +489,11 @@ async function readAuthorizedCleanup(
   }
   const body = bodyResult;
   const validationError = validateCleanupBody(body);
-  if (validationError) return badRequest(validationError);
+  if (validationError) return jsonErrorResponse(validationError, 400);
 
   const actorUserId = await resolveCleanupActorUserId(ctx, body);
   if (!actorUserId) {
-    return badRequest("userId or email is required.");
+    return jsonErrorResponse("userId or email is required.", 400);
   }
   const userAuthorizationError = requireE2eUserId(actorUserId);
   if (userAuthorizationError) {
@@ -536,7 +527,7 @@ async function resolveCleanupTarget(
     return forbiddenResponse();
   }
   if (body.resetWeekSession && !resolvedGroupId) {
-    return badRequest("groupId is required.");
+    return jsonErrorResponse("groupId is required.", 400);
   }
   return { resolvedUserId, resolvedGroupId, isSeededCleanup };
 }
@@ -562,10 +553,7 @@ export const e2eCleanupHandler = httpAction(async (ctx, req) => {
       results,
     });
 
-    return new Response(JSON.stringify(results), {
-      status: 200,
-      headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-    });
+    return e2eJsonResponse(results, 200);
   } catch (error) {
     if (error instanceof CleanupHttpError) {
       return error.response;

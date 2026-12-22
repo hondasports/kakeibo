@@ -4,7 +4,13 @@ import type { E2eTaxReviewReceiptCase } from "../aiExpenseDrafts/e2eDraftFixture
 import type { ActionCtx } from "../_generated/server";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import { readE2eJsonObject, requireE2eSecret, requireE2eUserId } from "./e2eAuth";
+import {
+  e2eJsonResponse,
+  invalidJsonResponse,
+  readE2eJsonObject,
+  requireE2eSecret,
+  requireE2eUserId,
+} from "./e2eAuth";
 
 const MAX_E2E_FIELD_LENGTH = 512;
 
@@ -27,10 +33,7 @@ async function resolveE2eScope(
 ): Promise<{ userId: string; groupId: Id<"groups"> } | Response> {
   const resolvedUserId = await resolveUserId(ctx, body);
   if (!resolvedUserId) {
-    return new Response(JSON.stringify({ error: "userId or email is required." }), {
-      status: 400,
-      headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-    });
+    return e2eJsonResponse({ error: "userId or email is required." }, 400);
   }
   const userAuthorizationError = requireE2eUserId(resolvedUserId);
   if (userAuthorizationError) return userAuthorizationError;
@@ -39,10 +42,7 @@ async function resolveE2eScope(
     userId: resolvedUserId,
   });
   if (!configuredGroupId) {
-    return new Response(JSON.stringify({ error: "E2E user is not in a group." }), {
-      status: 400,
-      headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-    });
+    return e2eJsonResponse({ error: "E2E user is not in a group." }, 400);
   }
 
   if (body.groupId) {
@@ -50,10 +50,7 @@ async function resolveE2eScope(
       groupId: body.groupId,
     });
     if (requestedGroupId === null || requestedGroupId !== configuredGroupId) {
-      return new Response(JSON.stringify({ error: "Forbidden." }), {
-        status: 403,
-        headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-      });
+      return e2eJsonResponse({ error: "Forbidden." }, 403);
     }
   }
 
@@ -68,13 +65,6 @@ function isSeedBody(body: unknown): body is { userId?: string; email?: string; g
       candidate[key] === undefined ||
       (typeof candidate[key] === "string" && candidate[key].length <= MAX_E2E_FIELD_LENGTH),
   );
-}
-
-function invalidJsonResponse() {
-  return new Response(JSON.stringify({ error: "Invalid JSON body." }), {
-    status: 400,
-    headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-  });
 }
 
 export const e2eSeedAiExpenseDraftHandler = httpAction(async (ctx, req) => {
@@ -117,10 +107,7 @@ export const e2eSeedAiExpenseDraftHandler = httpAction(async (ctx, req) => {
     },
   );
 
-  return new Response(JSON.stringify({ draftId, categoryId, secondaryCategoryId }), {
-    status: 200,
-    headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-  });
+  return e2eJsonResponse({ draftId, categoryId, secondaryCategoryId }, 200);
 });
 
 export const e2eSeedTaxReviewDraftHandler = httpAction(async (ctx, req) => {
@@ -170,10 +157,7 @@ export const e2eSeedTaxReviewDraftHandler = httpAction(async (ctx, req) => {
     },
   );
 
-  return new Response(JSON.stringify({ draftId, categoryId }), {
-    status: 200,
-    headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-  });
+  return e2eJsonResponse({ draftId, categoryId }, 200);
 });
 
 export const e2eSeedMixedTaxReviewDraftHandler = httpAction(async (ctx, req) => {
@@ -203,10 +187,7 @@ export const e2eSeedMixedTaxReviewDraftHandler = httpAction(async (ctx, req) => 
     },
   );
 
-  return new Response(JSON.stringify({ draftId, categoryId }), {
-    status: 200,
-    headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-  });
+  return e2eJsonResponse({ draftId, categoryId }, 200);
 });
 
 export const e2eSeedTaxSummaryConflictDraftHandler = httpAction(async (ctx, req) => {
@@ -240,10 +221,7 @@ export const e2eSeedTaxSummaryConflictDraftHandler = httpAction(async (ctx, req)
     },
   );
 
-  return new Response(JSON.stringify({ draftId, categoryId }), {
-    status: 200,
-    headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-  });
+  return e2eJsonResponse({ draftId, categoryId }, 200);
 });
 
 export const e2eSeedPendingGroupInvitationHandler = httpAction(async (ctx, req) => {
@@ -265,10 +243,7 @@ export const e2eSeedPendingGroupInvitationHandler = httpAction(async (ctx, req) 
     (body.invitationEmail !== undefined &&
       (typeof body.invitationEmail !== "string" || body.invitationEmail.length > 320))
   ) {
-    return new Response(JSON.stringify({ error: "Invalid JSON body." }), {
-      status: 400,
-      headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-    });
+    return invalidJsonResponse();
   }
 
   const scope = await resolveE2eScope(ctx, body);
@@ -276,10 +251,7 @@ export const e2eSeedPendingGroupInvitationHandler = httpAction(async (ctx, req) 
 
   const invitationEmail = normalizeEmail(body.invitationEmail);
   if (!invitationEmail) {
-    return new Response(JSON.stringify({ error: "invitationEmail is required." }), {
-      status: 400,
-      headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-    });
+    return e2eJsonResponse({ error: "invitationEmail is required." }, 400);
   }
 
   const invitation = await ctx.runMutation(internal.groups.e2e.seedPendingGroupInvitationForE2e, {
@@ -288,10 +260,7 @@ export const e2eSeedPendingGroupInvitationHandler = httpAction(async (ctx, req) 
     invitedByUserId: scope.userId,
   });
 
-  return new Response(JSON.stringify(invitation), {
-    status: 200,
-    headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-  });
+  return e2eJsonResponse(invitation, 200);
 });
 
 export const e2eSeedUnallocatedTaxDraftHandler = httpAction(async (ctx, req) => {
@@ -321,8 +290,5 @@ export const e2eSeedUnallocatedTaxDraftHandler = httpAction(async (ctx, req) => 
     },
   );
 
-  return new Response(JSON.stringify({ draftId, categoryId }), {
-    status: 200,
-    headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-  });
+  return e2eJsonResponse({ draftId, categoryId }, 200);
 });
