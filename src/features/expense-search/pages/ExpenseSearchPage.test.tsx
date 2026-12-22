@@ -1,11 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExpenseSearchResult } from "../../../../lib/convex/expenseSearch/searchExpenses";
 import { apiMockWith } from "../../../test/apiMock";
 import { expectFocusVisibleOutline, findEmotionClassName } from "../../../test/cssText";
-import { LocationProbe } from "../../../test/LocationProbe";
 import { renderWithDatePickers } from "../../../test/render";
 import { getCurrentWeekStartDate, normalizeWeekStartDate } from "../../week";
 import { ExpenseSearchPage } from "./ExpenseSearchPage";
@@ -27,6 +26,11 @@ vi.mock("../../../../convex/_generated/api", () => ({
     "savedExpenseSearches.queries.listSavedExpenseSearches": "list-saved",
   }),
 }));
+
+function LocationProbe() {
+  const location = useLocation();
+  return <div>{`${location.pathname}${location.search}`}</div>;
+}
 
 const emptySearchResult: ExpenseSearchResult = {
   page: [],
