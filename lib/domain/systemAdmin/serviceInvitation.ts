@@ -28,6 +28,9 @@ export function isServiceInvitationStatus(value: unknown): value is ServiceInvit
   return (SERVICE_INVITATION_STATUSES as readonly unknown[]).includes(value);
 }
 
+/** 招待元の種別。API validatorとドメイン判定で同じ集合を使う。 */
+export const SERVICE_INVITATION_ORIGIN_KINDS = ["system_admin", "group", "unknown"] as const;
+
 /**
  * 招待元。管理者=publicMetadata.source、グループ=publicMetadata.groupId、
  * どちらも無ければ Clerk Dashboard など管理者画面以外で作られた招待（unknown）。

@@ -16,15 +16,18 @@ import {
   draftItemDocToFields,
 } from "../../lib/convex/aiExpenseDrafts/draftRecordMapping";
 
-export type E2eTaxReviewReceiptCase =
-  | "unproven1003"
-  | "printed1003"
-  | "basis890"
-  | "summary892"
-  | "summary892_unknown"
-  | "summary892_tax52"
-  | "summary892_conflict10"
-  | "summary892_conflictBoth";
+export const E2E_TAX_REVIEW_RECEIPT_CASES = [
+  "unproven1003",
+  "printed1003",
+  "basis890",
+  "summary892",
+  "summary892_unknown",
+  "summary892_tax52",
+  "summary892_conflict10",
+  "summary892_conflictBoth",
+] as const;
+
+export type E2eTaxReviewReceiptCase = (typeof E2E_TAX_REVIEW_RECEIPT_CASES)[number];
 
 export type DeleteDraftsByUserBatchArgs = {
   groupId: Id<"groups">;

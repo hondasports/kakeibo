@@ -98,7 +98,7 @@ export function validateExpenseMemo(
 }
 
 /** 支出項目のフィールド名。 */
-type ExpenseItemField = "categoryId" | "amountYen" | "title" | "memo";
+export type ExpenseItemField = "categoryId" | "amountYen" | "title" | "memo";
 
 /** 支出項目の検証済みデータ。 */
 type ExpenseItem = {

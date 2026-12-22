@@ -7,14 +7,12 @@ import {
   yAxisWidthForLabels,
   yenAxisTickLabels,
 } from "../../../utils/chartAxisLayout";
-import type { YearlyTrendChartData } from "../utils/yearlyTrendChartData";
+import type { YearlyChartMode, YearlyTrendChartData } from "../utils/yearlyTrendChartData";
 import {
   YearlyTrendChartBody,
   YearlyTrendChartHeader,
   type YearlyChartRenderConfig,
 } from "./YearlyTrendChartSections";
-
-export type YearlyChartMode = "balance" | "category";
 
 type YearlyTrendChartProps = {
   chartData?: YearlyTrendChartData;

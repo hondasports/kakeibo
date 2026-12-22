@@ -10,15 +10,17 @@ import { buildTaxContextFromReviewItem } from "./receiptItemTaxViewModel";
 import { mapDraftItemsToReviewItems, mapDraftToReviewForm } from "./reviewDraftMapping";
 import { buildReviewTaxEvidence, buildReviewTaxPreview } from "./reviewItemsTaxPreview";
 import { validateReviewInput } from "./reviewValidation";
-import { takeDraftJudgmentItems } from "./judgmentItemWindow";
+import { takeDraftJudgmentItems, type DraftJudgmentItemScope } from "./judgmentItemWindow";
 import type { AiExpenseDraftJudgmentInput, ReviewItemValues } from "./reviewTypes";
+
+type AmountTaxUnresolvedReason = "amount_mismatch" | "user_confirmation_required";
 
 type DraftAmountTaxJudgment = (
   | { status: "not_applicable"; reasons: [] }
   | { status: "resolved"; reasons: [] }
   | {
       status: "unresolved";
-      reasons: Array<"amount_mismatch" | "user_confirmation_required">;
+      reasons: Array<AmountTaxUnresolvedReason>;
       amountError?: "invalid_item_amount" | "amount_mismatch" | "non_positive_category_total";
       taxRegistrationBlocked?: boolean;
     }
@@ -87,7 +89,7 @@ function hasUnresolvedDiscountTarget(
 }
 
 type JudgeDraftAmountAndTaxOptions = {
-  itemScope?: "judgment_window" | "all_items";
+  itemScope?: DraftJudgmentItemScope;
   inputKind?: "stored" | "form";
 };
 
@@ -282,7 +284,7 @@ function buildAmountTaxJudgmentResult({
   checks: ReviewChecks;
   unresolvedTaxItemCount: number;
 }): DraftAmountTaxJudgment {
-  const reasons: Array<"amount_mismatch" | "user_confirmation_required"> = [];
+  const reasons: Array<AmountTaxUnresolvedReason> = [];
   if (
     taxProblem ||
     storedTaxMismatch ||

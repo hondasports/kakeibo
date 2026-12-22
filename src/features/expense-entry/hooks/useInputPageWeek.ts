@@ -9,11 +9,12 @@ import {
   normalizeWeekStartDate,
   WEEK_SESSION_LOAD_ERROR_MESSAGE,
 } from "../../week";
+import type { WeekSessionStatus } from "../../../../lib/domain/weekSessions/store";
 
 export type InputPageWeekSession = {
   weekStartDate: string;
   weekEndDate: string;
-  status: "draft" | "completed";
+  status: WeekSessionStatus;
   reviewMemo?: string;
 };
 

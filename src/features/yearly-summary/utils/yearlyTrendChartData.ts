@@ -6,6 +6,8 @@ import {
   type CategorySeries,
 } from "../../../utils/chartSeries";
 
+export type YearlyChartMode = "balance" | "category";
+
 export type YearlyTrendChartData = {
   labels: string[];
   expense: number[];
@@ -49,7 +51,7 @@ export function buildYearlyTrendChartData(summary: YearlySummary): YearlyTrendCh
  * またはカテゴリ別内訳をテキストで列挙する（スクリーンリーダー向け）。
  */
 export function buildYearlyChartAriaLabel(
-  mode: "balance" | "category",
+  mode: YearlyChartMode,
   chartData: YearlyTrendChartData,
 ): string {
   if (mode === "balance") {
@@ -104,12 +106,12 @@ export function buildYearlyLineSeries(
   colors: { expense: string; income: string },
 ): YearlyCategoryLineSeries[];
 export function buildYearlyLineSeries(
-  mode: "balance" | "category",
+  mode: YearlyChartMode,
   chartData: YearlyTrendChartData,
   colors: { expense: string; income: string },
 ): YearlyBalanceLineSeries[] | YearlyCategoryLineSeries[];
 export function buildYearlyLineSeries(
-  mode: "balance" | "category",
+  mode: YearlyChartMode,
   chartData: YearlyTrendChartData,
   colors: { expense: string; income: string },
 ): YearlyBalanceLineSeries[] | YearlyCategoryLineSeries[] {

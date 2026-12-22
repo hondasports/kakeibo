@@ -2,6 +2,7 @@ import { Box } from "@mui/material";
 import { useId, useState } from "react";
 import type {
   AiExpenseDraft,
+  EditableReviewItemField,
   ReviewItemValues,
 } from "../../../../lib/domain/aiExpenseDrafts/reviewTypes";
 import type { AiExpenseQueueCategory } from "../../../types/aiExpenseQueue";
@@ -64,11 +65,7 @@ export type ReviewDialogItemsSectionProps = {
   onCategorySplitChange: (split: boolean) => void;
   onAddItem: () => void;
   onRemoveItem: (itemId: string) => void;
-  onItemChange: (
-    itemId: string,
-    field: keyof Pick<ReviewItemValues, "itemName" | "amountYen" | "categoryId" | "lineType">,
-    value: string,
-  ) => void;
+  onItemChange: (itemId: string, field: EditableReviewItemField, value: string) => void;
   onAssignCategoryToItems: (itemIds: string[], categoryId: string) => void;
   onDiscountTargetChange: (discountItemId: string, targetItemId: string) => void;
   onTaxRateChange?: (itemId: string, taxRatePercent: 0 | 8 | 10 | null) => void;

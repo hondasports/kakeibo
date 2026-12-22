@@ -1,4 +1,7 @@
-import { createE2eUnallocatedTaxDraftForUserHandler } from "./e2eDraftFixtures";
+import {
+  createE2eUnallocatedTaxDraftForUserHandler,
+  E2E_TAX_REVIEW_RECEIPT_CASES,
+} from "./e2eDraftFixtures";
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "../_generated/server";
 import {
@@ -159,16 +162,7 @@ export const createE2eTaxReviewDraftForUser = internalMutation({
     categoryId: v.id("categories"),
     secondaryCategoryId: v.optional(v.id("categories")),
     receiptCase: v.optional(
-      v.union(
-        v.literal("unproven1003"),
-        v.literal("printed1003"),
-        v.literal("basis890"),
-        v.literal("summary892"),
-        v.literal("summary892_unknown"),
-        v.literal("summary892_tax52"),
-        v.literal("summary892_conflict10"),
-        v.literal("summary892_conflictBoth"),
-      ),
+      v.union(...E2E_TAX_REVIEW_RECEIPT_CASES.map((receiptCase) => v.literal(receiptCase))),
     ),
   },
   returns: v.id("aiExpenseDrafts"),

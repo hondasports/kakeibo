@@ -20,6 +20,7 @@ import {
   lineWebhookEventInputValidator,
 } from "./model";
 import { LINE_GROUP_RESOLUTION_STATUSES } from "../../lib/domain/lineWebhook/activeGroupResolver";
+import { LINE_IMAGE_ANALYSIS_QUOTA_OUTCOMES } from "../../lib/domain/lineWebhook/actionRunner";
 
 export const claimEvents = internalMutation({
   args: {
@@ -49,12 +50,7 @@ export const consumeAnalysisDailyUsageForImageJob = internalMutation({
     groupId: v.id("groups"),
   },
   returns: v.object({
-    outcome: v.union(
-      v.literal("consumed"),
-      v.literal("already_consumed"),
-      v.literal("capped"),
-      v.literal("membership_lost"),
-    ),
+    outcome: v.union(...LINE_IMAGE_ANALYSIS_QUOTA_OUTCOMES.map((outcome) => v.literal(outcome))),
   }),
   handler: async (ctx, args) => {
     return await consumeAnalysisQuotaForImageJob(ctx, args);

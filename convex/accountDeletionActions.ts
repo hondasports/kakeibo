@@ -1,7 +1,6 @@
 "use node";
 
 import { createClerkClient } from "@clerk/backend";
-import { reverificationError } from "@clerk/backend/internal";
 import { action, internalAction } from "./_generated/server";
 import type { ActionCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
@@ -12,31 +11,16 @@ import { ACCOUNT_DELETION_REAUTHENTICATION_FAILED_CODE } from "../lib/domain/acc
 import { verifySessionTokenReverification } from "../lib/domain/auth/sessionTokenReverification";
 import { createClerkSessionTokenVerifier } from "../lib/convex/auth/clerkSessionTokenVerifier";
 import type { SessionTokenVerifier } from "../lib/domain/auth/sessionTokenVerifier";
-
-const reverificationHintValidator = v.object({
-  clerk_error: v.object({
-    type: v.literal("forbidden"),
-    reason: v.literal("reverification-error"),
-    metadata: v.object({ reverification: v.literal("strict") }),
-  }),
-});
-
-type StrictReverificationHint = {
-  clerk_error: {
-    type: "forbidden";
-    reason: "reverification-error";
-    metadata: { reverification: "strict" };
-  };
-};
+import {
+  createStrictReverificationHint,
+  strictReverificationHintValidator,
+  type StrictReverificationHint,
+} from "./lib/strictReverificationHint";
 
 type RequestAccountDeletionArgs = {
   confirmationText: string;
   sessionToken: string;
 };
-
-function createStrictReverificationHint(): StrictReverificationHint {
-  return reverificationError("strict") as StrictReverificationHint;
-}
 
 function throwReauthenticationFailed(): never {
   throw new ConvexError({ code: ACCOUNT_DELETION_REAUTHENTICATION_FAILED_CODE });
@@ -83,7 +67,7 @@ export const requestAccountDeletion = action({
     confirmationText: v.string(),
     sessionToken: v.string(),
   },
-  returns: v.union(v.id("accountDeletionRequests"), reverificationHintValidator),
+  returns: v.union(v.id("accountDeletionRequests"), strictReverificationHintValidator),
   handler: async (ctx, args): Promise<Id<"accountDeletionRequests"> | StrictReverificationHint> =>
     await handleRequestAccountDeletion(ctx, args),
 });

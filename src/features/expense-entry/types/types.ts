@@ -1,4 +1,5 @@
 import type { Id } from "../../../../convex/_generated/dataModel";
+import type { ExpenseItemField } from "../../../../lib/domain/expenseEntries/expenseEntryItem";
 
 export type ExpenseEntryCategory = {
   _id: Id<"categories">;
@@ -13,9 +14,4 @@ export type ExpenseEntryItem = {
   memo: string;
 };
 
-export type ExpenseEntryItemErrors = {
-  categoryId?: string;
-  amountYen?: string;
-  title?: string;
-  memo?: string;
-};
+export type ExpenseEntryItemErrors = Partial<Record<ExpenseItemField, string>>;

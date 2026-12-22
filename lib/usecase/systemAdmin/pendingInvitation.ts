@@ -7,8 +7,7 @@ import type { SystemAdminAuditResult } from "../../domain/systemAdmin/auditLog";
 import type { SystemAdminMutationDeps, SystemAdminQueryDeps } from "./deps";
 import { requireSystemAdminActor } from "./actor";
 import { requireNormalizedReason } from "./reason";
-import { MAX_GROUP_OWNERS } from "../../domain/groups/role";
-import { MAX_ACTIVE_SYSTEM_ADMINS } from "../../domain/systemAdmin/systemAdminStore";
+import { collectSystemAdminGroupNotificationRecipients } from "./groupNotificationRecipients";
 
 const ACTION = "system_admin_group_invitation_revoked" as const;
 
@@ -73,17 +72,7 @@ async function enqueueNotifications(
   invitationId: string,
   email: string,
 ) {
-  const recipients = new Set<string>();
-  const owners = await deps.memberships.listByGroupAndRole(groupId, "owner", MAX_GROUP_OWNERS + 1);
-  if (owners.length > MAX_GROUP_OWNERS) throw new ConvexError("owner数が上限を超えています");
-  for (const owner of owners) {
-    const user = await deps.users.findByUserId(owner.userId);
-    if (user) recipients.add(user.docId);
-  }
-  const admins = await deps.admins.takeByStatus("active", MAX_ACTIVE_SYSTEM_ADMINS + 1);
-  if (admins.length > MAX_ACTIVE_SYSTEM_ADMINS)
-    throw new ConvexError("active system admin数が上限を超えています");
-  for (const admin of admins) recipients.add(admin.userId);
+  const recipients = await collectSystemAdminGroupNotificationRecipients(deps, groupId);
 
   const payloadJson = JSON.stringify({ action: ACTION, groupId, invitationId, email });
   const now = Date.now();

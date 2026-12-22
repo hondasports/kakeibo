@@ -2,6 +2,7 @@ import type { AmountBasis } from "../../../../lib/domain/receipt/tax/types";
 import { Box, Stack, Typography } from "@mui/material";
 import type {
   AiExpenseDraft,
+  EditableReviewItemField,
   ReviewItemValues,
 } from "../../../../lib/domain/aiExpenseDrafts/reviewTypes";
 import type { AiExpenseQueueCategory } from "../../../types/aiExpenseQueue";
@@ -38,11 +39,7 @@ type ReviewItemCardProps = {
   embedded?: boolean;
   disabled?: boolean;
   onAmountBasisChange?: (itemId: string, value: AmountBasis) => void;
-  onItemChange: (
-    itemId: string,
-    field: keyof Pick<ReviewItemValues, "itemName" | "amountYen" | "categoryId" | "lineType">,
-    value: string,
-  ) => void;
+  onItemChange: (itemId: string, field: EditableReviewItemField, value: string) => void;
   onRemoveItem: (itemId: string) => void;
   onAssignCategoryToItems: (itemIds: string[], categoryId: string) => void;
   onDiscountTargetChange: (discountItemId: string, targetItemId: string) => void;

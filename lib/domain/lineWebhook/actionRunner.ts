@@ -54,12 +54,15 @@ export interface LineImageDraftRunner {
   }): Promise<LineImageDraftResult>;
 }
 
+export const LINE_IMAGE_ANALYSIS_QUOTA_OUTCOMES = [
+  "consumed",
+  "already_consumed",
+  "capped",
+  "membership_lost",
+] as const;
+
 /** レシート画像解析の日次利用枠（Webと共有）の消費結果。 */
-export type LineImageAnalysisQuotaOutcome =
-  | "consumed"
-  | "already_consumed"
-  | "capped"
-  | "membership_lost";
+export type LineImageAnalysisQuotaOutcome = (typeof LINE_IMAGE_ANALYSIS_QUOTA_OUTCOMES)[number];
 
 /**
  * レシート画像解析の日次利用枠（Webと共有）の消費。
