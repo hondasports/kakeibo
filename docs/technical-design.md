@@ -102,7 +102,7 @@ src/
                                #   （確認結果の判定は lib/domain/aiExpenseDrafts の reviewChecks 等）
     monthly-summary/           # 月次サマリページ
       components/
-      lib/
+      hooks/
       pages/
       utils/
     yearly-summary/            # 年次サマリページ
@@ -123,6 +123,7 @@ src/
                                #   ExpenseEntryEditDialog, ExpenseEntryDraftItemsEditor,
                                #   ExpenseEntryDeleteDialog, MemoExpandableText, ...
       hooks/                   # useExpenseEntryEditDialogState
+      lib/                     # receiptToEntryPrefill
       types/                   # CategorySummary, ReceiptItem, ReceiptGroup, IncomeItem, ...
       utils/                   # bulkSelection, memoExpandableTextUtils
     app-shell/                 # レイアウト・公開・異常系ページ
@@ -137,6 +138,7 @@ src/
     dashboard/
       components/              # DashboardInputPanel, DashboardSummaryRow, DashboardWeekOverview, ...
       hooks/
+      lib/                     # weekOverview
       pages/
       utils/
       index.ts
@@ -165,16 +167,19 @@ src/
       index.ts
     week/                      # 週ナビ・日付ユーティリティ
       components/
+      hooks/
       lib/
       index.ts
     weekly-summary/            # 週次サマリページ
       components/              # WeeklySummaryPanel, SummaryMetricsPanel,
                                #   WeeklyCategoryBreakdown,
                                #   ExpenseBulkCategoryDialog, ExpenseBulkDeleteDialog, ...
+      hooks/
       pages/
       types/                   # WeeklySummaryPanelProps（共有表示型は summary-shared/types 参照）
       utils/                   # weeklyExpenseChartData
     account-deletion/          # アカウント削除リクエスト・status UI
+      components/
       pages/
       index.ts
     first-run/                 # 初回体験の最後の「最初の1件」（`/welcome`）
@@ -185,6 +190,7 @@ src/
     system-admin/                # `/admin` システム管理者 UI
       components/
       hooks/
+      lib/                     # displayLabels
       pages/
       types.ts
       index.ts
