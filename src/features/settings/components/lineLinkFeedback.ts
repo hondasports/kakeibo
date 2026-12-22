@@ -2,7 +2,7 @@ import {
   LINE_LINK_FEEDBACK_CODES,
   type LineLinkFeedbackCode,
 } from "../../../../lib/domain/lineLink/feedback";
-import type { SaveFeedbackSeverity } from "../../ui/feedback";
+import type { SaveFeedbackSeverity } from "../../ui";
 
 type LineLinkNavigationState = { lineLinkFeedback?: unknown };
 

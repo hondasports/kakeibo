@@ -1,5 +1,5 @@
 import { api } from "../../../../convex/_generated/api";
-import type { SaveFeedbackSeverity } from "../../ui/feedback";
+import type { SaveFeedbackSeverity } from "../../ui";
 import { useRef, useState } from "react";
 import { useMutation } from "convex/react";
 import type { Id } from "../../../../convex/_generated/dataModel";

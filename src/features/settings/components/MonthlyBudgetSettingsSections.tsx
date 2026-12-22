@@ -10,7 +10,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import type { SaveFeedbackSeverity } from "../../ui/feedback";
+import type { SaveFeedbackSeverity } from "../../ui";
 import { formatYen } from "../../../../lib/domain/common/currency";
 import { MAX_MONTHLY_BUDGET_YEN } from "../../../../lib/domain/groups/monthlyBudget";
 

@@ -14,6 +14,7 @@ export {
 } from "./components/NavigationListItemButton";
 export { SummaryStat, SummaryStatGrid } from "./components/SummaryStat";
 export { SaveFeedbackLine } from "./components/SaveFeedbackLine";
+export type { SaveFeedbackSeverity } from "./feedback";
 export {
   StatusPageShell,
   type StatusPageComponent,

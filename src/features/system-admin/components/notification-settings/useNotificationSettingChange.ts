@@ -1,5 +1,5 @@
 import { api } from "../../../../../convex/_generated/api";
-import type { SaveFeedbackSeverity } from "../../../ui/feedback";
+import type { SaveFeedbackSeverity } from "../../../ui";
 import { useState } from "react";
 import {
   getSystemAdminWriteErrorMessage,

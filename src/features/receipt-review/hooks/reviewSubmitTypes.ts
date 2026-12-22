@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
-import type { SaveFeedbackSeverity } from "../../ui/feedback";
+import type { SaveFeedbackSeverity } from "../../ui";
 
 export type ReviewSaveFeedback = {
   message: string;
