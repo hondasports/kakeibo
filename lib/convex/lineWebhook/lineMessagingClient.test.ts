@@ -6,6 +6,7 @@ import {
   getLineMessageContent,
   sendLineTextReply,
 } from "./lineMessagingClient";
+import { setEnvironment } from "../../testUtils/environment";
 import {
   LineImageContentTooLargeError,
   MAX_LINE_IMAGE_RAW_BYTES,
@@ -16,20 +17,6 @@ import {
 } from "../../../convex/lineWebhook/actions";
 import { LINE_SUMMARY_UNAVAILABLE_MESSAGE } from "../../domain/lineSummary/reply";
 import { buildLineQuickReplyActions } from "../../domain/lineSummary/quickReply";
-
-function setEnvironment(values: Record<string, string | undefined>) {
-  const original = Object.fromEntries(Object.keys(values).map((key) => [key, process.env[key]]));
-  for (const [key, value] of Object.entries(values)) {
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
-  }
-  return () => {
-    for (const [key, value] of Object.entries(original)) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
-  };
-}
 
 describe("LINE messaging client", () => {
   beforeEach(() => {

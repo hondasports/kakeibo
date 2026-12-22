@@ -21,6 +21,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { normalizePath } from "./lib/pathUtils.mjs";
 
 const PROTECTED_BRANCHES = new Set(["main", "preview"]);
 
@@ -40,13 +41,6 @@ const REGENERABLE_IGNORED = [
   /^test-results$/,
   /^\.playwright-browsers$/,
 ];
-
-function normalizePath(value) {
-  return path
-    .resolve(value)
-    .replace(/[\\/]+$/, "")
-    .toLowerCase();
-}
 
 function realPathOrResolved(value) {
   try {

@@ -1,4 +1,7 @@
 import { expect } from "vitest";
+import { escapeRegExp } from "../../lib/domain/common/regexp";
+
+export { hexToRgbText } from "./hexColor";
 
 /**
  * document に挿入された CSS（emotion 等）のテキストを集める。
@@ -70,10 +73,6 @@ function declarationsForSelector(css: string, selector: string) {
   return declarations.join("\n");
 }
 
-function escapeRegExp(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 /** 要素の emotion クラスに、主色の focus-visible 輪郭を示す規則があることを確かめる。 */
 export function expectFocusVisibleOutline(
   element: Element,
@@ -121,4 +120,10 @@ export function mediaMinWidthRule(
   return new RegExp(
     `@media \\(min-width:\\s*${minWidth}\\)\\s*\\{(?:[^{}]|\\{[^}]*\\})*\\.${className}\\s*\\{[^}]*${declarations}`,
   );
+}
+
+/** 指定classへ `@media (min-width)` ruleを作るmatcher factoryを返す。 */
+export function mediaMinWidthRuleForClass(className: string) {
+  return (minWidth: string, declarations: string) =>
+    mediaMinWidthRule(className, minWidth, declarations);
 }

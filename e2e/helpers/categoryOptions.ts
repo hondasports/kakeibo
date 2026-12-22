@@ -1,8 +1,5 @@
 import { DEFAULT_CATEGORIES } from "../../lib/domain/categories/defaults";
-
-function escapeRegExp(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
+import { escapeRegExp } from "../../lib/domain/common/regexp";
 
 export const DEFAULT_CATEGORY_OPTIONS = DEFAULT_CATEGORIES.map((category) => ({
   name: category.name,

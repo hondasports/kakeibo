@@ -2,29 +2,13 @@ import { useState } from "react";
 import { Alert, Box, Button, Collapse, Fade, Snackbar } from "@mui/material";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { designTokens } from "../../../designTokens";
 import { renderWithProviders } from "../../../test/render";
 import { QuietInteractionThemeProvider } from "./QuietInteractionThemeProvider";
+import { mockPrefersReducedMotion } from "../../../test/matchMedia";
 
 const originalMatchMedia = window.matchMedia;
-
-function mockPrefersReducedMotion(matches: boolean) {
-  Object.defineProperty(window, "matchMedia", {
-    configurable: true,
-    writable: true,
-    value: vi.fn().mockImplementation((query: string) => ({
-      matches: query === "(prefers-reduced-motion: reduce)" ? matches : false,
-      media: query,
-      onchange: null,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    })),
-  });
-}
 
 afterEach(() => {
   Object.defineProperty(window, "matchMedia", {

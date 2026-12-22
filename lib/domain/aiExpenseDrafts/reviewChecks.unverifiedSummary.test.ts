@@ -1,4 +1,4 @@
-import { judgeDraftAmountAndTax } from "./draftAmountTaxJudgment";
+import { isResolvedForTest } from "./draftAmountTaxJudgment.testUtils";
 import { describe, expect, it } from "vitest";
 import {
   receiptTaxBasisCases,
@@ -282,7 +282,3 @@ describe("呼び出し元の再解釈後の挙動", () => {
     },
   );
 });
-
-function isResolvedForTest(draft: Parameters<typeof judgeDraftAmountAndTax>[0]) {
-  return judgeDraftAmountAndTax(draft).status === "resolved";
-}

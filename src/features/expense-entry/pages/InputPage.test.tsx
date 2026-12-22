@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../test/render";
+import { expectInDocumentOrder } from "../../../test/dom";
 import { DEFAULT_TEST_VIEWPORT_WIDTH, stubViewportWidth } from "../../../test/viewport";
 import type { ExpenseEntryPrefill } from "../types/prefill";
 import { InputPage } from "./InputPage";
@@ -134,10 +135,6 @@ function getBandDay(isoDate: string) {
     .find((item) => item.textContent?.includes(`${month}/${day}`));
   if (!cell) throw new Error(`${isoDate} のマスがありません`);
   return cell;
-}
-
-function expectInDocumentOrder(earlier: Element, later: Element) {
-  expect(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 }
 
 type ExpenseEntryFormCapturedProps = {

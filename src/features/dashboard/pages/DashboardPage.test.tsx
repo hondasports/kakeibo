@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_TEST_VIEWPORT_WIDTH, stubViewportWidth } from "../../../test/viewport";
 import { DashboardPage } from "./DashboardPage";
+import { getDayCell } from "../../../test/weekDayCell";
 
 const { retrySessionMock, todayInJapanState, useQueryMock } = vi.hoisted(() => ({
   retrySessionMock: vi.fn(),
@@ -158,15 +159,6 @@ function getWeekSummaryRequestArgs() {
         "receipts/summaries:getWeekSummaryWithCategories",
     )
     .map(([, args]) => args);
-}
-
-function getDayCell(dateLabel: string, listName = "今週の記録") {
-  const list = screen.getByRole("list", { name: listName });
-  const cell = within(list)
-    .getAllByRole("listitem")
-    .find((item) => item.textContent?.includes(dateLabel));
-  if (!cell) throw new Error(`cell not found: ${dateLabel}`);
-  return cell;
 }
 
 function getDayButton(dateLabel: string) {

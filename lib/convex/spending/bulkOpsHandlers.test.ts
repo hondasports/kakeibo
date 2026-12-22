@@ -8,17 +8,10 @@ import {
   bulkDeleteSpendingRecordsHandler,
   bulkUpdateSpendingCategoriesHandler,
 } from "./bulkOpsHandlers";
+import { createIdentity } from "../../../convex/testUtils/common";
 
 const GROUP_ID = "group-001" as Id<"groups">;
 const OTHER_GROUP_ID = "group-other" as Id<"groups">;
-
-function createIdentity(): UserIdentity {
-  return {
-    tokenIdentifier: "https://issuer.example|user-001",
-    subject: "user-001",
-    issuer: "https://issuer.example",
-  };
-}
 
 function createMutationCtx(
   docs: Record<string, Record<string, unknown> | null>,

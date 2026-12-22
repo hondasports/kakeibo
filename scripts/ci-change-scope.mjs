@@ -1,10 +1,12 @@
 import { appendFileSync, existsSync } from "node:fs";
-import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadUnitRelatedMap, unitMappedTests } from "./unit-related-map.mjs";
+import { validateCommitSha } from "./lib/gitRevisions.mjs";
+import { readChangedFiles } from "./lib/gitDiff.mjs";
 
-const COMMIT_SHA_PATTERN = /^[0-9a-f]{40}$/i;
+export { readChangedFiles };
+
 const ALL_ZERO_SHA_PATTERN = /^0{40}$/;
 
 /**
@@ -26,38 +28,6 @@ export function ciMappedUnitTests(changedPaths, { cwd = process.cwd(), unitMap }
   return unitMappedTests(changedPaths, map).filter((testPath) =>
     existsSync(path.join(cwd, testPath)),
   );
-}
-
-function validateCommitSha(value, name) {
-  if (!COMMIT_SHA_PATTERN.test(value)) {
-    throw new Error(`${name} must be a 40-character hexadecimal commit SHA`);
-  }
-}
-
-/** Read changed paths between two validated commits using NUL-delimited git output. */
-export function readChangedFiles({ baseSha, headSha, cwd = process.cwd() }) {
-  validateCommitSha(baseSha, "base SHA");
-  validateCommitSha(headSha, "head SHA");
-
-  const output = execFileSync(
-    "git",
-    [
-      "--no-pager",
-      "diff",
-      "--name-only",
-      "--no-renames",
-      "--diff-filter=ACDMRTUXB",
-      "-z",
-      `${baseSha}...${headSha}`,
-    ],
-    {
-      cwd,
-      encoding: "utf8",
-      maxBuffer: 10 * 1024 * 1024,
-    },
-  );
-
-  return output.split("\0").filter(Boolean);
 }
 
 function writeGitHubOutput(outputPath, result) {

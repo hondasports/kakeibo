@@ -33,14 +33,7 @@ export type GroupMemberDoc = {
 // テスト用ヘルパー
 // ---------------------------------------------------------------------------
 
-export function createIdentity(overrides: Partial<UserIdentity> = {}): UserIdentity {
-  return {
-    tokenIdentifier: USER_ID,
-    subject: "user-001",
-    issuer: "https://issuer.example",
-    ...overrides,
-  };
-}
+export { createIdentity } from "../testUtils/common";
 
 export const USER_ID = "https://issuer.example|user-001";
 export const OTHER_USER_ID = "https://issuer.example|user-002";

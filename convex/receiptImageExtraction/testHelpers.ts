@@ -6,7 +6,7 @@ import type { ActionCtx } from "../_generated/server";
 // テスト用ヘルパー
 // ---------------------------------------------------------------------------
 
-export { createIdentity } from "../testUtils/common";
+export { createIdentity, VALID_IMAGE_DATA_URL } from "../testUtils/common";
 
 export const GROUP_ID = "group-001";
 
@@ -53,9 +53,6 @@ export function createActionCtx(identity: UserIdentity | null): ActionCtx {
  * process.env をテスト用の値で上書きし、テスト後に復元するヘルパー。
  */
 export { withEnv } from "../testUtils/common";
-
-/** 有効な data URL スタブ（テスト用の小さな文字列） */
-export const VALID_IMAGE_DATA_URL = "data:image/jpeg;base64," + "A".repeat(100);
 
 /** 5MB を超える data URL スタブ */
 export const OVERSIZED_IMAGE_DATA_URL = "data:image/jpeg;base64," + "A".repeat(5_000_001);

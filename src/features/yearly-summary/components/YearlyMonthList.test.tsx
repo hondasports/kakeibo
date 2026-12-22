@@ -1,6 +1,5 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -8,8 +7,7 @@ import {
   expectFocusVisibleOutline,
   findEmotionClassName,
 } from "../../../test/cssText";
-import { renderWithProviders } from "../../../test/render";
-import { QuietInteractionThemeProvider } from "../../ui";
+import { renderWithQuietTheme } from "../../../test/render";
 import { YearlyMonthList } from "./YearlyMonthList";
 
 const { useReducedMotionMock } = vi.hoisted(() => ({ useReducedMotionMock: vi.fn() }));
@@ -23,10 +21,6 @@ const months = Array.from({ length: 12 }, (_, index) => ({
   totalAmountYen: index === 0 ? 1000 : index === 7 ? 2000 : 0,
   totalIncomeYen: index === 0 ? 2000 : 0,
 }));
-
-function renderWithQuietTheme(ui: ReactElement) {
-  return renderWithProviders(<QuietInteractionThemeProvider>{ui}</QuietInteractionThemeProvider>);
-}
 
 function renderList(monthsValue = months) {
   return renderWithQuietTheme(

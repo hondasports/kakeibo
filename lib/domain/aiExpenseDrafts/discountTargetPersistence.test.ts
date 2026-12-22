@@ -1,4 +1,4 @@
-import { judgeDraftAmountAndTax } from "./draftAmountTaxJudgment";
+import { isResolvedForTest } from "./draftAmountTaxJudgment.testUtils";
 import { describe, expect, it } from "vitest";
 import { mapDraftItemsToReviewItems } from "./reviewDraftMapping";
 import {
@@ -214,7 +214,3 @@ it.each([
     }),
   ).toBeNull();
 });
-
-function isResolvedForTest(draft: Parameters<typeof judgeDraftAmountAndTax>[0]) {
-  return judgeDraftAmountAndTax(draft).status === "resolved";
-}

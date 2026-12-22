@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithDatePickers } from "../../../test/render";
 import { YearlySummaryPage } from "./YearlySummaryPage";
+import { mockPrefersReducedMotion } from "../../../test/matchMedia";
 
 const useQueryMock = vi.hoisted(() => vi.fn());
 const useQueryExperimentalMock = vi.hoisted(() => vi.fn());
@@ -68,23 +69,6 @@ const summaryResult = {
 };
 
 const originalMatchMedia = window.matchMedia;
-
-function mockPrefersReducedMotion(matches: boolean) {
-  Object.defineProperty(window, "matchMedia", {
-    configurable: true,
-    writable: true,
-    value: (query: string) => ({
-      matches: query === "(prefers-reduced-motion: reduce)" ? matches : false,
-      media: query,
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    }),
-  });
-}
 
 function renderPage() {
   return renderWithDatePickers(
