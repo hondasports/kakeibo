@@ -13,11 +13,6 @@ function effectiveBackground(element: Element): string {
   throw new Error("背景色を持つ祖先がありません");
 }
 
-/** マス内の文字（曜日・日付・状態）ごとに、文字色と背景のコントラスト比を返す。 */
-function textContrasts(cell: HTMLElement) {
-  return contrastTextAgainst(cell, effectiveBackground(cell));
-}
-
 describe("MonthlySpendingCalendar の文字コントラスト", () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -43,7 +38,7 @@ describe("MonthlySpendingCalendar の文字コントラスト", () => {
     { state: "月外の日", name: /^2026年10月27日/ },
   ])("$state の文字は背景に対して 4.5:1 以上になる", ({ name }) => {
     const cell = screen.getByRole("button", { name });
-    for (const { text, ratio } of textContrasts(cell)) {
+    for (const { text, ratio } of contrastTextAgainst(cell, effectiveBackground(cell))) {
       expect(ratio, text ?? "").toBeGreaterThanOrEqual(4.5);
     }
   });

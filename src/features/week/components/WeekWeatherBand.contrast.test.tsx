@@ -25,10 +25,6 @@ function effectiveBackground(element: Element): Rgba {
     .reduce((background, foreground) => compositeOver(foreground, background), bottom);
 }
 
-function textContrasts(cell: HTMLElement) {
-  return contrastTextAgainst(cell, effectiveBackground(cell));
-}
-
 function getDayCell(dateLabel: string) {
   const list = screen.getByRole("list", { name: "今週の記録" });
   const cell = within(list)
@@ -52,8 +48,9 @@ describe("WeekWeatherBand の文字コントラスト", () => {
     });
     renderWithProviders(<WeekWeatherBand days={days} showTotals />);
 
-    expect(getDayCell("12/7")).toHaveAttribute("data-expense-weight", "3");
-    for (const { text, ratio } of textContrasts(getDayCell("12/7"))) {
+    const cell = getDayCell("12/7");
+    expect(cell).toHaveAttribute("data-expense-weight", "3");
+    for (const { text, ratio } of contrastTextAgainst(cell, effectiveBackground(cell))) {
       expect(ratio, text ?? "").toBeGreaterThanOrEqual(4.5);
     }
   });
@@ -70,7 +67,7 @@ describe("WeekWeatherBand の文字コントラスト", () => {
     const cell = getDayCell("1/1");
     await within(cell).findAllByText("元日");
     expect(cell).toHaveAttribute("data-expense-weight", "3");
-    for (const { text, ratio } of textContrasts(cell)) {
+    for (const { text, ratio } of contrastTextAgainst(cell, effectiveBackground(cell))) {
       expect(ratio, text ?? "").toBeGreaterThanOrEqual(4.5);
     }
   });
