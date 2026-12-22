@@ -3,7 +3,8 @@
  * domain 層の型（string ID）と Convex の Id<> の変換をここで吸収する。
  */
 import type { MutationCtx, QueryCtx } from "../../../convex/_generated/server";
-import type { Doc, Id } from "../../../convex/_generated/dataModel";
+import type { Id } from "../../../convex/_generated/dataModel";
+import { docToFieldsWithId } from "../docMapping";
 import type {
   SavedExpenseSearchFields,
   SavedExpenseSearchKind,
@@ -13,17 +14,12 @@ import type {
   SavedExpenseSearchRepository,
 } from "../../domain/savedExpenseSearches/savedExpenseSearchRepository";
 
-function toFields(doc: Doc<"savedExpenseSearches">): SavedExpenseSearchFields {
-  const { _id, _creationTime, ...fields } = doc;
-  return { ...fields, id: _id };
-}
-
 async function findById(
   ctx: Pick<QueryCtx | MutationCtx, "db">,
   id: string,
 ): Promise<SavedExpenseSearchFields | null> {
   const doc = await ctx.db.get(id as Id<"savedExpenseSearches">);
-  return doc === null ? null : toFields(doc);
+  return doc === null ? null : docToFieldsWithId(doc);
 }
 
 async function listByUserGroupAndKind(
@@ -41,7 +37,7 @@ async function listByUserGroupAndKind(
         .eq("kind", kind),
     )
     .collect();
-  return docs.map(toFields);
+  return docs.map(docToFieldsWithId);
 }
 
 export function createSavedExpenseSearchReadRepository(
