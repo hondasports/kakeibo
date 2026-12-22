@@ -28,9 +28,7 @@ test.describe("ダッシュボード", () => {
     await resetTestWeekSession(getCurrentWeekStartDate(), { page });
   });
 
-  test("@smoke [Issue #1768] 週間天気の帯を主役にし、幅ごとに導線と表示を分ける", async ({
-    page,
-  }) => {
+  test("@smoke 週間天気の帯を主役にし、幅ごとに導線と表示を分ける", async ({ page }) => {
     const weekDayOptions = page.getByRole("listbox", { name: "週内の日付候補" });
     const savedDateOption = weekDayOptions.getByRole("option").first();
     await savedDateOption.click();
@@ -120,9 +118,7 @@ test.describe("ダッシュボード", () => {
     }
   });
 
-  test("@smoke [Issue #1887] ダッシュボードの帯から選んだ過去日で入力を始める", async ({
-    page,
-  }) => {
+  test("@smoke ダッシュボードの帯から選んだ過去日で入力を始める", async ({ page }) => {
     const currentWeekStartDate = getCurrentWeekStartDate();
     const previousWeekStartDate = addWeeks(currentWeekStartDate, -1);
     const targetDate = addDays(previousWeekStartDate, 6);
@@ -148,9 +144,7 @@ test.describe("ダッシュボード", () => {
     await expect(selectedDateOption).toContainText(targetDateLabel);
   });
 
-  test("@smoke [Issue #1889] ダッシュボードの帯の下に今週の概況1行が表示される", async ({
-    page,
-  }) => {
+  test("@smoke ダッシュボードの帯の下に今週の概況1行が表示される", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
 
     // 概況文で前週との比較を確認できるよう、前週と今週の分を保存しておく

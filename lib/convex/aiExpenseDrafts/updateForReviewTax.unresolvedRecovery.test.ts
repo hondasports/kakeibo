@@ -8,7 +8,7 @@ import { updateDraftItemTaxOverridesHandler } from "./updateItemTaxOverrides";
 import { updateForReviewHandler } from "../../../convex/aiExpenseDrafts/mutations";
 import { GROUP_ID, DRAFT_ID, CAT_ID, StoredDoc, createInMemoryMutationCtx } from "./testHelpers";
 
-describe("#835 保存時の税再解釈で未確定を解消する", () => {
+describe("保存時の税再解釈で未確定を解消する", () => {
   const resolvedItem = (overrides: Record<string, unknown>): StoredDoc => ({
     groupId: GROUP_ID,
     draftId: DRAFT_ID,
