@@ -1,31 +1,15 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { renderWithProviders } from "../../../test/render";
+import {
+  compositeOver,
+  isTransparent,
+  parseRgba,
+  textContrasts as contrastTextAgainst,
+  type Rgba,
+} from "../../../test/colorContrast";
 import { buildWeekBandDays } from "../lib/weekBand";
 import { WeekWeatherBand } from "./WeekWeatherBand";
-
-type Rgba = [number, number, number, number];
-
-function parseRgba(color: string): Rgba {
-  const match = color.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/);
-  if (!match) throw new Error(`rgb として読めない色です: ${color}`);
-  return [Number(match[1]), Number(match[2]), Number(match[3]), Number(match[4] ?? 1)];
-}
-
-function compositeOver(foreground: Rgba, background: Rgba): Rgba {
-  const alpha = foreground[3] + background[3] * (1 - foreground[3]);
-  if (alpha === 0) return [0, 0, 0, 0];
-  return [
-    (foreground[0] * foreground[3] + background[0] * background[3] * (1 - foreground[3])) / alpha,
-    (foreground[1] * foreground[3] + background[1] * background[3] * (1 - foreground[3])) / alpha,
-    (foreground[2] * foreground[3] + background[2] * background[3] * (1 - foreground[3])) / alpha,
-    alpha,
-  ];
-}
-
-function isTransparent(color: string) {
-  return color === "" || color === "transparent" || /^rgba\(.*,\s*0\)$/.test(color);
-}
 
 function effectiveBackground(element: Element): Rgba {
   const layers: Rgba[] = [];
@@ -41,34 +25,8 @@ function effectiveBackground(element: Element): Rgba {
     .reduce((background, foreground) => compositeOver(foreground, background), bottom);
 }
 
-function relativeLuminance([red, green, blue]: Rgba): number {
-  const [linearRed, linearGreen, linearBlue] = [red, green, blue].map((channel) => {
-    const srgb = channel / 255;
-    return srgb <= 0.03928 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * linearRed + 0.7152 * linearGreen + 0.0722 * linearBlue;
-}
-
-function contrastRatio(foreground: string, background: Rgba): number {
-  const foregroundLuminance = relativeLuminance(parseRgba(foreground));
-  const backgroundLuminance = relativeLuminance(background);
-  const lighter = Math.max(foregroundLuminance, backgroundLuminance);
-  const darker = Math.min(foregroundLuminance, backgroundLuminance);
-  return (lighter + 0.05) / (darker + 0.05);
-}
-
 function textContrasts(cell: HTMLElement) {
-  const background = effectiveBackground(cell);
-  const textElements = Array.from(cell.querySelectorAll<HTMLElement>("span")).filter((element) =>
-    Array.from(element.childNodes).some(
-      (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
-    ),
-  );
-  expect(textElements.length).toBeGreaterThan(0);
-  return textElements.map((element) => ({
-    text: element.textContent,
-    ratio: contrastRatio(getComputedStyle(element).color, background),
-  }));
+  return contrastTextAgainst(cell, effectiveBackground(cell));
 }
 
 function getDayCell(dateLabel: string) {

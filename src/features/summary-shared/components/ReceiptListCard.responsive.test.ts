@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { closingBraceIndex } from "../../../test/cssSource";
 
 const SMARTPHONE_QUERY = "@media not all and (min-width: 900px)";
 const NARROW_PC_QUERY = "@media (min-width: 900px) and (max-width: 1199px)";
@@ -20,33 +21,14 @@ function splitSmartphoneStyles(source: string) {
   ) {
     desktop += source.slice(cursor, start);
     const bodyStart = source.indexOf("{", start) + 1;
-    let depth = 1;
-    let end = bodyStart;
-    while (depth > 0 && end < source.length) {
-      depth += source[end] === "{" ? 1 : source[end] === "}" ? -1 : 0;
-      end += 1;
-    }
-    if (depth !== 0) {
-      throw new Error(`${SMARTPHONE_QUERY} ブロックの波括弧が閉じていません`);
-    }
-    mobile += source.slice(bodyStart, end - 1);
-    cursor = end;
+    const bodyEnd = closingBraceIndex(source, bodyStart);
+    mobile += source.slice(bodyStart, bodyEnd);
+    cursor = bodyEnd + 1;
   }
   return { desktop: desktop + source.slice(cursor), mobile };
 }
 
 /** `header`（例: `@media (min-width: 900px) {`）で始まるブロックの本体を、対応する閉じ括弧まで取り出す */
-function closingBraceIndex(source: string, from: number) {
-  let depth = 1;
-  for (let i = from; i < source.length; i += 1) {
-    if (source[i] === "{") depth += 1;
-    if (source[i] === "}") {
-      depth -= 1;
-      if (depth === 0) return i;
-    }
-  }
-  throw new Error("閉じ括弧が見つかりません");
-}
 
 function mediaBlockBodies(source: string, header: string) {
   const bodies: string[] = [];
