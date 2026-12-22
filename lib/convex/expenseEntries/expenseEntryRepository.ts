@@ -3,23 +3,16 @@
  * domain 層の型（string ID）と Convex の Id<> の変換をここで吸収する。
  */
 import type { MutationCtx } from "../../../convex/_generated/server";
-import type { Doc, Id } from "../../../convex/_generated/dataModel";
-import type {
-  ExpenseEntryFields,
-  ExpenseEntryUpdatePatch,
-} from "../../domain/expenseEntries/expenseEntry";
+import type { Id } from "../../../convex/_generated/dataModel";
+import { docToFieldsWithId } from "../docMapping";
+import type { ExpenseEntryUpdatePatch } from "../../domain/expenseEntries/expenseEntry";
 import type { ExpenseEntryRepository } from "../../domain/expenseEntries/expenseEntryRepository";
-
-function toFields(doc: Doc<"expenseEntries">): ExpenseEntryFields {
-  const { _id, _creationTime, ...fields } = doc;
-  return { ...fields, id: _id };
-}
 
 export function createExpenseEntryRepository(ctx: Pick<MutationCtx, "db">): ExpenseEntryRepository {
   return {
     async findById(id) {
       const doc = await ctx.db.get(id as Id<"expenseEntries">);
-      return doc === null ? null : toFields(doc);
+      return doc === null ? null : docToFieldsWithId(doc);
     },
     async insert(fields) {
       return await ctx.db.insert("expenseEntries", {
