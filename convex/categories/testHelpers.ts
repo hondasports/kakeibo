@@ -8,14 +8,7 @@ import type { GroupRole } from "../../lib/domain/groups/role";
 // テスト用ヘルパー
 // ---------------------------------------------------------------------------
 
-export function createIdentity(overrides: Partial<UserIdentity> = {}): UserIdentity {
-  return {
-    tokenIdentifier: "https://issuer.example|user-001",
-    subject: "user-001",
-    issuer: "https://issuer.example",
-    ...overrides,
-  };
-}
+export { createIdentity } from "../testUtils/common";
 
 export type CategoryDoc = {
   _id: string;

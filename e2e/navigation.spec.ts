@@ -128,7 +128,7 @@ test.describe("ナビゲーション（Issue #49）", () => {
     await expectVisibleFocusOutline(keyboardFocusedItem);
   });
 
-  test("@smoke @navigation [Issue #1738] /exportではSPヘッダーとナビ、PCドロワーが設定配下になる", async ({
+  test("@smoke @navigation /exportではSPヘッダーとナビ、PCドロワーが設定配下になる", async ({
     page,
   }) => {
     await gotoAuthenticated(page, "/export");
@@ -318,7 +318,7 @@ test.describe("ナビゲーション（Issue #49）", () => {
     await expect(drawer.getByRole("button", { name: "サイドバーを閉じる" })).toBeVisible();
   });
 
-  test("@smoke @navigation [Issue #1734] SP幅で履歴メニューが3等分1行になり320pxでも横スクロールしない", async ({
+  test("@smoke @navigation SP幅で履歴メニューが3等分1行になり320pxでも横スクロールしない", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -356,9 +356,7 @@ test.describe("ナビゲーション（Issue #49）", () => {
     await expect(historyMenu.getByRole("heading", { name: "履歴", exact: true })).toBeVisible();
   });
 
-  test("@smoke @navigation [Issue #618] 履歴メニューから週次・月次・検索を切り替えられる", async ({
-    page,
-  }) => {
+  test("@smoke @navigation 履歴メニューから週次・月次・検索を切り替えられる", async ({ page }) => {
     const historyMenu = page.getByRole("navigation", { name: "履歴メニュー" });
     const currentMonth = getCurrentMonth();
 
@@ -449,7 +447,7 @@ test.describe("ナビゲーション（Issue #49）", () => {
     await expect(page).toHaveURL(`/search?q=${encodeURIComponent("店")}&from=${currentMonth}-01`);
   });
 
-  test("@smoke @navigation [Issue #136] 週別支出推移がPC/SP幅に収まる", async ({ page }) => {
+  test("@smoke @navigation 週別支出推移がPC/SP幅に収まる", async ({ page }) => {
     // グラフ描画に必要な支出を今週分として保存する
     await gotoAuthenticated(page, "/weeks/current/input");
     await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();

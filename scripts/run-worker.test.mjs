@@ -1,7 +1,5 @@
 import {
   existsSync,
-  mkdirSync,
-  renameSync,
   lstatSync,
   mkdtempSync,
   readFileSync,

@@ -24,7 +24,7 @@ test.describe("週次サマリーの一括操作（Issue #550）", () => {
     await cleanupE2eExpenseEntries({ page });
   });
 
-  test("@smoke [Issue #1775] 週間天気の帯から今日の支出行へキーボードで移る", async ({ page }) => {
+  test("@smoke 週間天気の帯から今日の支出行へキーボードで移る", async ({ page }) => {
     const targetDate = getTodayDateStringInJapan();
     const targetWeekStartDate = getWeekStartDateForDate(targetDate);
     const shop = uniqueName("QA週帯ジャンプ");

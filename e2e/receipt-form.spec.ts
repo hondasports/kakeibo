@@ -182,7 +182,7 @@ test.describe("支出項目保存フロー（Issue #13 / #181 受け入れ確認
 // 保存直後の取り消し（Issue #1730）
 // ---------------------------------------------------------------------------
 
-test.describe("[Issue #1730] 保存直後の取り消し", () => {
+test.describe("保存直後の取り消し", () => {
   test.beforeEach(async ({ page }) => {
     await gotoAuthenticated(page, "/weeks/current/input");
     await cleanupE2eExpenseEntries({ page });
@@ -193,7 +193,7 @@ test.describe("[Issue #1730] 保存直後の取り消し", () => {
     await cleanupE2eExpenseEntries({ page });
   });
 
-  test("@smoke [Issue #1730] 保存直後に金額欄をクリックしても元に戻すと週間天気の帯が保存前に戻る", async ({
+  test("@smoke 保存直後に金額欄をクリックしても元に戻すと週間天気の帯が保存前に戻る", async ({
     page,
   }) => {
     const todayCell = page
@@ -221,7 +221,7 @@ test.describe("[Issue #1730] 保存直後の取り消し", () => {
     await expect(todayCell).not.toContainText("1件");
   });
 
-  test("@smoke [Issue #1730] 成功メッセージは保存ボタンと下部ナビを覆わない", async ({ page }) => {
+  test("@smoke 成功メッセージは保存ボタンと下部ナビを覆わない", async ({ page }) => {
     const shopName = `E2E通知位置_${Date.now()}`;
     await saveExpense(page, shopName, "1280");
 
@@ -268,7 +268,7 @@ test.describe("[Issue #1730] 保存直後の取り消し", () => {
 // カテゴリ管理（Issue #17）
 // ---------------------------------------------------------------------------
 
-test.describe("[Issue #17] カテゴリ管理の反映確認（P1 / regression）", () => {
+test.describe("カテゴリ管理の反映確認（P1 / regression）", () => {
   test.beforeEach(async ({ page }) => {
     await gotoAuthenticated(page, "/weeks/current/input");
     await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
@@ -358,7 +358,7 @@ test.describe("[Issue #17] カテゴリ管理の反映確認（P1 / regression�
 // 保存後のリアルタイム更新確認（Issue #14）— PC幅で週次サマリーを確認
 // ---------------------------------------------------------------------------
 
-test.describe("[Issue #14] 保存後のリアルタイム更新確認（P0 / 完了条件）", () => {
+test.describe("保存後のリアルタイム更新確認（P0 / 完了条件）", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
   test.beforeEach(async ({ page }) => {
@@ -376,9 +376,7 @@ test.describe("[Issue #14] 保存後のリアルタイム更新確認（P0 / 完
     await cleanupTestCategories({ page });
   });
 
-  test("@smoke [Issue #14/#15] 保存した支出が週次サマリーに店名・金額・件数で反映される", async ({
-    page,
-  }) => {
+  test("@smoke 保存した支出が週次サマリーに店名・金額・件数で反映される", async ({ page }) => {
     const shopName = `QAサマリー反映_${Date.now()}`;
 
     await saveExpense(page, shopName, "1234");
@@ -399,7 +397,7 @@ test.describe("[Issue #14] 保存後のリアルタイム更新確認（P0 / 完
     await expect(receiptRows).toHaveCount(1);
   });
 
-  test("@smoke [Issue #359] 40文字超の1行メモも折り返し時は展開と折りたたみを切り替えられる", async ({
+  test("@smoke 40文字超の1行メモも折り返し時は展開と折りたたみを切り替えられる", async ({
     page,
   }) => {
     const shopName = `QAメモ359wrap_${Date.now()}`;
@@ -437,7 +435,7 @@ test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", (
     await cleanupE2eExpenseEntries();
   });
 
-  test("@smoke [Issue #371] 週次サマリーがPC表形式とSP縦積み表示に切り替わる", async ({ page }) => {
+  test("@smoke 週次サマリーがPC表形式とSP縦積み表示に切り替わる", async ({ page }) => {
     const targetDate = getTodayDateStringInJapan();
     const targetWeekStartDate = getWeekStartDateForDate(targetDate);
     const shopName = `QA週次サマリー371_${Date.now()}`;
@@ -523,9 +521,7 @@ test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", (
     await expect(receiptRow.getByRole("button", { name: "もっと見る", exact: true })).toBeVisible();
   });
 
-  test("@smoke [Issue #45] 週次サマリーを前後週ナビゲーションで切り替えられる", async ({
-    page,
-  }) => {
+  test("@smoke 週次サマリーを前後週ナビゲーションで切り替えられる", async ({ page }) => {
     const currentWeekStartDate = getCurrentWeekStartDate();
     const previousWeekStartDate = addWeeks(currentWeekStartDate, -1);
 
@@ -563,7 +559,7 @@ test.describe("週別支出推移グラフ（Issue #232）", () => {
     await resetTestWeekSession(getCurrentWeekStartDate(), { page });
   });
 
-  test("@smoke [Issue #232] 週別棒グラフに対象週の要約とTooltipが表示される", async ({ page }) => {
+  test("@smoke 週別棒グラフに対象週の要約とTooltipが表示される", async ({ page }) => {
     // グラフ描画に必要な支出を今週分として保存する
     await gotoAuthenticated(page, "/weeks/current/input");
     await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
@@ -688,9 +684,7 @@ test.describe("入力画面リニューアル（Issue #77 受け入れ確認）"
     await expect(row).toContainText("9,999,998円");
   });
 
-  test("@smoke [Issue #378/#395] 収入保存後にダッシュボードと週次サマリーへ反映される", async ({
-    page,
-  }) => {
+  test("@smoke 収入保存後にダッシュボードと週次サマリーへ反映される", async ({ page }) => {
     await cleanupE2eExpenseEntries({ page });
     const incomeAmount = 77_777;
     const incomeTitle = `E2E収入_${Date.now()}`;
@@ -751,7 +745,7 @@ test.describe("入力画面の週間天気帯（Issue #1769 受け入れ確認�
     await cleanupE2eExpenseEntries({ page });
   });
 
-  test("@smoke [Issue #1769] 今日を入力対象に示し、保存でそのマスが埋まり次の編集で目印が外れる", async ({
+  test("@smoke 今日を入力対象に示し、保存でそのマスが埋まり次の編集で目印が外れる", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -783,7 +777,7 @@ test.describe("入力画面の週間天気帯（Issue #1769 受け入れ確認�
     await expect(todayCell).not.toContainText("1,280円");
   });
 
-  test("@smoke [Issue #1769] 支出フォームの主な入力と日付・カテゴリをキーボードで移動できる", async ({
+  test("@smoke 支出フォームの主な入力と日付・カテゴリをキーボードで移動できる", async ({
     page,
   }) => {
     const amount = page.getByLabel("合計金額");
@@ -819,9 +813,7 @@ test.describe("入力画面の週間天気帯（Issue #1769 受け入れ確認�
     await expectVisibleFocusOutline(multiModeButton);
   });
 
-  test("@smoke [Issue #1769] 週ナビゲーションで帯と入力対象が表示週へ切り替わる", async ({
-    page,
-  }) => {
+  test("@smoke 週ナビゲーションで帯と入力対象が表示週へ切り替わる", async ({ page }) => {
     const band = page.getByRole("list", { name: "今週の記録" });
     const firstCell = band.getByRole("listitem").first();
     const currentWeekStartDate = getCurrentWeekStartDate();
@@ -873,9 +865,7 @@ test.describe("複数カテゴリ別支出項目入力フロー（Issue #102 受
     await cleanupE2eExpenseEntries();
   });
 
-  test("@smoke [Issue #102] 複数カテゴリ別支出がカテゴリ別集計と支出一覧に反映される", async ({
-    page,
-  }) => {
+  test("@smoke 複数カテゴリ別支出がカテゴリ別集計と支出一覧に反映される", async ({ page }) => {
     // 複数項目で保存
     await page.getByLabel("店舗名 / 支払先").fill("テストスーパー");
     await page.getByLabel("合計金額").fill("5000");
