@@ -60,6 +60,7 @@
     "valibot": "^1.6.0"
   },
   "devDependencies": {
+    "@babel/parser": "^7.29.11",
     "@clerk/testing": "^2.2.55",
     "@edge-runtime/vm": "5.0.0",
     "@playwright/test": "^1.65.2",

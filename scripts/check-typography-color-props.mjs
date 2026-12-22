@@ -1,9 +1,8 @@
+import { parse } from "@babel/parser";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const FORBIDDEN_ATTRIBUTE_PATTERN =
-  /^color\s*=\s*(?:"text\.secondary"|'text\.secondary'|\{\s*"text\.secondary"\s*\}|\{\s*'text\.secondary'\s*\})/;
 const SOURCE_EXTENSIONS = new Set([".tsx"]);
 
 function collectSourceFiles(directory) {
@@ -19,69 +18,56 @@ function collectSourceFiles(directory) {
   return files;
 }
 
-function isTypographyOpeningStart(source, index) {
-  if (!source.startsWith("<Typography", index)) return false;
-  const nextCharacter = source[index + "<Typography".length];
-  return nextCharacter !== undefined && /[\s/>]/.test(nextCharacter);
+function isTextSecondaryStringLiteral(node) {
+  return node?.type === "StringLiteral" && node.value === "text.secondary";
 }
 
-function locationAt(source, index) {
-  const beforeMatch = source.slice(0, index);
-  const line = beforeMatch.split("\n").length;
-  const column = index - beforeMatch.lastIndexOf("\n");
-  return { column, line };
+function isForbiddenColorAttribute(attribute) {
+  if (
+    attribute?.type !== "JSXAttribute" ||
+    attribute.name?.type !== "JSXIdentifier" ||
+    attribute.name.name !== "color"
+  ) {
+    return false;
+  }
+  if (isTextSecondaryStringLiteral(attribute.value)) return true;
+  return (
+    attribute.value?.type === "JSXExpressionContainer" &&
+    isTextSecondaryStringLiteral(attribute.value.expression)
+  );
 }
 
-function scanTypographyOpeningTag(source, startIndex) {
-  const forbiddenIndexes = [];
-  let braceDepth = 0;
-  let quote = null;
-
-  for (let index = startIndex + 1; index < source.length; index += 1) {
-    const character = source[index];
-    if (quote !== null) {
-      if (character === "\\") {
-        index += 1;
-      } else if (character === quote) {
-        quote = null;
-      }
-      continue;
-    }
-    if (character === '"' || character === "'" || character === "`") {
-      quote = character;
-      continue;
-    }
-    if (character === "{") {
-      braceDepth += 1;
-      continue;
-    }
-    if (character === "}" && braceDepth > 0) {
-      braceDepth -= 1;
-      continue;
-    }
-    if (braceDepth === 0 && character === ">") {
-      return { endIndex: index, forbiddenIndexes };
-    }
-    if (braceDepth === 0 && /\s/.test(source[index - 1] ?? "")) {
-      const forbiddenMatch = source.slice(index).match(FORBIDDEN_ATTRIBUTE_PATTERN);
-      if (forbiddenMatch) {
-        forbiddenIndexes.push(index);
-        index += forbiddenMatch[0].length - 1;
-      }
+function visitAst(node, locations) {
+  if (!node || typeof node.type !== "string") return;
+  if (
+    node.type === "JSXOpeningElement" &&
+    node.name?.type === "JSXIdentifier" &&
+    node.name.name === "Typography"
+  ) {
+    for (const attribute of node.attributes) {
+      if (!isForbiddenColorAttribute(attribute)) continue;
+      locations.push({
+        column: attribute.loc.start.column + 1,
+        line: attribute.loc.start.line,
+      });
     }
   }
-  return { endIndex: source.length - 1, forbiddenIndexes };
+  for (const value of Object.values(node)) {
+    if (Array.isArray(value)) {
+      for (const child of value) visitAst(child, locations);
+    } else if (value && typeof value === "object") {
+      visitAst(value, locations);
+    }
+  }
 }
 
 export function findTypographyTextSecondaryColorProps(source) {
+  const ast = parse(source, {
+    plugins: ["typescript", "jsx"],
+    sourceType: "module",
+  });
   const locations = [];
-  for (let index = 0; index < source.length; index += 1) {
-    if (!isTypographyOpeningStart(source, index)) continue;
-    const scan = scanTypographyOpeningTag(source, index);
-    locations.push(
-      ...scan.forbiddenIndexes.map((forbiddenIndex) => locationAt(source, forbiddenIndex)),
-    );
-  }
+  visitAst(ast, locations);
   return locations;
 }
 

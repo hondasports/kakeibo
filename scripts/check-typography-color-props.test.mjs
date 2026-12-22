@@ -24,8 +24,8 @@ export function Example() {
   });
 
   it("sx と textSecondary への置き換え後は検出しない", () => {
-    const source = `<Typography sx={{ color: "text.secondary" }} variant="body2">補助文言</Typography>
-<Typography color="textSecondary" variant="body2">補助文言</Typography>`;
+    const source = `<><Typography sx={{ color: "text.secondary" }} variant="body2">補助文言</Typography>
+<Typography color="textSecondary" variant="body2">補助文言</Typography></>`;
 
     expect(findTypographyTextSecondaryColorProps(source)).toEqual([]);
   });
