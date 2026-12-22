@@ -179,9 +179,7 @@ export function createActionCtx(identity: UserIdentity | null): ActionCtx {
   } as unknown as ActionCtx;
 }
 
-export { withEnv } from "../testUtils/common";
-
-export const VALID_IMAGE_DATA_URL = "data:image/jpeg;base64," + "A".repeat(100);
+export { VALID_IMAGE_DATA_URL, withEnv } from "../testUtils/common";
 
 export function createInternalCtx({
   docs = {},

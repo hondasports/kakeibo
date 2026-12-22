@@ -1,6 +1,8 @@
 import type { UserIdentity } from "convex/server";
 import type { MutationCtx } from "../_generated/server";
 
+export const VALID_IMAGE_DATA_URL = "data:image/jpeg;base64," + "A".repeat(100);
+
 export function createIdentity(overrides: Partial<UserIdentity> = {}): UserIdentity {
   return {
     tokenIdentifier: "https://issuer.example|user-001",
