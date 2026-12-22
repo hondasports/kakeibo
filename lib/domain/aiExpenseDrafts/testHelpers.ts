@@ -2,6 +2,7 @@ import { expect } from "vitest";
 import type { CategoryLike } from "../categories/candidate";
 import { mapExtractionToDraftArgs } from "./extractionMapping";
 import { buildExtractedDraftFields } from "./createFromExtraction";
+import type { ExtractedDraftInput } from "./createFromExtraction";
 import { judgeDraftAmountAndTax } from "./draftAmountTaxJudgment";
 import { trialExternal8Fixture } from "../receiptImageExtraction/fixtures/taxFixtures";
 import type { ReceiptRawObservationLine } from "../receipt/observations";
@@ -61,7 +62,7 @@ export function check(
   expect(result.items!.every((i) => i.taxResolutionStatus === "resolved")).toBe(true);
 }
 
-export function judgeMapped(mapped: ReturnType<typeof mapExtractionToDraftArgs>) {
+export function judgeMapped(mapped: ExtractedDraftInput<string>) {
   const { draft } = buildExtractedDraftFields({ userId: "user", groupId: "group" }, mapped, 0);
   return judgeDraftAmountAndTax({
     ...draft,
