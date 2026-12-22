@@ -8,6 +8,7 @@ import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
 import { convexTestModules } from "./test.setup";
 import { LINE_NOTIFICATION_CLEANUP_BATCH_SIZE } from "../lib/domain/notifications/rules";
+import { createClerkTestIdentityWithEmail as identity } from "./testUtils/common";
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -18,13 +19,6 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.clearAllTimers();
   vi.useRealTimers();
-});
-
-const identity = (userId: string) => ({
-  tokenIdentifier: userId,
-  subject: `clerk-${userId}`,
-  issuer: "https://issuer.example",
-  email: `${userId}@example.test`,
 });
 
 function seedUser(

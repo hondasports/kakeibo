@@ -7,13 +7,7 @@ import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import schema from "../schema";
 import { convexTestModules } from "../test.setup";
-
-const identity = (userId: string) => ({
-  tokenIdentifier: userId,
-  subject: `clerk-${userId}`,
-  issuer: "https://issuer.example",
-  email: `${userId}@example.test`,
-});
+import { createClerkTestIdentityWithEmail as identity } from "../testUtils/common";
 
 type TestT = ReturnType<typeof convexTest>;
 

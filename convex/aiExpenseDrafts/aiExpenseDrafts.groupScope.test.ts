@@ -6,14 +6,9 @@ import { describe, expect, it } from "vitest";
 import { internal } from "../_generated/api";
 import schema from "../schema";
 import { convexTestModules } from "../test.setup";
+import { createClerkTestIdentity as identity } from "../testUtils/common";
 
 const USER_ID = "user-1";
-
-const identity = (userId: string) => ({
-  tokenIdentifier: userId,
-  subject: `clerk-${userId}`,
-  issuer: "https://issuer.example",
-});
 
 type TestT = ReturnType<typeof convexTest>;
 

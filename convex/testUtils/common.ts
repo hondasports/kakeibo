@@ -10,6 +10,20 @@ export function createIdentity(overrides: Partial<UserIdentity> = {}): UserIdent
   };
 }
 
+export function createClerkTestIdentity(userId: string): UserIdentity {
+  return createIdentity({
+    tokenIdentifier: userId,
+    subject: `clerk-${userId}`,
+  });
+}
+
+export function createClerkTestIdentityWithEmail(userId: string): UserIdentity {
+  return {
+    ...createClerkTestIdentity(userId),
+    email: `${userId}@example.test`,
+  };
+}
+
 export async function withEnv(
   envVars: Record<string, string | undefined>,
   fn: () => Promise<void>,

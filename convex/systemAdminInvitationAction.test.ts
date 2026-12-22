@@ -8,6 +8,7 @@ import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { convexTestModules } from "./test.setup";
 import { SYSTEM_ADMIN_REAUTHENTICATION_FAILED_CODE } from "../lib/domain/systemAdmin/reverification";
+import { createClerkTestIdentity as identity } from "./testUtils/common";
 
 /**
  * 公開 action を、Clerk だけをモックして通しで確かめる（認可・Clerk引数・送信ジョブ・監査・グループ招待の取り消し）。
@@ -46,12 +47,6 @@ vi.mock("../lib/convex/auth/clerkSessionTokenVerifier", () => ({
     },
   }),
 }));
-
-const identity = (userId: string) => ({
-  tokenIdentifier: userId,
-  subject: `clerk-${userId}`,
-  issuer: "https://issuer.example",
-});
 
 const REDIRECT = "https://app.example.test/invitations/accept";
 const URL_1 = "https://clerk.example/v1/tickets/accept?ticket=secret-ticket";

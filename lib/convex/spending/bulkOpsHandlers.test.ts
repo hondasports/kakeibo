@@ -8,7 +8,7 @@ import {
   bulkDeleteSpendingRecordsHandler,
   bulkUpdateSpendingCategoriesHandler,
 } from "./bulkOpsHandlers";
-import { createTestIdentity as createIdentity } from "../testUtils/identity";
+import { createIdentity } from "../../../convex/testUtils/common";
 
 const GROUP_ID = "group-001" as Id<"groups">;
 const OTHER_GROUP_ID = "group-other" as Id<"groups">;
