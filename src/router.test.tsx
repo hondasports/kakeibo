@@ -1,5 +1,5 @@
 import { act, render, screen } from "@testing-library/react";
-import { createMemoryRouter, RouterProvider, type RouteObject } from "react-router-dom";
+import { createMemoryRouter, RouterProvider, useOutlet, type RouteObject } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { NavigationPendingOutlet } from "./features/app-shell/components/NavigationPendingOutlet";
 import {
@@ -14,6 +14,11 @@ import {
   SummaryRouteFallback,
   ExpenseSearchRouteFallback,
 } from "./router";
+
+function NavigationPendingOutletProbe() {
+  const outlet = useOutlet();
+  return <NavigationPendingOutlet outlet={outlet} />;
+}
 
 describe("system admin route tree", () => {
   it("/adminはGroupRouteGuardのchildrenではなくtop-level siblingである", () => {
@@ -107,7 +112,7 @@ describe("monthly summary route", () => {
     const testRouter = createMemoryRouter(
       [
         {
-          element: <NavigationPendingOutlet />,
+          element: <NavigationPendingOutletProbe />,
           children: [
             { path: "/", element: <div>ホーム</div> },
             {
@@ -147,7 +152,7 @@ describe("monthly summary route", () => {
     const testRouter = createMemoryRouter(
       [
         {
-          element: <NavigationPendingOutlet />,
+          element: <NavigationPendingOutletProbe />,
           children: [
             { path: "/", element: <div>ホーム</div> },
             {

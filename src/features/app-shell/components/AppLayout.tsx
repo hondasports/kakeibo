@@ -1,6 +1,6 @@
 import { api } from "../../../../convex/_generated/api";
 import { useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useOutlet } from "react-router-dom";
 import { useQuery } from "convex/react";
 import { Box, Typography, useMediaQuery } from "@mui/material";
 import { AnimatePresence } from "framer-motion";
@@ -18,6 +18,7 @@ export function AppLayout() {
   const theme = useTheme();
   const isPC = useMediaQuery(theme.breakpoints.up("md"));
   const location = useLocation();
+  const outlet = useOutlet();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const userProfile = useQuery(api.users.queries.getUserProfile);
   const navItems = createNavItems(userProfile?.weeklyStartDay);
@@ -92,7 +93,7 @@ export function AppLayout() {
         <Box component="main" sx={{ flex: 1 }}>
           <AnimatePresence mode="wait">
             <PageTransition key={location.pathname}>
-              <NavigationPendingOutlet />
+              <NavigationPendingOutlet outlet={outlet} />
             </PageTransition>
           </AnimatePresence>
         </Box>

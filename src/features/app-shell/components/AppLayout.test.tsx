@@ -33,8 +33,8 @@ vi.mock("react-router-dom", () => ({
       {children}
     </a>
   ),
-  Outlet: () => <div>Outlet</div>,
   useLocation: () => useLocationMock(),
+  useOutlet: () => <div>Outlet</div>,
   useNavigation: () => ({ location: undefined, state: "idle" }),
   useNavigate: () => vi.fn(),
   useSearchParams: () => [new URLSearchParams(), vi.fn()],
