@@ -1,16 +1,9 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { designTokens } from "../../../designTokens";
+import { hexToRgbText } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { DashboardWeekOverview } from "./DashboardWeekOverview";
-
-function hexToRgb(hex: string): string {
-  const normalized = hex.replace("#", "");
-  const r = Number.parseInt(normalized.slice(0, 2), 16);
-  const g = Number.parseInt(normalized.slice(2, 4), 16);
-  const b = Number.parseInt(normalized.slice(4, 6), 16);
-  return `rgb(${r}, ${g}, ${b})`;
-}
 
 const defaultProps = {
   hasAnyRecord: true,
@@ -50,12 +43,12 @@ describe("DashboardWeekOverview", () => {
     const overview = screen.getByTestId("dashboard-week-overview");
     expect(overview).toHaveTextContent("先週より 3,200円 少なめ");
     expect(overview).toHaveStyle({
-      color: hexToRgb(designTokens.color.text.secondary),
+      color: hexToRgbText(designTokens.color.text.secondary),
       fontVariantNumeric: "tabular-nums",
     });
-    expect(overview).not.toHaveStyle({ color: hexToRgb(designTokens.color.error.main) });
-    expect(overview).not.toHaveStyle({ color: hexToRgb(designTokens.color.warning.main) });
-    expect(overview).not.toHaveStyle({ color: hexToRgb(designTokens.color.success.main) });
+    expect(overview).not.toHaveStyle({ color: hexToRgbText(designTokens.color.error.main) });
+    expect(overview).not.toHaveStyle({ color: hexToRgbText(designTokens.color.warning.main) });
+    expect(overview).not.toHaveStyle({ color: hexToRgbText(designTokens.color.success.main) });
     expect(overview.closest(".MuiPaper-root")).toBeNull();
     expect(overview.querySelector(".MuiPaper-root")).toBeNull();
     expect(overview.querySelector("svg")).toBeNull();
@@ -74,7 +67,7 @@ describe("DashboardWeekOverview", () => {
     const overview = screen.getByTestId("dashboard-week-overview");
     expect(overview).toHaveTextContent("先週より 2,500円 多め");
     expect(overview).toHaveStyle({
-      color: hexToRgb(designTokens.color.text.secondary),
+      color: hexToRgbText(designTokens.color.text.secondary),
     });
   });
 
@@ -93,7 +86,7 @@ describe("DashboardWeekOverview", () => {
 
     const overview = screen.getByTestId("dashboard-week-overview");
     expect(overview).toHaveTextContent("今週はまだ記録がありません。1件から書けます");
-    expect(overview).toHaveStyle({ color: hexToRgb(designTokens.color.text.secondary) });
+    expect(overview).toHaveStyle({ color: hexToRgbText(designTokens.color.text.secondary) });
     expect(overview.querySelector("svg")).toBeNull();
   });
 });
