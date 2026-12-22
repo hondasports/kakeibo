@@ -23,7 +23,7 @@ function MonthListHeader() {
       <Typography component="h2" variant="h6">
         月ごとの支出
       </Typography>
-      <Typography color="text.secondary" variant="caption">
+      <Typography sx={{ color: "text.secondary" }} variant="caption">
         {scaleDescription}
       </Typography>
     </Box>

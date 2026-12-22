@@ -20,7 +20,7 @@ export function SourceSummary({
     >
       <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
         <Stack spacing={0}>
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>
             入力元合計
           </Typography>
           <Typography variant="body1" sx={{ fontWeight: 700 }}>
@@ -31,7 +31,7 @@ export function SourceSummary({
           </Typography>
         </Stack>
         {shopName && (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
             {shopName}
           </Typography>
         )}

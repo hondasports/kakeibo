@@ -52,10 +52,10 @@ function CandidateRow({
   return (
     <SystemAdminLedgerRow>
       <SystemAdminLedgerRowHeading>{candidate.displayName}</SystemAdminLedgerRowHeading>
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         {candidate.email ?? "メールアドレス未登録"}
       </Typography>
-      <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }} variant="body2">
+      <Typography sx={{ color: "text.secondary", overflowWrap: "anywhere" }} variant="body2">
         userId: {candidate.userId}
       </Typography>
       <Box sx={{ mt: 0.5 }}>
@@ -64,7 +64,7 @@ function CandidateRow({
         </Button>
       </Box>
       {self ? (
-        <Typography color="text.secondary" variant="caption">
+        <Typography sx={{ color: "text.secondary" }} variant="caption">
           自分自身は操作対象にできません。
         </Typography>
       ) : null}

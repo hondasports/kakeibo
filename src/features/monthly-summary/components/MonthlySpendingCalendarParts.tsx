@@ -28,7 +28,7 @@ export function MonthlySpendingCalendarHeader({ monthLabel }: { monthLabel: stri
       <Typography component="h2" gutterBottom variant="h6">
         週ごとの支出
       </Typography>
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         {`${monthLabel}の日を選ぶと、その日の支出・収入一覧を表示します。件数と合計は支出だけを数えます。`}
       </Typography>
     </Box>

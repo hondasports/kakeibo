@@ -42,7 +42,7 @@ export function GroupSettingsLoadingState() {
   return (
     <Stack aria-label="グループ設定を読み込んでいます" spacing={1.5}>
       <CircularProgress size={20} />
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         グループ設定を読み込んでいます。
       </Typography>
     </Stack>
@@ -68,7 +68,7 @@ export function GroupSettingsErrorAlert({ error }: { error: string }) {
   return (
     <Alert severity="error" variant="outlined">
       <Typography variant="body2">{error}</Typography>
-      <Typography color="text.secondary" variant="caption">
+      <Typography sx={{ color: "text.secondary" }} variant="caption">
         内容を確認して、もう一度操作してください。
       </Typography>
     </Alert>
@@ -91,12 +91,12 @@ export function GroupSettingsSummaryCard({
 }) {
   return (
     <Box className="settings-row group-settings-summary">
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         現在のグループ
       </Typography>
       <Box sx={{ minWidth: 0 }}>
         <Typography sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>{group.name}</Typography>
-        <Typography color="text.secondary" variant="body2">
+        <Typography sx={{ color: "text.secondary" }} variant="body2">
           {memberCount}人・{formatGroupRoleLabel(group.role)}
           {group.role === "owner" ? `・保留中の招待 ${pendingInvitationCount}件` : ""}
         </Typography>

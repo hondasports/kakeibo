@@ -51,7 +51,7 @@ export function SystemAdminAuthState({
           <Typography component="h1" variant="h5">
             {title}
           </Typography>
-          {message ? <Typography color="text.secondary">{message}</Typography> : null}
+          {message ? <Typography sx={{ color: "text.secondary" }}>{message}</Typography> : null}
           {actionNode}
         </Stack>
       </Paper>

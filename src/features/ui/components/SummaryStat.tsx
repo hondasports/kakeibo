@@ -40,7 +40,7 @@ export function SummaryStat({
       spacing={0.5}
       sx={{ minWidth: 0, textAlign: "left" }}
     >
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         {label}
       </Typography>
       {isLoading ? (
@@ -69,8 +69,7 @@ export function SummaryStat({
       )}
       {detail !== undefined && (
         <Typography
-          color="text.secondary"
-          sx={{ fontVariantNumeric: "tabular-nums" }}
+          sx={{ color: "text.secondary", fontVariantNumeric: "tabular-nums" }}
           variant="caption"
         >
           {detail}

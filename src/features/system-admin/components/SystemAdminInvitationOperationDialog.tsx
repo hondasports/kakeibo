@@ -69,7 +69,7 @@ export function SystemAdminInvitationOperationDialog({
             <br />
             作成日時: {invitation ? formatDateTimeForDisplay(invitation.createdAt) : "不明"}
           </Typography>
-          <Typography color="text.secondary" variant="body2">
+          <Typography sx={{ color: "text.secondary" }} variant="body2">
             {text.notice}ユーザー、所属、家計データは変更しません。
           </Typography>
           <TextField
@@ -82,7 +82,7 @@ export function SystemAdminInvitationOperationDialog({
             onChange={(event) => setReason(event.target.value)}
             value={reason}
           />
-          <Typography aria-live="polite" color="text.secondary" variant="caption">
+          <Typography aria-live="polite" sx={{ color: "text.secondary" }} variant="caption">
             {normalizedReason.length}/{MAX_REASON_LENGTH}文字
           </Typography>
           {error ? (

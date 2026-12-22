@@ -32,7 +32,7 @@ export function RecurringRulesPanel() {
           追加
         </Button>
       </Stack>
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         家賃や光熱費など、毎週・毎月くり返す支出・収入を決めておくと、期日が来たとき入力画面からワンタップで記録できます。
       </Typography>
       <RecurringRuleList rules={rules} onEdit={dialog.openEdit} onToggleActive={toggleActive} />

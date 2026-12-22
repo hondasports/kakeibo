@@ -75,7 +75,7 @@ export function GroupDeletionStatusShell({
 export function GroupDeletionTargetGroup({ groupName }: { groupName: string }) {
   return (
     <Stack spacing={0.5} sx={{ width: "100%" }}>
-      <Typography color="text.secondary" variant="caption">
+      <Typography sx={{ color: "text.secondary" }} variant="caption">
         対象グループ
       </Typography>
       <Typography component="p" sx={{ fontWeight: 700, overflowWrap: "anywhere" }} variant="h6">
@@ -96,7 +96,7 @@ export function GroupDeletionStatusDetail({
   if (status === "failed") {
     return (
       <>
-        <Typography color="text.secondary" variant="body2">
+        <Typography sx={{ color: "text.secondary" }} variant="body2">
           この処理は取り消し・復元できません。再開しても、削除済みのデータは戻りません。
         </Typography>
         {retryError ? (
@@ -109,7 +109,7 @@ export function GroupDeletionStatusDetail({
   }
   if (status === "completed") return null;
   return (
-    <Typography color="text.secondary" variant="body2">
+    <Typography sx={{ color: "text.secondary" }} variant="body2">
       この画面を閉じても処理は続きます。この処理は取り消し・復元できません。
     </Typography>
   );

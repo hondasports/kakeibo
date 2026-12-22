@@ -73,7 +73,7 @@ export function ReceiptListTable({
           <Skeleton variant="text" height={40} />
         </>
       ) : count === 0 ? (
-        <Typography color="text.secondary" variant="body2">
+        <Typography sx={{ color: "text.secondary" }} variant="body2">
           {emptyMessage}
         </Typography>
       ) : (

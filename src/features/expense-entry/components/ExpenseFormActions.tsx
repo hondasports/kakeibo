@@ -58,9 +58,8 @@ export function ExpenseFormActions({
       {isUndoInProgress && (
         <Typography
           aria-live="polite"
-          color="text.secondary"
           id="expense-save-blocked-reason"
-          sx={{ flexBasis: "100%", textAlign: "right" }}
+          sx={{ color: "text.secondary", flexBasis: "100%", textAlign: "right" }}
           variant="body2"
         >
           取り消し処理が完了するまで保存できません

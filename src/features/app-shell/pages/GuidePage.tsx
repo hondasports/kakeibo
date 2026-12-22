@@ -132,7 +132,7 @@ function GuideSection({
         <Typography component="h2" variant="h5">
           {section.title}
         </Typography>
-        <Typography color="text.secondary" sx={{ mt: 0.75 }} variant="body1">
+        <Typography sx={{ color: "text.secondary", mt: 0.75 }} variant="body1">
           {section.description}
         </Typography>
         <Box
@@ -188,7 +188,7 @@ export function GuidePage() {
                 </Typography>
               </Box>
             </Stack>
-            <Typography color="text.secondary" sx={{ mt: 1.5 }} variant="body1">
+            <Typography sx={{ color: "text.secondary", mt: 1.5 }} variant="body1">
               週の記録をつけて、あとから見返す流れを、今の画面の名前で短く確認できます。
             </Typography>
           </Box>

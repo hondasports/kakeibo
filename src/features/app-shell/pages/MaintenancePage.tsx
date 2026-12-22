@@ -24,7 +24,7 @@ export function MaintenancePage() {
       {infoLines.length > 0 ? (
         <Stack spacing={0.5} sx={{ textAlign: "center" }}>
           {infoLines.map((line) => (
-            <Typography color="text.secondary" key={line} variant="body2">
+            <Typography sx={{ color: "text.secondary" }} key={line} variant="body2">
               {line}
             </Typography>
           ))}

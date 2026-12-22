@@ -32,7 +32,7 @@ export function ReviewItemsCollapseControl({
         pl: 1.5,
       }}
     >
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
         {`明細 ${itemCount}件（すべて${categoryName}）`}
       </Typography>
       <Button

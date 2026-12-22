@@ -19,7 +19,7 @@ export function SettingsPage() {
           <Typography component="h1" variant="h4">
             設定
           </Typography>
-          <Typography color="text.secondary" sx={{ mt: 0.75 }} variant="body2">
+          <Typography sx={{ color: "text.secondary", mt: 0.75 }} variant="body2">
             グループやカテゴリ、週の設定を確認・管理します。
           </Typography>
         </Box>
@@ -115,7 +115,7 @@ export function SettingsPage() {
                 <Typography component="h2" variant="h5">
                   データの書き出し
                 </Typography>
-                <Typography color="text.secondary" sx={{ mt: 0.75 }} variant="body2">
+                <Typography sx={{ color: "text.secondary", mt: 0.75 }} variant="body2">
                   支出・収入をCSVで書き出します。バックアップや他サービスへの移行に使えます。
                 </Typography>
                 <Button component={RouterLink} sx={{ mt: 1.5 }} to="/export" variant="outlined">
@@ -127,7 +127,7 @@ export function SettingsPage() {
                 <Typography component="h2" variant="h5">
                   アカウント
                 </Typography>
-                <Typography color="text.secondary" sx={{ mt: 0.75 }} variant="body2">
+                <Typography sx={{ color: "text.secondary", mt: 0.75 }} variant="body2">
                   Suzumemoのアカウントと、あなたのみが利用している家計データを削除します。
                 </Typography>
                 <Button

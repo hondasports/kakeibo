@@ -80,7 +80,7 @@ export function SystemAdminAccountMenu() {
           }}
         >
           <Box sx={{ minWidth: 0 }}>
-            <Typography color="text.secondary" variant="caption">
+            <Typography sx={{ color: "text.secondary" }} variant="caption">
               ログイン中のアカウント
             </Typography>
             <Typography sx={{ overflowWrap: "anywhere" }} variant="body2">

@@ -75,8 +75,7 @@ export function ReviewReceiptImageCollapsible({ imageDataUrl }: { imageDataUrl: 
       <Typography
         component="summary"
         variant="body2"
-        color="text.secondary"
-        sx={{ cursor: "pointer" }}
+        sx={{ color: "text.secondary", cursor: "pointer" }}
       >
         レシート画像を表示
       </Typography>
@@ -125,7 +124,12 @@ export function ReviewDialogSaveStateText(props: {
   submitLabel: string;
 }) {
   return (
-    <Typography variant="body2" color="text.secondary" aria-label="保存状態" aria-live="polite">
+    <Typography
+      variant="body2"
+      sx={{ color: "text.secondary" }}
+      aria-label="保存状態"
+      aria-live="polite"
+    >
       {resolveReviewDialogSaveStateText(props)}
     </Typography>
   );

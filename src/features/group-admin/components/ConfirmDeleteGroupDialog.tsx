@@ -77,7 +77,7 @@ function GroupDeletionImpactPreview({ preview }: { preview: GroupDeletionPreview
         削除対象: {preview.groupName}
       </Typography>
       {buildDeletionImpactRows(preview).map((line, index) => (
-        <Typography color="text.secondary" key={index} variant="body2">
+        <Typography sx={{ color: "text.secondary" }} key={index} variant="body2">
           {line}
         </Typography>
       ))}
@@ -104,7 +104,7 @@ function GroupDeletionImpactState({
     return <GroupDeletionImpactPreview preview={preview} />;
   }
   return (
-    <Typography color="text.secondary" variant="body2">
+    <Typography sx={{ color: "text.secondary" }} variant="body2">
       削除対象の影響範囲を読み込んでいます。
     </Typography>
   );
@@ -212,7 +212,7 @@ export function ConfirmDeleteGroupDialog({
 
           <GroupDeletionImpactState preview={preview} previewError={previewError} />
 
-          <Typography color="text.secondary" variant="body2">
+          <Typography sx={{ color: "text.secondary" }} variant="body2">
             users と Clerk アカウントは削除されません。ほかのグループにも影響しません。
           </Typography>
 

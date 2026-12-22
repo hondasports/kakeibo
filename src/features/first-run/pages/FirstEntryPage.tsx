@@ -102,7 +102,7 @@ function FirstEntryContent({
         {days ? (
           <>
             <WeekWeatherBand days={days} markedDate={markedDate} showTotals={isDesktop} />
-            <Typography color="text.secondary" sx={{ mt: 1 }} variant="caption" component="p">
+            <Typography sx={{ color: "text.secondary", mt: 1 }} variant="caption" component="p">
               <BandCaption days={days} />
             </Typography>
           </>
@@ -125,7 +125,7 @@ function FirstEntryContent({
         <Typography component="h1" id="first-entry-heading" sx={{ fontWeight: 700 }} variant="h5">
           今日の1件
         </Typography>
-        <Typography color="text.secondary" sx={{ mb: 2.5 }} variant="body2">
+        <Typography sx={{ color: "text.secondary", mb: 2.5 }} variant="body2">
           金額と種類だけで保存できます。
         </Typography>
         {categories === undefined ? (

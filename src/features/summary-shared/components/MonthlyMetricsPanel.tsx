@@ -34,7 +34,7 @@ export function MonthlyMetricsPanel({
       surface={surface}
     >
       {scopeLabel && (
-        <Typography color="text.secondary" sx={{ display: "block", mb: 1 }} variant="caption">
+        <Typography sx={{ color: "text.secondary", display: "block", mb: 1 }} variant="caption">
           {scopeLabel}
         </Typography>
       )}
@@ -72,7 +72,7 @@ function MonthlyBudgetStrip({ budgetYen, spentYen }: { budgetYen: number; spentY
   return (
     <Stack aria-label="月予算" spacing={0.75} sx={{ mt: 2 }}>
       <Stack direction="row" spacing={1} sx={{ justifyContent: "space-between" }}>
-        <Typography color="text.secondary" variant="body2">
+        <Typography sx={{ color: "text.secondary" }} variant="body2">
           月予算 {formatYen(budgetYen)} のうち {usedPercent}% 使用
         </Typography>
         <Typography

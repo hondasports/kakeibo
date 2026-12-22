@@ -78,7 +78,7 @@ const numericSx = {
 export function AmountCheckLine({ label, value }: { label: string; value: number | undefined }) {
   return (
     <Stack direction="row" sx={{ justifyContent: "space-between", gap: 1 }}>
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
         {label}
       </Typography>
       <Typography variant="body2" sx={numericSx}>
@@ -94,7 +94,7 @@ export function AmountCheckBody({ check }: { check: ReviewAmountCheck }) {
   }
   if (check.status === "uncomparable") {
     return (
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
         {check.reason ?? "比較に必要な情報が不足しています"}
       </Typography>
     );
@@ -145,7 +145,7 @@ export function AmountCheckBody({ check }: { check: ReviewAmountCheck }) {
 function TaxRateCheckBody({ check }: { check: ReviewTaxRateCheck }) {
   if (check.rows.length === 0) {
     return (
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
         {check.reason ?? "税率別の対象額が読み取れていません"}
       </Typography>
     );
@@ -188,7 +188,7 @@ function TaxRateCheckBody({ check }: { check: ReviewTaxRateCheck }) {
             </Typography>
           )}
           {row.status === "uncomparable" && row.reason && (
-            <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+            <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
               {row.reason}
             </Typography>
           )}
@@ -244,7 +244,7 @@ export function ReviewCheckCards({
           <Typography variant="body2">商品の金額・税込／税抜・税率を確認してください</Typography>
         )}
         {labels.length > 0 && (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
             レシートに{labels.map((label) => `「${label}」`).join("・")}の表記があります
           </Typography>
         )}

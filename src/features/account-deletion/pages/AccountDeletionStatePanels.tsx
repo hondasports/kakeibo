@@ -25,7 +25,7 @@ export function AccountDeletionFlowShell({ children }: { children: ReactNode }) 
 export function AccountDeletionSupportNote() {
   const message = `退会できないときや手順が分からないときは、サポート（${LEGAL_CONTACT_EMAIL}）へお問い合わせください。`;
   return (
-    <Typography color="text.secondary" variant="body2">
+    <Typography sx={{ color: "text.secondary" }} variant="body2">
       {message}
     </Typography>
   );
@@ -95,11 +95,11 @@ export function AccountDeletionBlockingGroupsPanel({
               : "退会する前に対応が必要な項目があります。"}
         </Typography>
         {onlySystemAdminBlocked ? (
-          <Typography color="text.secondary" variant="body1">
+          <Typography sx={{ color: "text.secondary" }} variant="body1">
             退会するには、先に別のシステム管理者から管理者権限を解除してもらってください。
           </Typography>
         ) : hasBlockingGroups && !blockedBySystemAdmin ? (
-          <Typography color="text.secondary" variant="body1">
+          <Typography sx={{ color: "text.secondary" }} variant="body1">
             あなたが唯一のオーナーになっているグループでは、先に別のメンバーへオーナー権限を譲渡してください。
           </Typography>
         ) : null}
@@ -113,7 +113,7 @@ export function AccountDeletionBlockingGroupsPanel({
           <Typography sx={{ fontWeight: 700, mt: 1 }} variant="body1">
             システム管理者権限が有効なため、アカウントを削除できません。
           </Typography>
-          <Typography color="text.secondary" sx={{ mt: 0.5 }} variant="body1">
+          <Typography sx={{ color: "text.secondary", mt: 0.5 }} variant="body1">
             退会するには、先に別のシステム管理者から管理者権限を解除してもらってください。
           </Typography>
         </Box>
@@ -125,7 +125,7 @@ export function AccountDeletionBlockingGroupsPanel({
             オーナー権限を譲渡するグループ
           </Typography>
           {blockedBySystemAdmin ? (
-            <Typography color="text.secondary" sx={{ mt: 0.5 }} variant="body1">
+            <Typography sx={{ color: "text.secondary", mt: 0.5 }} variant="body1">
               あなたが唯一のオーナーになっているグループでは、先に別のメンバーへオーナー権限を譲渡してください。
             </Typography>
           ) : null}
@@ -144,7 +144,7 @@ export function AccountDeletionBlockingGroupsPanel({
                 <Typography sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>
                   {group.groupName}
                 </Typography>
-                <Typography color="text.secondary" sx={{ mt: 0.25 }} variant="body2">
+                <Typography sx={{ color: "text.secondary", mt: 0.25 }} variant="body2">
                   唯一のオーナーです・メンバー {group.memberCount}人
                 </Typography>
                 <Button

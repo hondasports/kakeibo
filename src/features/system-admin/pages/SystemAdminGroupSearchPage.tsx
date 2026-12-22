@@ -24,10 +24,10 @@ function GroupSearchResultRow({ group }: { group: GroupSearchItem }) {
   return (
     <SystemAdminLedgerRow key={group.id}>
       <SystemAdminLedgerRowHeading>{group.name}</SystemAdminLedgerRowHeading>
-      <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }} variant="body2">
+      <Typography sx={{ color: "text.secondary", overflowWrap: "anywhere" }} variant="body2">
         groupId: {group.id}
       </Typography>
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         状態: {displayLabel(groupStatusLabels, group.status)}
       </Typography>
       <Box sx={{ mt: 0.5 }}>

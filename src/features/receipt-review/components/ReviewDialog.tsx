@@ -151,7 +151,7 @@ function ReviewDialogWorkspace({
             requiredCount={required.length}
             submitLabel={submitLabel}
           />
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>
             閉じると未保存の入力は失われます。
           </Typography>
           <ReviewDialogBasicsSection

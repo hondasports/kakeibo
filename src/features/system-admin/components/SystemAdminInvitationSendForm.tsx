@@ -41,7 +41,7 @@ export function SystemAdminInvitationSendForm({
         }}
       >
         <Stack spacing={2}>
-          <Typography color="text.secondary" variant="body2">
+          <Typography sx={{ color: "text.secondary" }} variant="body2">
             Suzumemoの招待メールを送ります。招待の有効期限は{SERVICE_INVITATION_EXPIRES_IN_DAYS}
             日間です。招待された人はGoogleアカウントで登録します。
           </Typography>

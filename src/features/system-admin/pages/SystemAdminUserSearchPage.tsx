@@ -23,10 +23,10 @@ function UserSearchResultRow({ user }: { user: UserSearchItem }) {
   return (
     <SystemAdminLedgerRow key={user.id}>
       <SystemAdminLedgerRowHeading>{user.displayName}</SystemAdminLedgerRowHeading>
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         {user.email ?? "メールアドレス未登録"}
       </Typography>
-      <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }} variant="body2">
+      <Typography sx={{ color: "text.secondary", overflowWrap: "anywhere" }} variant="body2">
         userId: {user.userId}
       </Typography>
       <Box sx={{ mt: 0.5 }}>

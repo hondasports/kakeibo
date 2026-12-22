@@ -45,7 +45,7 @@ export function ReceiptItemTaxDetail({
           return null;
         }
         return (
-          <Typography color="text.secondary" key={marker} variant="body2">
+          <Typography sx={{ color: "text.secondary" }} key={marker} variant="body2">
             {definition.description}
           </Typography>
         );
@@ -54,7 +54,7 @@ export function ReceiptItemTaxDetail({
         <Typography variant="body2">税率 {vm.taxRateLabel}</Typography>
       )}
       {reviewNote && (
-        <Typography color="text.secondary" variant="body2">
+        <Typography sx={{ color: "text.secondary" }} variant="body2">
           {reviewNote}
         </Typography>
       )}

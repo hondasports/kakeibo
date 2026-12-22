@@ -22,7 +22,7 @@ export function GroupOwnershipTransferSection({
       <Typography component="h3" sx={{ mb: 1 }} variant="subtitle1">
         オーナー権限の譲渡
       </Typography>
-      <Typography color="text.secondary" sx={{ mb: 1.5 }} variant="body2">
+      <Typography sx={{ color: "text.secondary", mb: 1.5 }} variant="body2">
         譲渡後、あなたはメンバーになり、管理操作を実行できなくなります。
       </Typography>
       {transferableMembers.length === 0 ? (

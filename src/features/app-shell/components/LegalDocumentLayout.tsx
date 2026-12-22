@@ -71,7 +71,7 @@ export function LegalDocumentLayout({
             <Typography component="h1" variant="h4">
               {title}
             </Typography>
-            <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
+            <Typography sx={{ color: "text.secondary", mt: 1 }} variant="body2">
               制定日: {effectiveDate}
               {revisedDateLabel}
             </Typography>

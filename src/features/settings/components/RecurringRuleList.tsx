@@ -17,14 +17,14 @@ export function RecurringRuleList({
 }) {
   if (rules === undefined) {
     return (
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         読み込んでいます…
       </Typography>
     );
   }
   if (rules.length === 0) {
     return (
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         {RECURRING_ENTRY_LABEL}はまだありません。
       </Typography>
     );

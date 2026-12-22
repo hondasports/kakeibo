@@ -31,13 +31,13 @@ function GroupDeletionJobRow({
       >
         <Stack spacing={0.25} sx={{ minWidth: 0 }}>
           <SystemAdminLedgerRowHeading>{job.targetGroupNameSnapshot}</SystemAdminLedgerRowHeading>
-          <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }} variant="body2">
+          <Typography sx={{ color: "text.secondary", overflowWrap: "anywhere" }} variant="body2">
             groupId: {job.targetGroupIdSnapshot}
           </Typography>
-          <Typography color="text.secondary" variant="body2">
+          <Typography sx={{ color: "text.secondary" }} variant="body2">
             実行元: {job.source} / 段階: {job.stage}
           </Typography>
-          <Typography color="text.secondary" variant="body2">
+          <Typography sx={{ color: "text.secondary" }} variant="body2">
             試行: {job.attemptCount}/{job.maxAttempts} / 更新:{" "}
             {new Intl.DateTimeFormat("ja-JP").format(job.updatedAt)}
           </Typography>
@@ -79,7 +79,7 @@ export function GroupDeletionJobList({ list, onSelectJob, onLoadMore }: GroupDel
         ))}
       </SystemAdminLedgerList>
       {list.isDone ? (
-        <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
+        <Typography sx={{ color: "text.secondary", mt: 1 }} variant="body2">
           最後のページです
         </Typography>
       ) : (

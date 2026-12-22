@@ -10,7 +10,7 @@ export function SystemAdminEnvironmentNotice({ environment }: { environment: str
     );
   }
   return (
-    <Typography color="text.secondary" variant="body2">
+    <Typography sx={{ color: "text.secondary" }} variant="body2">
       環境: {environment}
     </Typography>
   );

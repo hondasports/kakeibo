@@ -8,7 +8,7 @@
     "dev": "node scripts/start-local-convex.mjs --start \"pnpm run dev:frontend\"",
     "dev:frontend": "vite",
     "build": "tsc -b && vite build",
-    "lint": "oxlint",
+    "lint": "oxlint && node scripts/check-typography-color-props.mjs",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "preview": "vite preview",

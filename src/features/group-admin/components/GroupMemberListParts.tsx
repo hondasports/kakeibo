@@ -22,7 +22,7 @@ export function GroupMemberListEmptyState() {
       data-testid="group-member-list-empty"
       sx={{ p: 1.5, border: "1px dashed", borderColor: "divider", borderRadius: 1 }}
     >
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         まだメンバーがいません。オーナーは招待管理からメンバーを追加できます。
       </Typography>
     </Box>
@@ -49,7 +49,7 @@ function GroupMemberIdentity({
           <Typography sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>{primaryLabel}</Typography>
           {isCurrentUser ? <Chip label="あなた" size="small" variant="outlined" /> : null}
         </Stack>
-        <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }} variant="body2">
+        <Typography sx={{ color: "text.secondary", overflowWrap: "anywhere" }} variant="body2">
           {secondaryLabel}
         </Typography>
       </Box>

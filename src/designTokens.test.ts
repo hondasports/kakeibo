@@ -7,6 +7,20 @@ function hexToChannels(hex: string) {
   return [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16)).join(" ");
 }
 
+function relativeLuminance(hex: string) {
+  const [red, green, blue] = [1, 3, 5].map((index) => {
+    const srgb = Number.parseInt(hex.slice(index, index + 2), 16) / 255;
+    return srgb <= 0.03928 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+function contrastRatio(foreground: string, background: string) {
+  const lighter = Math.max(relativeLuminance(foreground), relativeLuminance(background));
+  const darker = Math.min(relativeLuminance(foreground), relativeLuminance(background));
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
 describe("designTokens", () => {
   it("exposes shared CSS variables for app layout styles", () => {
     expect(rootCssVariables["--color-surface-canvas"]).toBe(designTokens.color.surface.canvas);
@@ -30,6 +44,14 @@ describe("typography tokens", () => {
     expect(designTokens.typography.fontFamily.startsWith('"Zen Kaku Gothic New"')).toBe(true);
     expect(rootCssVariables["--font-family-sans"]).toBe(designTokens.typography.fontFamily);
     expect(theme.typography.fontFamily).toBe(designTokens.typography.fontFamily);
+  });
+
+  it("keeps secondary text at WCAG AA contrast on every surface token", () => {
+    for (const background of Object.values(designTokens.color.surface)) {
+      expect(contrastRatio(designTokens.color.text.secondary, background)).toBeGreaterThanOrEqual(
+        4.5,
+      );
+    }
   });
 });
 

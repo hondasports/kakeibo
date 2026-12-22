@@ -101,7 +101,7 @@ function QueueReadyBatchStatusText({ batchSummary }: { batchSummary: AiExpenseQu
       <Typography variant="body2">
         今回の追加 {batchSummary.readyCount}/{batchSummary.totalCount}件が登録できます
       </Typography>
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         {[
           batchSummary.queuedCount > 0 && `解析待ち ${batchSummary.queuedCount}件`,
           batchSummary.analyzingCount > 0 && `解析中 ${batchSummary.analyzingCount}件`,
@@ -188,7 +188,7 @@ export function QueueReadyRegisterPanel({
         まとめて登録（{batchSummary ? readyItems.length : selectedReadyIds.length}件）
       </Button>
       {disabledReason && (
-        <Typography color="text.secondary" id={disabledReasonId} variant="body2">
+        <Typography sx={{ color: "text.secondary" }} id={disabledReasonId} variant="body2">
           {disabledReason}
         </Typography>
       )}

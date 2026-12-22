@@ -90,7 +90,7 @@ export function ExpenseSearchFilters(props: ExpenseSearchFiltersProps) {
               {filtersOpen ? "絞り込み条件を閉じる" : "絞り込み条件を開く"}
             </Button>
             {props.hasUnappliedChanges ? (
-              <Typography color="text.secondary" variant="caption">
+              <Typography sx={{ color: "text.secondary" }} variant="caption">
                 変更はまだ適用されていません
               </Typography>
             ) : null}

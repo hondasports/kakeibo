@@ -15,7 +15,7 @@ export function PrivacyPolicyPage() {
       lastRevisedDate={PRIVACY_LAST_REVISED_DATE}
       title="プライバシーポリシー"
     >
-      <Typography color="text.secondary" variant="body1">
+      <Typography sx={{ color: "text.secondary" }} variant="body1">
         Suzumemo（以下「本サービス」）は、ユーザーの個人情報を適切に取り扱うため、本プライバシーポリシーを定めます。
       </Typography>
 

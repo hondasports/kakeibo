@@ -51,7 +51,7 @@ export function ServiceInvitationAcceptPage() {
             profileDetailsDescription="登録を完了するため、名前を入力してください。"
           />
           <Box>
-            <Typography color="text.secondary" component="p" sx={{ mb: 0.5 }} variant="caption">
+            <Typography component="p" sx={{ color: "text.secondary", mb: 0.5 }} variant="caption">
               はじめての方は、次の3つで記録を始められます
             </Typography>
             <FirstRunSteps current={1} />

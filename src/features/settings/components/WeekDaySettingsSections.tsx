@@ -47,7 +47,7 @@ export function WeekDaySettingsHeading() {
       <Typography component="h2" variant="h5">
         週の設定
       </Typography>
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         週の始まりから7日間を集計します。週の終わりは自動で決まります。変更は「変更を保存」を押すまで反映されません。
       </Typography>
     </Box>
@@ -70,7 +70,7 @@ function WeekDayOrderPreview({ startDay, endDay }: { startDay: number; endDay: n
   const today = new Date(`${todayDate}T00:00:00Z`).getUTCDay();
   return (
     <Box aria-live="polite" className="weekday-order-preview-wrap">
-      <Typography color="text.secondary" variant="caption">
+      <Typography sx={{ color: "text.secondary" }} variant="caption">
         並びプレビュー
       </Typography>
       <Box
@@ -165,7 +165,7 @@ export function WeekDaySettingsControls({ settings }: { settings: WeekDaySetting
             }}
             role="status"
           >
-            <Typography color="text.secondary" variant="body2">
+            <Typography sx={{ color: "text.secondary" }} variant="body2">
               週の終わり: {endLabel}
             </Typography>
           </Box>
