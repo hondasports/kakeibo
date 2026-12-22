@@ -3,7 +3,6 @@ import { useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useQuery } from "convex/react";
 import { Box, Typography, useMediaQuery } from "@mui/material";
-import { AnimatePresence } from "framer-motion";
 import { useTheme } from "@mui/material/styles";
 import { PageTransition } from "../../ui";
 import { AppBottomNav } from "./AppBottomNav";
@@ -90,11 +89,9 @@ export function AppLayout() {
         </Box>
 
         <Box component="main" sx={{ flex: 1 }}>
-          <AnimatePresence mode="wait">
-            <PageTransition key={location.pathname}>
-              <NavigationPendingOutlet />
-            </PageTransition>
-          </AnimatePresence>
+          <PageTransition key={location.pathname}>
+            <NavigationPendingOutlet />
+          </PageTransition>
         </Box>
       </Box>
 
