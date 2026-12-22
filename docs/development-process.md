@@ -259,7 +259,9 @@ run 49811243018 の spec 別計測は次の通り（上位7specで約7割）。
 
 仕分けの結論（監査 tests#4、2026-12-10 のラウンドで確認。2026-12-16 の再計測では上位に `responsive.spec.ts` が加わったが、ほかの上位specは同じ）: 誤配分は限定的で、実行時間は直列の実ブラウザ検証に固有のコストである。現行の配分を維持し、下位レイヤへの移動は行わない。大幅な短縮が必要になった場合の選択肢は (a) `@smoke` を最小critical pathに絞り詳細regressionを別タグ・夜間/RCへ分ける（検出遅延のリスクあり）、(b) 複数テストユーザー基盤で並列化する（最大の投資）の2つで、導入するときはこの文書と `skills/e2e-spec-authoring/SKILL.md` を同時に更新する。
 
-再検討の目安は、authenticated の Playwright 実行時間の**合計**（PR の shard 2本の和。`preview` の未分割 `local-e2e` とほぼ同じ値）が恒常的に20分を超える場合とする。この目安は shard 分割（#1703、2026-12-12）より前の 2026-12-10 に単一 job を前提に決めたもので、shard 1本あたりの値ではない。shard 1本ごとの上限は別に、job timeout 20分・`globalTimeout` 16分（[PR CI E2Eの差分判定](#pr-ci-e2eの差分判定)）があり、こちらに近づいたら shard 数の見直しを検討する。2026-12-16 時点の合計は 17.5分（PR）・16.8分（`preview`）で、目安に近づいている。
+2026-12-22 の再点検（`85d41632`）では、`setup` projectを除く件数は `@smoke` 全体105件・23 spec、authenticated 101件・22 spec、`@public` 17件・3 specだった。同じheadのPR CIでは authenticated shard 1/2が10.2分、shard 2/2が6.3分で合計16.5分、publicは23.8秒だった。`responsive.spec.ts` の入力ワークベンチ系は、viewportごとのレイアウト・描画順・空状態の独立したregressionを見ている。統合すると失敗時の切り分けが悪くなり、合計実行時間も20分の目安を下回っているため、2026-12-22時点では統合・削除・下位レイヤ移動をしない判断に確定する。
+
+再検討の目安は、authenticated の Playwright 実行時間の**合計**（PR の shard 2本の和。`preview` の未分割 `local-e2e` とほぼ同じ値）が恒常的に20分を超える場合とする。この目安は shard 分割（#1703、2026-12-12）より前の 2026-12-10 に単一 job を前提に決めたもので、shard 1本あたりの値ではない。shard 1本ごとの上限は別に、job timeout 20分・`globalTimeout` 16分（[PR CI E2Eの差分判定](#pr-ci-e2eの差分判定)）があり、こちらに近づいたら shard 数の見直しを検討する。2026-12-16 時点の合計は 17.5分（PR）・16.8分（`preview`）、2026-12-22 時点の合計は16.5分（PR）で、目安を下回っている。
 
 CIで失敗したE2Eをローカルで再現するときは `pnpm run e2e:isolated -- <spec>` で対象を指定する（複数指定可）。`verify:prepush` の `--include` は unit test だけを受け付ける。
 
