@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { reinterpretDraftTax } from "./reinterpretDraftTax";
+import { allItemsAllocated as allocated } from "./reinterpretDraftTaxTestUtils";
 import { observationLine, unprovenTargetReceipt } from "./fixtures/unprovenTargetReceipt";
-
-function allocated(input = unprovenTargetReceipt()) {
-  return reinterpretDraftTax(input).itemFields.every(
-    (item) => item.taxAllocationStatus === "allocated",
-  );
-}
 
 describe("確認済み明細と独立した印字証拠からの税計算", () => {
   it("小計を含む実再現で4,373円の手修正なしに4,810円と437円が一致する", () => {

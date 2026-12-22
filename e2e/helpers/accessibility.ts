@@ -81,6 +81,19 @@ export async function expectMinTapTarget(
   }
 }
 
+/** タップ領域が44px以上で、viewport内に水平方向へ収まることを確かめる。 */
+export async function expectTapTargetInsideViewport(
+  locator: Locator,
+  viewportWidth: number,
+  { width = false }: { width?: boolean } = {},
+): Promise<void> {
+  await expectMinTapTarget(locator, { width });
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("タップ対象の描画範囲を取得できません");
+  expect(box.x).toBeGreaterThanOrEqual(-1);
+  expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth + 1);
+}
+
 /** 入力欄の外枠（.MuiInputBase-root）の高さが期待値になることを確かめる。 */
 export async function expectInputRootHeight(
   locator: Locator,

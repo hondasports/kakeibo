@@ -22,10 +22,6 @@ type CreateBatchArgs = { fileNames: string[] };
 type RetryImageJobArgs = { jobId: Id<"receiptAnalysisImageJobs"> };
 type CancelImageJobArgs = { jobId: Id<"receiptAnalysisImageJobs"> };
 
-function convexError(error: unknown): never {
-  toConvexEndpointError(error, [ReceiptAnalysisJobDomainError]);
-}
-
 export async function createBatchHandler(
   ctx: MutationCtx,
   args: CreateBatchArgs,
@@ -40,7 +36,7 @@ export async function createBatchHandler(
     );
     return { batch: batchRecordToDoc(result.batch), jobs: result.jobs.map(jobRecordToDoc) };
   } catch (error) {
-    convexError(error);
+    toConvexEndpointError(error, [ReceiptAnalysisJobDomainError]);
   }
 }
 
@@ -65,7 +61,7 @@ export async function retryImageJobHandler(ctx: MutationCtx, args: RetryImageJob
       args.jobId,
     );
   } catch (error) {
-    convexError(error);
+    toConvexEndpointError(error, [ReceiptAnalysisJobDomainError]);
   }
 }
 
@@ -78,7 +74,7 @@ export async function cancelImageJobHandler(ctx: MutationCtx, args: CancelImageJ
       args.jobId,
     );
   } catch (error) {
-    convexError(error);
+    toConvexEndpointError(error, [ReceiptAnalysisJobDomainError]);
   }
 }
 
