@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../test/render";
 import { theme } from "../../../theme";
 import { FirstEntryPage } from "./FirstEntryPage";
+import { getDayCell } from "../../../test/weekDayCell";
 
 const { createExpenseEntriesMock, useQueryMock, useWeekSessionMock } = vi.hoisted(() => ({
   createExpenseEntriesMock: vi.fn(),
@@ -51,15 +52,6 @@ const categories = [
 ];
 
 let receipts: Array<{ date: string; amountYen: number }> = [];
-
-function getDayCell(dateLabel: string) {
-  const list = screen.getByRole("list", { name: "今週の記録" });
-  const cell = within(list)
-    .getAllByRole("listitem")
-    .find((item) => item.textContent?.includes(dateLabel));
-  if (!cell) throw new Error(`cell not found: ${dateLabel}`);
-  return cell;
-}
 
 function renderPage() {
   return renderWithProviders(

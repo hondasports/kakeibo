@@ -6,6 +6,7 @@ import {
   findEmotionClassName,
   mediaMinWidthRule,
 } from "../../../test/cssText";
+import { expectInDocumentOrder } from "../../../test/dom";
 import { useIncomeEntry } from "../hooks/useIncomeEntry";
 import { IncomeEntryForm } from "./IncomeEntryForm";
 
@@ -23,10 +24,6 @@ function Form() {
       weekEndDate="2026-06-08"
     />
   );
-}
-
-function expectInDocumentOrder(earlier: Element, later: Element) {
-  expect(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 }
 
 describe("IncomeEntryForm", () => {

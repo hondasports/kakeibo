@@ -1,8 +1,9 @@
-import { screen, within } from "@testing-library/react";
+import { within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { renderWithProviders } from "../../../test/render";
 import { buildWeekBandDays } from "../lib/weekBand";
 import { WeekWeatherBand } from "./WeekWeatherBand";
+import { getDayCell } from "../../../test/weekDayCell";
 
 type Rgba = [number, number, number, number];
 
@@ -69,15 +70,6 @@ function textContrasts(cell: HTMLElement) {
     text: element.textContent,
     ratio: contrastRatio(getComputedStyle(element).color, background),
   }));
-}
-
-function getDayCell(dateLabel: string) {
-  const list = screen.getByRole("list", { name: "今週の記録" });
-  const cell = within(list)
-    .getAllByRole("listitem")
-    .find((item) => item.textContent?.includes(dateLabel));
-  if (!cell) throw new Error(`cell not found: ${dateLabel}`);
-  return cell;
 }
 
 describe("WeekWeatherBand の文字コントラスト", () => {

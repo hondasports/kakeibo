@@ -6,6 +6,7 @@ import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { render } from "@testing-library/react";
 import "dayjs/locale/ja";
 import { theme } from "../theme";
+import { QuietInteractionThemeProvider } from "../features/ui/components/QuietInteractionThemeProvider";
 
 export function renderWithProviders(ui: ReactElement) {
   return render(
@@ -14,6 +15,10 @@ export function renderWithProviders(ui: ReactElement) {
       {ui}
     </ThemeProvider>,
   );
+}
+
+export function renderWithQuietTheme(ui: ReactElement) {
+  return renderWithProviders(<QuietInteractionThemeProvider>{ui}</QuietInteractionThemeProvider>);
 }
 
 export function renderWithDatePickers(ui: ReactElement) {

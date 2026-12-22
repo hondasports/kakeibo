@@ -5,18 +5,9 @@ import {
   trialExternal8Fixture,
 } from "../receiptImageExtraction/fixtures/taxFixtures";
 import { mapExtractionToDraftArgs } from "./extractionMapping";
-import { foodCategory } from "./testHelpers";
+import { foodCategory, judgeMapped } from "./testHelpers";
 import { EXPENSE_ENTRY_AMOUNT_MAX } from "../expenseEntries/expenseEntryItem";
 import { parseExtractionPayload } from "../receipt/extraction";
-import { judgeDraftAmountAndTax } from "./draftAmountTaxJudgment";
-
-function judgeMapped(mapped: ReturnType<typeof mapExtractionToDraftArgs>) {
-  const { draft } = buildExtractedDraftFields({ userId: "user", groupId: "group" }, mapped, 0);
-  return judgeDraftAmountAndTax({
-    ...draft,
-    items: mapped.items?.map((item, index) => ({ ...item, _id: String(index) })),
-  });
-}
 
 describe("mapExtractionToDraftArgs tax normalization (amount handling)", () => {
   it("抽出された明細の税込換算が上限を超えた場合は税率群全体を未配分で下書きに渡す", () => {

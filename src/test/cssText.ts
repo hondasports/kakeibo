@@ -1,4 +1,5 @@
 import { expect } from "vitest";
+import { escapeRegExp } from "../../lib/domain/common/regexp";
 
 /**
  * document に挿入された CSS（emotion 等）のテキストを集める。
@@ -68,10 +69,6 @@ function declarationsForSelector(css: string, selector: string) {
     searchStart = bodyEnd + 1;
   }
   return declarations.join("\n");
-}
-
-function escapeRegExp(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /** 要素の emotion クラスに、主色の focus-visible 輪郭を示す規則があることを確かめる。 */

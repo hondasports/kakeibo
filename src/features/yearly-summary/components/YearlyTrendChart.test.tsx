@@ -1,6 +1,5 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { summarizeYearlyTrend } from "../../../../lib/domain/receipt/yearlySummary";
 import {
@@ -9,8 +8,7 @@ import {
   expectFocusVisibleOutline,
   findEmotionClassName,
 } from "../../../test/cssText";
-import { renderWithProviders } from "../../../test/render";
-import { QuietInteractionThemeProvider } from "../../ui";
+import { renderWithQuietTheme } from "../../../test/render";
 import { buildYearlyTrendChartData } from "../utils/yearlyTrendChartData";
 import { YearlyTrendChart } from "./YearlyTrendChart";
 
@@ -19,10 +17,6 @@ const { useReducedMotionMock } = vi.hoisted(() => ({ useReducedMotionMock: vi.fn
 vi.mock("framer-motion", () => ({
   useReducedMotion: () => useReducedMotionMock(),
 }));
-
-function renderWithQuietTheme(ui: ReactElement) {
-  return renderWithProviders(<QuietInteractionThemeProvider>{ui}</QuietInteractionThemeProvider>);
-}
 
 const chartData = buildYearlyTrendChartData(
   summarizeYearlyTrend({

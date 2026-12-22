@@ -2,17 +2,11 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { normalizePath } from "./lib/pathUtils.mjs";
 
 const PROTECTED_BRANCHES = new Set(["main", "preview"]);
 const SETUP_COMMAND = "pnpm run setup:worktree";
 const SCRIPT_REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-
-function normalizePath(value) {
-  return path
-    .resolve(value)
-    .replace(/[\\/]+$/, "")
-    .toLowerCase();
-}
 
 export function parseWorktreeList(output) {
   const entries = [];

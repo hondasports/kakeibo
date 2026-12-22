@@ -4,6 +4,7 @@ import { userEvent } from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../test/render";
+import { expectInDocumentOrder } from "../../../test/dom";
 import { expectFocusVisibleOutline, findEmotionClassName } from "../../../test/cssText";
 import { ExpenseEntryForm } from "./ExpenseEntryForm";
 import {
@@ -40,10 +41,6 @@ function renderSingleExpenseEntryForm(
       todayDate={extraProps.todayDate ?? "2026-06-02"}
     />,
   );
-}
-
-function expectInDocumentOrder(earlier: Element, later: Element) {
-  expect(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 }
 
 function submitSingleExpenseEntry(shopName: string, amount: string) {

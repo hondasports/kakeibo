@@ -1,4 +1,4 @@
-import { judgeDraftAmountAndTax } from "./draftAmountTaxJudgment";
+import { isResolvedForTest } from "./draftAmountTaxJudgment.testUtils";
 import { buildDraftRegistrationItems } from "./registrationItems";
 import { describe, expect, it } from "vitest";
 import type { AiExpenseDraftFields } from "./aiExpenseDraft";
@@ -112,7 +112,3 @@ describe("buildDraftListSummary", () => {
     });
   });
 });
-
-function isResolvedForTest(draft: Parameters<typeof judgeDraftAmountAndTax>[0]) {
-  return judgeDraftAmountAndTax(draft).status === "resolved";
-}

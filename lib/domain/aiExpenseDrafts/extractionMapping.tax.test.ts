@@ -5,16 +5,7 @@ import {
   trialExternal8Fixture,
 } from "../receiptImageExtraction/fixtures/taxFixtures";
 import { mapExtractionToDraftArgs } from "./extractionMapping";
-import { foodCategory } from "./testHelpers";
-import { judgeDraftAmountAndTax } from "./draftAmountTaxJudgment";
-
-function judgeMapped(mapped: ReturnType<typeof mapExtractionToDraftArgs>) {
-  const { draft } = buildExtractedDraftFields({ userId: "user", groupId: "group" }, mapped, 0);
-  return judgeDraftAmountAndTax({
-    ...draft,
-    items: mapped.items?.map((item, index) => ({ ...item, _id: String(index) })),
-  });
-}
+import { foodCategory, judgeMapped } from "./testHelpers";
 
 describe("mapExtractionToDraftArgs tax normalization (tax resolution)", () => {
   it("8%内税と10%外税の混在を率別に解決して支払総額へ一致させる", () => {

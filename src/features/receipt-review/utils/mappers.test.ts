@@ -1,4 +1,4 @@
-import { judgeDraftAmountAndTax } from "../../../../lib/domain/aiExpenseDrafts/draftAmountTaxJudgment";
+import { isResolvedForTest } from "../../../../lib/domain/aiExpenseDrafts/draftAmountTaxJudgment.testUtils";
 import { describe, expect, it } from "vitest";
 import { isUnrelatedToAmountTaxGuidanceId } from "../../../../lib/domain/aiExpenseDrafts/reviewJudgment";
 import {
@@ -661,7 +661,3 @@ describe("isUnrelatedToAmountTaxGuidanceId", () => {
     }
   });
 });
-
-function isResolvedForTest(draft: Parameters<typeof judgeDraftAmountAndTax>[0]) {
-  return judgeDraftAmountAndTax(draft).status === "resolved";
-}
