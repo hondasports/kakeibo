@@ -1,7 +1,12 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { closingBraceIndex } from "../../../test/cssSource";
+import {
+  atRuleBlockBodies,
+  closingBraceIndex,
+  cssRules,
+  stripAtRuleBlocks,
+} from "../../../test/cssSource";
 
 const SMARTPHONE_QUERY = "@media not all and (min-width: 900px)";
 const NARROW_PC_QUERY = "@media (min-width: 900px) and (max-width: 1199px)";
@@ -26,44 +31,6 @@ function splitSmartphoneStyles(source: string) {
     cursor = bodyEnd + 1;
   }
   return { desktop: desktop + source.slice(cursor), mobile };
-}
-
-/** `header`（例: `@media (min-width: 900px) {`）で始まるブロックの本体を、対応する閉じ括弧まで取り出す */
-
-function mediaBlockBodies(source: string, header: string) {
-  const bodies: string[] = [];
-  let cursor = 0;
-  for (let start = source.indexOf(header); start !== -1; start = source.indexOf(header, cursor)) {
-    const bodyStart = source.indexOf("{", start) + 1;
-    const bodyEnd = closingBraceIndex(source, bodyStart);
-    bodies.push(source.slice(bodyStart, bodyEnd));
-    cursor = bodyEnd + 1;
-  }
-  return bodies;
-}
-
-/** `@media` ブロックを取り除き、どのメディアクエリにも入らない通常のCSSだけを返す */
-function stripMediaBlocks(source: string) {
-  let top = "";
-  let cursor = 0;
-  for (
-    let start = source.indexOf("@media");
-    start !== -1;
-    start = source.indexOf("@media", cursor)
-  ) {
-    top += source.slice(cursor, start);
-    cursor = closingBraceIndex(source, source.indexOf("{", start) + 1) + 1;
-  }
-  return top + source.slice(cursor);
-}
-
-/** メディアブロックの本体から「セレクタ { 宣言 }」の組を取り出す */
-function cssRules(body: string) {
-  const rules: { selector: string; declarations: string }[] = [];
-  for (const match of body.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    rules.push({ selector: match[1].trim(), declarations: match[2] });
-  }
-  return rules;
 }
 
 /**
@@ -122,24 +89,26 @@ function bandFollowsPcReceiptRules(source: string) {
 /** 帯のreceipt列ルールとPC用の操作なし一覧の列ルールで、固定トラック+gapが最小内幅を超えるものを列挙する */
 function overflowingColumnRules(source: string) {
   const problems: string[] = [];
-  const collect = (rules: { selector: string; declarations: string }[]) => {
+  const collect = (rules: { selectors: string[]; declarations: string }[]) => {
     for (const rule of rules) {
       const { fixedPx, gapPx } = fixedTracksPx(rule.declarations);
       if (fixedPx + gapPx > MIN_GRID_AREA_PX) {
-        problems.push(`${rule.selector}: ${fixedPx + gapPx}px > ${MIN_GRID_AREA_PX}px`);
+        problems.push(`${rule.selectors.join(",")}: ${fixedPx + gapPx}px > ${MIN_GRID_AREA_PX}px`);
       }
     }
   };
   collect(
-    cssRules(mediaBlockBodies(source, `${NARROW_PC_QUERY} {`).join("\n")).filter(
+    cssRules(atRuleBlockBodies(source, `${NARROW_PC_QUERY} {`).join("\n")).filter(
       (rule) =>
-        rule.selector.includes("receipt") && rule.declarations.includes("grid-template-columns"),
+        rule.selectors.some((selector) => selector.includes("receipt")) &&
+        rule.declarations.includes("grid-template-columns"),
     ),
   );
   collect(
-    cssRules(mediaBlockBodies(source, "@media (min-width: 900px) {").join("\n")).filter(
+    cssRules(atRuleBlockBodies(source, "@media (min-width: 900px) {").join("\n")).filter(
       (rule) =>
-        rule.selector.includes("no-actions") && rule.declarations.includes("grid-template-columns"),
+        rule.selectors.some((selector) => selector.includes("no-actions")) &&
+        rule.declarations.includes("grid-template-columns"),
     ),
   );
   return problems;
@@ -148,8 +117,8 @@ function overflowingColumnRules(source: string) {
 describe("ReceiptListCard responsive styles", () => {
   const css = readFileSync(resolve(process.cwd(), "src/App.css"), "utf8");
   const { desktop, mobile } = splitSmartphoneStyles(css);
-  const pcCss = mediaBlockBodies(css, "@media (min-width: 900px) {").join("\n");
-  const topLevelCss = stripMediaBlocks(css);
+  const pcCss = atRuleBlockBodies(css, "@media (min-width: 900px) {").join("\n");
+  const topLevelCss = stripAtRuleBlocks(css);
 
   it("PC一覧では日付と金額を詰めて店名・内訳の幅を広げる", () => {
     expect(css).toMatch(/grid-template-columns:\s*88px minmax\(0, 1fr\) 104px 184px/);
@@ -229,9 +198,10 @@ describe("ReceiptListCard responsive styles", () => {
   });
 
   it("900〜1199pxでは操作列を詰めてアイコンのみにし、固定列と間隔が一覧の最小内幅に収まる", () => {
-    const bandRules = cssRules(mediaBlockBodies(css, `${NARROW_PC_QUERY} {`).join("\n")).filter(
+    const bandRules = cssRules(atRuleBlockBodies(css, `${NARROW_PC_QUERY} {`).join("\n")).filter(
       (rule) =>
-        rule.selector.includes("receipt") && rule.declarations.includes("grid-template-columns"),
+        rule.selectors.some((selector) => selector.includes("receipt")) &&
+        rule.declarations.includes("grid-template-columns"),
     );
 
     // 操作列を持つ全バリアント（通常・選択・年つき・収入）に帯の列指定がある
@@ -243,7 +213,7 @@ describe("ReceiptListCard responsive styles", () => {
         .trim()
         .split(/\s+/)
         .at(-1);
-      expect(Number.parseFloat(lastTrack ?? ""), rule.selector).toBeLessThanOrEqual(124);
+      expect(Number.parseFloat(lastTrack ?? ""), rule.selectors.join(",")).toBeLessThanOrEqual(124);
     }
 
     // 帯の列指定と、操作列を持たないバリアントのPC用の列指定が最小内幅に収まることを確かめる
@@ -279,7 +249,7 @@ describe("ReceiptListCard responsive styles", () => {
   });
 
   it("900〜1199pxでは操作ボタンの文言を隠し、アイコンと読み上げ名を残す", () => {
-    const bandCss = mediaBlockBodies(css, `${NARROW_PC_QUERY} {`).join("\n");
+    const bandCss = atRuleBlockBodies(css, `${NARROW_PC_QUERY} {`).join("\n");
     expect(bandCss).toMatch(/\.receipt-row-action-label\s*\{[^}]*display:\s*none/);
     expect(bandCss).toMatch(/\.receipt-row-actions \.MuiButton-root\s*\{[^}]*min-width:\s*0/);
     // 1200px以上とスマートフォンでは文言を消さない（帯のメディアクエリの外に書かない）
@@ -290,19 +260,23 @@ describe("ReceiptListCard responsive styles", () => {
   it("履歴検索では共有一覧の枠や余白をCSSで上書きしない", () => {
     const rules = cssRules(topLevelCss);
 
-    expect(rules.some((rule) => rule.selector === ".expense-search-page .paper-panel")).toBe(false);
+    expect(rules.some((rule) => rule.selectors.includes(".expense-search-page .paper-panel"))).toBe(
+      false,
+    );
     expect(
-      rules.some(
-        (rule) =>
-          rule.selector.includes(".expense-search-page .weekly-receipt-panel") ||
-          rule.selector.includes(".expense-search-page .weekly-income-panel"),
+      rules.some((rule) =>
+        rule.selectors.some(
+          (selector) =>
+            selector.includes(".expense-search-page .weekly-receipt-panel") ||
+            selector.includes(".expense-search-page .weekly-income-panel"),
+        ),
       ),
     ).toBe(false);
   });
 
   it("履歴検索の一覧の日付だけ等幅数字にする（週次・月次の日付には効かせない）", () => {
-    const dateRule = cssRules(topLevelCss).find(
-      (rule) => rule.selector === ".expense-search-page .receipt-row-date",
+    const dateRule = cssRules(topLevelCss).find((rule) =>
+      rule.selectors.includes(".expense-search-page .receipt-row-date"),
     );
 
     expect(dateRule?.declarations).toMatch(/font-variant-numeric:\s*tabular-nums/);
