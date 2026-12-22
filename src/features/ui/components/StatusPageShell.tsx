@@ -5,6 +5,7 @@ import { SuzumemoLogoLockup } from "./SuzumemoLogoLockup";
 
 export type StatusPageComponent = "main" | "div";
 export type StatusPageLabelTone = "neutral" | "error";
+export type StatusPageActionColor = "primary" | "error";
 
 export function StatusPageShell({
   bottomContent,

@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { LINE_PROVIDER_TIMEOUT_MS } from "../../domain/lineMessaging/limits";
 import { LineProviderError } from "../../domain/lineLink/provider";
 import type {
   LineIdTokenClaims,
@@ -9,7 +10,6 @@ import { validateLineIdTokenClaims as validateClaims } from "../../domain/lineLi
 
 const LINE_TOKEN_ENDPOINT = "https://api.line.me/oauth2/v2.1/token";
 const LINE_VERIFY_ENDPOINT = "https://api.line.me/oauth2/v2.1/verify";
-const PROVIDER_TIMEOUT_MS = 10_000;
 
 export function randomUrlSafeValue(): string {
   return randomBytes(32).toString("base64url");
@@ -37,7 +37,7 @@ export async function exchangeAndVerifyLineCode(
     tokenResponse = await fetchImpl(LINE_TOKEN_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+      signal: AbortSignal.timeout(LINE_PROVIDER_TIMEOUT_MS),
       body: new URLSearchParams({
         grant_type: "authorization_code",
         code: input.code,
@@ -64,7 +64,7 @@ export async function exchangeAndVerifyLineCode(
     verifyResponse = await fetchImpl(LINE_VERIFY_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+      signal: AbortSignal.timeout(LINE_PROVIDER_TIMEOUT_MS),
       body: new URLSearchParams({ id_token: tokenBody.id_token, client_id: input.channelId }),
     });
   } catch {

@@ -6,9 +6,8 @@
 import { ConvexError } from "convex/values";
 import { isAccountDeletionFinalizableStatus } from "../../domain/accountDeletion/status";
 import { ACCOUNT_DELETION_USER_PURGE_TABLES } from "../../domain/accountDeletion/userDataPurgeStore";
+import { ACCOUNT_DELETION_WORKFLOW_BATCH_SIZE } from "./constants";
 import type { AccountDeletionMutationDeps } from "./deps";
-
-const GROUP_BATCH_SIZE = 25;
 
 type FinalizeAccountDeletionDeps = Pick<
   AccountDeletionMutationDeps,
@@ -20,7 +19,10 @@ async function purgeCompletedRelationsBatch(
   deps: Pick<FinalizeAccountDeletionDeps, "purges" | "scheduler">,
   requestId: string,
 ): Promise<boolean> {
-  const purgeRelations = await deps.purges.takeByRequest(requestId, GROUP_BATCH_SIZE);
+  const purgeRelations = await deps.purges.takeByRequest(
+    requestId,
+    ACCOUNT_DELETION_WORKFLOW_BATCH_SIZE,
+  );
   if (purgeRelations.length === 0) return false;
   // identity_deleted へ進んだ時点で全 purge は completed のはず。未完了が残るなら中途半端な削除を避ける。
   if (purgeRelations.some((relation) => relation.status !== "completed"))
@@ -39,7 +41,11 @@ async function purgeUserScopedDataBatch(
   userId: string,
 ): Promise<boolean> {
   for (const table of ACCOUNT_DELETION_USER_PURGE_TABLES) {
-    const ids = await deps.userData.takeUserScopedIds(table, userId, GROUP_BATCH_SIZE);
+    const ids = await deps.userData.takeUserScopedIds(
+      table,
+      userId,
+      ACCOUNT_DELETION_WORKFLOW_BATCH_SIZE,
+    );
     if (ids.length > 0) {
       for (const id of ids) {
         await deps.userData.deleteDocument(id);

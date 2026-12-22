@@ -4,6 +4,7 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
 import { normalizeEmail } from "./lib/groupEmailMatching";
 import { readQueryDoc, readQueryDocs } from "./lib/groupQueryHelpers";
+import { GROUP_INVITATION_STATUSES } from "../../lib/domain/groups/groupInvitation";
 import { isGroupDeleted } from "../../lib/domain/groups/lifecycle";
 import type { GroupRole } from "../../lib/domain/groups/role";
 import { groupRoleValidator } from "./validators";
@@ -171,10 +172,9 @@ export async function clearGroupInvitationsForE2eHandler(
   args: { groupId: Id<"groups"> },
 ) {
   const { groupId } = args;
-  const statuses = ["pending", "revoked", "expired", "accepted"] as const;
   let deletedCount = 0;
 
-  for (const status of statuses) {
+  for (const status of GROUP_INVITATION_STATUSES) {
     const invitations = await readQueryDocs(
       ctx.db
         .query("groupInvitations")

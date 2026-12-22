@@ -8,13 +8,11 @@ import {
 } from "../../domain/accountDeletion/classification";
 import { isActiveAccountDeletionStatus } from "../../domain/accountDeletion/status";
 import type { GroupMemberRecord } from "../../domain/groups/groupMember";
+import { ACCOUNT_DELETION_REQUEST_SCAN_LIMIT } from "./constants";
 import type { AccountDeletionMutationDeps, AccountDeletionQueryDeps } from "./deps";
 
 /** 分類は削除開始前の読み取り専用スナップショット。1トランザクションの上限内で bounded read。 */
 const CLASSIFICATION_LIMIT = 10_000;
-
-/** ベースの takeBounded 既定値（バッチサイズ）。 */
-const DEFAULT_BATCH_LIMIT = 25;
 
 type Deps = Pick<AccountDeletionQueryDeps, "memberships" | "groups">;
 
@@ -74,7 +72,7 @@ export async function assertAccountDeletionNotInProgress(
   deps: Pick<AccountDeletionQueryDeps, "requests">,
   userId: string,
 ): Promise<void> {
-  const requests = await deps.requests.listByUser(userId, DEFAULT_BATCH_LIMIT);
+  const requests = await deps.requests.listByUser(userId, ACCOUNT_DELETION_REQUEST_SCAN_LIMIT);
   if (requests.some((request) => isActiveAccountDeletionStatus(request.status))) {
     throw new ConvexError("アカウント削除処理中のため、この操作はできません");
   }

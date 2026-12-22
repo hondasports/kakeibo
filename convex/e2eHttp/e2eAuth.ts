@@ -4,6 +4,12 @@ import { httpAction } from "../_generated/server";
 const E2E_ALLOWED_APP_ENVS = new Set(["development"]);
 const MAX_E2E_BODY_BYTES = 32_768;
 
+/** E2E HTTP endpointの文字列入力に共通の上限。 */
+export const MAX_E2E_FIELD_LENGTH = 512;
+
+/** E2E fixture prefixに共通の上限。fixture識別子のpatternはfixtureごとに固定する。 */
+export const MAX_E2E_FIXTURE_PREFIX_LENGTH = 80;
+
 export function e2eJsonResponse(body: Record<string, unknown>, status: number) {
   return new Response(JSON.stringify(body), {
     status,

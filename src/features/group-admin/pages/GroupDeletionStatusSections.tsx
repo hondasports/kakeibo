@@ -5,6 +5,7 @@ import {
   focusVisibleOutlineSx,
   reducedMotionTransitionNoneSx,
   StatusPageShell,
+  type StatusPageActionColor,
   type StatusPageLabelTone,
   SuzumemoLoadingState,
 } from "../../ui";
@@ -12,7 +13,7 @@ import {
 type GroupDeletionStatusPrimaryAction = {
   label: string;
   onClick: () => void;
-  color?: "primary" | "error";
+  color?: StatusPageActionColor;
   disabled?: boolean;
 };
 

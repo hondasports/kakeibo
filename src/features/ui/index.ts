@@ -17,6 +17,7 @@ export { SaveFeedbackLine } from "./components/SaveFeedbackLine";
 export type { SaveFeedbackSeverity } from "./feedback";
 export {
   StatusPageShell,
+  type StatusPageActionColor,
   type StatusPageComponent,
   type StatusPageLabelTone,
 } from "./components/StatusPageShell";

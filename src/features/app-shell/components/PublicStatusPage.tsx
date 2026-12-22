@@ -5,6 +5,7 @@ import {
   focusVisibleOutline,
   reducedMotionTransitionNoneSx,
   StatusPageShell,
+  type StatusPageActionColor,
   type StatusPageComponent,
   type StatusPageLabelTone,
 } from "../../ui";
@@ -18,7 +19,7 @@ type PublicStatusLinkAction = {
 type PublicStatusButtonAction = {
   label: string;
   onClick: () => void;
-  color?: "primary" | "error";
+  color?: StatusPageActionColor;
   disabled?: boolean;
 };
 

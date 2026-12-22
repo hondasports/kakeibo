@@ -1,9 +1,11 @@
+import { CLERK_INVITATION_STATUSES, type ClerkInvitationStatus } from "./clerkInvitations";
+
 /**
  * groupInvitations のドメイン型。
  * Convex の generated 型には依存せず、ID は string として扱う。
  */
-export const GROUP_INVITATION_STATUSES = ["pending", "accepted", "revoked", "expired"] as const;
-export type GroupInvitationStatus = (typeof GROUP_INVITATION_STATUSES)[number];
+export const GROUP_INVITATION_STATUSES = CLERK_INVITATION_STATUSES;
+export type GroupInvitationStatus = ClerkInvitationStatus;
 
 /**
  * 1 グループが同時に持てる pending 招待の上限。

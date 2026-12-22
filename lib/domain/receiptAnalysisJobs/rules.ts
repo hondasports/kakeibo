@@ -1,7 +1,8 @@
-import type {
-  ReceiptAnalysisBatchStatus,
-  ReceiptAnalysisJobRecord,
-  ReceiptAnalysisJobStatus,
+import {
+  ACTIVE_RECEIPT_ANALYSIS_JOB_STATUSES,
+  type ReceiptAnalysisBatchStatus,
+  type ReceiptAnalysisJobRecord,
+  type ReceiptAnalysisJobStatus,
 } from "./records";
 import { isTerminalImageJobStatus } from "./status";
 
@@ -47,6 +48,12 @@ export function canCancelReceiptAnalysisJob(status: ReceiptAnalysisJobStatus): b
   return status !== "ready" && status !== "needs_review";
 }
 
+export function isActiveReceiptAnalysisJobStatus(status: ReceiptAnalysisJobStatus): boolean {
+  return (ACTIVE_RECEIPT_ANALYSIS_JOB_STATUSES as readonly ReceiptAnalysisJobStatus[]).includes(
+    status,
+  );
+}
+
 export function clampReceiptAnalysisCleanupLimit(limit = 25): number {
   return Math.min(Math.max(Math.floor(limit), 1), 100);
 }
@@ -57,7 +64,7 @@ export function resolveReceiptAnalysisBatchStatus(
   jobs: ReceiptAnalysisJobRecord[],
 ): ReceiptAnalysisBatchStatus | undefined {
   if (processedCount < totalCount) return undefined;
-  if (jobs.some((job) => job.status === "running" || job.status === "queued")) return undefined;
+  if (jobs.some((job) => isActiveReceiptAnalysisJobStatus(job.status))) return undefined;
   return jobs.some((job) => job.status === "failed") ? "partially_failed" : "completed";
 }
 

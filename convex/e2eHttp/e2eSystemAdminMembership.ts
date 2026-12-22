@@ -8,13 +8,13 @@ import {
   assertE2eFixtureEnvironment,
   e2eJsonResponse,
   invalidJsonResponse,
+  MAX_E2E_FIXTURE_PREFIX_LENGTH,
   readE2eActorFixtureBody,
   requireE2eSecret,
   requireE2eUserId,
 } from "./e2eAuth";
 
 const prefixPattern = /^e2e-system-admin-291-[a-z0-9-]+$/;
-const MAX_PREFIX_LENGTH = 80;
 
 async function deleteFixture(ctx: MutationCtx, prefix: string) {
   const fixture = await ctx.db
@@ -74,7 +74,7 @@ export const seedSystemAdminMembershipFixture = internalMutation({
       prefix: args.prefix,
       actorUserId: args.actorUserId,
       prefixPattern,
-      maxPrefixLength: MAX_PREFIX_LENGTH,
+      maxPrefixLength: MAX_E2E_FIXTURE_PREFIX_LENGTH,
     });
     await deleteFixture(ctx, args.prefix);
     const actor = await ctx.db
@@ -158,7 +158,7 @@ export const cleanupSystemAdminMembershipFixture = internalMutation({
       prefix: args.prefix,
       actorUserId: args.actorUserId,
       prefixPattern,
-      maxPrefixLength: MAX_PREFIX_LENGTH,
+      maxPrefixLength: MAX_E2E_FIXTURE_PREFIX_LENGTH,
     });
     await deleteFixture(ctx, args.prefix);
     const actor = await ctx.db

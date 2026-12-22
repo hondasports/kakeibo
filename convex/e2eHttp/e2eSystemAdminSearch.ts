@@ -8,6 +8,7 @@ import {
   assertE2eFixtureEnvironment,
   e2eJsonResponse,
   invalidJsonResponse,
+  MAX_E2E_FIXTURE_PREFIX_LENGTH,
   readE2eActorFixtureBody,
   requireE2eSecret,
   requireE2eUserId,
@@ -15,7 +16,6 @@ import {
 import { GROUP_LIFECYCLE_STATUSES } from "../../lib/domain/groups/lifecycle";
 
 const prefixPattern = /^e2e-system-admin-504-[a-z0-9-]+$/;
-const MAX_PREFIX_LENGTH = 80;
 const SEARCH_USER_COUNT = 25;
 const SEARCH_GROUP_COUNT = 24;
 
@@ -61,7 +61,7 @@ export const seedSystemAdminSearchFixture = internalMutation({
       prefix: args.prefix,
       actorUserId: args.actorUserId,
       prefixPattern,
-      maxPrefixLength: MAX_PREFIX_LENGTH,
+      maxPrefixLength: MAX_E2E_FIXTURE_PREFIX_LENGTH,
     });
     await deleteFixture(ctx, args.prefix);
 
@@ -136,7 +136,7 @@ export const cleanupSystemAdminSearchFixture = internalMutation({
       prefix: args.prefix,
       actorUserId: args.actorUserId,
       prefixPattern,
-      maxPrefixLength: MAX_PREFIX_LENGTH,
+      maxPrefixLength: MAX_E2E_FIXTURE_PREFIX_LENGTH,
     });
     await deleteFixture(ctx, args.prefix);
     return { ok: true };

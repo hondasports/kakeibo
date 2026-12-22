@@ -3,10 +3,9 @@
  * pending/running 関連を子ジョブの状態へ同期し、全完了なら requested へ、
  * 未完了なら60秒後に再スケジュール、失敗があれば failed へ遷移させる。
  */
+import { ACCOUNT_DELETION_WORKFLOW_BATCH_SIZE } from "./constants";
 import type { AccountDeletionMutationDeps } from "./deps";
 import type { AccountDeletionPurgeOutcome } from "../../domain/accountDeletion/request";
-
-const GROUP_BATCH_SIZE = 25;
 const PURGE_POLL_DELAY_MS = 60_000;
 
 type AdvancePurgeResult = AccountDeletionPurgeOutcome;
@@ -23,14 +22,14 @@ async function loadPurgeRelations(deps: PurgeDeps, requestId: string) {
   const pendingRelations = await deps.purges.takeByRequestAndStatus(
     requestId,
     "pending",
-    GROUP_BATCH_SIZE,
+    ACCOUNT_DELETION_WORKFLOW_BATCH_SIZE,
   );
   const runningRelations = await deps.purges.takeByRequestAndStatus(
     requestId,
     "running",
-    GROUP_BATCH_SIZE,
+    ACCOUNT_DELETION_WORKFLOW_BATCH_SIZE,
   );
-  return [...pendingRelations, ...runningRelations].slice(0, GROUP_BATCH_SIZE);
+  return [...pendingRelations, ...runningRelations].slice(0, ACCOUNT_DELETION_WORKFLOW_BATCH_SIZE);
 }
 
 /** relationと退会requestを同じpurge失敗状態へ記録する。 */
