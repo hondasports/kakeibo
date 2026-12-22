@@ -1,6 +1,7 @@
 import { vi } from "vitest";
 import type { Id } from "../../../convex/_generated/dataModel";
 import type { MutationCtx } from "../../../convex/_generated/server";
+import { createTestIdentity } from "../testUtils/identity";
 
 export const GROUP_ID = "group-001" as Id<"groups">;
 export const DRAFT_ID = "draft-tax" as Id<"aiExpenseDrafts">;
@@ -26,13 +27,13 @@ export function createInMemoryMutationCtx(initial: { draft: StoredDoc; items: St
     _id: "member-001",
     _creationTime: 1000,
     groupId: GROUP_ID,
-    userId: createIdentity().tokenIdentifier,
+    userId: createTestIdentity().tokenIdentifier,
     role: "owner",
   };
 
   const ctx = {
     auth: {
-      getUserIdentity: vi.fn().mockResolvedValue(createIdentity()),
+      getUserIdentity: vi.fn().mockResolvedValue(createTestIdentity()),
     },
     db: {
       get: vi.fn(async (id: string) => docs.get(id) ?? null),
