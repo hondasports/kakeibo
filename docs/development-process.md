@@ -213,7 +213,7 @@ required checksがPASSした後は、content change / material failure / unresol
 
 ### Functional E2E
 
-push前の検証は `.husky/pre-push` から走る `node scripts/verify-prepush.mjs`（手動で流すときは同じ処理の `pnpm run verify:prepush`）に一本化する。内容は型（`tsc -b`）→ lint/format → `vitest related`（差分に関係するunit）。unitのrelated対象は `scripts/unit-related-map.json` の変更パスglobで、import グラフに乗らない fs 読み込み依存のテストも合流させる（テストがrepo内ファイルを `readFileSync` 等で読む構造を追加したらmapへ追記する）。pre-push からは E2E を起動しない（Issue #1333: E2EはCIに集約し、ローカルとの2重実行を廃止）。E2E を任意にローカル実行する場合は `pnpm run e2e:isolated -- <spec>` を使う。ローカル実行はマージ判定材料ではない（判定はCIのcheckが正本）。
+push前の検証は `.husky/pre-push` から走る `node scripts/verify-prepush.mjs`（手動で流すときは同じ処理の `pnpm run verify:prepush`）に一本化する。内容は型（`tsc -b`）→ Convex型（`tsc -p convex/tsconfig.json --noEmit`）→ lint/format → `vitest related`（差分に関係するunit）。unitのrelated対象は `scripts/unit-related-map.json` の変更パスglobで、import グラフに乗らない fs 読み込み依存のテストも合流させる（テストがrepo内ファイルを `readFileSync` 等で読む構造を追加したらmapへ追記する）。pre-push からは E2E を起動しない（Issue #1333: E2EはCIに集約し、ローカルとの2重実行を廃止）。E2E を任意にローカル実行する場合は `pnpm run e2e:isolated -- <spec>` を使う。ローカル実行はマージ判定材料ではない（判定はCIのcheckが正本）。
 
 E2Eをどのbackendで実行するかは次の通り。cloudのConvexはDatabase I/OをFree枠のteam合算で消費するため、全件を流さない。
 
