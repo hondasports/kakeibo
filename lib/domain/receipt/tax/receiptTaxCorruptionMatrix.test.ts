@@ -1,49 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { interpretReceiptTax } from "./interpretReceiptTax";
 import { normalizeTaxSummary } from "./taxSummaryConsistency";
-import type { ExtractedReceiptItem, ExtractedTaxSummary, ReceiptTaxInput } from "./types";
 import { receiptTaxBasisCases, receiptTaxBasisInput } from "./fixtures/receiptTaxBasisCases";
-
-function item(overrides: Partial<ExtractedReceiptItem> = {}): ExtractedReceiptItem {
-  return {
-    itemName: "item",
-    printedAmountYen: 100,
-    amountBasis: "unknown",
-    taxRatePercent: null,
-    markers: [],
-    taxMarker: undefined,
-    categoryName: undefined,
-    quantity: 1,
-    unitPriceYen: undefined,
-    warnings: [],
-    ...overrides,
-  };
-}
-
-function summary(overrides: Partial<ExtractedTaxSummary> = {}): ExtractedTaxSummary {
-  return {
-    taxRatePercent: 10,
-    taxMode: "included",
-    taxableAmountYen: 100,
-    taxableAmountBasis: "tax_included",
-    taxYen: 10,
-    taxIncludedAmountYen: 100,
-    roundingMethod: "unknown",
-    confidence: {},
-    warnings: [],
-    ...overrides,
-  };
-}
-
-function input(overrides: Partial<ReceiptTaxInput> = {}): ReceiptTaxInput {
-  return {
-    amountYen: 100,
-    items: [item()],
-    taxSummaries: [summary()],
-    markerDefinitions: [],
-    ...overrides,
-  };
-}
+import {
+  createReceiptTaxInput as input,
+  createReceiptTaxItem as item,
+  createReceiptTaxSummary as summary,
+} from "./fixtures/receiptTaxTestFactories";
 
 describe("receiptTax corruption matrix", () => {
   it.each(["taxYen", "taxableAmountYen", "taxIncludedAmountYen"] as const)(

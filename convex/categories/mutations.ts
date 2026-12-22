@@ -28,17 +28,13 @@ export { DEFAULT_CATEGORIES, MAX_CATEGORIES_PER_GROUP };
 export { shouldRefreshLegacyDefaultCategoryColor } from "../../lib/domain/categories/defaults";
 export { E2E_CATEGORY_NAME_PREFIX };
 
-function convexError(error: unknown): never {
-  toConvexEndpointError(error, [CategoryDomainError]);
-}
-
 /** seedDefaultCategories mutation の handler ロジック（テスト用に export） */
 export async function seedDefaultCategoriesHandler(ctx: MutationCtx) {
   const { groupId } = await requireGroupMembership(ctx);
   try {
     return await seedDefaultCategoriesUsecase(createCategorySeedStore(ctx), groupId, Date.now());
   } catch (error) {
-    convexError(error);
+    toConvexEndpointError(error, [CategoryDomainError]);
   }
 }
 
@@ -58,7 +54,7 @@ export async function createCategoryHandler(
     const record = await createCategoryUsecase(createCategoryStore(ctx), groupId, args, Date.now());
     return record === null ? null : categoryRecordToDoc(record);
   } catch (error) {
-    convexError(error);
+    toConvexEndpointError(error, [CategoryDomainError]);
   }
 }
 
@@ -79,7 +75,7 @@ export async function updateCategoryHandler(
     const record = await updateCategoryUsecase(createCategoryStore(ctx), groupId, args, Date.now());
     return record === null ? null : categoryRecordToDoc(record);
   } catch (error) {
-    convexError(error);
+    toConvexEndpointError(error, [CategoryDomainError]);
   }
 }
 
@@ -102,7 +98,7 @@ export async function deactivateCategoryHandler(
     );
     return record === null ? null : categoryRecordToDoc(record);
   } catch (error) {
-    convexError(error);
+    toConvexEndpointError(error, [CategoryDomainError]);
   }
 }
 
@@ -121,7 +117,7 @@ export async function moveCategoryHandler(
     const record = await moveCategoryUsecase(createCategoryStore(ctx), groupId, args, Date.now());
     return record === null ? null : categoryRecordToDoc(record);
   } catch (error) {
-    convexError(error);
+    toConvexEndpointError(error, [CategoryDomainError]);
   }
 }
 
@@ -144,7 +140,7 @@ export async function reactivateCategoryHandler(
     );
     return record === null ? null : categoryRecordToDoc(record);
   } catch (error) {
-    convexError(error);
+    toConvexEndpointError(error, [CategoryDomainError]);
   }
 }
 
