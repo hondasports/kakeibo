@@ -1,7 +1,7 @@
-import { ConvexError, v } from "convex/values";
+import { v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
-import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
+import { requireSystemAdminTokenIdentifier } from "./lib/systemAdminAuth";
 import {
   createServiceInvitationCommitDeps,
   createServiceInvitationEnrichDeps,
@@ -26,17 +26,11 @@ import { transactionalEmailJobStatusValidator } from "./email/model";
  * 管理者画面のシステム招待が使う internal 関数。action（systemAdminInvitationAction）からだけ呼ぶ。
  * どの関数も呼び出しごとに requireSystemAdminActor で認可する（action 側の確認だけに頼らない）。
  */
-async function requireTokenIdentifier(ctx: Pick<QueryCtx, "auth"> | Pick<MutationCtx, "auth">) {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new ConvexError("システム管理者権限が必要です");
-  return identity.tokenIdentifier;
-}
-
 export const authorizeAdmin = internalQuery({
   args: {},
   returns: v.null(),
   handler: async (ctx) => {
-    const tokenIdentifier = await requireTokenIdentifier(ctx);
+    const tokenIdentifier = await requireSystemAdminTokenIdentifier(ctx);
     return await authorizeServiceInvitationAdmin(createServiceInvitationReadDeps(ctx), {
       tokenIdentifier,
     });
@@ -47,7 +41,7 @@ export const prepareSend = internalQuery({
   args: { email: v.string(), reason: v.string() },
   returns: v.object({ email: v.string(), reason: v.string() }),
   handler: async (ctx, args) => {
-    const tokenIdentifier = await requireTokenIdentifier(ctx);
+    const tokenIdentifier = await requireSystemAdminTokenIdentifier(ctx);
     return await prepareServiceInvitationSend(createServiceInvitationReadDeps(ctx), {
       tokenIdentifier,
       ...args,
@@ -59,7 +53,7 @@ export const prepareOperation = internalQuery({
   args: { reason: v.string() },
   returns: v.object({ reason: v.string() }),
   handler: async (ctx, args) => {
-    const tokenIdentifier = await requireTokenIdentifier(ctx);
+    const tokenIdentifier = await requireSystemAdminTokenIdentifier(ctx);
     return await prepareServiceInvitationOperation(createServiceInvitationReadDeps(ctx), {
       tokenIdentifier,
       ...args,
@@ -71,7 +65,7 @@ export const assertDeliverable = internalQuery({
   args: { email: v.string() },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const tokenIdentifier = await requireTokenIdentifier(ctx);
+    const tokenIdentifier = await requireSystemAdminTokenIdentifier(ctx);
     return await assertServiceInvitationRecipientDeliverable(createServiceInvitationReadDeps(ctx), {
       tokenIdentifier,
       ...args,
@@ -88,7 +82,7 @@ export const commitSend = internalMutation({
   },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const tokenIdentifier = await requireTokenIdentifier(ctx);
+    const tokenIdentifier = await requireSystemAdminTokenIdentifier(ctx);
     return await commitServiceInvitationSend(createServiceInvitationCommitDeps(ctx), {
       tokenIdentifier,
       ...args,
@@ -110,7 +104,7 @@ export const commitResend = internalMutation({
   },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const tokenIdentifier = await requireTokenIdentifier(ctx);
+    const tokenIdentifier = await requireSystemAdminTokenIdentifier(ctx);
     return await commitServiceInvitationResend(createServiceInvitationCommitDeps(ctx), {
       tokenIdentifier,
       ...args,
@@ -127,7 +121,7 @@ export const beginRevoke = internalMutation({
   },
   returns: v.object({ operationId: v.string(), status: v.string() }),
   handler: async (ctx, args) => {
-    const tokenIdentifier = await requireTokenIdentifier(ctx);
+    const tokenIdentifier = await requireSystemAdminTokenIdentifier(ctx);
     const operation = await beginServiceInvitationRevokeOperation(
       createServiceInvitationCommitDeps(ctx),
       { tokenIdentifier, ...args },
@@ -140,7 +134,7 @@ export const finalizeRevoke = internalMutation({
   args: { operationId: v.string() },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const tokenIdentifier = await requireTokenIdentifier(ctx);
+    const tokenIdentifier = await requireSystemAdminTokenIdentifier(ctx);
     return await finalizeServiceInvitationRevokeOperation(createServiceInvitationCommitDeps(ctx), {
       tokenIdentifier,
       ...args,
@@ -152,7 +146,7 @@ export const findRevokeOperation = internalQuery({
   args: { clerkInvitationId: v.string() },
   returns: v.union(v.null(), v.object({ operationId: v.string(), status: v.string() })),
   handler: async (ctx, args) => {
-    const tokenIdentifier = await requireTokenIdentifier(ctx);
+    const tokenIdentifier = await requireSystemAdminTokenIdentifier(ctx);
     await authorizeServiceInvitationAdmin(createServiceInvitationReadDeps(ctx), {
       tokenIdentifier,
     });
@@ -176,7 +170,7 @@ export const cancelEmailJobs = internalMutation({
   args: { clerkInvitationId: v.string() },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const tokenIdentifier = await requireTokenIdentifier(ctx);
+    const tokenIdentifier = await requireSystemAdminTokenIdentifier(ctx);
     return await cancelServiceInvitationEmailJobs(createServiceInvitationCommitDeps(ctx), {
       tokenIdentifier,
       ...args,
@@ -191,7 +185,7 @@ export const findPendingGroupInvitation = internalQuery({
     v.object({ groupId: v.id("groups"), invitationId: v.id("groupInvitations") }),
   ),
   handler: async (ctx, args) => {
-    const tokenIdentifier = await requireTokenIdentifier(ctx);
+    const tokenIdentifier = await requireSystemAdminTokenIdentifier(ctx);
     const found = await findPendingGroupInvitationForClerkInvitation(
       createServiceInvitationReadDeps(ctx),
       { tokenIdentifier, ...args },
@@ -224,7 +218,7 @@ export const enrichList = internalMutation({
     ),
   }),
   handler: async (ctx, args) => {
-    const tokenIdentifier = await requireTokenIdentifier(ctx);
+    const tokenIdentifier = await requireSystemAdminTokenIdentifier(ctx);
     return await enrichServiceInvitationList(createServiceInvitationEnrichDeps(ctx), {
       tokenIdentifier,
       ...args,
