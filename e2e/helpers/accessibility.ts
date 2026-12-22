@@ -45,6 +45,14 @@ export async function expectVisibleFocusOutline(
     .toBe("visible");
 }
 
+/** Suzumemo標準の `2px solid` かつ透明でないフォーカス輪郭であることを確かめる。 */
+export async function expectStandardFocusOutline(locator: Locator): Promise<void> {
+  await expect(locator).toHaveCSS("outline-style", "solid");
+  await expect(locator).toHaveCSS("outline-width", "2px");
+  const outlineColor = await locator.evaluate((element) => getComputedStyle(element).outlineColor);
+  expect(outlineColor).not.toBe("rgba(0, 0, 0, 0)");
+}
+
 /**
  * 動きを減らす設定（prefers-reduced-motion: reduce）で、対象の transition が全て 0s になることを確かめる。
  * 確かめたあとは設定を元（no-preference）に戻す。
