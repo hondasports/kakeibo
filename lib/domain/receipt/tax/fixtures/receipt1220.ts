@@ -1,3 +1,5 @@
+import { RECEIPT_ITEM_TAX_CONFIRMED_FIELDS } from "../types";
+
 const rawRows = `0|L0|null|null|unknown
 1|L1|null|null|unknown
 2|L2|null|null|unknown
@@ -93,6 +95,6 @@ export const mkItems = (basis: string) =>
     markers: ["*"],
     taxResolutionStatus: "resolved",
     taxResolutionSource: "item_explicit",
-    taxConfirmedFields: ["amountBasis", "taxRatePercent"],
+    taxConfirmedFields: [...RECEIPT_ITEM_TAX_CONFIRMED_FIELDS],
     warnings: [],
   })) as any;
