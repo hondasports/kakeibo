@@ -4,7 +4,11 @@
  */
 import { ConvexError } from "convex/values";
 import type { SystemAdminAuditResult } from "../../domain/systemAdmin/auditLog";
-import type { SystemAdminMutationDeps, SystemAdminQueryDeps } from "./deps";
+import type {
+  SystemAdminMutationDeps,
+  SystemAdminNotificationRecipientDeps,
+  SystemAdminQueryDeps,
+} from "./deps";
 import { requireSystemAdminActor } from "./actor";
 import { requireNormalizedReason } from "./reason";
 import { collectSystemAdminGroupNotificationRecipients } from "./groupNotificationRecipients";
@@ -66,7 +70,7 @@ export async function getPendingInvitationForSystemAdmin(
 }
 
 async function enqueueNotifications(
-  deps: Pick<InvitationDeps, "memberships" | "users" | "admins" | "notifications">,
+  deps: SystemAdminNotificationRecipientDeps,
   auditId: string,
   groupId: string,
   invitationId: string,

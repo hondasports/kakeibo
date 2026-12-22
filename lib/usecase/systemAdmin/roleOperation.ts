@@ -9,7 +9,7 @@ import {
 import { parseAppEnvironmentLabel } from "../../domain/systemAdmin/environment";
 import type { GroupRole } from "../../domain/groups/role";
 import { assertAccountDeletionNotInProgress } from "../accountDeletion/classification";
-import type { SystemAdminGroupOperationDeps } from "./deps";
+import type { SystemAdminGroupOperationDeps, SystemAdminNotificationRecipientDeps } from "./deps";
 import { collectSystemAdminGroupNotificationRecipients } from "./groupNotificationRecipients";
 import { requireSystemAdminActor } from "./actor";
 import { MAX_GROUP_OWNERS } from "../../domain/groups/role";
@@ -18,7 +18,7 @@ import type { SystemAdminRoleOperation } from "../../domain/systemAdmin/roleOper
 type Deps = SystemAdminGroupOperationDeps;
 
 async function notify(
-  deps: Pick<Deps, "memberships" | "users" | "admins" | "notifications">,
+  deps: SystemAdminNotificationRecipientDeps,
   auditId: string,
   targetUserId: string,
   groupId: string,
