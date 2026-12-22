@@ -1,11 +1,10 @@
 /**
  * 退会準備バッチ（internalMutation）。
- * ユーザーの membership を 25 件ずつ評価し、共有グループの離脱と
+ * ユーザーの membership を bounded な件数ずつ評価し、共有グループの離脱と
  * sole-owner グループの bounded purge job 作成を行う。
  */
+import { ACCOUNT_DELETION_WORKFLOW_BATCH_SIZE } from "./constants";
 import type { AccountDeletionMutationDeps } from "./deps";
-
-const GROUP_BATCH_SIZE = 25;
 
 type PrepareAccountDeletionDeps = Pick<
   AccountDeletionMutationDeps,
@@ -188,7 +187,7 @@ export async function prepareAccountDeletionBatch(
   const page = await deps.memberships.paginateByUser(
     request.userId,
     request.preparationCursor ?? null,
-    GROUP_BATCH_SIZE,
+    ACCOUNT_DELETION_WORKFLOW_BATCH_SIZE,
   );
   const user = await deps.users.findByUserId(request.userId);
   for (const membership of page.page) {

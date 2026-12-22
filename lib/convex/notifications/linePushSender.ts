@@ -1,10 +1,7 @@
 import { getLineIntegrationMode } from "../lineLink/lineIntegrationConfig";
-import { MAX_LINE_TEXT_LENGTH } from "../../domain/lineMessaging/limits";
+import { LINE_PROVIDER_TIMEOUT_MS, MAX_LINE_TEXT_LENGTH } from "../../domain/lineMessaging/limits";
 import type { LinePushSendResult, LinePushSender } from "../../domain/notifications/runner";
-import {
-  LINE_NOTIFICATION_PROVIDER_TIMEOUT_MS,
-  isValidRetryKey,
-} from "../../domain/notifications/rules";
+import { isValidRetryKey } from "../../domain/notifications/rules";
 
 const LINE_PUSH_ENDPOINT = "https://api.line.me/v2/bot/message/push";
 
@@ -39,7 +36,7 @@ function buildPushRequestInit(
       "Content-Type": "application/json",
       "X-Line-Retry-Key": input.retryKey,
     },
-    signal: AbortSignal.timeout(LINE_NOTIFICATION_PROVIDER_TIMEOUT_MS),
+    signal: AbortSignal.timeout(LINE_PROVIDER_TIMEOUT_MS),
     body: JSON.stringify({
       to: input.to,
       messages: [{ type: "text", text: input.text }],

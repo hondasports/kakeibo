@@ -8,7 +8,6 @@ import { isTerminalLineNotificationJobStatus, type LineNotificationJobRecord } f
 import { CURRENT_WEEK_INPUT_PATH } from "../common/appRoutes";
 
 export const LINE_NOTIFICATION_LEASE_MS = 30 * 1000;
-export const LINE_NOTIFICATION_PROVIDER_TIMEOUT_MS = 10 * 1000;
 export const LINE_RETRY_KEY_TTL_MS = 24 * 60 * 60 * 1000;
 export const LINE_NOTIFICATION_CLEANUP_BATCH_SIZE = 100;
 export const LINE_NOTIFICATION_STALE_JOB_MS = 60 * 1000;

@@ -3,6 +3,7 @@
  * scripts/apply-line-rich-menu.ts から直接利用される運用ツール。
  */
 import { APP_ENV_INVALID_MESSAGE, parseKnownAppEnv } from "../../domain/common/appEnv";
+import { LINE_PROVIDER_TIMEOUT_MS } from "../../domain/lineMessaging/limits";
 import { getLineIntegrationMode } from "../lineLink/lineIntegrationConfig";
 import {
   LINE_RICH_MENU_NAME,
@@ -15,7 +16,6 @@ const LINE_RICH_MENU_CREATE_ENDPOINT = "https://api.line.me/v2/bot/richmenu";
 const LINE_RICH_MENU_LIST_ENDPOINT = "https://api.line.me/v2/bot/richmenu/list";
 const LINE_RICH_MENU_CONTENT_ENDPOINT = "https://api-data.line.me/v2/bot/richmenu";
 const LINE_RICH_MENU_DEFAULT_ENDPOINT = "https://api.line.me/v2/bot/user/all/richmenu";
-const PROVIDER_TIMEOUT_MS = 10_000;
 const MOCK_LINE_RICH_MENU_ID = "mock-rich-menu-id";
 
 export type LineFetch = typeof fetch;
@@ -97,7 +97,7 @@ async function lineRequest(
   try {
     return await fetchImpl(url, {
       ...init,
-      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+      signal: AbortSignal.timeout(LINE_PROVIDER_TIMEOUT_MS),
     });
   } catch {
     throw providerUnavailable();

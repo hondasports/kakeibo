@@ -7,12 +7,11 @@ import type { Id } from "../_generated/dataModel";
 import {
   e2eJsonResponse,
   invalidJsonResponse,
+  MAX_E2E_FIELD_LENGTH,
   readE2eJsonObject,
   requireE2eSecret,
   requireE2eUserId,
 } from "./e2eAuth";
-
-const MAX_E2E_FIELD_LENGTH = 512;
 
 async function resolveUserId(
   ctx: ActionCtx,

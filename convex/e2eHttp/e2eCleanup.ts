@@ -6,6 +6,7 @@ import type { Id } from "../_generated/dataModel";
 import {
   e2eJsonResponse,
   getConfiguredE2eUserId,
+  MAX_E2E_FIELD_LENGTH,
   readE2eJsonObject,
   requireE2eSecret,
   requireE2eUserId,
@@ -33,7 +34,6 @@ type E2eCleanupBody = {
 };
 
 const STRING_FIELDS = ["userId", "seededUserId", "email", "groupId", "weekStartDate"] as const;
-const MAX_E2E_FIELD_LENGTH = 512;
 const MAX_E2E_EMAIL_LENGTH = 320;
 const BOOLEAN_FIELDS = [
   "resetWeekSession",
