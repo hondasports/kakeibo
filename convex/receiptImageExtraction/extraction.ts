@@ -23,17 +23,13 @@ export { parseOpenAIResponse } from "../../lib/convex/receiptImageExtraction/par
 export { getMockResult } from "../../lib/convex/receiptImageExtraction/mock";
 export { getExtractorMode } from "../../lib/convex/receiptImageExtraction/mode";
 
-function convexError(error: unknown): never {
-  toConvexEndpointError(error, [ReceiptImageExtractionDomainError]);
-}
-
 export async function extractReceiptFieldsFromImage(
   args: ExtractReceiptFieldsArgs,
 ): Promise<ExtractReceiptFieldsResult> {
   try {
     return await extractReceiptFieldsUsecase(createReceiptExtractorDeps(), args);
   } catch (error) {
-    convexError(error);
+    toConvexEndpointError(error, [ReceiptImageExtractionDomainError]);
   }
 }
 

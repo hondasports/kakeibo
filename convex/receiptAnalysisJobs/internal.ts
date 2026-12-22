@@ -30,10 +30,6 @@ import { DRAFT_RESULT_IMAGE_JOB_STATUSES } from "../../lib/domain/receiptAnalysi
 
 export { isTerminalImageJobStatus } from "../../lib/domain/receiptAnalysisJobs/status";
 
-function convexError(error: unknown): never {
-  toConvexEndpointError(error, [ReceiptAnalysisJobDomainError]);
-}
-
 export async function getBatchByIdHandler(
   ctx: QueryCtx,
   { batchId }: { batchId: Id<"receiptAnalysisBatches"> },
@@ -185,7 +181,7 @@ export async function updateJobStatusHandler(ctx: MutationCtx, args: UpdateJobSt
     if (dailyLimitDenial) return dailyLimitDenial;
     return await updateReceiptAnalysisJobStatus(createReceiptAnalysisMutationDeps(ctx), args);
   } catch (error) {
-    convexError(error);
+    toConvexEndpointError(error, [ReceiptAnalysisJobDomainError]);
   }
 }
 
@@ -204,7 +200,7 @@ export async function finalizeAnalysisAttemptHandler(
   try {
     return await finalizeReceiptAnalysisAttempt(createReceiptAnalysisMutationDeps(ctx), args);
   } catch (error) {
-    convexError(error);
+    toConvexEndpointError(error, [ReceiptAnalysisJobDomainError]);
   }
 }
 
@@ -218,7 +214,7 @@ export async function recomputeBatchProgressHandler(
       args.batchId,
     );
   } catch (error) {
-    convexError(error);
+    toConvexEndpointError(error, [ReceiptAnalysisJobDomainError]);
   }
 }
 

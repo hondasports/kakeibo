@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { NewUserFields, UserPatch, UserRecord, UserStore } from "../../domain/users/store";
+import { makeStore, makeUser } from "./testUtils";
 import {
   acceptReceiptImageExternalApiConsent,
   updateMonthlyIncome,
@@ -8,37 +8,6 @@ import {
 } from "./operations";
 import { getReceiptImageConsent, getUserProfile } from "./queries";
 import { getWeeklyStartDayForUser } from "./weeklySettings";
-
-function makeUser(overrides: Partial<UserRecord> = {}): UserRecord {
-  return {
-    id: "id1",
-    creationTime: 0,
-    userId: "u1",
-    displayName: "名前",
-    createdAt: 0,
-    updatedAt: 0,
-    ...overrides,
-  };
-}
-
-function makeStore(user: UserRecord | null) {
-  const calls: { inserts: NewUserFields[]; patches: { id: string; patch: UserPatch }[] } = {
-    inserts: [],
-    patches: [],
-  };
-  const store: UserStore = {
-    findByUserId: async () => user,
-    findByEmail: async () => null,
-    insert: async (fields) => {
-      calls.inserts.push(fields);
-      return "newId";
-    },
-    patch: async (id, patch) => {
-      calls.patches.push({ id, patch });
-    },
-  };
-  return { store, calls };
-}
 
 describe("upsertUser", () => {
   it("既存が無ければ insert する", async () => {

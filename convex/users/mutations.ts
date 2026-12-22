@@ -12,10 +12,6 @@ import {
 } from "../../lib/usecase/users";
 import { toConvexEndpointError } from "../lib/errors";
 
-function convexError(error: unknown): never {
-  toConvexEndpointError(error, [UserDomainError]);
-}
-
 // by_token_identifier インデックスにはConvexの仕様上unique constraintを付与できない
 // 複数ドキュメントが挿入されないよう、呼び出し元で制御すること
 export async function upsertUserHandler(ctx: MutationCtx) {
@@ -34,7 +30,7 @@ export async function upsertUserHandler(ctx: MutationCtx) {
       Date.now(),
     );
   } catch (error) {
-    convexError(error);
+    toConvexEndpointError(error, [UserDomainError]);
   }
 }
 
@@ -54,7 +50,7 @@ export async function acceptReceiptImageExternalApiConsentHandler(ctx: MutationC
   try {
     await acceptReceiptImageExternalApiConsentUsecase(createUserStore(ctx), userId, Date.now());
   } catch (error) {
-    convexError(error);
+    toConvexEndpointError(error, [UserDomainError]);
   }
 }
 
@@ -78,7 +74,7 @@ export async function updateWeeklyDaysHandler(
       Date.now(),
     );
   } catch (error) {
-    convexError(error);
+    toConvexEndpointError(error, [UserDomainError]);
   }
 }
 
@@ -105,7 +101,7 @@ export async function updateMonthlyIncomeHandler(
       Date.now(),
     );
   } catch (error) {
-    convexError(error);
+    toConvexEndpointError(error, [UserDomainError]);
   }
 }
 

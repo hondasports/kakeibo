@@ -1,42 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { NewUserFields, UserPatch, UserRecord, UserStore } from "../../domain/users/store";
+import { makeStore, makeUser } from "./testUtils";
+import type { UserStore } from "../../domain/users/store";
 import {
   clearUserMonthlyIncome,
   getUserById,
   getUserIdByEmail,
   upsertUserProfile,
 } from "./internal";
-
-function makeUser(overrides: Partial<UserRecord> = {}): UserRecord {
-  return {
-    id: "id1",
-    creationTime: 0,
-    userId: "u1",
-    displayName: "名前",
-    createdAt: 0,
-    updatedAt: 0,
-    ...overrides,
-  };
-}
-
-function makeStore(userByUserId: UserRecord | null, userByEmail: UserRecord | null = null) {
-  const calls: { inserts: NewUserFields[]; patches: { id: string; patch: UserPatch }[] } = {
-    inserts: [],
-    patches: [],
-  };
-  const store: UserStore = {
-    findByUserId: async () => userByUserId,
-    findByEmail: async () => userByEmail,
-    insert: async (fields) => {
-      calls.inserts.push(fields);
-      return "newId";
-    },
-    patch: async (id, patch) => {
-      calls.patches.push({ id, patch });
-    },
-  };
-  return { store, calls };
-}
 
 describe("upsertUserProfile", () => {
   it("既存が無ければ insert する（email は trim+小文字化のみで空文字を保持する）", async () => {
