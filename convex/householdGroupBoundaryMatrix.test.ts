@@ -7,6 +7,10 @@ import { ConvexError } from "convex/values";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import schema from "./schema";
 import { convexTestModules } from "./test.setup";
+import {
+  VALID_IMAGE_DATA_URL,
+  createClerkTestIdentityWithEmail as identity,
+} from "./testUtils/common";
 
 const { clerkCreateInvitation, clerkRevokeInvitation, clerkGetUser } = vi.hoisted(() => ({
   clerkCreateInvitation: vi.fn(),
@@ -572,13 +576,6 @@ const NO_GROUP_USER_ID = "matrix-no-group";
 const OTHER_USER_ID = "matrix-other-user";
 const HOME_MEMBER_USER_ID = "matrix-home-member";
 const OTHER_MEMBER_USER_ID = "matrix-other-member";
-const VALID_IMAGE_DATA_URL = "data:image/jpeg;base64," + "A".repeat(100);
-const identity = (userId: string) => ({
-  tokenIdentifier: userId,
-  subject: `clerk-${userId}`,
-  issuer: "https://issuer.example",
-  email: `${userId}@example.test`,
-});
 
 type TestT = ReturnType<typeof convexTest>;
 type FixtureIds = Awaited<ReturnType<typeof seedBoundaryFixture>>;

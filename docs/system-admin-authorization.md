@@ -1,7 +1,7 @@
 # システム管理者の認可・付与・剥奪設計
 
 > **重要: 本ドキュメントは認可モデルの正本です。Issue #474で`systemAdmins`、
-> `requireSystemAdmin`、専用監査・通知キューのConvex基盤を実装済みです。管理 UI（`/admin`）と
+> `requireSystemAdminActor`、専用監査・通知キューのConvex基盤を実装済みです。管理 UI（`/admin`）と
 > 検索・詳細API、ユーザー・グループ管理操作も後続Issueで実装済みです。**
 
 このドキュメントは、Suzumemo 全体を運用するシステム管理者の認可モデル、初期登録、
@@ -187,7 +187,7 @@ systemAdminNotifications: defineTable({
 
 ## 4. 共通認可関数
 
-すべての管理 query / mutation は入口で `requireSystemAdmin(ctx)` を呼ぶ。
+すべての管理 query / mutation は入口で `requireSystemAdminActor` による active admin 確認を行う。
 
 1. `ctx.auth.getUserIdentity()` で認証を確認する
 2. `identity.tokenIdentifier` から `users` を解決する
@@ -198,10 +198,10 @@ systemAdminNotifications: defineTable({
 クライアントから渡された `userId`、`role`、`isAdmin` を認可判断に使わない。未認証、ユーザー未作成、
 管理者レコードなし、重複レコード、`revoked`、DBエラーのいずれも許可へ倒さず fail closed にする。
 
-`requireSystemAdmin` は管理 API 専用であり、既存の家計 API やグループ管理 API の
+`requireSystemAdminActor` は管理 API 専用であり、既存の家計 API やグループ管理 API の
 `requireGroupMembership` / `requireGroupOwner` を迂回する用途に使ってはいけない。
 
-管理書き込み操作は `requireSystemAdmin` に加えて strict 再認証を必須とする。公開入口は action、
+管理書き込み操作は active admin 確認に加えて strict 再認証を必須とする。公開入口は action、
 状態変更は internal mutation とし、session token の検証条件・再認証ヒント・失敗応答の正本は
 `docs/auth-guard.md` の「本人再認証（strict）の判定」を参照する。
 
@@ -262,7 +262,7 @@ active admin が1人でも存在する場合、復旧 operation は拒否する�
 `grantSystemAdmin({ targetUserId, reason })` 相当の公開 action を提供し、strict 再認証の確認後に
 internal mutation で次を同一トランザクションで行う。
 
-1. `requireSystemAdmin` で操作者を確認する
+1. `requireSystemAdminActor` で操作者を確認する
 2. 理由を空白除去し、1〜500文字であることを確認する
 3. 対象 `users` の存在と、操作者と対象者が異なることを確認する
 4. `systemAdmins.by_user_id` を `.unique()` で取得する
@@ -277,7 +277,7 @@ mutation 自体を付与判断とする。付与と監査ログの一方だけ�
 `revokeSystemAdmin({ targetUserId, reason })` 相当の公開 action を提供し、strict 再認証の確認後に
 internal mutation で次を同一トランザクションで行う。
 
-1. `requireSystemAdmin` で操作者を確認する
+1. `requireSystemAdminActor` で操作者を確認する
 2. 理由を空白除去し、1〜500文字であることを確認する
 3. 対象が操作者本人でないことを確認する
 4. 対象が active admin であることを確認する
@@ -391,6 +391,6 @@ Convex のトランザクション競合時の再試行後にも不変条件を�
 - [x] 初期管理者のserver-only登録と環境分離の手順が定義されている
 - [x] active admin 不在時だけ使う緊急復旧手順が定義されている
 - [x] 付与、再付与、剥奪、自己操作禁止、最後のadmin保護が定義されている
-- [x] `requireSystemAdmin` のfail closed方針が定義されている
+- [x] `requireSystemAdminActor` のfail closed方針が定義されている
 - [x] 家計データにアクセスできない境界が定義されている
 - [x] UI状態と後続Issueのテスト責務が定義されている

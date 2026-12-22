@@ -145,8 +145,8 @@ export const listExpenseEntries = query({
 ### システム管理者の認可
 
 システム管理者向け query / mutation は、通常ユーザー向けの認証ヘルパーに加えて
-`requireSystemAdmin(ctx)` を入口で実行する。`systemAdmins` の active record だけを許可し、
-クライアント引数、Clerk metadata、メールアドレスを権限根拠にしない。
+`requireSystemAdminActor` による active admin 確認を入口で実行する。`systemAdmins` の
+active record だけを許可し、クライアント引数、Clerk metadata、メールアドレスを権限根拠にしない。
 
 **現行コードでは `systemAdmins` テーブルと関連関数は実装済み**である。`/admin` UI と
 管理 API（ユーザー・グループ検索、権限付与・剥奪、監査ログ、グループ復旧・削除など）も

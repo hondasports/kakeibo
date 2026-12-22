@@ -4,20 +4,7 @@ import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LINE_RICH_MENU_NAME, buildLineRichMenuObject } from "../../domain/lineSummary/richMenu";
 import { applyLineDefaultRichMenu } from "./lineRichMenuClient";
-
-function setEnvironment(values: Record<string, string | undefined>) {
-  const original = Object.fromEntries(Object.keys(values).map((key) => [key, process.env[key]]));
-  for (const [key, value] of Object.entries(values)) {
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
-  }
-  return () => {
-    for (const [key, value] of Object.entries(original)) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
-  };
-}
+import { setEnvironment } from "../../testUtils/environment";
 
 function readMenuImage(): Uint8Array {
   return readFileSync(

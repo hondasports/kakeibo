@@ -3,7 +3,7 @@ import {
   collectDocumentCssText,
   expectFocusVisibleOutline,
   findEmotionClassName,
-  mediaMinWidthRule,
+  mediaMinWidthRuleForClass,
 } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { describe, expect, it } from "vitest";
@@ -31,8 +31,7 @@ describe("ExpenseFormActions", () => {
     expect(className).toBeTruthy();
 
     const css = collectDocumentCssText();
-    const mediaRule = (query: string, declarations: string) =>
-      mediaMinWidthRule(className!, query, declarations);
+    const mediaRule = mediaMinWidthRuleForClass(className!);
 
     expect(css).toMatch(mediaRule("0px", "bottom:\\s*calc\\("));
     expect(css).toMatch(mediaRule("0px", "position:[^;}]*sticky"));

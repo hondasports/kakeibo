@@ -43,6 +43,7 @@ import summaryPageSource from "../../weekly-summary/pages/SummaryPage.tsx?raw";
 import yearlyMonthListSource from "../../yearly-summary/components/YearlyMonthList.tsx?raw";
 import yearlySummaryPageSource from "../../yearly-summary/pages/YearlySummaryPage.tsx?raw";
 import { GuidePage } from "./GuidePage";
+import { escapeRegExp } from "../../../../lib/domain/common/regexp";
 
 function renderGuide() {
   return renderWithProviders(
@@ -50,10 +51,6 @@ function renderGuide() {
       <GuidePage />
     </MemoryRouter>,
   );
-}
-
-function escapeRegExp(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function expectVisibleCopy(copy: string) {

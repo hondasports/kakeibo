@@ -1,5 +1,5 @@
 import { test, expect, type Locator } from "@playwright/test";
-import { expectMinTapTarget } from "./helpers/accessibility";
+import { expectMinTapTarget, expectStandardFocusOutline } from "./helpers/accessibility";
 import { barClasses } from "@mui/x-charts/BarChart";
 import { chartsTooltipClasses } from "@mui/x-charts/ChartsTooltip";
 import { gotoAuthenticated } from "./helpers/auth";
@@ -18,16 +18,9 @@ import {
 import { saveExpense } from "./helpers/expenseEntry";
 import { getTodayDateStringInJapan } from "../lib/domain/common/date";
 import { designTokens } from "../src/designTokens";
+import { hexToRgbText } from "../src/test/hexColor";
 
-function hexToRgbCssColor(hexColor: string) {
-  const normalizedHex = hexColor.replace("#", "");
-  const red = Number.parseInt(normalizedHex.slice(0, 2), 16);
-  const green = Number.parseInt(normalizedHex.slice(2, 4), 16);
-  const blue = Number.parseInt(normalizedHex.slice(4, 6), 16);
-  return `rgb(${red}, ${green}, ${blue})`;
-}
-
-const textSecondaryCssColor = hexToRgbCssColor(designTokens.color.text.secondary);
+const textSecondaryCssColor = hexToRgbText(designTokens.color.text.secondary);
 
 async function expectChartLabelsWithinBounds(graph: Locator) {
   await expect
@@ -51,14 +44,6 @@ async function expectChartLabelsWithinBounds(graph: Locator) {
       { message: "グラフの軸ラベルが表示領域から見切れない", timeout: 5_000 },
     )
     .toEqual([]);
-}
-
-/** キーボードフォーカスに輪郭が出ていることをcomputed styleで確かめる。 */
-async function expectVisibleFocusOutline(locator: Locator) {
-  await expect(locator).toHaveCSS("outline-style", "solid");
-  await expect(locator).toHaveCSS("outline-width", "2px");
-  const outlineColor = await locator.evaluate((element) => getComputedStyle(element).outlineColor);
-  expect(outlineColor).not.toBe("rgba(0, 0, 0, 0)");
 }
 
 /** 要素中心の最前面が保存メッセージでないことをelementFromPointで確かめる。 */
@@ -793,7 +778,7 @@ test.describe("入力画面の週間天気帯（Issue #1769 受け入れ確認�
     await page.keyboard.press("ArrowRight");
     await expect(categoryOptions.nth(1)).toBeFocused();
     await expect(categoryOptions.nth(1)).toHaveAttribute("aria-selected", "true");
-    await expectVisibleFocusOutline(categoryOptions.nth(1));
+    await expectStandardFocusOutline(categoryOptions.nth(1));
 
     await page.keyboard.press("Tab");
     await expect(page.getByLabel("店舗名 / 支払先")).toBeFocused();
@@ -805,12 +790,12 @@ test.describe("入力画面の週間天気帯（Issue #1769 受け入れ確認�
     await page.keyboard.press("End");
     await expect(dayOptions.last()).toBeFocused();
     await expect(dayOptions.last()).toHaveAttribute("aria-selected", "true");
-    await expectVisibleFocusOutline(dayOptions.last());
+    await expectStandardFocusOutline(dayOptions.last());
 
     await page.keyboard.press("Tab");
     const multiModeButton = page.getByRole("button", { name: "カテゴリ別の内訳を追加" });
     await expect(multiModeButton).toBeFocused();
-    await expectVisibleFocusOutline(multiModeButton);
+    await expectStandardFocusOutline(multiModeButton);
   });
 
   test("@smoke 週ナビゲーションで帯と入力対象が表示週へ切り替わる", async ({ page }) => {

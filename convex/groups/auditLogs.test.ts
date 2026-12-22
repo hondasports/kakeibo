@@ -1,10 +1,10 @@
-import type { UserIdentity } from "convex/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { recordManagementAuditLog } from "./lib/managementAuditLog";
 import type { GroupRole } from "../../lib/domain/groups/role";
 import { listManagementAuditLogsHandler, MANAGEMENT_AUDIT_LOG_LIST_LIMIT } from "./auditLogs";
+import { createIdentity } from "./testHelpers";
 
 type ManagementAuditLogDoc = {
   _id: Id<"managementAuditLogs">;
@@ -49,15 +49,6 @@ type GroupMemberDoc = {
   createdAt: number;
   updatedAt: number;
 };
-
-function createIdentity(userId: string, email = "owner@example.com"): UserIdentity {
-  return {
-    tokenIdentifier: userId,
-    subject: userId,
-    issuer: "https://issuer.example",
-    email,
-  };
-}
 
 function createMockDb(state: {
   users?: UserDoc[];

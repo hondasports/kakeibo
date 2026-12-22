@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import { designTokens } from "../../../designTokens";
+import { hexToRgbText } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { ProductUpdateList } from "./ProductUpdateList";
 
@@ -29,14 +30,6 @@ function releaseHeadings() {
   return screen
     .getAllByRole("heading", { level: 2 })
     .map((h) => h.firstElementChild?.textContent ?? h.textContent);
-}
-
-function hexToRgb(hexColor: string) {
-  const normalizedHex = hexColor.replace("#", "");
-  return `rgb(${Number.parseInt(normalizedHex.slice(0, 2), 16)}, ${Number.parseInt(
-    normalizedHex.slice(2, 4),
-    16,
-  )}, ${Number.parseInt(normalizedHex.slice(4, 6), 16)})`;
 }
 
 function updateHeadings(release: HTMLElement) {
@@ -82,7 +75,9 @@ describe("ProductUpdateList", () => {
     expect(getComputedStyle(headings[0]).fontWeight).toBe("700");
     const firstVersion = within(headings[0]).getByText("Version 2026.07.11-462");
     expect(getComputedStyle(firstVersion).fontSize).toBe("12px");
-    expect(getComputedStyle(firstVersion).color).toBe(hexToRgb(designTokens.color.text.secondary));
+    expect(getComputedStyle(firstVersion).color).toBe(
+      hexToRgbText(designTokens.color.text.secondary),
+    );
     expect(headings[1]).toHaveTextContent("2026年7月11日");
     expect(headings[1]).toHaveTextContent("Version 2026.07.11-458");
   });
@@ -165,7 +160,9 @@ describe("ProductUpdateList", () => {
     expect(getComputedStyle(firstTitle).fontWeight).toBe("700");
     const firstSummary = within(updateItems[0]).getByText("編集とメニューにまとめました。");
     expect(firstSummary).toBeInTheDocument();
-    expect(getComputedStyle(firstSummary).color).toBe(hexToRgb(designTokens.color.text.secondary));
+    expect(getComputedStyle(firstSummary).color).toBe(
+      hexToRgbText(designTokens.color.text.secondary),
+    );
     expect(getComputedStyle(firstSummary).fontSize).toBe("14px");
     expect(getComputedStyle(firstSummary).fontWeight).toBe("400");
     expect(within(updateItems[0]).queryByRole("list")).not.toBeInTheDocument();
@@ -178,7 +175,9 @@ describe("ProductUpdateList", () => {
     const nestedList = within(updateItems[1]).getByRole("list");
     const nestedItem = within(nestedList).getByText("週別支出推移が対象");
     expect(nestedItem).toBeInTheDocument();
-    expect(getComputedStyle(nestedItem).color).toBe(hexToRgb(designTokens.color.text.secondary));
+    expect(getComputedStyle(nestedItem).color).toBe(
+      hexToRgbText(designTokens.color.text.secondary),
+    );
   });
 
   test("renders releases in publishedAt descending order", () => {

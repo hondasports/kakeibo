@@ -7,12 +7,7 @@ import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { convexTestModules } from "./test.setup";
 import { zeroDeletedCounts } from "../lib/domain/groupDeletion/counts";
-
-const identity = (userId: string) => ({
-  tokenIdentifier: userId,
-  subject: `clerk-${userId}`,
-  issuer: "https://issuer.example",
-});
+import { createClerkTestIdentity as identity } from "./testUtils/common";
 
 describe("system admin group deletion operations", () => {
   // 環境ラベル未設定は fail-closed のため、表示用ラベルを明示して検証する

@@ -1,12 +1,10 @@
-import type { ReactNode } from "react";
-import { ThemeProvider } from "@mui/material";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { renderWithProviders } from "../../../test/render";
-import { theme } from "../../../theme";
+import { renderWithProviders, TestThemeRouterWrapper } from "../../../test/render";
 import { FirstEntryPage } from "./FirstEntryPage";
+import { getDayCell } from "../../../test/weekDayCell";
 
 const { createExpenseEntriesMock, useQueryMock, useWeekSessionMock } = vi.hoisted(() => ({
   createExpenseEntriesMock: vi.fn(),
@@ -51,15 +49,6 @@ const categories = [
 ];
 
 let receipts: Array<{ date: string; amountYen: number }> = [];
-
-function getDayCell(dateLabel: string) {
-  const list = screen.getByRole("list", { name: "今週の記録" });
-  const cell = within(list)
-    .getAllByRole("listitem")
-    .find((item) => item.textContent?.includes(dateLabel));
-  if (!cell) throw new Error(`cell not found: ${dateLabel}`);
-  return cell;
-}
 
 function renderPage() {
   return renderWithProviders(
@@ -200,13 +189,7 @@ describe("FirstEntryPage", () => {
       return undefined;
     });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    // 同じ Provider のまま描き直し、グループ切り替えだけでフォームが初期化されることを確かめる
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <ThemeProvider theme={theme}>
-        <MemoryRouter>{children}</MemoryRouter>
-      </ThemeProvider>
-    );
-    const { rerender } = render(<FirstEntryPage />, { wrapper });
+    const { rerender } = render(<FirstEntryPage />, { wrapper: TestThemeRouterWrapper });
 
     await user.type(screen.getByRole("textbox", { name: "金額" }), "1280");
     await user.type(screen.getByRole("textbox", { name: "お店（任意）" }), "薬局");
@@ -302,12 +285,7 @@ describe("FirstEntryPage", () => {
       retrySession,
     }));
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <ThemeProvider theme={theme}>
-        <MemoryRouter>{children}</MemoryRouter>
-      </ThemeProvider>
-    );
-    const { rerender } = render(<FirstEntryPage />, { wrapper });
+    const { rerender } = render(<FirstEntryPage />, { wrapper: TestThemeRouterWrapper });
 
     await user.type(screen.getByRole("textbox", { name: "金額" }), "1280");
     await user.type(screen.getByRole("textbox", { name: "お店（任意）" }), "スーパー");
@@ -365,12 +343,7 @@ describe("FirstEntryPage", () => {
       retrySession,
     }));
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <ThemeProvider theme={theme}>
-        <MemoryRouter>{children}</MemoryRouter>
-      </ThemeProvider>
-    );
-    const { rerender } = render(<FirstEntryPage />, { wrapper });
+    const { rerender } = render(<FirstEntryPage />, { wrapper: TestThemeRouterWrapper });
 
     await user.type(screen.getByRole("textbox", { name: "金額" }), "1280");
     await user.type(screen.getByRole("textbox", { name: "お店（任意）" }), "スーパー");

@@ -9,6 +9,7 @@ import schema from "./schema";
 import { convexTestModules } from "./test.setup";
 import { zeroDeletedCounts } from "../lib/domain/groupDeletion/counts";
 import { SYSTEM_ADMIN_REAUTHENTICATION_FAILED_CODE } from "../lib/domain/systemAdmin/reverification";
+import { createClerkTestIdentity as identity } from "./testUtils/common";
 
 vi.mock("../lib/convex/auth/clerkSessionTokenVerifier", () => ({
   createClerkSessionTokenVerifier: () => ({
@@ -32,11 +33,6 @@ vi.mock("../lib/convex/auth/clerkSessionTokenVerifier", () => ({
   }),
 }));
 
-const identity = (userId: string) => ({
-  tokenIdentifier: userId,
-  subject: `clerk-${userId}`,
-  issuer: "https://issuer.example",
-});
 const HINT = {
   clerk_error: {
     type: "forbidden",

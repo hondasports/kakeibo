@@ -146,6 +146,13 @@ function buildSteps({ changedFiles, includes, cwd = repoRoot, unitMap = {} }) {
       rerun: "pnpm exec tsc -b",
     },
     {
+      id: "convex-typecheck",
+      label: "型 (convex tsc)",
+      command: "pnpm",
+      args: ["exec", "tsc", "-p", "convex/tsconfig.json", "--noEmit"],
+      rerun: "pnpm exec tsc -p convex/tsconfig.json --noEmit",
+    },
+    {
       id: "lint",
       label: "lint (pnpm run lint)",
       command: "pnpm",

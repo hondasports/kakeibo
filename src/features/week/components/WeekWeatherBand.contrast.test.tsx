@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { renderWithProviders } from "../../../test/render";
 import {
@@ -10,6 +10,7 @@ import {
 } from "../../../test/colorContrast";
 import { buildWeekBandDays } from "../lib/weekBand";
 import { WeekWeatherBand } from "./WeekWeatherBand";
+import { getDayCell } from "../../../test/weekDayCell";
 
 function effectiveBackground(element: Element): Rgba {
   const layers: Rgba[] = [];
@@ -23,15 +24,6 @@ function effectiveBackground(element: Element): Rgba {
     .slice(0, -1)
     .reverse()
     .reduce((background, foreground) => compositeOver(foreground, background), bottom);
-}
-
-function getDayCell(dateLabel: string) {
-  const list = screen.getByRole("list", { name: "今週の記録" });
-  const cell = within(list)
-    .getAllByRole("listitem")
-    .find((item) => item.textContent?.includes(dateLabel));
-  if (!cell) throw new Error(`cell not found: ${dateLabel}`);
-  return cell;
 }
 
 describe("WeekWeatherBand の文字コントラスト", () => {

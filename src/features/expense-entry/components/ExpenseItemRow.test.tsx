@@ -6,7 +6,7 @@ import {
   collectDocumentCssText,
   expectFocusVisibleOutline,
   findEmotionClassName,
-  mediaMinWidthRule,
+  mediaMinWidthRuleForClass,
 } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import type { ExpenseEntryCategory, ExpenseEntryItem } from "../types/types";
@@ -113,8 +113,7 @@ describe("ExpenseItemRow", () => {
     const className = findEmotionClassName(button, "min-");
     expect(className).toBeTruthy();
 
-    const mediaRule = (query: string, declarations: string) =>
-      mediaMinWidthRule(className!, query, declarations);
+    const mediaRule = mediaMinWidthRuleForClass(className!);
 
     expect(css).toMatch(mediaRule("0px", "min-width:\\s*44px"));
     expect(css).toMatch(mediaRule("0px", "min-height:\\s*44px"));

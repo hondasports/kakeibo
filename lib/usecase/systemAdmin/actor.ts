@@ -1,6 +1,6 @@
 /**
  * システム管理者ガード解決ユースケース。
- * 既存 requireSystemAdmin のドメイン部分（users 検索→systemAdmins unique→active 判定）。
+ * users 検索→systemAdmins unique→active 判定で管理者主体を解決する。
  */
 import { ConvexError } from "convex/values";
 import type { SystemAdminReadStore } from "../../domain/systemAdmin/systemAdminStore";

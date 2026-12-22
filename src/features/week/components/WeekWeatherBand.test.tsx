@@ -6,6 +6,7 @@ import { expectFocusVisibleOutline, findEmotionClassName } from "../../../test/c
 import { renderWithProviders } from "../../../test/render";
 import { buildWeekBandDays } from "../lib/weekBand";
 import { WeekWeatherBand } from "./WeekWeatherBand";
+import { getDayCell } from "../../../test/weekDayCell";
 
 const { useReducedMotionMock } = vi.hoisted(() => ({ useReducedMotionMock: vi.fn() }));
 
@@ -45,15 +46,6 @@ const holidayTodayDays = buildWeekBandDays({
   today: "2026-01-01",
   expenses: [{ date: "2026-01-01", amountYen: 300 }],
 });
-
-function getDayCell(dateLabel: string, bandName = "今週の記録") {
-  const list = screen.getByRole("list", { name: bandName });
-  const cell = within(list)
-    .getAllByRole("listitem")
-    .find((item) => item.textContent?.includes(dateLabel));
-  if (!cell) throw new Error(`cell not found: ${dateLabel}`);
-  return cell;
-}
 
 function getHolidayVisual(cell: HTMLElement) {
   const visual = cell.querySelector(".week-band-holiday-visual");

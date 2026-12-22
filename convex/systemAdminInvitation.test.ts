@@ -11,14 +11,9 @@ import {
   buildResendNonce,
   invitationEmailJobKey,
 } from "../lib/domain/systemAdmin/serviceInvitation";
+import { createClerkTestIdentity as identity } from "./testUtils/common";
 
 type T = ReturnType<typeof convexTest>;
-
-const identity = (userId: string) => ({
-  tokenIdentifier: userId,
-  subject: `clerk-${userId}`,
-  issuer: "https://issuer.example",
-});
 
 const INVITATION_URL = "https://clerk.example/v1/tickets/accept?ticket=secret-ticket";
 

@@ -6,12 +6,7 @@ import { describe, expect, it } from "vitest";
 import { internal } from "./_generated/api";
 import schema from "./schema";
 import { convexTestModules } from "./test.setup";
-
-const identity = (userId: string) => ({
-  tokenIdentifier: userId,
-  subject: `clerk-${userId}`,
-  issuer: "https://issuer.example",
-});
+import { createClerkTestIdentity as identity } from "./testUtils/common";
 
 async function seed(t: ReturnType<typeof convexTest>, owner = false) {
   return t.run(async (ctx) => {

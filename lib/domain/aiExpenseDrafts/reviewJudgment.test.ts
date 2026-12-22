@@ -3,7 +3,7 @@ import type { AiExpenseDraftFields } from "./aiExpenseDraft";
 import type { AiExpenseDraftItemFields } from "./aiExpenseDraftItem";
 import { buildDraftListSummary } from "./listSummary";
 import { buildDraftRegistrationItems } from "./registrationItems";
-import { judgeDraftAmountAndTax } from "./draftAmountTaxJudgment";
+import { isResolvedForTest } from "./draftAmountTaxJudgment.testUtils";
 import { buildReviewChecks, countActionableUncomparable } from "./reviewChecks";
 import { mapDraftItemsToReviewItems, mapDraftToReviewForm } from "./reviewDraftMapping";
 import { getReviewGuidance } from "./reviewGuidance";
@@ -153,7 +153,3 @@ describe("旧形式の税内訳5パターンの解決（Issue #1015 / #1125）",
     },
   );
 });
-
-function isResolvedForTest(draft: Parameters<typeof judgeDraftAmountAndTax>[0]) {
-  return judgeDraftAmountAndTax(draft).status === "resolved";
-}

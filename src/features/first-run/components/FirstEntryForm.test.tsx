@@ -1,12 +1,9 @@
-import type { ReactNode } from "react";
-import { ThemeProvider } from "@mui/material";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Id } from "../../../../convex/_generated/dataModel";
-import { renderWithProviders } from "../../../test/render";
-import { theme } from "../../../theme";
+import { renderWithProviders, TestThemeRouterWrapper } from "../../../test/render";
 import { FirstEntryForm } from "./FirstEntryForm";
 
 const { createExpenseEntriesMock } = vi.hoisted(() => ({
@@ -190,14 +187,8 @@ describe("FirstEntryForm", () => {
       onEditStart: vi.fn(),
       onSaved: vi.fn(),
     };
-    // 同じ Provider のまま描き直し、フォームの状態（選んだ種類）を保つ
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <ThemeProvider theme={theme}>
-        <MemoryRouter>{children}</MemoryRouter>
-      </ThemeProvider>
-    );
     const { rerender } = render(<FirstEntryForm categories={categories} {...props} />, {
-      wrapper,
+      wrapper: TestThemeRouterWrapper,
     });
     await user.click(screen.getByRole("button", { name: "日用品" }));
     expect(screen.getByRole("button", { name: "日用品", pressed: true })).toBeInTheDocument();

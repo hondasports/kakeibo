@@ -4,8 +4,9 @@ import {
   collectDocumentCssText,
   expectFocusVisibleOutline,
   findEmotionClassName,
-  mediaMinWidthRule,
+  mediaMinWidthRuleForClass,
 } from "../../../test/cssText";
+import { expectInDocumentOrder } from "../../../test/dom";
 import { useIncomeEntry } from "../hooks/useIncomeEntry";
 import { IncomeEntryForm } from "./IncomeEntryForm";
 
@@ -23,10 +24,6 @@ function Form() {
       weekEndDate="2026-06-08"
     />
   );
-}
-
-function expectInDocumentOrder(earlier: Element, later: Element) {
-  expect(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 }
 
 describe("IncomeEntryForm", () => {
@@ -136,8 +133,7 @@ describe("IncomeEntryForm", () => {
     expect(className).toBeTruthy();
 
     const css = collectDocumentCssText();
-    const mediaRule = (query: string, declarations: string) =>
-      mediaMinWidthRule(className!, query, declarations);
+    const mediaRule = mediaMinWidthRuleForClass(className!);
 
     expect(css).toMatch(mediaRule("0px", "bottom:\\s*calc\\("));
     expect(css).toMatch(mediaRule("0px", "position:[^;}]*sticky"));

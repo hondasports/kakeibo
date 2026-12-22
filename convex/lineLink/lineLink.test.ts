@@ -7,12 +7,7 @@ import schema from "../schema";
 import { convexTestModules } from "../test.setup";
 import { createRequestHandler } from "./internal";
 import { getLineIntegrationMode, getLineLinkFeedback } from "./model";
-
-const identity = (userId: string) => ({
-  tokenIdentifier: userId,
-  subject: `clerk-${userId}`,
-  issuer: "https://issuer.example",
-});
+import { createClerkTestIdentity as identity } from "../testUtils/common";
 
 async function createAndClaimRequest(
   t: ReturnType<typeof convexTest>,

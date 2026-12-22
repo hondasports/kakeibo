@@ -3,6 +3,7 @@ import { judgeReviewFormAmountAndTax } from "../../lib/domain/aiExpenseDrafts/re
 import { getReviewGuidance } from "../../lib/domain/aiExpenseDrafts/reviewGuidance";
 import { buildDraftRegistrationItems } from "../../lib/domain/aiExpenseDrafts/registrationItems";
 import { judgeDraftAmountAndTax } from "../../lib/domain/aiExpenseDrafts/draftAmountTaxJudgment";
+import { isResolvedForTest } from "../../lib/domain/aiExpenseDrafts/draftAmountTaxJudgment.testUtils";
 /// <reference types="vite/client" />
 import { act, renderHook } from "@testing-library/react";
 import { useReviewFormState } from "../../src/features/receipt-review/hooks/useReviewFormState";
@@ -16,130 +17,12 @@ import { getReviewSubmitErrorMessage } from "../../lib/domain/aiExpenseDrafts/re
 import { buildReviewChecks } from "../../lib/domain/aiExpenseDrafts/reviewChecks";
 import { mapDraftItemsToReviewItems } from "../../lib/domain/aiExpenseDrafts/reviewDraftMapping";
 import { initializeReviewCategoryState } from "../../lib/domain/aiExpenseDrafts/reviewItemCategories";
-import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
-import type { FunctionArgs } from "convex/server";
 import { api, internal } from "../_generated/api";
-import schema from "../schema";
-import { convexTestModules } from "../test.setup";
-
-const identity = {
-  tokenIdentifier: "target-user",
-  subject: "target-user",
-  issuer: "https://issuer.example",
-};
-async function setup() {
-  const t = convexTest(schema, convexTestModules);
-  const ids = await t.run(async ({ db }) => {
-    const groupId = await db.insert("groups", {
-      name: "group",
-      status: "active",
-      createdAt: 1,
-      updatedAt: 1,
-    });
-    await db.insert("users", {
-      userId: identity.tokenIdentifier,
-      displayName: "user",
-      activeGroupId: groupId,
-      createdAt: 1,
-      updatedAt: 1,
-    });
-    await db.insert("groupMembers", {
-      groupId,
-      userId: identity.tokenIdentifier,
-      role: "owner",
-      createdAt: 1,
-      updatedAt: 1,
-    });
-    const categoryId = await db.insert("categories", {
-      groupId,
-      name: "food",
-      color: "#000000",
-      isActive: true,
-      sortOrder: 0,
-      createdAt: 1,
-      updatedAt: 1,
-    });
-    const draft = {
-      groupId,
-      createdByUserId: identity.tokenIdentifier,
-      sourceType: "image_upload" as const,
-      status: "needs_review" as const,
-      documentType: "receipt" as const,
-      shopName: "store",
-      date: "2026-11-01",
-      amountYen: 198,
-      categoryId,
-      confidence: {},
-      reviewReasons: [],
-      createdAt: 1,
-      updatedAt: 1,
-    };
-    const draftId = await db.insert("aiExpenseDrafts", draft);
-    const otherDraftId = await db.insert("aiExpenseDrafts", draft);
-    const item = {
-      groupId,
-      draftId,
-      itemName: "商品",
-      amountYen: 100,
-      categoryId,
-      confidence: {},
-      createdAt: 1,
-      updatedAt: 1,
-    };
-    const productId = await db.insert("aiExpenseDraftItems", item);
-    const discountId = await db.insert("aiExpenseDraftItems", {
-      ...item,
-      itemName: "クーポン",
-      lineType: "promotion_adjustment",
-      amountYen: -10,
-    });
-    const otherId = await db.insert("aiExpenseDraftItems", { ...item, draftId: otherDraftId });
-    const otherGroupId = await db.insert("groups", {
-      name: "other",
-      status: "active",
-      createdAt: 1,
-      updatedAt: 1,
-    });
-    const otherGroupDraftId = await db.insert("aiExpenseDrafts", {
-      ...draft,
-      groupId: otherGroupId,
-    });
-    const otherGroupItemId = await db.insert("aiExpenseDraftItems", {
-      ...item,
-      groupId: otherGroupId,
-      draftId: otherGroupDraftId,
-    });
-    return { groupId, categoryId, draftId, productId, discountId, otherId, otherGroupItemId };
-  });
-  const save = (
-    items: NonNullable<FunctionArgs<typeof api.aiExpenseDrafts.mutations.updateForReview>["items"]>,
-  ) =>
-    t.withIdentity(identity).mutation(api.aiExpenseDrafts.mutations.updateForReview, {
-      draftId: ids.draftId,
-      documentType: "receipt",
-      shopName: "store",
-      date: "2026-11-01",
-      amountYen: 198,
-      categoryId: ids.categoryId,
-      items,
-    });
-  const product = {
-    itemId: ids.productId,
-    itemName: "商品",
-    amountYen: 100,
-    categoryId: ids.categoryId,
-  };
-  const discount = {
-    itemId: ids.discountId,
-    itemName: "クーポン",
-    lineType: "promotion_adjustment" as const,
-    amountYen: -10,
-    categoryId: ids.categoryId,
-  };
-  const added = { itemName: "商品C", amountYen: 108, categoryId: ids.categoryId };
-  return { t, ids, save, product, discount, added };
-}
+import {
+  reviewFormTestIdentity as identity,
+  setupReviewFormTest as setup,
+} from "../../lib/convex/aiExpenseDrafts/reviewFormTestSetup";
 
 describe("割引対象の保存", () => {
   it("新規商品を対象に保存し、削除時に参照を外す", async () => {
@@ -551,7 +434,3 @@ describe("割引対象の保存", () => {
     }
   });
 });
-
-function isResolvedForTest(draft: Parameters<typeof judgeDraftAmountAndTax>[0]) {
-  return judgeDraftAmountAndTax(draft).status === "resolved";
-}
