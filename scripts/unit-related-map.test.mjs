@@ -104,4 +104,11 @@ describe("unitMappedTests", () => {
       ]),
     );
   });
+
+  test("実mapで e2e/helpers/seed.ts 変更時に seedカテゴリ後始末の契約テストが選ばれる", () => {
+    const repoMap = loadUnitRelatedMap();
+    expect(unitMappedTests(["e2e/helpers/seed.ts"], repoMap)).toContain(
+      "tests/e2e-helpers/e2eSeedCategoryCleanup.test.ts",
+    );
+  });
 });

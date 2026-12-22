@@ -24,6 +24,7 @@
   "e2e/*.spec.ts": ["tests/e2e-helpers/e2eSeedCategoryCleanup.test.ts"],
   "e2e/responsive.spec.ts": ["tests/e2e-helpers/categoryOptions.test.ts"],
   "e2e/helpers/categoryOptions.ts": ["tests/e2e-helpers/categoryOptions.test.ts"],
+  "e2e/helpers/seed.ts": ["tests/e2e-helpers/e2eSeedCategoryCleanup.test.ts"],
   "README.md": ["tests/workflow/localConvexWorkflow.test.ts"],
   "docs/environment-variables.md": ["tests/workflow/localConvexWorkflow.test.ts"],
   "docs/service-tooling-setup.md": ["tests/workflow/localConvexWorkflow.test.ts"],
