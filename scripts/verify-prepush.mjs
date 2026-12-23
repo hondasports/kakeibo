@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * push前の検証を差分に応じて1コマンドで実行する（Issue #957 / #1333）。
- * E2EはCIへ集約済みのため実行しない（任意実行は `pnpm run e2e:isolated -- <spec>`）。
+ * E2EはCIへ集約済みのため実行しない（追加・修正したspecは手順として `pnpm run e2e:isolated -- <spec>` で通す）。
  *
  * 使い方:
  *   node scripts/verify-prepush.mjs [--include <path> ...] [--base <sha>]
@@ -68,7 +68,7 @@ export function classifyIncludes(
       missing.push(include);
     } else if (E2E_SPEC_PATTERN.test(include)) {
       missing.push(
-        `${include} (E2Eはpre-pushで実行しない。任意実行は pnpm run e2e:isolated -- ${include})`,
+        `${include} (E2Eはpre-pushで実行しない。手動で実行する: pnpm run e2e:isolated -- ${include})`,
       );
     } else if (
       UNIT_TEST_PATTERN.test(include) &&
