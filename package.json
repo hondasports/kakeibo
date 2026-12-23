@@ -74,7 +74,7 @@
     "@vitest/coverage-v8": "^5.0.5",
     "chrome-devtools-mcp": "^1.16.0",
     "clerk": "^4.1.0",
-    "convex-test": "0.0.71",
+    "convex-test": "0.0.76",
     "dotenv": "^18.0.10",
     "husky": "^9.1.7",
     "jsdom": "^31.2.0",
