@@ -117,9 +117,11 @@ export async function requireGroupMembership(ctx): Promise<GroupMembership>
 // active group のオーナー権限を要求
 export async function requireGroupOwner(ctx): Promise<GroupMembership>
 
-// クライアントが指定した groupId（targetGroupId）が active group と一致するか確認
-export function assertActiveGroupScope(activeGroupId, targetGroupId): void
+// 既知のロールがオーナーであることを要求
+export function assertGroupOwnerRole(role): void
 ```
+
+ID で受け取った対象が active group に属するかの確認など、操作対象ごとの検証は usecase で行う。手順は `docs/group-admin-guards.md` を正本とする。
 
 ### query / mutation での使用例
 
@@ -218,7 +220,7 @@ users テーブルにレコードを作成・更新します。
 | `convex/users/auth.ts`                         | 認証ヘルパー（`requireAuthenticatedUserId` 等）                    |
 | `convex/users/mutations.ts`                    | ユーザー向け mutation（`upsertUser` 等）                           |
 | `convex/groups/membership.ts`                  | グループ所属確認（`requireGroupMembership` 等）                    |
-| `convex/groups/adminGuards.ts`               | active group スコープ・オーナー権限                                |
+| `convex/groups/adminGuards.ts`               | オーナー権限・最後の owner 保護                                    |
 | `src/main.tsx`                                 | ClerkProvider + ConvexProviderWithClerk の Provider 構成           |
 | `src/App.tsx`                                  | 認証状態ガード（AuthenticatedApp）、公開パス分岐、`/sso-callback`（`OAUTH_CALLBACK_PATH`）の Clerk コールバック処理 |
 | `src/router.tsx`                               | ルーティングと `GroupRouteGuard`                                   |

@@ -4,11 +4,8 @@ import type { Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import {
   GROUP_ADMIN_ERRORS,
-  assertActiveGroupScope,
   assertAnotherGroupOwnerRemains,
   assertGroupOwnerRole,
-  assertNotSelfOperator,
-  assertRemovableGroupMemberRole,
 } from "./adminGuards";
 
 function createOwnerThresholdContext(ownerMembershipIds: Array<Id<"groupMembers">>) {
@@ -44,24 +41,6 @@ describe("groupAdminGuards", () => {
   it("assertGroupOwnerRole は member を拒否する", () => {
     expect(() => assertGroupOwnerRole("member")).toThrow(ConvexError);
     expect(() => assertGroupOwnerRole("member")).toThrow(GROUP_ADMIN_ERRORS.OWNER_ONLY);
-  });
-
-  it("assertActiveGroupScope は active group 不一致を拒否する", () => {
-    expect(() =>
-      assertActiveGroupScope("group-001" as Id<"groups">, "group-002" as Id<"groups">),
-    ).toThrow(GROUP_ADMIN_ERRORS.NOT_ACTIVE_GROUP);
-  });
-
-  it("assertNotSelfOperator は自分自身への操作を拒否する", () => {
-    expect(() => assertNotSelfOperator("user-a", "user-a")).toThrow(
-      GROUP_ADMIN_ERRORS.SELF_OPERATION_FORBIDDEN,
-    );
-  });
-
-  it("assertRemovableGroupMemberRole は owner 対象を拒否する", () => {
-    expect(() => assertRemovableGroupMemberRole("owner")).toThrow(
-      GROUP_ADMIN_ERRORS.OWNER_MEMBER_NOT_REMOVABLE,
-    );
   });
 
   it("assertAnotherGroupOwnerRemains は groupId と owner role を index で絞り take(2) する", async () => {
