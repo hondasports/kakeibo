@@ -9,10 +9,16 @@ import {
 } from "./userFacingErrors";
 
 describe("AI 下書きキューのユーザー向けエラーメッセージ", () => {
-  it("各操作のメッセージが空でない文字列を返す", () => {
-    expect(getAiExpenseQueueRegistrationErrorMessage()).toBeTruthy();
-    expect(getAiExpenseQueueDeleteErrorMessage()).toBeTruthy();
-    expect(getAiExpenseQueueReviewErrorMessage()).toBeTruthy();
+  it("操作ごとに区別できる固定文言を返す", () => {
+    expect(getAiExpenseQueueRegistrationErrorMessage()).toBe(
+      "登録に失敗しました。時間をおいて再度お試しください。",
+    );
+    expect(getAiExpenseQueueDeleteErrorMessage()).toBe(
+      "削除に失敗しました。時間をおいて再度お試しください。",
+    );
+    expect(getAiExpenseQueueReviewErrorMessage()).toBe(
+      "保存に失敗しました。入力内容を確認して再度お試しください。",
+    );
   });
 });
 

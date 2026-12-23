@@ -2,16 +2,13 @@
  * systemAdminRoleOperation ユースケース（change_role / transfer_owner）。
  */
 import { ConvexError } from "convex/values";
-import {
-  getNormalizeReasonErrorMessage,
-  normalizeSystemAdminReason,
-} from "../../domain/systemAdmin/reason";
 import { parseAppEnvironmentLabel } from "../../domain/systemAdmin/environment";
 import type { GroupRole } from "../../domain/groups/role";
 import { assertAccountDeletionNotInProgress } from "../accountDeletion/classification";
 import type { SystemAdminGroupOperationDeps, SystemAdminNotificationRecipientDeps } from "./deps";
 import { collectSystemAdminGroupNotificationRecipients } from "./groupNotificationRecipients";
 import { requireSystemAdminActor } from "./actor";
+import { requireNormalizedReason } from "./reason";
 import { MAX_GROUP_OWNERS } from "../../domain/groups/role";
 import type { SystemAdminRoleOperation } from "../../domain/systemAdmin/roleOperation";
 
@@ -65,9 +62,7 @@ type MembershipRecord = NonNullable<Awaited<ReturnType<Deps["memberships"]["find
 /** 操作対象の管理者・group・membershipを検証して読み込む。 */
 async function loadRoleOperationContext(deps: Deps, args: RoleOperationArgs) {
   const actor = await requireSystemAdminActor(deps, args.tokenIdentifier);
-  const reasonResult = normalizeSystemAdminReason(args.reason);
-  if (!reasonResult.success)
-    throw new ConvexError(getNormalizeReasonErrorMessage(reasonResult.error));
+  const reason = requireNormalizedReason(args.reason);
   const group = await deps.groups.get(args.groupId);
   if (!group || group.status !== "active")
     throw new ConvexError("active状態のグループだけを指定できます");
@@ -89,7 +84,7 @@ async function loadRoleOperationContext(deps: Deps, args: RoleOperationArgs) {
     actor,
     group,
     owners,
-    reason: reasonResult.reason,
+    reason,
     target,
     targetMembership,
   };

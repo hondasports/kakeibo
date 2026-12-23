@@ -10,11 +10,8 @@ import {
   supportsNotificationChannel,
   type NotificationChannel,
 } from "../../domain/notifications/model";
-import {
-  getNormalizeReasonErrorMessage,
-  normalizeSystemAdminReason,
-} from "../../domain/systemAdmin/reason";
 import { requireSystemAdminActor } from "../systemAdmin/actor";
+import { requireNormalizedReason } from "../systemAdmin/reason";
 import type { NotificationAdminMutationDeps, NotificationAdminQueryDeps } from "./deps";
 
 type AdminNotificationSettingItem = {
@@ -80,10 +77,7 @@ function validateNotificationSettingUpdate(args: UpdateNotificationSettingArgs):
     throw new ConvexError("この通知種別は指定されたチャネルに対応していません");
   }
 
-  const reasonResult = normalizeSystemAdminReason(args.reason);
-  if (!reasonResult.success) {
-    throw new ConvexError(getNormalizeReasonErrorMessage(reasonResult.error));
-  }
+  const reason = requireNormalizedReason(args.reason);
 
   if (
     args.channel === "email" &&
@@ -93,7 +87,7 @@ function validateNotificationSettingUpdate(args: UpdateNotificationSettingArgs):
   ) {
     throw new ConvexError("必須メールを無効化するには明示的な確認が必要です");
   }
-  return reasonResult.reason;
+  return reason;
 }
 
 /** 通知設定を既存行の更新または新規挿入で保存する。 */

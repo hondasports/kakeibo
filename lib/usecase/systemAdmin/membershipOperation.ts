@@ -8,16 +8,13 @@ import {
   validateMembershipOperationShape,
   type MembershipOperation,
 } from "../../domain/systemAdmin/membershipOperation";
-import {
-  getNormalizeReasonErrorMessage,
-  normalizeSystemAdminReason,
-} from "../../domain/systemAdmin/reason";
 import type { SystemAdminAuditAction } from "../../domain/systemAdmin/auditLog";
 import { parseAppEnvironmentLabel } from "../../domain/systemAdmin/environment";
 import type { GroupMembershipStatus } from "../../domain/groups/role";
 import { assertAccountDeletionNotInProgress } from "../accountDeletion/classification";
 import type { SystemAdminGroupOperationDeps } from "./deps";
 import { requireSystemAdminActor } from "./actor";
+import { requireNormalizedReason } from "./reason";
 import { MAX_GROUP_OWNERS } from "../../domain/groups/role";
 
 type Deps = SystemAdminGroupOperationDeps;
@@ -90,10 +87,7 @@ async function insertMembershipChangeNotifications(
 /** 管理者・理由・操作形状・対象ユーザーの前提を検証する。 */
 async function validateMembershipOperationRequest(deps: Deps, args: MembershipOperationArgs) {
   const { user: actor } = await requireSystemAdminActor(deps, args.tokenIdentifier);
-  const reasonResult = normalizeSystemAdminReason(args.reason);
-  if (!reasonResult.success) {
-    throw new ConvexError(getNormalizeReasonErrorMessage(reasonResult.error));
-  }
+  const reason = requireNormalizedReason(args.reason);
   const shapeResult = validateMembershipOperationShape(
     args.operation,
     args.sourceGroupId,
@@ -115,7 +109,7 @@ async function validateMembershipOperationRequest(deps: Deps, args: MembershipOp
     { requests: deps.accountDeletionRequests },
     targetUser.userId,
   );
-  return { actor, targetUser, reason: reasonResult.reason };
+  return { actor, targetUser, reason };
 }
 
 type ValidatedMembershipOperationRequest = Awaited<
