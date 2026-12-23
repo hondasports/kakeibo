@@ -68,6 +68,13 @@ function DeletionAbortedNotice({ open, onClose }: { open: boolean; onClose: () =
         if (reason !== "clickaway") onClose();
       }}
       open={open}
+      sx={{
+        // 閉じるまで残るので、SPではボトムナビに重ねない。
+        bottom: {
+          xs: "calc(var(--size-bottom-nav-height) + env(safe-area-inset-bottom) + 8px)",
+          md: 24,
+        },
+      }}
     >
       <Alert closeText="閉じる" onClose={onClose} severity="warning">
         確認中にグループが切り替わったため、削除を中止しました。削除する場合は、対象のグループを確認してからもう一度操作してください。
