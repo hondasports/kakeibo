@@ -11,7 +11,13 @@ import type { GroupMutationDeps } from "./deps";
 
 type ChangeMemberRoleDeps = Pick<
   GroupMutationDeps,
-  "groups" | "memberships" | "users" | "auditLog" | "emailQueue" | "ownerTransition"
+  | "groups"
+  | "memberships"
+  | "users"
+  | "auditLog"
+  | "emailQueue"
+  | "ownerTransition"
+  | "accountDeletion"
 >;
 
 /** ロール変更対象のグループとmembershipを検証して返す。 */
@@ -43,7 +49,10 @@ async function requireRoleChangeTarget(
 
 /** 最終owner降格の防止と、昇格時のowner保持数上限を確認する。 */
 async function assertRoleChangeProtections(
-  deps: Pick<ChangeMemberRoleDeps, "memberships" | "ownerTransition" | "groups" | "users">,
+  deps: Pick<
+    ChangeMemberRoleDeps,
+    "memberships" | "ownerTransition" | "groups" | "users" | "accountDeletion"
+  >,
   ctx: UsecaseGroupContext,
   targetMembership: { id: string; role: GroupRole },
   args: { targetUserId: string; newRole: GroupRole },
@@ -52,8 +61,9 @@ async function assertRoleChangeProtections(
     await deps.ownerTransition.assertAnotherOwnerRemains(ctx.groupId, targetMembership.id);
   }
 
-  // 新たに owner を増やす昇格のみ、対象ユーザーの owner 保持数上限を確認する。
+  // 新たに owner を増やす昇格のみ、退会処理中の対象を拒否し、owner 保持数上限を確認する。
   if (args.newRole === "owner" && targetMembership.role !== "owner") {
+    await deps.accountDeletion.assertNotInProgress(args.targetUserId);
     await assertOwnedGroupLimit(deps, args.targetUserId, { subject: "target" });
   }
 }

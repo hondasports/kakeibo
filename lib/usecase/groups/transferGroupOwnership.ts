@@ -12,7 +12,7 @@ import type { GroupMutationDeps } from "./deps";
 
 type OwnershipTransferDeps = Pick<
   GroupMutationDeps,
-  "groups" | "memberships" | "users" | "auditLog" | "emailQueue"
+  "groups" | "memberships" | "users" | "auditLog" | "emailQueue" | "accountDeletion"
 >;
 
 type OwnershipTransferContext = UsecaseGroupContext & { membershipId: string };
@@ -41,7 +41,8 @@ async function validateOwnershipTransferTarget(
     throw new ConvexError(GROUP_ADMIN_ERROR_MESSAGES.TRANSFER_TARGET_MUST_BE_MEMBER);
   }
 
-  // 譲渡先は新たにこのグループの owner になるため、保持数上限を確認する。
+  // 譲渡先は新たにこのグループの owner になるため、退会処理中でないことと保持数上限を確認する。
+  await deps.accountDeletion.assertNotInProgress(targetUserId);
   await assertOwnedGroupLimit(deps, targetUserId, { subject: "target" });
   return { group, targetMembership };
 }

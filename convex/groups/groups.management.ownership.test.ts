@@ -144,6 +144,72 @@ describe("groups (management) (ownership transfer)", () => {
     expect(ctx.db.patch).not.toHaveBeenCalledWith("member-other-owner", expect.anything());
   });
 
+  it("transferGroupOwnershipHandler は退会処理中ユーザーへの譲渡を拒否して副作用を残さない", async () => {
+    const ownerId = "https://issuer.example|owner";
+    const targetUserId = "https://issuer.example|member";
+    const ctx = createMockDb({
+      users: [
+        {
+          _id: "user-owner" as Id<"users">,
+          userId: ownerId,
+          displayName: "現オーナー",
+          activeGroupId: "group-001" as Id<"groups">,
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+        {
+          _id: "user-member" as Id<"users">,
+          userId: targetUserId,
+          displayName: "譲渡先",
+          email: "member@example.com",
+          activeGroupId: "group-001" as Id<"groups">,
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+      ],
+      groupMembers: [
+        {
+          _id: "member-owner" as Id<"groupMembers">,
+          groupId: "group-001" as Id<"groups">,
+          userId: ownerId,
+          role: "owner",
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+        {
+          _id: "member-target" as Id<"groupMembers">,
+          groupId: "group-001" as Id<"groups">,
+          userId: targetUserId,
+          role: "member",
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+      ],
+      accountDeletionRequests: [
+        {
+          _id: "deletion-target" as Id<"accountDeletionRequests">,
+          userId: targetUserId,
+          clerkUserId: targetUserId,
+          status: "requested",
+          leftGroupCount: 0,
+          deletedGroupCount: 0,
+          attemptCount: 0,
+          maxAttempts: 3,
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+      ],
+    });
+    ctx.auth.getUserIdentity = vi.fn().mockResolvedValue(createIdentity(ownerId));
+
+    await expect(transferGroupOwnershipHandler(ctx, { targetUserId })).rejects.toThrow(
+      "アカウント削除処理中のため、この操作はできません",
+    );
+    expect(ctx.db.patch).not.toHaveBeenCalled();
+    expect(ctx.db.insert).not.toHaveBeenCalled();
+    expect(ctx.scheduler.runAfter).not.toHaveBeenCalled();
+  });
+
   it("transferGroupOwnershipHandler は member ロールの呼び出しを拒否する", async () => {
     const memberId = "https://issuer.example|member";
     const targetUserId = "https://issuer.example|other";

@@ -114,6 +114,52 @@ describe("system admin ownerless group recovery", () => {
     expect(state.notifications).toHaveLength(2);
   });
 
+  it("退会処理中ユーザーの復旧を拒否し、role・監査・通知を変えない", async () => {
+    const t = convexTest(schema, convexTestModules);
+    const fixture = await seed(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("accountDeletionRequests", {
+        userId: "target",
+        clerkUserId: "target",
+        status: "requested",
+        leftGroupCount: 0,
+        deletedGroupCount: 0,
+        attemptCount: 0,
+        maxAttempts: 3,
+        createdAt: 1,
+        updatedAt: 1,
+      });
+    });
+    const snapshot = async () =>
+      await t.run(async (ctx) => ({
+        membership: await ctx.db
+          .query("groupMembers")
+          .withIndex("by_group_id_and_user_id", (q) =>
+            q.eq("groupId", fixture.group).eq("userId", "target"),
+          )
+          .unique(),
+        audit: await ctx.db.query("systemAdminAuditLogs").take(10),
+        notifications: await ctx.db.query("systemAdminNotifications").take(10),
+      }));
+    const before = await snapshot();
+
+    await expect(
+      t
+        .withIdentity(identity("admin"))
+        .mutation(internal.systemAdminOwnerlessGroupRecovery.recoverOwnerlessGroup, {
+          groupId: fixture.group,
+          targetUserId: fixture.target,
+          reason: "復旧",
+        }),
+    ).rejects.toThrow("アカウント削除処理中のため、この操作はできません");
+
+    const after = await snapshot();
+    expect(after).toEqual(before);
+    expect(after.membership?.role).toBe("member");
+    expect(after.audit).toEqual([]);
+    expect(after.notifications).toEqual([]);
+  });
+
   it("ownerが存在する場合は通常操作へ誘導して拒否する", async () => {
     const t = convexTest(schema, convexTestModules);
     const fixture = await seed(t, true);
