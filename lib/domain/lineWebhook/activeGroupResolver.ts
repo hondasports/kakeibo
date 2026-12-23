@@ -13,4 +13,5 @@ type LineActiveGroupResolution =
 
 export interface LineActiveGroupResolver {
   resolve(userId: string): Promise<LineActiveGroupResolution>;
+  resolveInGroup(userId: string, groupId: string): Promise<LineActiveGroupResolution>;
 }

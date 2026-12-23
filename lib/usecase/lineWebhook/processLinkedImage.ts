@@ -110,7 +110,10 @@ export async function buildLinkedImageReply(
     return replyForCompletedImageJob(job);
   }
 
-  const context = await deps.imageContext.loadImageProcessingContext(job.userId);
+  const context = await deps.imageContext.loadImageProcessingContext(
+    job.userId,
+    job.analysisQuotaConsumed === true ? job.analysisQuotaGroupId : undefined,
+  );
   const groupResolution = resolveGroupContextOrSkip(context);
   if ("skipReason" in groupResolution) {
     return await skipJob(deps, args.webhookEventId, groupResolution.skipReason);
@@ -122,7 +125,8 @@ export async function buildLinkedImageReply(
   }
 
   // 有料解析の開始前に、Webと共有の日次利用枠を消費する。
-  // 消費はjobごとに高々1回で、消費時点の所属を atomic に再確認する。
+  // 消費はjobごとに高々1回で、初回消費時の所属を atomic に再確認する。
+  // 消費済みjobは初回消費グループへ固定し、active groupの変更で別グループの枠・カテゴリを使わない。
   // 上限に達していれば有料解析（createDraftFromImage）は実行せず、上限の案内を返す。
   const consumption = await deps.analysisQuota.consumeAnalysisQuota({
     groupId: groupResolution.groupId,

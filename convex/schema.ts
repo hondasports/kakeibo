@@ -180,6 +180,8 @@ export default defineSchema({
     draftId: v.optional(v.id("aiExpenseDrafts")),
     // 日次利用枠の消費済みフラグ。消費と同じ transaction で立て、再試行の二重消費を防ぐ。
     analysisQuotaConsumed: v.optional(v.boolean()),
+    // 初回に日次利用枠を消費したグループ。再試行の解析対象グループをこの値へ固定する。
+    analysisQuotaGroupId: v.optional(v.id("groups")),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
