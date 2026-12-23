@@ -88,10 +88,7 @@ function DangerZoneSections({ dangerZone }: { dangerZone: DangerZoneState }) {
 
       <GroupDeleteSection
         disabled={dangerZone.isBusy}
-        onRequestDelete={() => {
-          dangerZone.setDeleteConfirmationName("");
-          dangerZone.setPendingDeleteGroup(true);
-        }}
+        onRequestDelete={dangerZone.handleRequestDeleteGroup}
       />
     </Stack>
   );
@@ -137,7 +134,7 @@ function ConnectedDangerZoneDialogs({ dangerZone }: { dangerZone: DangerZoneStat
       pendingOwnershipTransfer={dangerZone.pendingOwnershipTransfer}
       pendingRemoveMember={dangerZone.pendingRemoveMember}
       savingTarget={dangerZone.savingTarget}
-      onCancelDeleteGroup={() => dangerZone.setPendingDeleteGroup(false)}
+      onCancelDeleteGroup={dangerZone.handleCancelDeleteGroup}
       onCancelOwnershipTransfer={() => dangerZone.setPendingOwnershipTransfer(null)}
       onCancelRemoveMember={() => dangerZone.setPendingRemoveMember(null)}
       onConfirmDeleteGroup={dangerZone.handleConfirmDeleteGroup}
