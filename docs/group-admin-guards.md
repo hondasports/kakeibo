@@ -57,7 +57,7 @@ if (!scopeCheck.success) {
 ```
 
 - 操作するグループは、クライアントの引数ではなく `requireGroupOwner` が返す `groupId` で決める。
-- 招待など、別のグループに属しうる対象を ID で受け取るときは、読み込んだ対象の `groupId` を必ず `validateActiveGroupScope` で照合する。`groupId` を引数で受け取るときも同じ。
+- 招待など、別のグループに属しうる対象を ID で受け取るときは、読み込んだ対象の `groupId` を必ず `validateActiveGroupScope` で照合する。`groupId` を引数で受け取るときも同じ。例外は `requestGroupDeletion` の `expectedGroupId` で、確認画面を開いた後に active group が変わったことを検出する値のため、usecase で `ctx.groupId` と直接比べ、専用の文言で拒否する。
 - メンバーを対象にするときは、`ctx.groupId` と対象ユーザーで所属を引き、同じグループにいることを確かめる（`removeMember` 参照）。
 
 ### 1.2 招待 action の owner 検証
@@ -68,6 +68,10 @@ Clerk API を呼ぶ action は DB コンテキストを持たないため、2回
 2. 保存する mutation の入口で、認証主体の owner 権限をもう一度検証する。招待の予約・確定は `requireGroupMembershipForGroup` + `assertGroupOwnerRole`（`convex/groups/invitations.ts`）、取り消しは `requireGroupOwner`（`lib/convex/groups/invitationHandlers/revoke.ts`）。
 
 1 は外部への操作を早く止めるためのもので、認可は 2 で確定する。2 を省略しない。
+
+Clerk API は、2 の検証を行う mutation（招待なら予約、取り消しなら取り消し）が成功した後に呼ぶ。1 の直後に呼ぶと、その間に owner でなくなった人の外部操作を止められない。外部操作の後に確定の mutation があれば、そこでも検証する。
+
+`requireInvitationGroup` は `ConvexError` ではなく `ClerkInvitationDomainError` を投げる。action の境界で `ConvexError` に変換する（`lib/convex/groups/clerkInvitationLib/inviteActions.ts` の `toConvexBoundaryError`）。
 
 ### 1.3 エラー表示方針
 
