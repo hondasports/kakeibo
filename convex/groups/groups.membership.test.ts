@@ -1,7 +1,12 @@
 import type { Id } from "../_generated/dataModel";
 import { deleteGroupMembershipsByUserHandler } from "./e2e";
 import { sortGroupMembersForDisplay } from "../../lib/domain/groups/members";
-import { getGroupMembership } from "./membership";
+import {
+  getGroupMembership,
+  requireGroupMembershipForGroup,
+  requireGroupMembershipForUserInGroup,
+  resolveActiveGroupForUserId,
+} from "./membership";
 import { createGroupHandler, setActiveGroupHandler } from "./mutations";
 import { getGroupMembersHandler, listMyGroupsHandler } from "./queries";
 import { createIdentity, createMockDb } from "./testHelpers";
@@ -211,6 +216,69 @@ describe("groups (membership)", () => {
     ctx.auth.getUserIdentity = vi.fn().mockResolvedValue(createIdentity(userId));
 
     await expect(getGroupMembership(ctx)).resolves.toBeNull();
+  });
+
+  it("グループ行がない所属は active group として解決しない", async () => {
+    const userId = "https://issuer.example|user-missing-group";
+    const groupId = "group-missing" as Id<"groups">;
+    const ctx = createMockDb({
+      users: [
+        {
+          _id: "user-missing-group" as Id<"users">,
+          userId,
+          displayName: "ユーザー",
+          activeGroupId: groupId,
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+      ],
+    });
+    await ctx.db.insert("groupMembers", {
+      groupId,
+      userId,
+      role: "owner",
+      createdAt: 1000,
+      updatedAt: 1000,
+    });
+    ctx.auth.getUserIdentity = vi.fn().mockResolvedValue(createIdentity(userId));
+
+    await expect(resolveActiveGroupForUserId(ctx, userId)).resolves.toEqual({ status: "no_group" });
+    await expect(getGroupMembership(ctx)).resolves.toBeNull();
+  });
+
+  it("requireGroupMembershipForGroup はグループ行がない所属を拒否する", async () => {
+    const userId = "https://issuer.example|user-missing-fixed-group";
+    const groupId = "group-missing-fixed" as Id<"groups">;
+    const ctx = createMockDb({});
+    await ctx.db.insert("groupMembers", {
+      groupId,
+      userId,
+      role: "owner",
+      createdAt: 1000,
+      updatedAt: 1000,
+    });
+    ctx.auth.getUserIdentity = vi.fn().mockResolvedValue(createIdentity(userId));
+
+    await expect(requireGroupMembershipForGroup(ctx, groupId)).rejects.toThrow(
+      "グループに所属していません",
+    );
+  });
+
+  it("requireGroupMembershipForUserInGroup はグループ行がない所属を拒否する", async () => {
+    const userId = "https://issuer.example|user-missing-internal-group";
+    const groupId = "group-missing-internal" as Id<"groups">;
+    const ctx = createMockDb({});
+    await ctx.db.insert("groupMembers", {
+      groupId,
+      userId,
+      role: "member",
+      createdAt: 1000,
+      updatedAt: 1000,
+    });
+
+    await expect(requireGroupMembershipForUserInGroup(ctx, userId, groupId)).rejects.toThrow(
+      "グループに所属していません",
+    );
   });
 
   it("createGroupHandler は既存の所属があっても新しいグループを作り、activeGroupId を更新する", async () => {
