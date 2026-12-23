@@ -59,7 +59,13 @@ export function ReviewDialogBasicsSection({
             !form.shopName.trim() ? REVIEW_VALIDATION_MESSAGES.shopName.guidance : undefined
           }
           sx={(theme) => ({
-            "& .MuiInputBase-input": theme.typography.h5,
+            "& .MuiInputBase-input": {
+              fontFamily: theme.typography.h5.fontFamily,
+              fontSize: theme.typography.h5.fontSize,
+              fontWeight: theme.typography.h5.fontWeight,
+              letterSpacing: theme.typography.h5.letterSpacing,
+              lineHeight: theme.typography.h5.lineHeight,
+            },
           })}
           slotProps={{
             inputLabel: { shrink: true },
