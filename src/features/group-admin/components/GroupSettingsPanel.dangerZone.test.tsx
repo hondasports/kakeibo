@@ -337,6 +337,22 @@ describe("GroupSettingsPanel（危険操作）", () => {
     expect(screen.getByTestId("danger-zone-section")).toBeInTheDocument();
     expect(screen.queryByText(GROUP_SWITCHED_MESSAGE)).not.toBeInTheDocument();
   });
+  it("確認中に利用中のグループが無くなったら、削除せずに閉じ、別グループへの切り替わりとしては知らせない", async () => {
+    const user = userEvent.setup();
+    const dangerZone = renderDangerZoneWithGroupSwitch();
+
+    await user.click(screen.getByRole("button", { name: "危険な操作" }));
+    await user.click(screen.getByTestId("delete-group-request-button"));
+    dangerZone.switchGroupId(null);
+    expect(screen.queryByText(GROUP_SWITCHED_MESSAGE)).not.toBeInTheDocument();
+
+    dangerZone.switchGroupId("group-001");
+
+    expect(screen.getByTestId("danger-zone-section")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: DELETE_DIALOG_TITLE })).not.toBeInTheDocument();
+    expect(screen.queryByText(GROUP_SWITCHED_MESSAGE)).not.toBeInTheDocument();
+    expect(deleteGroupMock).not.toHaveBeenCalled();
+  });
   it("画面が切り替わりを知る前に確定してサーバーに拒否されたら、切り替わりが届いた時点で中止の理由だけを出す", async () => {
     const serverMessage = "削除対象のグループが変わりました。内容を再確認してください。";
     deleteGroupMock.mockRejectedValue(new ConvexError(serverMessage));
