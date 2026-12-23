@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import { ConvexError } from "convex/values";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import "./GroupSettingsPanelTestMocks";
@@ -21,18 +22,20 @@ const GROUP_SWITCHED_MESSAGE =
 const DELETE_DIALOG_TITLE = "グループを削除しますか？";
 
 /**
- * active group の _id を後から切り替えられる描画を作る。
+ * active group を後から切り替えられる描画を作る。null は、利用中のグループが無い状態。
  * 再描画は親の state 更新で行い、rerender（Provider が外れて全体が再マウントされる）は使わない。
  */
 function renderDangerZoneWithGroupSwitch() {
   const defaultQuery = useQueryMock.getMockImplementation();
-  let activeGroupId = "group-001";
+  let activeGroupId: string | null = "group-001";
+  let activeRole: "owner" | "member" = "owner";
   const returnedGroupIds: unknown[] = [];
   useQueryMock.mockImplementation((reference: string, args?: unknown) => {
     const result = defaultQuery?.(reference, args);
     if (typeof reference === "string" && reference.includes("groups.queries.getMyGroup")) {
       returnedGroupIds.push(activeGroupId);
-      return { ...(result as object), _id: activeGroupId };
+      if (activeGroupId === null) return null;
+      return { ...(result as object), _id: activeGroupId, role: activeRole };
     }
     return result;
   });
@@ -46,8 +49,9 @@ function renderDangerZoneWithGroupSwitch() {
   renderWithProviders(<Host />);
 
   return {
-    switchGroupId(nextGroupId: string) {
+    switchGroupId(nextGroupId: string | null, role: "owner" | "member" = "owner") {
       activeGroupId = nextGroupId;
+      activeRole = role;
       act(() => requestHostRender());
     },
     lastReturnedGroupId() {
@@ -207,7 +211,7 @@ describe("GroupSettingsPanel（危険操作）", () => {
     });
     expect(deleteGroupMock).not.toHaveBeenCalled();
   });
-  it("中止後に開き直すと中止のエラーは消え、新しいグループIDを削除対象として渡す", async () => {
+  it("中止後に開き直すと中止の理由は消え、新しいグループIDを削除対象として渡す", async () => {
     const user = userEvent.setup();
     const dangerZone = renderDangerZoneWithGroupSwitch();
 
@@ -222,8 +226,10 @@ describe("GroupSettingsPanel（危険操作）", () => {
 
     await user.click(screen.getByTestId("delete-group-request-button"));
 
-    expect(screen.queryByText(GROUP_SWITCHED_MESSAGE)).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: DELETE_DIALOG_TITLE })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByText(GROUP_SWITCHED_MESSAGE)).not.toBeInTheDocument();
+    });
 
     await user.type(screen.getByLabelText("確認用グループ名"), "佐藤家");
     await user.click(screen.getByRole("button", { name: "削除を開始する" }));
@@ -235,7 +241,7 @@ describe("GroupSettingsPanel（危険操作）", () => {
       });
     });
   });
-  it("削除の実行中にグループが切り替わっても、成功時は中止のエラーを出さず状況画面へ進む", async () => {
+  it("削除の実行中にグループが切り替わっても、成功時は中止の理由を出さず状況画面へ進む", async () => {
     let resolveDelete: (jobId: string) => void = () => undefined;
     deleteGroupMock.mockImplementation(
       () =>
@@ -271,7 +277,7 @@ describe("GroupSettingsPanel（危険操作）", () => {
     });
     expect(screen.queryByText(GROUP_SWITCHED_MESSAGE)).not.toBeInTheDocument();
   });
-  it("削除の実行中にグループが切り替わり、削除が失敗したらダイアログを閉じて中止のエラーを出す", async () => {
+  it("削除の実行中にグループが切り替わり、削除が失敗したらダイアログを閉じて中止の理由を出す", async () => {
     let rejectDelete: (error: Error) => void = () => undefined;
     deleteGroupMock.mockImplementation(
       () =>
@@ -300,6 +306,81 @@ describe("GroupSettingsPanel（危険操作）", () => {
     });
     expect(screen.getByText(GROUP_SWITCHED_MESSAGE)).toBeInTheDocument();
     expect(navigateMock).not.toHaveBeenCalled();
+  });
+  it("確認中にメンバーとして所属するグループへ切り替わっても、中止の理由を表示し、閉じた後は再表示しない", async () => {
+    const user = userEvent.setup();
+    const dangerZone = renderDangerZoneWithGroupSwitch();
+
+    await user.click(screen.getByRole("button", { name: "危険な操作" }));
+    await user.click(screen.getByTestId("delete-group-request-button"));
+    await user.type(screen.getByLabelText("確認用グループ名"), "佐藤家");
+
+    dangerZone.switchGroupId("group-002", "member");
+
+    expect(screen.queryByTestId("danger-zone-section")).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(GROUP_SWITCHED_MESSAGE);
+    expect(deleteGroupMock).not.toHaveBeenCalled();
+
+    // 欄の外をクリックしても、読む前に消えない。閉じる動きより長く待たないと、消える途中を「残っている」と誤判定する
+    await user.click(document.body);
+    await expect(
+      waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument(), { timeout: 500 }),
+    ).rejects.toThrow();
+
+    await user.click(screen.getByRole("button", { name: "閉じる" }));
+    await waitFor(() => {
+      expect(screen.queryByText(GROUP_SWITCHED_MESSAGE)).not.toBeInTheDocument();
+    });
+
+    dangerZone.switchGroupId("group-001");
+
+    expect(screen.getByTestId("danger-zone-section")).toBeInTheDocument();
+    expect(screen.queryByText(GROUP_SWITCHED_MESSAGE)).not.toBeInTheDocument();
+  });
+  it("画面が切り替わりを知る前に確定してサーバーに拒否されたら、切り替わりが届いた時点で中止の理由だけを出す", async () => {
+    const serverMessage = "削除対象のグループが変わりました。内容を再確認してください。";
+    deleteGroupMock.mockRejectedValue(new ConvexError(serverMessage));
+    const user = userEvent.setup();
+    const dangerZone = renderDangerZoneWithGroupSwitch();
+
+    await user.click(screen.getByRole("button", { name: "危険な操作" }));
+    await user.click(screen.getByTestId("delete-group-request-button"));
+    await user.type(screen.getByLabelText("確認用グループ名"), "佐藤家");
+    await user.click(screen.getByRole("button", { name: "削除を開始する" }));
+    expect(await screen.findByText(serverMessage)).toBeInTheDocument();
+
+    dangerZone.switchGroupId("group-002");
+
+    await waitFor(() => {
+      expect(screen.queryByRole("heading", { name: DELETE_DIALOG_TITLE })).not.toBeInTheDocument();
+    });
+    expect(screen.getByText(GROUP_SWITCHED_MESSAGE)).toBeInTheDocument();
+    expect(screen.queryByText(serverMessage)).not.toBeInTheDocument();
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+  it("削除の実行中に利用中のグループが無くなっても、成功時は中止の理由を出さず状況画面へ進む", async () => {
+    let resolveDelete: (jobId: string) => void = () => undefined;
+    deleteGroupMock.mockImplementation(
+      () =>
+        new Promise<string>((resolve) => {
+          resolveDelete = resolve;
+        }),
+    );
+    const user = userEvent.setup();
+    const dangerZone = renderDangerZoneWithGroupSwitch();
+
+    await user.click(screen.getByRole("button", { name: "危険な操作" }));
+    await user.click(screen.getByTestId("delete-group-request-button"));
+    await user.type(screen.getByLabelText("確認用グループ名"), "佐藤家");
+    await user.click(screen.getByRole("button", { name: "削除を開始する" }));
+    dangerZone.switchGroupId(null);
+    await act(async () => {
+      resolveDelete("job-001");
+    });
+    dangerZone.switchGroupId("group-002");
+
+    expect(navigateMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(GROUP_SWITCHED_MESSAGE)).not.toBeInTheDocument();
   });
   it("グループ削除previewの通信errorをdialog内に表示する", async () => {
     const defaultQuery = useQueryMock.getMockImplementation();

@@ -7,9 +7,6 @@ import { useGroupSettings } from "../components/GroupSettingsProvider";
 import type { PendingMember } from "../components/dangerZone/types";
 import type { Id } from "../../../../convex/_generated/dataModel";
 
-const GROUP_SWITCHED_DELETE_MESSAGE =
-  "確認中にグループが切り替わったため、削除を中止しました。削除する場合は、対象のグループを確認してからもう一度操作してください。";
-
 type GroupSettings = ReturnType<typeof useGroupSettings>;
 
 /** 危険操作の進行中表示・エラー・完了通知を更新するsetter群。 */
@@ -146,6 +143,8 @@ function useGroupDeletionRequest({
   const navigate = useNavigate();
   const [pendingDeleteGroupId, setPendingDeleteGroupId] = useState<Id<"groups"> | null>(null);
   const [deleteConfirmationName, setDeleteConfirmationName] = useState("");
+  // error と分ける。error は owner 向けの欄にしか出ず、メンバーのグループへ切り替わると見えないため。
+  const [deletionAborted, setDeletionAborted] = useState(false);
 
   // 描画中に判定して state を直す。useEffect だと一瞬古いダイアログが見えるため。
   // 削除の実行中は判定しない。成功すると active group が外れて別グループになるため、「切り替わった」と誤判定してしまう。
@@ -158,7 +157,8 @@ function useGroupDeletionRequest({
     setPendingDeleteGroupId(null);
     setDeleteConfirmationName("");
     if (group !== null) {
-      feedback.setError(GROUP_SWITCHED_DELETE_MESSAGE);
+      feedback.setError("");
+      setDeletionAborted(true);
     }
   }
 
@@ -166,6 +166,7 @@ function useGroupDeletionRequest({
     if (!group) return;
     setDeleteConfirmationName("");
     feedback.setError("");
+    setDeletionAborted(false);
     setPendingDeleteGroupId(group._id);
   };
 
@@ -196,6 +197,8 @@ function useGroupDeletionRequest({
 
   return {
     pendingDeleteGroup: pendingDeleteGroupId !== null,
+    deletionAborted,
+    dismissDeletionAborted: () => setDeletionAborted(false),
     deleteConfirmationName,
     setDeleteConfirmationName,
     handleRequestDeleteGroup,
