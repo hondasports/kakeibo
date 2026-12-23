@@ -8,7 +8,7 @@ import {
   bulkDeleteSpendingRecordsHandler,
   bulkUpdateSpendingCategoriesHandler,
 } from "./bulkOpsHandlers";
-import { createIdentity } from "../../../convex/testUtils/common";
+import { createIdentity, createTestGroupDoc } from "../../../convex/testUtils/common";
 
 const GROUP_ID = "group-001" as Id<"groups">;
 const OTHER_GROUP_ID = "group-other" as Id<"groups">;
@@ -33,7 +33,12 @@ function createMutationCtx(
       getUserIdentity: vi.fn().mockResolvedValue(identity),
     },
     db: {
-      get: vi.fn().mockImplementation(async (id: string) => docs[id] ?? null),
+      get: vi.fn().mockImplementation(async (id: string) => {
+        if (id in docs) {
+          return docs[id];
+        }
+        return id === GROUP_ID ? createTestGroupDoc(GROUP_ID) : null;
+      }),
       patch: vi.fn().mockResolvedValue(undefined),
       delete: vi.fn().mockResolvedValue(undefined),
       insert: vi.fn().mockResolvedValue("audit-001"),

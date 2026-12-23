@@ -41,7 +41,7 @@ export async function resolveActiveGroupForUserId(
   const activeMemberships: typeof memberships = [];
   for (const membership of memberships) {
     const group = await deps.groups.get(membership.groupId);
-    if (group !== null && isGroupDeleted(group)) {
+    if (group === null || isGroupDeleted(group)) {
       continue;
     }
     activeMemberships.push(membership);
@@ -137,7 +137,7 @@ async function resolveMembershipInGroup(
     return null;
   }
   const group = await deps.groups.get(groupId);
-  if (group !== null && isGroupDeleted(group)) {
+  if (group === null || isGroupDeleted(group)) {
     return null;
   }
   return {

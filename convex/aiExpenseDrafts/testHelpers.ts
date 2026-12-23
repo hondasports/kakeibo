@@ -8,6 +8,7 @@ import type {
 } from "../../lib/domain/aiExpenseDrafts/constants";
 import type { AiExpenseRegistrationMode } from "../../lib/domain/aiExpenseDrafts/receiptDataContract";
 import type { TaxSummaryDecisionStatus } from "../../lib/domain/receipt/tax/types";
+import { createTestGroupDoc } from "../testUtils/common";
 
 export type DraftDoc = {
   _id: string;
@@ -139,7 +140,13 @@ export function createMutationCtx(
     if (id === "new-draft-id" && opts.insertedDoc) {
       return opts.insertedDoc;
     }
-    return opts.getDocById?.[id] ?? null;
+    if (opts.getDocById && id in opts.getDocById) {
+      return opts.getDocById[id];
+    }
+    if (identity !== null && id === ctxGroupId) {
+      return createTestGroupDoc(ctxGroupId);
+    }
+    return null;
   });
   const queryMock = vi.fn().mockImplementation((_tableName: string) => ({
     withIndex: vi
@@ -296,7 +303,15 @@ export function createQueryCtx(
       getUserIdentity: vi.fn<() => Promise<UserIdentity | null>>().mockResolvedValue(identity),
     },
     db: {
-      get: vi.fn().mockImplementation(async (id: string) => opts.getDocById?.[id] ?? null),
+      get: vi.fn().mockImplementation(async (id: string) => {
+        if (opts.getDocById && id in opts.getDocById) {
+          return opts.getDocById[id];
+        }
+        if (identity !== null && id === ctxGroupId) {
+          return createTestGroupDoc(ctxGroupId);
+        }
+        return null;
+      }),
       query: vi.fn().mockReturnValue({ withIndex: withIndexMock }),
     },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -343,6 +358,9 @@ export function createActionCtx(
     },
     // extractReceiptFieldsHandler 内の requireGroupMembership が ctx.db.query を呼ぶ
     db: {
+      get: vi.fn().mockImplementation(async (id: string) => {
+        return identity !== null && id === GROUP_ID ? createTestGroupDoc(GROUP_ID) : null;
+      }),
       query: vi.fn().mockImplementation((_tableName: string) => ({
         withIndex: vi
           .fn()

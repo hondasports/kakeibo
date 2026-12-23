@@ -119,7 +119,7 @@ describe("デフォルトカテゴリのseedバージョン", () => {
     vi.mocked(ctx.db.get).mockResolvedValue(null);
 
     await expect(seedDefaultCategoriesHandler(ctx)).rejects.toMatchObject({
-      data: "グループが見つかりません",
+      data: "グループに所属していません",
     });
 
     expect(ctx.db.query).not.toHaveBeenCalledWith("categories");
