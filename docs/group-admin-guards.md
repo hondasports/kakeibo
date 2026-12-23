@@ -57,7 +57,7 @@ if (!scopeCheck.success) {
 ```
 
 - 操作するグループは、クライアントの引数ではなく `requireGroupOwner` が返す `groupId` で決める。
-- 招待など、別のグループに属しうる対象を ID で受け取るときは、読み込んだ対象の `groupId` を必ず `validateActiveGroupScope` で照合する。`groupId` を引数で受け取るときも同じ。例外は `requestGroupDeletion` の `expectedGroupId` で、確認画面を開いた後に active group が変わったことを検出する値のため、usecase で `ctx.groupId` と直接比べ、専用の文言で拒否する。
+- 招待など、別のグループに属しうる対象を ID で受け取るときは、読み込んだ対象の `groupId` を必ず `validateActiveGroupScope` で照合する。`groupId` を引数で受け取るときも同じ。例外は `requestGroupDeletion` の任意引数 `expectedGroupId` で、呼び出し側が想定した削除対象と active group のずれを検出する。渡されたときだけ usecase で `ctx.groupId` と直接比べ、専用の文言で拒否する。現在の画面は渡していない。
 - メンバーを対象にするときは、`ctx.groupId` と対象ユーザーで所属を引き、同じグループにいることを確かめる（`removeMember` 参照）。
 
 ### 1.2 招待 action の owner 検証
