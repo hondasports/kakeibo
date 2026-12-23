@@ -72,7 +72,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "@vitest/coverage-v8": "^5.0.5",
-    "chrome-devtools-mcp": "^1.16.0",
+    "chrome-devtools-mcp": "^1.17.0",
     "clerk": "^4.1.0",
     "convex-test": "0.0.71",
     "dotenv": "^18.0.10",
