@@ -153,6 +153,7 @@ group admin から他ユーザーの Clerk アカウントを削除する機能�
 | 通知 | 削除前にメンバーを通知先として snapshot し、開始メール `group_deletion_started` を enqueue。削除後に完了メール `group_deleted` を enqueue する（メール未保持時は送信しない） |
 | ジョブ管理 | `groupDeletionJobs` が削除進行状況を、`groupDeletionNotificationRecipients` がメンバーへの通知状態を管理する。通知処理完了後に受信者レコードは削除する |
 | 確認 UI | 対象グループ名、削除対象データの影響範囲（件数付き）、完全削除・復旧不可の警告、Clerk/ユーザー非削除の注記、確認用グループ名入力 |
+| 確認中の切り替え | ダイアログを開いた後に active group が別のグループへ変わったら、どのグループも削除せずにダイアログを閉じ、理由を表示する。active group が無くなった場合は、理由を出さずに閉じる。サーバーは `expectedGroupId`（開いた時点のグループID）との不一致を拒否する |
 | 成功後遷移 | 他に所属グループがあれば `/group/select`、なければ `/group/setup` |
 
 ## 7. 重要な境界

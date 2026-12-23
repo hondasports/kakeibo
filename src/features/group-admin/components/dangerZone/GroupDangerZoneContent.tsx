@@ -58,6 +58,31 @@ function DangerZoneFeedbackSnackbar({
   );
 }
 
+/** グループ削除を中止した理由を、利用者が閉じるまで表示する。 */
+function DeletionAbortedNotice({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <Snackbar
+      anchorOrigin={{ horizontal: "center", vertical: "bottom" }}
+      onClose={(_event, reason) => {
+        // 削除されたのかどうかを読む前に消えないよう、欄の外のクリックでは閉じない。
+        if (reason !== "clickaway") onClose();
+      }}
+      open={open}
+      sx={{
+        // 閉じるまで残るので、SPではボトムナビに重ねない。
+        bottom: {
+          xs: "calc(var(--size-bottom-nav-height) + env(safe-area-inset-bottom) + 8px)",
+          md: 24,
+        },
+      }}
+    >
+      <Alert closeText="閉じる" onClose={onClose} severity="warning">
+        確認中にグループが切り替わったため、削除を中止しました。削除する場合は、対象のグループを確認してからもう一度操作してください。
+      </Alert>
+    </Snackbar>
+  );
+}
+
 /** メンバー除外・権限譲渡・グループ削除の各セクションを並べる。 */
 function DangerZoneSections({ dangerZone }: { dangerZone: DangerZoneState }) {
   return (
@@ -88,10 +113,7 @@ function DangerZoneSections({ dangerZone }: { dangerZone: DangerZoneState }) {
 
       <GroupDeleteSection
         disabled={dangerZone.isBusy}
-        onRequestDelete={() => {
-          dangerZone.setDeleteConfirmationName("");
-          dangerZone.setPendingDeleteGroup(true);
-        }}
+        onRequestDelete={dangerZone.handleRequestDeleteGroup}
       />
     </Stack>
   );
@@ -137,7 +159,7 @@ function ConnectedDangerZoneDialogs({ dangerZone }: { dangerZone: DangerZoneStat
       pendingOwnershipTransfer={dangerZone.pendingOwnershipTransfer}
       pendingRemoveMember={dangerZone.pendingRemoveMember}
       savingTarget={dangerZone.savingTarget}
-      onCancelDeleteGroup={() => dangerZone.setPendingDeleteGroup(false)}
+      onCancelDeleteGroup={dangerZone.handleCancelDeleteGroup}
       onCancelOwnershipTransfer={() => dangerZone.setPendingOwnershipTransfer(null)}
       onCancelRemoveMember={() => dangerZone.setPendingRemoveMember(null)}
       onConfirmDeleteGroup={dangerZone.handleConfirmDeleteGroup}
@@ -151,6 +173,19 @@ function ConnectedDangerZoneDialogs({ dangerZone }: { dangerZone: DangerZoneStat
 export function GroupDangerZoneContent() {
   const dangerZone = useGroupDangerZone();
 
+  return (
+    <>
+      <DangerZoneBody dangerZone={dangerZone} />
+      <DeletionAbortedNotice
+        open={dangerZone.deletionAborted}
+        onClose={dangerZone.dismissDeletionAborted}
+      />
+    </>
+  );
+}
+
+/** 利用中のグループでの権限に応じて、危険な操作の欄を描画する。 */
+function DangerZoneBody({ dangerZone }: { dangerZone: DangerZoneState }) {
   if (
     dangerZone.group === undefined ||
     dangerZone.groups === undefined ||
