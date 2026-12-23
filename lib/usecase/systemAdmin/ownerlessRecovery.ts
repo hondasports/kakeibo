@@ -8,12 +8,19 @@ import {
 } from "../../domain/systemAdmin/reason";
 import type { SystemAdminMutationDeps } from "./deps";
 import { requireSystemAdminActor } from "./actor";
+import { assertAccountDeletionNotInProgress } from "../accountDeletion/classification";
 import { MAX_GROUP_OWNERS } from "../../domain/groups/role";
 import { MAX_ACTIVE_SYSTEM_ADMINS } from "../../domain/systemAdmin/systemAdminStore";
 
 type Deps = Pick<
   SystemAdminMutationDeps,
-  "admins" | "users" | "groups" | "memberships" | "auditLogs" | "notifications"
+  | "admins"
+  | "users"
+  | "groups"
+  | "memberships"
+  | "auditLogs"
+  | "notifications"
+  | "accountDeletionRequests"
 >;
 
 async function enqueueNotifications(
@@ -75,6 +82,10 @@ export async function recoverOwnerlessGroup(
   if (!membership || membership.role !== "member") {
     throw new ConvexError("対象ユーザーは既存memberではありません");
   }
+  await assertAccountDeletionNotInProgress(
+    { requests: deps.accountDeletionRequests },
+    target.userId,
+  );
   await deps.memberships.patch(membership.id, { role: "owner", updatedAt: Date.now() });
   const auditId = await deps.auditLogs.insert({
     action: "system_admin_ownerless_group_recovered",
