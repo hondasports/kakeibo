@@ -112,7 +112,7 @@ repository fileを変更するtaskは、**最初の編集前**にtask worktree r
 
 `preview` worktreeの `.env.local` をローカルE2E用の正本とする。`KAKEIBO_E2E_ENV_CANONICAL` が設定されていればそのpathを正本とし、`.env.local` が local Convex 未選択で正本を参照するときに指定先が無ければ同期は失敗する（既に local Convex を選択済みの場合は正本を参照せず既存の `.env.local` を維持し、`--copy-only` でも成功する。`scripts/sync-e2e-env.mjs`）。
 
-初回bootstrap時、preview側に無ければclone元の `.env.local` からコピーできる。どちらにも無い場合は、devサーバー・ローカルE2Eが要る作業を、環境を復旧するまで進めない。
+初回bootstrap時、preview側に無ければclone元の `.env.local` からコピーできる。どちらにも無い場合は、devサーバー・ローカルE2Eが要る作業を、環境を復旧するまで進めない（追加・修正したspecを実行できないときの扱いは[Verification](#6-verification)）。
 
 ```bash
 if [ ! -f ../kakeibo-worktrees/preview/.env.local ]; then
@@ -197,6 +197,7 @@ HEAD/baseが更新されたら、旧HEAD/baseの検証結果を現在の必須�
 - changed / directly affected tests
 - scopeable lint / format / type / build
 - browser層の受入条件は `skills/test-design` に従い確認方法を選ぶ。PRのマージ判定はCIのE2E（[Functional E2E](#functional-e2e)）で、ローカルE2Eは一律には要求しない。CIが走らない完了地点（`local_verified`、親PR方式の子等）でブラウザの受入条件を証明するときは、対象specかそれと同等の観測をローカルで行い、手段が無ければ未検証として止める
+- E2E specを追加・修正したら、push前にそのspecだけを `pnpm run e2e:isolated -- <spec>` で1回通す（必須）。通した後にそのspecを直したら、通し直す。`e2e/helpers/**` など共通部分だけを変えたときは、それを使うspecを代表で1本通す。実行環境が無いなどで実行できないときは、理由をPR本文の「実行していない検証」に書き、結果はCIで確かめる。specが失敗したときは「実行できない」に含めず、原因を直してからpushする
 - shared/auth/data/financial変更に必要なcaller / denial / failure-path test
 
 repo-wide regression checkはlatest contentのCIを正本にできる。
@@ -213,7 +214,7 @@ required checksがPASSした後は、content change / material failure / unresol
 
 ### Functional E2E
 
-push前の検証は `.husky/pre-push` から走る `node scripts/verify-prepush.mjs`（手動で流すときは同じ処理の `pnpm run verify:prepush`）に一本化する。内容は型（`tsc -b`）→ Convex型（`tsc -p convex/tsconfig.json --noEmit`）→ lint/format → `vitest related`（差分に関係するunit）。unitのrelated対象は `scripts/unit-related-map.json` の変更パスglobで、import グラフに乗らない fs 読み込み依存のテストも合流させる（テストがrepo内ファイルを `readFileSync` 等で読む構造を追加したらmapへ追記する）。pre-push からは E2E を起動しない（Issue #1333: E2EはCIに集約し、ローカルとの2重実行を廃止）。E2E を任意にローカル実行する場合は `pnpm run e2e:isolated -- <spec>` を使う。ローカル実行はマージ判定材料ではない（判定はCIのcheckが正本）。
+push前の検証は `.husky/pre-push` から走る `node scripts/verify-prepush.mjs`（手動で流すときは同じ処理の `pnpm run verify:prepush`）に一本化する。内容は型（`tsc -b`）→ Convex型（`tsc -p convex/tsconfig.json --noEmit`）→ lint/format → `vitest related`（差分に関係するunit）。unitのrelated対象は `scripts/unit-related-map.json` の変更パスglobで、import グラフに乗らない fs 読み込み依存のテストも合流させる（テストがrepo内ファイルを `readFileSync` 等で読む構造を追加したらmapへ追記する）。pre-push からは E2E を起動しない（Issue #1333: E2EはCIに集約し、ローカルとの2重実行を廃止）。追加・修正したspecのローカル実行は必須だが（[Verification](#6-verification)）、pre-pushには組み込まず手順として行う。対象を直したspecに絞るのは、CIとの重複を抑えつつ、specの誤りによるCIのやり直しを減らすため。ローカル実行はマージ判定材料ではない（判定はCIのcheckが正本）。
 
 E2Eをどのbackendで実行するかは次の通り。cloudのConvexはDatabase I/OをFree枠のteam合算で消費するため、全件を流さない。
 

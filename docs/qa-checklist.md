@@ -32,8 +32,8 @@ cloud dev deploymentへ同期する必要がある場合だけ、`pnpm run conve
 `pnpm run e2e:env-sync:cloud` を明示的に実行します。
 
 環境変数不足、Convex CLI 認証不足、Clerk/Convex/Vercel の一時的な問題で必要なローカル E2E が
-実行できない場合は、**その状態を理由として PR 作成や次フェーズへ進みません**。
-不足や障害を解消して同期・Convex 反映・E2E を再実行し、成功してから納品を続行します。
+実行できない場合は、まず不足や障害を解消して再実行します。解消できないときの扱いは
+[`docs/development-process.md`](development-process.md#6-verification) の「Verification」に従います。
 
 ### テストケース判断
 
