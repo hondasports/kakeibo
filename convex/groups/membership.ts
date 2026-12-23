@@ -183,7 +183,7 @@ export async function requireGroupMembershipForUserInGroup(
 
 /**
  * active group のオーナー権限を要求する。
- * 管理系 mutation はこのヘルパーまたは groupAdminGuards の assertion を使う。
+ * 管理系 mutation は入口でこのヘルパーを使う。使い分けは docs/group-admin-guards.md を参照。
  */
 export async function requireGroupOwner(
   ctx: Pick<QueryCtx, "auth" | "db">,

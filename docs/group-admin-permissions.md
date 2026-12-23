@@ -232,7 +232,7 @@ group admin から他ユーザーの Clerk アカウントを削除する機能�
 | ルール | 内容 | 実装状況 |
 | --- | --- | --- |
 | owner は自分自身をグループから外せない | 自己 `removeMember` 禁止 | 実装済み（`removeMemberHandler`） |
-| owner ロールのメンバーはグループ解除の対象にしない | 対象は `member` のみ | 実装済み（UI + `assertRemovableGroupMemberRole`） |
+| owner ロールのメンバーはグループ解除の対象にしない | 対象は `member` のみ | 実装済み（UI + `validateRemovableGroupMemberRole`） |
 | グループ作成時に作成者を `owner` として追加 | 初期 owner を必ず 1 人確保 | 実装済み（`createGroup`） |
 
 ### 8.2 Phase2 へ引き継ぐルール

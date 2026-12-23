@@ -2,13 +2,7 @@ import { ConvexError } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { createGroupMembershipReadRepository } from "../../lib/convex/groups/convexGroupMembershipRepository";
-import {
-  getGroupAdminErrorMessage,
-  validateActiveGroupScope,
-  validateGroupOwnerRole,
-  validateNotSelfOperator,
-  validateRemovableGroupMemberRole,
-} from "../../lib/domain/groups/admin";
+import { getGroupAdminErrorMessage, validateGroupOwnerRole } from "../../lib/domain/groups/admin";
 import type { GroupRole } from "../../lib/domain/groups/role";
 
 export const GROUP_ADMIN_ERRORS = {
@@ -26,30 +20,6 @@ export const GROUP_ADMIN_ERRORS = {
 
 export function assertGroupOwnerRole(role: GroupRole): void {
   const result = validateGroupOwnerRole(role);
-  if (!result.success) {
-    throw new ConvexError(getGroupAdminErrorMessage(result.error));
-  }
-}
-
-export function assertActiveGroupScope(
-  activeGroupId: Id<"groups">,
-  targetGroupId: Id<"groups">,
-): void {
-  const result = validateActiveGroupScope(activeGroupId, targetGroupId);
-  if (!result.success) {
-    throw new ConvexError(getGroupAdminErrorMessage(result.error));
-  }
-}
-
-export function assertNotSelfOperator(actorUserId: string, targetUserId: string): void {
-  const result = validateNotSelfOperator(actorUserId, targetUserId);
-  if (!result.success) {
-    throw new ConvexError(getGroupAdminErrorMessage(result.error));
-  }
-}
-
-export function assertRemovableGroupMemberRole(role: GroupRole): void {
-  const result = validateRemovableGroupMemberRole(role);
   if (!result.success) {
     throw new ConvexError(getGroupAdminErrorMessage(result.error));
   }

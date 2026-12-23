@@ -10,43 +10,69 @@
 
 ## 1. Convex 側の共通部品
 
-| 部品 | 場所 | 用途 |
-| --- | --- | --- |
-| エラーメッセージ定数 | `convex/groups/adminGuards.ts` `GROUP_ADMIN_ERRORS` | owner 拒否、自己操作拒否などの統一文言 |
-| owner ロール検証 | `assertGroupOwnerRole` | 既知の `role` を検証 |
-| active group 検証 | `assertActiveGroupScope` | 操作対象 `groupId` が active group と一致するか |
-| 自己操作拒否 | `assertNotSelfOperator` | 自分自身を対象にしない |
-| member のみ解除 | `assertRemovableGroupMemberRole` | owner ロールの解除を拒否 |
-| 最後の owner 保護 | `assertAnotherGroupOwnerRemains` | `owner` 降格時に別の owner が残ることを bounded read で確認 |
-| owner 必須ヘルパー | `convex/groups/membership.ts` `requireGroupOwner` | mutation 入口で active group + owner を要求 |
+検証は2段に分かれる。**入口**（`convex/groups/`）で認証・所属・owner ロールを確認し、**usecase**（`lib/usecase/groups/`）で操作対象ごとの条件を確認する。
+
+| 段 | 部品 | 場所 | 用途 |
+| --- | --- | --- | --- |
+| 入口 | `requireGroupOwner` | `convex/groups/membership.ts` | active group への所属と owner ロールを要求する。管理 mutation の既定 |
+| 入口 | `requireGroupMembershipForGroup` + `assertGroupOwnerRole` | `convex/groups/membership.ts`・`convex/groups/adminGuards.ts` | 処理開始時に決めた `groupId` を固定する経路（招待の予約・確定）で、そのグループの所属と owner ロールを要求する |
+| 入口（action） | `requireInvitationGroup` | `lib/domain/groups/invitationFlow.ts` | 招待 action で、グループの選択と owner ロールを要求する |
+| usecase | `validateActiveGroupScope` | `lib/domain/groups/admin.ts` | 操作対象の `groupId` が active group と一致するか |
+| usecase | `validateNotSelfOperator` | `lib/domain/groups/admin.ts` | 自分自身を対象にしない |
+| usecase | `validateRemovableGroupMemberRole` | `lib/domain/groups/admin.ts` | owner ロールの解除を拒否する |
+| usecase | `ownerTransition.assertAnotherOwnerRemains` | 実装は `convex/groups/adminGuards.ts` の `assertAnotherGroupOwnerRemains` | `owner` 降格時に別の owner が残ることを bounded read で確認する |
+
+`validate*` は結果を返すだけで、例外を投げない。呼び出し側は必ず `success` を確認し、失敗なら `getGroupAdminErrorMessage` の文言で `ConvexError` を投げる。
 
 ### 1.1 owner-only mutation の実装パターン
 
+入口（`convex/groups/`）:
+
 ```typescript
-import { requireGroupOwner } from "./groups/membership";
-import { assertActiveGroupScope } from "./groups/adminGuards";
+import { requireGroupOwner } from "./membership";
 
 export async function exampleAdminMutationHandler(
   ctx: MutationCtx,
-  args: { groupId: Id<"groups"> },
+  args: { invitationId: Id<"groupInvitations"> },
 ) {
-  const { groupId } = await requireGroupOwner(ctx);
-  assertActiveGroupScope(groupId, args.groupId);
-  // ... 管理操作 ...
+  const { groupId, userId } = await requireGroupOwner(ctx);
+  return await exampleAdminUsecase({ groupId, userId }, createGroupMutationDeps(ctx), args);
 }
 ```
 
-`groupId` 引数を取らない mutation は `requireGroupOwner` だけで足りる。
-active group 以外を操作できないよう、明示的な `groupId` 引数には必ず `assertActiveGroupScope` を使う。
+usecase（`lib/usecase/groups/`）:
 
-### 1.2 action 側の owner 検証
+```typescript
+import { getGroupAdminErrorMessage, validateActiveGroupScope } from "../../domain/groups/admin";
 
-Clerk API を呼ぶ action は DB コンテキストを持たないため、`api.groups.queries.getMyGroup` の結果に対して
-`assertGroupOwnerRole(group.role)` を使う（`convex/groups/clerkInvitations.ts` `inviteMember` 参照）。
+const invitation = await deps.invitations.findById(args.invitationId);
+if (invitation === null) {
+  throw new ConvexError("招待が見つかりません");
+}
+const scopeCheck = validateActiveGroupScope(ctx.groupId, invitation.groupId);
+if (!scopeCheck.success) {
+  throw new ConvexError(getGroupAdminErrorMessage(scopeCheck.error));
+}
+// ... 管理操作 ...
+```
+
+- 操作するグループは、クライアントの引数ではなく `requireGroupOwner` が返す `groupId` で決める。
+- 招待など、別のグループに属しうる対象を ID で受け取るときは、読み込んだ対象の `groupId` を必ず `validateActiveGroupScope` で照合する。`groupId` を引数で受け取るときも同じ。
+- メンバーを対象にするときは、`ctx.groupId` と対象ユーザーで所属を引き、同じグループにいることを確かめる（`removeMember` 参照）。
+
+### 1.2 招待 action の owner 検証
+
+Clerk API を呼ぶ action は DB コンテキストを持たないため、2回に分けて検証する。
+
+1. Clerk API を呼ぶ前に、`getMyGroup` の結果を `requireInvitationGroup` で検証する（`lib/usecase/groups/clerkInvitationActions.ts` の `inviteMember`・`cancelPendingGroupInvitation`）。
+2. 保存する mutation の入口で、認証主体の owner 権限をもう一度検証する。招待の予約・確定は `requireGroupMembershipForGroup` + `assertGroupOwnerRole`（`convex/groups/invitations.ts`）、取り消しは `requireGroupOwner`（`lib/convex/groups/invitationHandlers/revoke.ts`）。
+
+1 は外部への操作を早く止めるためのもので、認可は 2 で確定する。2 を省略しない。
 
 ### 1.3 エラー表示方針
 
 - サーバーは `ConvexError` に **ユーザーが次の行動を取れる日本語** を載せる
+- 文言は、`validate*` の失敗なら `getGroupAdminErrorMessage`、usecase のその他の拒否なら `GROUP_ADMIN_ERROR_MESSAGES`（`lib/usecase/groups/groupAdminErrors.ts`）、`convex/groups/` の中なら `GROUP_ADMIN_ERRORS`（`convex/groups/adminGuards.ts`）を使う
 - クライアントは `src/features/auth/lib/convexError.ts` の `getConvexErrorMessage` で `Error.message` を表示する
 - フォールバック文言は操作ごとに UI 側で用意し、サーバーメッセージを優先する
 
@@ -82,15 +108,15 @@ Clerk API を呼ぶ action は DB コンテキストを持たないため、`api
 
 | 操作 | 方針 |
 | --- | --- |
-| 自分をグループから外す | 禁止（`assertNotSelfOperator`） |
-| 自分のロール変更 | **禁止**（`assertNotSelfOperator`）。オーナー譲渡は `transferGroupOwnership`（#222） |
-| 自分へのオーナー譲渡 | **禁止**（`assertNotSelfOperator`） |
+| 自分をグループから外す | 禁止（`validateNotSelfOperator`） |
+| 自分のロール変更 | **禁止**（`validateNotSelfOperator`）。オーナー譲渡は `transferGroupOwnership`（#222） |
+| 自分へのオーナー譲渡 | **禁止**（`validateNotSelfOperator`） |
 
 ## 4. 最後の owner 保護（Phase1/Phase2 共通）
 
 | ルール | Phase1 実装 | Phase2 実装 |
 | --- | --- | --- |
-| owner ロールの解除禁止 | `assertRemovableGroupMemberRole` | 継続 |
+| owner ロールの解除禁止 | `validateRemovableGroupMemberRole` | 継続 |
 | 最後の owner の降格禁止 | — | `by_group_id_and_role` + `.take(2)` を使う `assertAnotherGroupOwnerRemains`（#223, #472） |
 | オーナー譲渡時の同時更新 | — | `transferGroupOwnership`（#222）。譲渡先を `owner` にしてから譲渡元を `member` に降格 |
 
@@ -102,10 +128,11 @@ Clerk API を呼ぶ action は DB コンテキストを持たないため、`api
 
 - [ ] 未認証ユーザーを拒否している
 - [ ] `requireGroupOwner` または同等の owner 検証がある
-- [ ] 明示的 `groupId` には `assertActiveGroupScope` がある
+- [ ] ID や `groupId` で受け取った対象が active group に属することを、usecase で検証している（`validateActiveGroupScope`、メンバーなら `ctx.groupId` での所属の検索）
+- [ ] `validate*` の結果の `success` を確認し、失敗時に例外を投げている
 - [ ] 危険操作は対象ロール・自己操作・最後の owner を検証している
-- [ ] `GROUP_ADMIN_ERRORS` の文言を使っている（または同等の明確な日本語）
-- [ ] unit test で `member` の直接呼び出し拒否を検証している
+- [ ] 1.3 の共通文言を使っている（または同等の明確な日本語）
+- [ ] unit test で `member` の直接呼び出し拒否と、usecase の各検証による拒否を、handler 経由で検証している
 - [ ] 該当する場合、影響を受けたメンバーへ `group_*` テンプレートのメール通知を enqueue している
 
 ### UI
@@ -119,8 +146,8 @@ Clerk API を呼ぶ action は DB コンテキストを持たないため、`api
 
 | 機能 | Convex | UI |
 | --- | --- | --- |
-| メンバー解除 | `removeMember` + 共通ガード | `GroupSettingsPanel` + 確認ダイアログ |
-| ロール変更 | `changeMemberRole` + 共通ガード | `GroupMemberList` + 確認ダイアログ |
-| オーナー権限譲渡 | `transferGroupOwnership` + 共通ガード | `GroupSettingsPanel` 危険な操作 + 確認ダイアログ |
+| メンバー解除 | `removeMember` + `requireGroupOwner` + usecase の検証 | `GroupSettingsPanel` + 確認ダイアログ |
+| ロール変更 | `changeMemberRole` + `requireGroupOwner` + usecase の検証 | `GroupMemberList` + 確認ダイアログ |
+| オーナー権限譲渡 | `transferGroupOwnership` + `requireGroupOwner` + usecase の検証 | `GroupSettingsPanel` 危険な操作 + 確認ダイアログ |
 | グループ削除 | `requestGroupDeletion` + `requireGroupOwner` + 物理削除ジョブ | `GroupDangerZone` 危険な操作 + 確認ダイアログ |
-| メンバー招待 | `inviteMember` action + `assertGroupOwnerRole` | `GroupSettingsPanel` 招待フォーム |
+| メンバー招待 | `inviteMember` action + `requireInvitationGroup` + 予約・確定 mutation での再検証 | `GroupSettingsPanel` 招待フォーム |
