@@ -6,16 +6,33 @@ type GroupAdminErrorKey =
   | "self_operation_forbidden"
   | "owner_member_not_removable";
 
-const groupAdminErrorMessages: Record<GroupAdminErrorKey, string> = {
-  owner_only: "グループオーナーのみ実行できます",
-  not_active_group: "現在選択中のグループでのみ実行できます",
-  self_operation_forbidden: "自分自身に対してこの操作はできません",
-  owner_member_not_removable: "オーナーはグループから外せません",
+/** グループ管理系エラーメッセージの正本。 */
+export const GROUP_ADMIN_ERROR_MESSAGES = {
+  OWNER_ONLY: "グループオーナーのみ実行できます",
+  NOT_ACTIVE_GROUP: "現在選択中のグループでのみ実行できます",
+  SELF_OPERATION_FORBIDDEN: "自分自身に対してこの操作はできません",
+  OWNER_MEMBER_NOT_REMOVABLE: "オーナーはグループから外せません",
+  LAST_OWNER_PROTECTED: "最後のオーナーは変更できません",
+  TRANSFER_TARGET_MUST_BE_MEMBER: "譲渡先はメンバーロールのユーザーに限定されます",
+  GROUP_DELETED: "削除済みのグループにはアクセスできません",
+  GROUP_DELETING: "このグループは削除処理中です",
+  GROUP_ALREADY_DELETED: "このグループはすでに削除されています",
+  GROUP_NAME_MISMATCH: "入力されたグループ名が一致しません",
+} as const;
+
+const groupAdminErrorMessageKeys: Record<
+  GroupAdminErrorKey,
+  keyof typeof GROUP_ADMIN_ERROR_MESSAGES
+> = {
+  owner_only: "OWNER_ONLY",
+  not_active_group: "NOT_ACTIVE_GROUP",
+  self_operation_forbidden: "SELF_OPERATION_FORBIDDEN",
+  owner_member_not_removable: "OWNER_MEMBER_NOT_REMOVABLE",
 };
 
 /** グループ admin ガードエラーをユーザー向けメッセージに変換する */
 export function getGroupAdminErrorMessage(error: GroupAdminErrorKey): string {
-  return groupAdminErrorMessages[error];
+  return GROUP_ADMIN_ERROR_MESSAGES[groupAdminErrorMessageKeys[error]];
 }
 
 export function validateGroupOwnerRole(

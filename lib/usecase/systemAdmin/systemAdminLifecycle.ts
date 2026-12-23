@@ -4,10 +4,6 @@
  * 通知挿入（active 管理者全員 + 対象ユーザー、dedupe）と監査挿入の順序はベース維持。
  */
 import { ConvexError } from "convex/values";
-import {
-  getNormalizeReasonErrorMessage,
-  normalizeSystemAdminReason,
-} from "../../domain/systemAdmin/reason";
 import type { PaginationOpts } from "../../domain/pagination";
 import type { SystemAdminNotificationAction } from "../../domain/systemAdmin/notificationStore";
 import type { SystemAdminStatus } from "../../domain/systemAdmin/systemAdminStore";
@@ -18,14 +14,7 @@ import type {
 import type { AppEnvironment } from "../../domain/systemAdmin/environment";
 import type { SystemAdminMutationDeps, SystemAdminQueryDeps } from "./deps";
 import { requireSystemAdminActor } from "./actor";
-
-function normalizeReason(reason: string): string {
-  const result = normalizeSystemAdminReason(reason);
-  if (!result.success) {
-    throw new ConvexError(getNormalizeReasonErrorMessage(result.error));
-  }
-  return result.reason;
-}
+import { requireNormalizedReason } from "./reason";
 
 async function insertNotifications(
   deps: Pick<SystemAdminMutationDeps, "admins" | "notifications">,
@@ -263,7 +252,7 @@ export async function grantSystemAdmin(
   },
 ) {
   const actor = await requireSystemAdminActor(deps, args.tokenIdentifier);
-  const reason = normalizeReason(args.reason);
+  const reason = requireNormalizedReason(args.reason);
   if (actor.user.docId === args.targetUserId) throw new ConvexError("自分自身は操作できません");
   const { existing, target } = await loadValidatedTargetAdminRecord(deps, args.targetUserId);
   if (existing?.status === "active") throw new ConvexError("既に管理者です");
@@ -305,7 +294,7 @@ export async function revokeSystemAdmin(
   },
 ) {
   const actor = await requireSystemAdminActor(deps, args.tokenIdentifier);
-  const reason = normalizeReason(args.reason);
+  const reason = requireNormalizedReason(args.reason);
   if (actor.user.docId === args.targetUserId) throw new ConvexError("自分自身は操作できません");
   const target = await deps.users.findByDocId(args.targetUserId);
   if (!target) throw new ConvexError("対象ユーザーが存在しません");
@@ -348,7 +337,7 @@ export async function bootstrapSystemAdmin(
   deps: AdminWriteDeps,
   args: { targetUserId: string; reason: string; environment: AppEnvironment },
 ) {
-  const reason = normalizeReason(args.reason);
+  const reason = requireNormalizedReason(args.reason);
   const target = await deps.users.findByDocId(args.targetUserId);
   if (!target) throw new ConvexError("対象ユーザーが存在しません");
   const active = await deps.admins.takeByStatus("active", 1);
@@ -388,7 +377,7 @@ export async function recoverSystemAdmin(
   deps: AdminWriteDeps,
   args: { targetUserId: string; reason: string; environment: AppEnvironment },
 ) {
-  const reason = normalizeReason(args.reason);
+  const reason = requireNormalizedReason(args.reason);
   const target = await deps.users.findByDocId(args.targetUserId);
   if (!target) throw new ConvexError("対象ユーザーが存在しません");
   const active = await deps.admins.takeByStatus("active", 1);

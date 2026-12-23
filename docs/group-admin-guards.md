@@ -76,7 +76,7 @@ Clerk API は、2 の検証を行う mutation（招待なら予約、取り消�
 ### 1.3 エラー表示方針
 
 - サーバーは `ConvexError` に **ユーザーが次の行動を取れる日本語** を載せる
-- 文言は、`validate*` の失敗なら `getGroupAdminErrorMessage`、usecase のその他の拒否なら `GROUP_ADMIN_ERROR_MESSAGES`（`lib/usecase/groups/groupAdminErrors.ts`）、`convex/groups/` の中なら `GROUP_ADMIN_ERRORS`（`convex/groups/adminGuards.ts`）を使う
+- 文言は、`validate*` の失敗なら `getGroupAdminErrorMessage`、それ以外の拒否なら `GROUP_ADMIN_ERROR_MESSAGES`（正本は `lib/domain/groups/admin.ts`）を使う。`lib/usecase/groups/groupAdminErrors.ts` と `convex/groups/adminGuards.ts` の `GROUP_ADMIN_ERRORS` は互換参照で、文言の正本にはしない
 - クライアントは `src/features/auth/lib/convexError.ts` の `getConvexErrorMessage` で `Error.message` を表示する
 - フォールバック文言は操作ごとに UI 側で用意し、サーバーメッセージを優先する
 

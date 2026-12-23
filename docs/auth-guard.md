@@ -96,9 +96,6 @@ Clerk API を呼ばない。
 ```typescript
 // 未認証時は ConvexError をスロー、認証時は tokenIdentifier を返す
 export async function requireAuthenticatedUserId(ctx: AuthContext): Promise<string>
-
-// identity から AuthState を生成する純粋関数（query の返り値作成に使う）
-export function getAuthStateFromIdentity(identity: UserIdentity | null): AuthState
 ```
 
 **ユーザー upsert（`convex/users/mutations.ts`）**

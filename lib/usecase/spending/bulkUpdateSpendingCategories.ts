@@ -1,16 +1,12 @@
-import { ConvexError } from "convex/values";
 import type { ExpenseEntryRepository } from "../../domain/expenseEntries/expenseEntryRepository";
 import type { ReceiptRepository } from "../../domain/receipt/receiptRepository";
 import type { CategoryRepository } from "../../domain/categories/categoryRepository";
 import type { SpendingAuditLogger } from "../../domain/spending/spendingAuditLogger";
-import {
-  MAX_BULK_SPENDING_SELECTION,
-  normalizeBulkSpendingIds,
-} from "../../domain/spending/bulkSpending";
 import { BULK_SPENDING_CATEGORY_CHANGED_ACTION } from "../../domain/spending/bulkSpendingAudit";
 import { assertUsableCategory } from "../categories/assertUsableCategory";
 import type { UsecaseGroupContext } from "../context";
 import { loadValidatedSpendingRecords } from "./loadValidatedSpendingRecords";
+import { requireNormalizedBulkSpendingIds } from "./requireNormalizedBulkSpendingIds";
 import { recordBulkSpendingAudit } from "./recordBulkSpendingAudit";
 
 export type BulkSpendingUsecaseArgs = {
@@ -29,16 +25,7 @@ export async function bulkUpdateSpendingCategories(
   },
   args: BulkSpendingUsecaseArgs & { categoryId: string },
 ): Promise<{ updatedCount: number }> {
-  const normalized = normalizeBulkSpendingIds(args);
-  if (!normalized.success) {
-    if (normalized.error === "empty") {
-      throw new ConvexError("At least one spending record id is required");
-    }
-    throw new ConvexError(
-      `At most ${MAX_BULK_SPENDING_SELECTION} spending records can be updated at once`,
-    );
-  }
-  const { expenseEntryIds, receiptIds, totalCount } = normalized.data;
+  const { expenseEntryIds, receiptIds, totalCount } = requireNormalizedBulkSpendingIds(args);
 
   const nextCategory = await assertUsableCategory(deps.categories, args.categoryId, ctx.groupId, {
     inactiveErrorMessage: "Inactive category cannot be used for expense entries",
