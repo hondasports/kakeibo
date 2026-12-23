@@ -3,6 +3,7 @@ import { vi } from "vitest";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { GroupRole } from "../../lib/domain/groups/role";
+import { createTestGroupDoc } from "../testUtils/common";
 
 // ---------------------------------------------------------------------------
 // テスト用ヘルパー
@@ -54,13 +55,7 @@ export function createMutationCtx(
   const patchMock = vi.fn().mockResolvedValue(undefined);
   const getMock = vi.fn().mockImplementation(async (id: string) => {
     if (groupMember !== null && id === groupMember.groupId) {
-      return {
-        _id: groupMember.groupId,
-        _creationTime: 1000,
-        name: "テストグループ",
-        createdAt: 1000,
-        updatedAt: 1000,
-      };
+      return createTestGroupDoc(groupMember.groupId);
     }
     return existingDocs.find((doc) => doc._id === id) ?? null;
   });
@@ -224,7 +219,11 @@ export function createQueryCtx(
       getUserIdentity: vi.fn<() => Promise<UserIdentity | null>>().mockResolvedValue(identity),
     },
     db: {
-      get: vi.fn().mockResolvedValue(null),
+      get: vi.fn().mockImplementation(async (id: string) => {
+        return groupMember !== null && id === groupMember.groupId
+          ? createTestGroupDoc(groupMember.groupId)
+          : null;
+      }),
       query: queryMock,
     },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

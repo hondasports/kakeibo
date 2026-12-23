@@ -1,6 +1,7 @@
 import type { UserIdentity } from "convex/server";
 import { vi } from "vitest";
 import type { ActionCtx, MutationCtx, QueryCtx } from "../_generated/server";
+import { createTestGroupDoc } from "../testUtils/common";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -36,6 +37,9 @@ export function createMutationCtx(
   const getMock = vi.fn().mockImplementation(async (id: string) => {
     if (opts.docs && id in opts.docs) {
       return opts.docs[id];
+    }
+    if (identity !== null && id === GROUP_ID) {
+      return createTestGroupDoc(GROUP_ID);
     }
     return null;
   });
@@ -118,6 +122,9 @@ export function createQueryCtx(
   const getMock = vi.fn().mockImplementation(async (id: string) => {
     if (opts.docs && id in opts.docs) {
       return opts.docs[id];
+    }
+    if (identity !== null && id === GROUP_ID) {
+      return createTestGroupDoc(GROUP_ID);
     }
     return null;
   });

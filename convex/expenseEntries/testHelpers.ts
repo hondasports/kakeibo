@@ -4,6 +4,7 @@ import type { Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import type { EntryKind } from "../../lib/domain/common/entryKind";
 import type { ExpenseEntrySource } from "../../lib/domain/expenseEntries/expenseEntry";
+import { createTestGroupDoc } from "../testUtils/common";
 
 // ---------------------------------------------------------------------------
 // テスト用型定義
@@ -103,6 +104,9 @@ export function createMutationCtx(
   const ctxGroupId = opts.groupId ?? GROUP_ID;
 
   const getMock = vi.fn().mockImplementation(async (id: string) => {
+    if (identity !== null && id === ctxGroupId) {
+      return createTestGroupDoc(ctxGroupId);
+    }
     return getDocById[id] ?? null;
   });
 

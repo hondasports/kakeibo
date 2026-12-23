@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 import type { Id } from "../../../convex/_generated/dataModel";
 import type { MutationCtx } from "../../../convex/_generated/server";
-import { createIdentity } from "../../../convex/testUtils/common";
+import { createIdentity, createTestGroupDoc } from "../../../convex/testUtils/common";
 
 export const GROUP_ID = "group-001" as Id<"groups">;
 export const DRAFT_ID = "draft-tax" as Id<"aiExpenseDrafts">;
@@ -87,6 +87,7 @@ export function createInMemoryMutationCtx(initial: { draft: StoredDoc; items: St
     },
   } as unknown as MutationCtx;
 
+  docs.set(GROUP_ID, createTestGroupDoc(GROUP_ID));
   docs.set(CAT_ID, { _id: CAT_ID, groupId: GROUP_ID, isActive: true });
 
   return {

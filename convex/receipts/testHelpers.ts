@@ -3,6 +3,7 @@ import { vi } from "vitest";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { EntryKind } from "../../lib/domain/common/entryKind";
 import type { ExpenseEntrySource } from "../../lib/domain/expenseEntries/expenseEntry";
+import { createTestGroupDoc } from "../testUtils/common";
 
 // ---------------------------------------------------------------------------
 // テスト用型定義
@@ -111,6 +112,9 @@ export function createMutationCtx(
   let patchCalled = false;
 
   const getMock = vi.fn().mockImplementation(async (id: string) => {
+    if (identity !== null && id === ctxGroupId) {
+      return createTestGroupDoc(ctxGroupId);
+    }
     // insert が完了した後の get は insertedDoc を返す
     if (id === "new-receipt-id" && insertCalled && insertedDoc !== null) {
       return insertedDoc;
@@ -280,7 +284,9 @@ export function createQueryCtx(
       getUserIdentity: vi.fn<() => Promise<UserIdentity | null>>().mockResolvedValue(identity),
     },
     db: {
-      get: vi.fn().mockResolvedValue(null),
+      get: vi.fn().mockImplementation(async (id: string) => {
+        return identity !== null && id === groupId ? createTestGroupDoc(groupId) : null;
+      }),
       query: queryMock,
     },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -415,6 +421,9 @@ export function createQueryCtxForSummary(
     db: {
       query: queryMock,
       get: vi.fn().mockImplementation(async (id: string) => {
+        if (identity !== null && id === groupId) {
+          return createTestGroupDoc(groupId);
+        }
         return categoryDocs.find((category) => category._id === id) ?? null;
       }),
     },

@@ -12,6 +12,17 @@ export function createIdentity(overrides: Partial<UserIdentity> = {}): UserIdent
   };
 }
 
+export function createTestGroupDoc(groupId: string) {
+  return {
+    _id: groupId,
+    _creationTime: 1000,
+    name: "テストグループ",
+    status: "active" as const,
+    createdAt: 1000,
+    updatedAt: 1000,
+  };
+}
+
 export function createClerkTestIdentity(userId: string): UserIdentity {
   return createIdentity({
     tokenIdentifier: userId,

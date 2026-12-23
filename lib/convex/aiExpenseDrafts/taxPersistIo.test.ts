@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { GROUP_ID, DRAFT_ID, CAT_ID, createInMemoryMutationCtx } from "./testHelpers";
+import { createTestGroupDoc } from "../../../convex/testUtils/common";
 import { updateDraftItemTaxOverridesHandler } from "./updateItemTaxOverrides";
 import { persistDraftTaxInterpretation } from "./persistTaxInterpretation";
 import {
@@ -98,7 +99,11 @@ describe("税再解釈系mutationのDatabase I/O", () => {
           draft: { ...draftSeed, groupId: kind === "other" ? "other-group" : GROUP_ID },
           items: itemSeeds,
         });
-        if (kind === "missing") vi.mocked(ctx.db.get).mockResolvedValue(null);
+        if (kind === "missing") {
+          vi.mocked(ctx.db.get).mockImplementation(async (id: string) =>
+            id === GROUP_ID ? createTestGroupDoc(GROUP_ID) : null,
+          );
+        }
         await expect(invoke(ctx)).rejects.toMatchObject({ data: "AI expense draft not found" });
         expect(itemReadCalls(ctx)).toHaveLength(0);
         expect(ctx.db.patch).not.toHaveBeenCalled();

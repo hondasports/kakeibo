@@ -23,6 +23,7 @@ import {
   createMutationCtx,
   createQueryCtx,
 } from "./testHelpers";
+import { createTestGroupDoc } from "../testUtils/common";
 
 describe("createBatchHandler", () => {
   it("未認証ユーザーは実行できない", async () => {
@@ -202,7 +203,10 @@ describe("retryImageJobHandler", () => {
   it("予期しないエラーは ConvexError に包まず再送出する", async () => {
     const unexpected = new TypeError("db connection lost");
     const ctx = createMutationCtx(createIdentity());
-    vi.mocked(ctx.db.get).mockResolvedValueOnce(null).mockRejectedValueOnce(unexpected);
+    vi.mocked(ctx.db.get)
+      .mockResolvedValueOnce(createTestGroupDoc(GROUP_ID))
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(unexpected);
 
     await expect(
       retryImageJobHandler(ctx, { jobId: "job-1" as Id<"receiptAnalysisImageJobs"> }),
