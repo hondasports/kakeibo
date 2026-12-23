@@ -65,6 +65,47 @@ describe("resolveReceiptTotal", () => {
     ]);
   });
 
+  it("内税なのに税抜基準の内訳は支払合計の算術候補にしない", () => {
+    const result = resolveReceiptTotal({
+      amountYen: 803,
+      source: "explicit_label",
+      confidence: 0.99,
+      taxSummaries: [
+        summary({
+          taxMode: "included",
+          taxableAmountBasis: "tax_excluded",
+          taxIncludedAmountYen: undefined,
+        }),
+      ],
+    });
+
+    expect(result.status).toBe("verified");
+    expect(result.candidates).toEqual([
+      expect.objectContaining({ amountYen: 803, source: "explicit_label" }),
+    ]);
+  });
+
+  it("外税なのに税込基準の内訳は支払合計の算術候補にしない", () => {
+    const result = resolveReceiptTotal({
+      amountYen: 803,
+      source: "explicit_label",
+      confidence: 0.99,
+      taxSummaries: [
+        summary({
+          taxMode: "external",
+          taxableAmountYen: 803,
+          taxableAmountBasis: "tax_included",
+          taxIncludedAmountYen: undefined,
+        }),
+      ],
+    });
+
+    expect(result.status).toBe("verified");
+    expect(result.candidates).toEqual([
+      expect.objectContaining({ amountYen: 803, source: "explicit_label" }),
+    ]);
+  });
+
   it("出所不明のAI合計は税候補と一致しても確認待ちにする", () => {
     const result = resolveReceiptTotal({ amountYen: 803, taxSummaries: [summary()] });
 

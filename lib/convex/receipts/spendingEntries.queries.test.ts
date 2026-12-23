@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Id } from "../../../convex/_generated/dataModel";
 import {
-  getDateSpendingEntries,
-  getMonthAggregationEntries,
   getYearAggregationEntries,
   MAX_YEAR_RANGE_ENTRIES,
   getMonthIncomeEntries,
@@ -193,31 +191,6 @@ describe("getWeekSpendingEntries", () => {
   });
 });
 
-describe("getDateSpendingEntries", () => {
-  it("expenseEntries あり支出はそちらを優先", async () => {
-    const ctx = createQueryCtx({
-      expenseEntries: [
-        makeExpenseEntry({ _id: "e1" as Id<"expenseEntries">, entryType: "expense" }),
-      ],
-      receipts: [makeReceipt({ _id: "r1" as Id<"receipts">, type: "expense" })],
-    });
-
-    const result = await getDateSpendingEntries(ctx, groupId, "2024-01-10");
-    expect(result).toHaveLength(1);
-    expect(result[0]._id).toBe("e1");
-  });
-
-  it("expenseEntries 空なら receipt の支出を返す", async () => {
-    const ctx = createQueryCtx({
-      receipts: [makeReceipt({ _id: "r1" as Id<"receipts">, type: "expense" })],
-    });
-
-    const result = await getDateSpendingEntries(ctx, groupId, "2024-01-10");
-    expect(result).toHaveLength(1);
-    expect(result[0]._id).toBe("r1");
-  });
-});
-
 describe("getMonthSpendingEntries", () => {
   it("expenseEntries あり支出はそちらを優先", async () => {
     const ctx = createQueryCtx({
@@ -292,65 +265,6 @@ describe("getMonthIncomeEntries", () => {
     const result = await getMonthIncomeEntries(ctx, groupId, "2024-01-01");
     expect(result).toHaveLength(1);
     expect(result[0]._id).toBe("r-income");
-  });
-});
-
-describe("getMonthAggregationEntries", () => {
-  it("支出と収入を1回の取得で集計用に返す", async () => {
-    const ctx = createQueryCtx({
-      expenseEntries: [
-        makeExpenseEntry({
-          _id: "e-expense" as Id<"expenseEntries">,
-          amount: 1200,
-          entryType: "expense",
-        }),
-        makeExpenseEntry({
-          _id: "e-income" as Id<"expenseEntries">,
-          amount: 50000,
-          entryType: "income",
-        }),
-      ],
-    });
-
-    const result = await getMonthAggregationEntries(ctx, groupId, "2024-01-01");
-    expect(result.expenses).toEqual([{ amountYen: 1200, categoryId: "cat-1" }]);
-    expect(result.incomes).toEqual([{ amountYen: 50000 }]);
-  });
-
-  it("種別ごとに旧 receipt を補完する", async () => {
-    const ctx = createQueryCtx({
-      expenseEntries: [
-        makeExpenseEntry({
-          _id: "e-expense" as Id<"expenseEntries">,
-          amount: 800,
-          entryType: "expense",
-        }),
-      ],
-      receipts: [
-        makeReceipt({ _id: "r-income" as Id<"receipts">, amountYen: 20000, type: "income" }),
-      ],
-    });
-
-    const result = await getMonthAggregationEntries(ctx, groupId, "2024-01-01");
-    expect(result.expenses).toEqual([{ amountYen: 800, categoryId: "cat-1" }]);
-    expect(result.incomes).toEqual([{ amountYen: 20000 }]);
-  });
-
-  it("カテゴリ未設定の支出は集計を拒否する", async () => {
-    const ctx = createQueryCtx({
-      expenseEntries: [
-        makeExpenseEntry({
-          _id: "e-no-category" as Id<"expenseEntries">,
-          amount: 500,
-          entryType: "expense",
-          categoryId: undefined,
-        }),
-      ],
-    });
-
-    await expect(getMonthAggregationEntries(ctx, groupId, "2024-01-01")).rejects.toThrow(
-      "Expense entry category is required for spending aggregation",
-    );
   });
 });
 
@@ -432,6 +346,23 @@ describe("getYearAggregationEntries", () => {
       expenses: [],
       incomes: [{ amountYen: 20000 }],
     });
+  });
+
+  it("カテゴリ未設定の支出は集計を拒否する", async () => {
+    const ctx = createQueryCtx({
+      expenseEntries: [
+        makeExpenseEntry({
+          _id: "e-no-category" as Id<"expenseEntries">,
+          amount: 500,
+          entryType: "expense",
+          categoryId: undefined,
+        }),
+      ],
+    });
+
+    await expect(getYearAggregationEntries(ctx, groupId, "2024")).rejects.toThrow(
+      "Expense entry category is required for spending aggregation",
+    );
   });
 
   it("年次の件数上限を超えたら拒否する", async () => {

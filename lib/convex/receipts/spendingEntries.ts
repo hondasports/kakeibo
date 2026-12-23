@@ -8,7 +8,6 @@ import {
   groupDocsByMonth,
   INVALID_YEAR_MESSAGE,
   mapAggregationEntries as mapAggregationEntriesDomain,
-  needsLegacyReceiptsForMonthAggregation,
   needsLegacyReceiptsForYearAggregation,
   resolveSpendingEntriesSource,
   resolveWeekIncomeSource,
@@ -284,26 +283,6 @@ export async function getWeekSpendingEntries(
   );
 }
 
-export async function getDateSpendingEntries(
-  ctx: QueryCtx,
-  groupId: Id<"groups">,
-  date: string,
-): Promise<SpendingEntry[]> {
-  const expenseEntries = await fetchExpenseEntriesByDateRange(ctx, groupId, date, date);
-  if (resolveSpendingEntriesSource(expenseEntries) === "new") {
-    return enrichSpendingEntriesWithReceiptGroups(
-      ctx,
-      groupId,
-      mapExpenseEntriesToReceiptLinkages(filterEntriesByKind(expenseEntries, "expense")),
-    );
-  }
-
-  const receipts = await fetchReceiptsByDateRange(ctx, groupId, date, date);
-  return addLegacyReceiptGroups(
-    filterReceiptsByKind(receipts, "expense").map((receipt) => mapReceiptToSpendingEntry(receipt)),
-  );
-}
-
 export async function getMonthSpendingEntries(
   ctx: QueryCtx,
   groupId: Id<"groups">,
@@ -354,28 +333,6 @@ export async function getMonthIncomeEntries(
   return filterReceiptsByKind(receipts, "income").map((receipt) =>
     mapReceiptToIncomeListEntry(receipt),
   );
-}
-
-export async function getMonthAggregationEntries(
-  ctx: QueryCtx,
-  groupId: Id<"groups">,
-  monthStartDate: string,
-): Promise<{
-  expenses: Array<{ amountYen: number; categoryId: string }>;
-  incomes: Array<{ amountYen: number }>;
-}> {
-  const monthEndDate = getMonthEndDate(monthStartDate);
-  const expenseEntries = await fetchExpenseEntriesByDateRange(
-    ctx,
-    groupId,
-    monthStartDate,
-    monthEndDate,
-  );
-  const receipts = needsLegacyReceiptsForMonthAggregation(expenseEntries)
-    ? await fetchReceiptsByDateRange(ctx, groupId, monthStartDate, monthEndDate)
-    : [];
-
-  return mapAggregationEntries(expenseEntries, receipts);
 }
 
 export async function getYearAggregationEntries(

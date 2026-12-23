@@ -1051,6 +1051,7 @@ fail closed にする。
 | `/__e2e__/ai-expense-queue`    | E2E専用画面        | 開発時または release candidate E2E build のみAI支出下書きキューを検証する     |
 | `/__e2e__/input-workbench`     | E2E専用画面        | 開発時または release candidate E2E build のみ入力ワークベンチのレイアウトを検証する |
 | `/__e2e__/ai-expense-queue-expense-entries` | E2E専用画面 | 開発時または release candidate E2E build のみ expenseEntries 登録を検証する |
+| `/__e2e__/group-invitation-profile-form` | E2E専用画面 | 開発時または release candidate E2E build のみ招待後プロフィール入力フォームを検証する |
 | `/guide` | 使い方 | アプリ内ガイドを表示する |
 | `/updates` | 更新履歴 | ユーザー向け更新履歴を表示する |
 | `/settings/account/delete` | アカウント削除 | アカウント削除をリクエストする |
@@ -1286,6 +1287,7 @@ MVPの画面で全明細を常時表示しない場合でも、将来の複数�
 ## 10. Convex function設計
 
 Convex API は `api.<module>.<queries|mutations|actions>.<functionName>` 形式で参照する。
+この節に挙げる関数は設計上重要な代表例であり、網羅一覧ではない。公開・internal 関数の正本は `convex/**` のコードであり、主要な振る舞いは対応するテストで検証する。関数の追加・整理ごとにここへ手動で全件を同期しない。
 
 ### 10.1 手入力（expenseEntries）
 

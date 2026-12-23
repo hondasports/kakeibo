@@ -2,12 +2,9 @@
  * recoverOwnerlessGroup ユースケース。
  */
 import { ConvexError } from "convex/values";
-import {
-  getNormalizeReasonErrorMessage,
-  normalizeSystemAdminReason,
-} from "../../domain/systemAdmin/reason";
 import type { SystemAdminMutationDeps } from "./deps";
 import { requireSystemAdminActor } from "./actor";
+import { requireNormalizedReason } from "./reason";
 import { MAX_GROUP_OWNERS } from "../../domain/groups/role";
 import { MAX_ACTIVE_SYSTEM_ADMINS } from "../../domain/systemAdmin/systemAdminStore";
 
@@ -51,11 +48,7 @@ export async function recoverOwnerlessGroup(
   args: { tokenIdentifier: string; groupId: string; targetUserId: string; reason: string },
 ): Promise<null> {
   const actor = await requireSystemAdminActor(deps, args.tokenIdentifier);
-  const reasonResult = normalizeSystemAdminReason(args.reason);
-  if (!reasonResult.success) {
-    throw new ConvexError(getNormalizeReasonErrorMessage(reasonResult.error));
-  }
-  const reason = reasonResult.reason;
+  const reason = requireNormalizedReason(args.reason);
   const group = await deps.groups.get(args.groupId);
   if (!group) throw new ConvexError("対象グループが存在しません");
   if (group.status !== "active") {
