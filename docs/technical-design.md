@@ -1433,7 +1433,7 @@ Convex API は `api.<module>.<queries|mutations|actions>.<functionName>` 形式�
 - `receiptAnalysisJobs.actions.checkAiReviewRequired(batchId)`（internal action）
 
 バッチ画像解析は `receiptAnalysisBatches` / `receiptAnalysisImageJobs` テーブルで管理する。
-各ジョブは `analyzeImageJob` action で非同期に処理する。完了時に `finalizeAnalysisAttempt` でジョブを終端に確定し、適用されたときは `recomputeBatchProgress` でジョブの実状態からバッチの進捗を再計算する。`incrementBatchProcessedCount` と `finalizeBatchStatus` はデプロイ前に開始した action の互換入口として同じ再計算を呼ぶ。
+各ジョブは `analyzeImageJob` action で非同期に処理する。完了時に `finalizeAnalysisAttempt` でジョブを終端に確定し、適用されたときは `recomputeBatchProgress` でジョブの実状態からバッチの進捗を再計算する。
 
 `analyzeImageJob` は job が `queued` のときだけ画像解析を実行し、それ以外の状態では解析せずに終了する。
 有料の解析呼び出しを不正な状態で開始しないよう、`updateJobStatus` も `running` への遷移時に
