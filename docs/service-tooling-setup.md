@@ -140,7 +140,7 @@ git ls-files --others --exclude-standard
 pnpm run dev
 ```
 
-`pnpm run dev` はlocal Convex watcherとViteを同時に起動する。Convexを起動済みでViteだけ再起動する場合は `pnpm run dev:frontend -- --host 127.0.0.1` を使う。
+`pnpm run dev` はlocal Convex watcherとViteを同時に起動する。Convexを起動済みでViteだけ再起動する場合は `pnpm run dev:frontend --host 127.0.0.1` を使う。
 
 確認項目:
 

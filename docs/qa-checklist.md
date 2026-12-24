@@ -15,14 +15,14 @@ pnpm test --run
 pnpm run lint
 pnpm run format:check
 pnpm run build
-pnpm run e2e:smoke -- --project=chromium
-pnpm run e2e -- --project=chromium
+pnpm run e2e:smoke --project=chromium
+pnpm run e2e --project=chromium
 ```
 
 エージェント作業（`AGENTS.md` / `skills/*/SKILL.md`）でコード変更を含むPRを納品する場合は、PR作成前または差し戻し修正後に
 ローカルで必要なE2Eを実行します。Issue 用 worktree では作成直後に `preview` 用 worktree の
 正本 `.env.local` をコピーし、Convex 反映または E2E の直前には
-`pnpm run e2e:env-sync` を実行して `.env.local` 同期、Convex `APP_ENV`・
+`pnpm run e2e:env-sync` を実行して `.env.local` 同期、Convex `APP_ENV`・`APP_DISPLAY_ENV`・
 `E2E_CLERK_USER_ID`・`E2E_CLEANUP_SECRET` 反映、
 cleanup 認証確認まで成功させます。正本が無い場合は `docs/development-process.md` の bootstrap 手順で復旧します。
 

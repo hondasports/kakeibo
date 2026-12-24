@@ -49,7 +49,7 @@ flowchart LR
   Resend -- "webhook" --> Http
 ```
 
-- **レイヤー**: `lib/domain` は Convex に依存しない純粋なドメインルールで、この依存方向は `lib/domain/dependencyDirection.test.ts` が検査します。`convex/*` は `lib/usecase`・`lib/convex` を経由してドメインを使い、画面は `lib/domain` だけを直接参照します。
+- **レイヤー**: `lib/domain` は Convex に依存しない純粋なドメインルールで、この依存方向は `lib/domain/dependencyDirection.test.ts` が検査します。`convex/*` は多くは `lib/usecase`・`lib/convex` を経由してドメインを使いますが、schemaや認証などではConvex入口から `lib/domain` を直接importします。画面は `lib/domain` が中心ですが、履歴検索では型を `lib/convex` の再export経由、管理通知設定では `lib/email/model` から参照します。
 - **データ境界**: 家計データは家族グループ単位で共有し、認可は Convex 側で認証済みの主体とグループ所属から判定します（`docs/group-admin-permissions.md`・`docs/auth-guard.md`）。
 - **AI レシート入力**: 解析結果は直接確定せず、下書きとしてユーザーが確認してから登録します。OpenAI への実送信は環境変数で制御し、通常の Local / Preview / CI では mock を使います。
 - **環境**: DEV / PREVIEW / PROD の 3 環境を持ちます。Convex deployment は 3 環境で分け、Clerk instance と Vercel env は DEV / PREVIEW と PROD の間で分けています（DEV / PREVIEW は Clerk Development instance と Vercel Preview env を共用）。詳細は [`docs/technical-design.md`](docs/technical-design.md) の「16. 環境設計」を参照してください。
@@ -152,12 +152,12 @@ Cursor Cloud等で匿名local deploymentが必要な場合は `CONVEX_AGENT_MODE
 pnpm run e2e:env-sync
 ```
 
-local deploymentを選択した `.env.local` はcloudの正本で上書きされず、`CLERK_JWT_ISSUER_DOMAIN`、E2Eガード、固定テストユーザー、mockレシート抽出設定だけがlocal deploymentへ入ります。cloud dev deploymentへ同期する場合だけ `pnpm run e2e:env-sync:cloud` を明示してください。詳しい手順とseed方針は [`docs/development-process.md`](docs/development-process.md) を参照してください。
+local deploymentを選択した `.env.local` はcloudの正本で上書きされず、`CLERK_JWT_ISSUER_DOMAIN`、`APP_ENV=development`、`APP_DISPLAY_ENV=development`、E2Eユーザー/cleanup設定、mockレシート抽出設定だけがlocal deploymentへ入ります。cloud dev deploymentへ同期する場合だけ `pnpm run e2e:env-sync:cloud` を明示してください。詳しい手順とseed方針は [`docs/development-process.md`](docs/development-process.md) を参照してください。
 
 ### 3. フロントエンドだけを起動する場合
 
 ```bash
-pnpm run dev:frontend -- --host 127.0.0.1
+pnpm run dev:frontend --host 127.0.0.1
 ```
 
 Convex watcherを別ターミナルで起動済みの場合に使います。通常は `pnpm run dev` を使い、ブラウザで `http://localhost:5173` を開いてください。
@@ -175,9 +175,9 @@ pnpm test --run
 pnpm run lint
 pnpm run format:check
 pnpm run build
-pnpm run e2e:smoke -- --project=chromium
-pnpm run e2e -- --project=chromium
-pnpm run e2e:public -- --project=chromium
+pnpm run e2e:smoke --project=chromium
+pnpm run e2e --project=chromium
+pnpm run e2e:public --project=chromium
 pnpm run e2e:isolated -- e2e/<spec>.spec.ts
 pnpm run test:email-integration
 ```

@@ -68,6 +68,8 @@ describe("production-release workflow", () => {
     expect(releaseCandidateIndex).toBeGreaterThan(-1);
     expect(productionIndex).toBeGreaterThan(releaseCandidateIndex);
     expect(yaml).toContain("environment: Preview");
+    expect(yaml).toContain("run: pnpm run e2e:smoke --project=chromium");
+    expect(yaml).not.toContain("run: pnpm run e2e:smoke -- --project=chromium");
     expect(yaml).toContain("E2E_BASE_URL: ${{ steps.vercel.outputs.url }}");
     expect(yaml).toContain(
       "PLAYWRIGHT_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}",
