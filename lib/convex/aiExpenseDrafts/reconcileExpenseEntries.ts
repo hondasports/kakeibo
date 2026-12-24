@@ -7,7 +7,8 @@ import {
 } from "../../domain/aiExpenseDrafts/reconcileExpenseEntriesPlan";
 import type { AiExpenseRegistrationMode } from "../../domain/aiExpenseDrafts/receiptDataContract";
 import type { DraftRegistrationItem } from "../../domain/aiExpenseDrafts/registrationItems";
-import { assertExpenseCategoryBelongsToGroup } from "../expenseEntries/expenseEntryValidation";
+import { assertUsableCategory } from "../../usecase/categories/assertUsableCategory";
+import { createCategoryRepository } from "../categories/categoryRepository";
 
 export {
   buildDraftRegistrationItems,
@@ -40,8 +41,9 @@ export async function reconcileDraftExpenseEntries(
 
   const plan = planReconciliationOrThrow(args, existing);
   const resultIds: Id<"expenseEntries">[] = [];
+  const categories = createCategoryRepository(ctx);
   for (const op of plan.ops) {
-    await assertExpenseCategoryBelongsToGroup(ctx, op.categoryId as Id<"categories">, args.groupId);
+    await assertUsableCategory(categories, op.categoryId, args.groupId);
     resultIds.push(await applyReconciliationOp(ctx, op));
   }
 
