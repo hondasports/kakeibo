@@ -7,6 +7,7 @@ import { ConvexError } from "convex/values";
 import { getGroupAdminErrorMessage, validateNotSelfOperator } from "../../domain/groups/admin";
 import { isGroupDeleted } from "../../domain/groups/lifecycle";
 import { validateRemovableGroupMemberRole } from "../../domain/groups/admin";
+import { resolveUserDisplayLabel } from "../../domain/users/displayName";
 import type { UsecaseGroupContext } from "../context";
 import type { GroupMutationDeps } from "./deps";
 
@@ -130,8 +131,7 @@ export async function removeMember(
 ): Promise<void> {
   const { group, targetMembership } = await loadRemovableMembership(ctx, deps, args);
   const targetUser = await deps.users.findByUserId(args.targetUserId);
-  const targetLabel =
-    targetUser?.displayName?.trim() || targetUser?.email?.trim() || args.targetUserId;
+  const targetLabel = resolveUserDisplayLabel(targetUser, args.targetUserId);
 
   await deps.memberships.delete(targetMembership.id);
   if (targetUser !== null) {

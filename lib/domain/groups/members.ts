@@ -1,3 +1,4 @@
+import { resolveUserDisplayLabel } from "../users/displayName";
 import type { GroupRole } from "./role";
 
 type GroupMemberLike = {
@@ -9,7 +10,7 @@ type GroupMemberLike = {
 };
 
 function getMemberSortLabel(member: GroupMemberLike): string {
-  return member.displayName.trim() || member.email?.trim() || member.userId;
+  return resolveUserDisplayLabel(member, member.userId);
 }
 
 export function sortGroupMembersForDisplay<T extends GroupMemberLike>(members: T[]): T[] {

@@ -5,6 +5,7 @@
 import { ConvexError } from "convex/values";
 import { getGroupAdminErrorMessage, validateNotSelfOperator } from "../../domain/groups/admin";
 import { formatGroupRoleLabel } from "../../domain/groups/role";
+import { resolveUserDisplayLabel } from "../../domain/users/displayName";
 import { GROUP_ADMIN_ERROR_MESSAGES } from "./groupAdminErrors";
 import type { UsecaseGroupContext } from "../context";
 import { assertOwnedGroupLimit } from "./assertOwnedGroupLimit";
@@ -47,14 +48,6 @@ async function validateOwnershipTransferTarget(
   return { group, targetMembership };
 }
 
-/** ユーザー表示名として displayName、email、ユーザーIDの順に使える値を返す。 */
-function resolveUserLabel(
-  user: { displayName?: string; email?: string } | null | undefined,
-  fallback: string,
-): string {
-  return user?.displayName?.trim() || user?.email?.trim() || fallback;
-}
-
 /** 譲渡元と譲渡先のユーザー情報を読み込み、監査・通知用の表示名を解決する。 */
 async function resolveOwnershipTransferParticipants(
   deps: OwnershipTransferDeps,
@@ -66,8 +59,8 @@ async function resolveOwnershipTransferParticipants(
   return {
     actorUser,
     targetUser,
-    actorLabel: resolveUserLabel(actorUser, actorUserId),
-    targetLabel: resolveUserLabel(targetUser, targetUserId),
+    actorLabel: resolveUserDisplayLabel(actorUser, actorUserId),
+    targetLabel: resolveUserDisplayLabel(targetUser, targetUserId),
   };
 }
 

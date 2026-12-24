@@ -5,6 +5,7 @@
 import { ConvexError } from "convex/values";
 import { getGroupAdminErrorMessage, validateNotSelfOperator } from "../../domain/groups/admin";
 import { formatGroupRoleLabel, type GroupRole } from "../../domain/groups/role";
+import { resolveUserDisplayLabel } from "../../domain/users/displayName";
 import type { UsecaseGroupContext } from "../context";
 import { assertOwnedGroupLimit } from "./assertOwnedGroupLimit";
 import type { GroupMutationDeps } from "./deps";
@@ -68,14 +69,6 @@ async function assertRoleChangeProtections(
   }
 }
 
-/** 監査用の操作対象ラベルを表示名・メール・IDの優先順で解決する。 */
-function resolveTargetMemberLabel(
-  targetUser: { displayName?: string | null; email?: string | null } | null,
-  targetUserId: string,
-) {
-  return targetUser?.displayName?.trim() || targetUser?.email?.trim() || targetUserId;
-}
-
 export async function changeMemberRole(
   ctx: UsecaseGroupContext,
   deps: ChangeMemberRoleDeps,
@@ -104,7 +97,7 @@ export async function changeMemberRole(
     action: "member_role_changed",
     targetKind: "member",
     targetId: args.targetUserId,
-    targetLabel: resolveTargetMemberLabel(targetUser, args.targetUserId),
+    targetLabel: resolveUserDisplayLabel(targetUser, args.targetUserId),
     beforeValue: formatGroupRoleLabel(currentRole),
     afterValue: formatGroupRoleLabel(args.newRole),
   });
