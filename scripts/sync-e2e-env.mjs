@@ -281,7 +281,7 @@ async function main() {
   if (hasLocalDeploymentSelection(currentEnv) && !isLocalConvexEnvironment(currentEnv)) {
     throw new Error(
       ".env.local はlocal deploymentを選択していますが、Convexの接続先がlocalではありません。" +
-        " `pnpm run dev` または `pnpm run convex:dev -- --once` を先に実行してlocal URLを生成してください。",
+        " `pnpm run dev` または `pnpm run convex:dev --once` を先に実行してlocal URLを生成してください。",
     );
   }
 
