@@ -20,6 +20,7 @@ export type LoadImageProcessingContextDeps = {
 export async function loadImageProcessingContext(
   deps: LoadImageProcessingContextDeps,
   userId: string,
+  fixedGroupId?: string,
 ): Promise<LineImageProcessingContext> {
   const activeLinks = await deps.accountLinks.listActiveByUserId(userId, 2);
   const hasUniqueActiveLink = resolveActiveLink(activeLinks).kind === "single";
@@ -27,7 +28,10 @@ export async function loadImageProcessingContext(
   const consentAcceptedAt = await deps.users.findReceiptImageConsentAcceptedAt(userId);
   const hasConsent = hasReceiptImageConsent(consentAcceptedAt);
 
-  const groupResolution = await deps.activeGroup.resolve(userId);
+  const groupResolution =
+    fixedGroupId === undefined
+      ? await deps.activeGroup.resolve(userId)
+      : await deps.activeGroup.resolveInGroup(userId, fixedGroupId);
   if (groupResolution.status !== "resolved") {
     return {
       hasUniqueActiveLink,

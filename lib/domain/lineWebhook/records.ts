@@ -55,6 +55,8 @@ export type LineImageJobFields = {
   draftId?: string;
   /** 日次利用枠を消費済みか。消費と同じ transaction でのみ立つ。 */
   analysisQuotaConsumed?: boolean;
+  /** 初回に日次利用枠を消費したグループ。再試行の解析対象を固定する。 */
+  analysisQuotaGroupId?: string;
   createdAt: number;
   updatedAt: number;
 };

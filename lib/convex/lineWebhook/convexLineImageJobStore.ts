@@ -15,6 +15,12 @@ function toRecord(doc: Doc<"lineImageJobs">): LineImageJobRecord {
     status: doc.status,
     ...(doc.skipReason === undefined ? {} : { skipReason: doc.skipReason }),
     ...(doc.draftId === undefined ? {} : { draftId: doc.draftId }),
+    ...(doc.analysisQuotaConsumed === undefined
+      ? {}
+      : { analysisQuotaConsumed: doc.analysisQuotaConsumed }),
+    ...(doc.analysisQuotaGroupId === undefined
+      ? {}
+      : { analysisQuotaGroupId: doc.analysisQuotaGroupId }),
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
   };
@@ -36,17 +42,23 @@ export function createLineImageJobStore(ctx: Pick<MutationCtx, "db">): LineImage
   return {
     ...createLineImageJobReader(ctx),
     async insert(fields) {
-      const { draftId, ...rest } = fields;
+      const { draftId, analysisQuotaGroupId, ...rest } = fields;
       await ctx.db.insert("lineImageJobs", {
         ...rest,
         ...(draftId === undefined ? {} : { draftId: draftId as Id<"aiExpenseDrafts"> }),
+        ...(analysisQuotaGroupId === undefined
+          ? {}
+          : { analysisQuotaGroupId: analysisQuotaGroupId as Id<"groups"> }),
       });
     },
     async patch(jobId, fields) {
-      const { draftId, ...rest } = fields;
+      const { draftId, analysisQuotaGroupId, ...rest } = fields;
       await ctx.db.patch(jobId as Id<"lineImageJobs">, {
         ...rest,
         ...(draftId === undefined ? {} : { draftId: draftId as Id<"aiExpenseDrafts"> }),
+        ...(analysisQuotaGroupId === undefined
+          ? {}
+          : { analysisQuotaGroupId: analysisQuotaGroupId as Id<"groups"> }),
       });
     },
     async takeOlderThan(cutoff, limit) {
