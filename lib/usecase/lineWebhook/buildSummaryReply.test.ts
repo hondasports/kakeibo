@@ -26,7 +26,10 @@ function createDeps(links: LineAccountLinkRecord[]): BuildSummaryReplyDeps {
       listActiveByLineUserId: vi.fn().mockResolvedValue(links),
       listActiveByUserId: vi.fn().mockResolvedValue(links),
     },
-    activeGroup: { resolve: vi.fn().mockResolvedValue({ status: "resolved", groupId: "group-a" }) },
+    activeGroup: {
+      resolve: vi.fn().mockResolvedValue({ status: "resolved", groupId: "group-a" }),
+      resolveInGroup: vi.fn().mockResolvedValue({ status: "resolved", groupId: "group-a" }),
+    },
     groups: { get: vi.fn().mockResolvedValue({ id: "group-a", status: "active" }) },
     userSettings: { resolveWeeklyStartDay: vi.fn().mockResolvedValue(1) },
     summaryData: {

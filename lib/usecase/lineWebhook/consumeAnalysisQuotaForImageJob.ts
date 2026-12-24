@@ -7,6 +7,7 @@ import type { MutationCtx } from "../../../convex/_generated/server";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { ConvexError } from "convex/values";
 import { consumeReceiptAnalysisDailyUsage } from "../../convex/receiptAnalysisJobs/dailyUsageConsumption";
+import { isGroupDeleted } from "../../domain/groups/lifecycle";
 import type { LineImageAnalysisQuotaOutcome } from "../../domain/lineWebhook/actionRunner";
 
 export type ConsumeAnalysisQuotaOutcome = { outcome: LineImageAnalysisQuotaOutcome };
@@ -14,6 +15,7 @@ export type ConsumeAnalysisQuotaOutcome = { outcome: LineImageAnalysisQuotaOutco
 /**
  * job ごとに高々1回だけ日次枠を消費する。
  * - 消費済みフラグが立っていれば再消費しない（クラッシュ後の再試行で二重消費しない）。
+ * - 初回消費では消費先groupIdをjobへ残し、再試行の解析対象をそのグループへ固定できるようにする。
  * - 消費時点で送信者の所属が無ければ消費しない（画像取得中の所属解除で旧グループの枠を減らさない）。
  * いずれも job への書き込みと枠の消費を同じ transaction で行う。
  */
@@ -37,7 +39,8 @@ export async function consumeAnalysisQuotaForImageJob(
       q.eq("groupId", args.groupId).eq("userId", job.userId),
     )
     .unique();
-  if (membership === null) {
+  const group = await ctx.db.get(args.groupId);
+  if (membership === null || group === null || isGroupDeleted(group)) {
     return { outcome: "membership_lost" };
   }
   const now = Date.now();
@@ -45,6 +48,10 @@ export async function consumeAnalysisQuotaForImageJob(
   if (!consumption.consumed) {
     return { outcome: "capped" };
   }
-  await ctx.db.patch(job._id, { analysisQuotaConsumed: true, updatedAt: now });
+  await ctx.db.patch(job._id, {
+    analysisQuotaConsumed: true,
+    analysisQuotaGroupId: args.groupId,
+    updatedAt: now,
+  });
   return { outcome: "consumed" };
 }

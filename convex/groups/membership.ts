@@ -126,7 +126,11 @@ export async function requireGroupMembership(
   return membership;
 }
 
-async function resolveMembershipInGroup(
+/**
+ * Clerk 認証を介さず、既知の userId の指定グループにおける現在有効な所属を返す。
+ * グループ行が無い・削除済みの所属は null として扱う。
+ */
+export async function getGroupMembershipForUserInGroup(
   ctx: Pick<QueryCtx, "db">,
   userId: string,
   groupId: Id<"groups">,
@@ -158,7 +162,7 @@ export async function requireGroupMembershipForGroup(
   groupId: Id<"groups">,
 ): Promise<GroupMembership> {
   const userId = await requireAuthenticatedUserId(ctx);
-  const membership = await resolveMembershipInGroup(ctx, userId, groupId);
+  const membership = await getGroupMembershipForUserInGroup(ctx, userId, groupId);
   if (membership === null) {
     throw new ConvexError("グループに所属していません");
   }
@@ -174,7 +178,7 @@ export async function requireGroupMembershipForUserInGroup(
   userId: string,
   groupId: Id<"groups">,
 ): Promise<GroupMembership> {
-  const membership = await resolveMembershipInGroup(ctx, userId, groupId);
+  const membership = await getGroupMembershipForUserInGroup(ctx, userId, groupId);
   if (membership === null) {
     throw new ConvexError("グループに所属していません");
   }

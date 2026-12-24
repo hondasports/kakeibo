@@ -36,6 +36,12 @@ export function createLineImageJobRunner(ctx: ActionCtx): LineImageJobRunner {
         status: job.status,
         ...(job.skipReason === undefined ? {} : { skipReason: job.skipReason }),
         ...(job.draftId === undefined ? {} : { draftId: job.draftId }),
+        ...(job.analysisQuotaConsumed === undefined
+          ? {}
+          : { analysisQuotaConsumed: job.analysisQuotaConsumed }),
+        ...(job.analysisQuotaGroupId === undefined
+          ? {}
+          : { analysisQuotaGroupId: job.analysisQuotaGroupId }),
       };
     },
     markImageJobSkipped: async (webhookEventId, skipReason) => {
@@ -62,9 +68,10 @@ export function createLineImageJobRunner(ctx: ActionCtx): LineImageJobRunner {
 /** 画像処理コンテキストの読み込み（内部 query 呼び出し）。 */
 export function createLineImageContextReader(ctx: ActionCtx): LineImageContextReader {
   return {
-    async loadImageProcessingContext(userId) {
+    async loadImageProcessingContext(userId, fixedGroupId) {
       const context = await ctx.runQuery(internal.lineWebhook.internal.loadImageProcessingContext, {
         userId,
+        ...(fixedGroupId === undefined ? {} : { fixedGroupId: fixedGroupId as Id<"groups"> }),
       });
       return {
         hasUniqueActiveLink: context.hasUniqueActiveLink,

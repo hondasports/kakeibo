@@ -18,6 +18,8 @@ type LineImageJobView = {
   status: LineImageJobStatus;
   skipReason?: LineImageSkipReason;
   draftId?: string;
+  analysisQuotaConsumed?: boolean;
+  analysisQuotaGroupId?: string;
 };
 
 /** loadImageProcessingContext の応答形状（ドメイン側）。 */
@@ -39,7 +41,10 @@ export interface LineImageJobRunner {
 
 /** 画像処理コンテキストの読み込み（内部 query 相当）。 */
 export interface LineImageContextReader {
-  loadImageProcessingContext(userId: string): Promise<LineImageProcessingContext>;
+  loadImageProcessingContext(
+    userId: string,
+    fixedGroupId?: string,
+  ): Promise<LineImageProcessingContext>;
 }
 
 /** 画像から下書き生成まで（抽出+永続化の内部 mutation 相当）。 */
@@ -66,7 +71,8 @@ export type LineImageAnalysisQuotaOutcome = (typeof LINE_IMAGE_ANALYSIS_QUOTA_OU
 
 /**
  * レシート画像解析の日次利用枠（Webと共有）の消費。
- * jobごとに高々1回だけ消費し、消費時点の所属を再確認する（atomic）。
+ * jobごとに高々1回だけ消費し、初回消費時点の所属を再確認する（atomic）。
+ * 消費先groupIdはjobに残し、再試行ではactive groupへ追従せずそのグループへ固定する。
  */
 export interface LineImageAnalysisQuotaRunner {
   consumeAnalysisQuota(input: {

@@ -14,3 +14,11 @@ export function resolveDisplayName(args: {
   }
   return args.email ?? args.existingDisplayName ?? args.fallback ?? "ユーザー";
 }
+
+/** 監査・一覧でユーザー参照を表示するときのラベル。displayName、email、fallbackの順に使える値を返す。 */
+export function resolveUserDisplayLabel(
+  user: { displayName?: string | null; email?: string | null } | null | undefined,
+  fallback: string,
+): string {
+  return user?.displayName?.trim() || user?.email?.trim() || fallback;
+}

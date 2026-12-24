@@ -64,6 +64,8 @@ const imageJobValidator = v.object({
   status: lineImageJobStatusValidator,
   skipReason: v.optional(lineImageSkipReasonValidator),
   draftId: v.optional(v.id("aiExpenseDrafts")),
+  analysisQuotaConsumed: v.optional(v.boolean()),
+  analysisQuotaGroupId: v.optional(v.id("groups")),
 });
 
 export const getImageJob = internalQuery({
@@ -81,6 +83,12 @@ export const getImageJob = internalQuery({
       status: job.status,
       ...(job.skipReason === undefined ? {} : { skipReason: job.skipReason }),
       ...(job.draftId === undefined ? {} : { draftId: job.draftId as Id<"aiExpenseDrafts"> }),
+      ...(job.analysisQuotaConsumed === undefined
+        ? {}
+        : { analysisQuotaConsumed: job.analysisQuotaConsumed }),
+      ...(job.analysisQuotaGroupId === undefined
+        ? {}
+        : { analysisQuotaGroupId: job.analysisQuotaGroupId as Id<"groups"> }),
     };
   },
 });
@@ -92,7 +100,7 @@ const categoryHintValidator = v.object({
 });
 
 export const loadImageProcessingContext = internalQuery({
-  args: { userId: v.string() },
+  args: { userId: v.string(), fixedGroupId: v.optional(v.id("groups")) },
   returns: v.object({
     hasUniqueActiveLink: v.boolean(),
     hasConsent: v.boolean(),
@@ -101,12 +109,20 @@ export const loadImageProcessingContext = internalQuery({
     categories: v.array(categoryHintValidator),
   }),
   handler: async (ctx, args) => {
-    return await loadImageProcessingContextHandler(ctx, args.userId);
+    return await loadImageProcessingContextHandler(ctx, args.userId, args.fixedGroupId);
   },
 });
 
-export async function loadImageProcessingContextHandler(ctx: QueryCtx, userId: string) {
-  const context = await loadImageProcessingContextUseCase(createLineWebhookQueryDeps(ctx), userId);
+export async function loadImageProcessingContextHandler(
+  ctx: QueryCtx,
+  userId: string,
+  fixedGroupId?: Id<"groups">,
+) {
+  const context = await loadImageProcessingContextUseCase(
+    createLineWebhookQueryDeps(ctx),
+    userId,
+    fixedGroupId,
+  );
   return {
     hasUniqueActiveLink: context.hasUniqueActiveLink,
     hasConsent: context.hasConsent,

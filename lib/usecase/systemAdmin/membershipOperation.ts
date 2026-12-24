@@ -11,6 +11,7 @@ import {
 import type { SystemAdminAuditAction } from "../../domain/systemAdmin/auditLog";
 import { parseAppEnvironmentLabel } from "../../domain/systemAdmin/environment";
 import type { GroupMembershipStatus } from "../../domain/groups/role";
+import { resolveUserDisplayLabel } from "../../domain/users/displayName";
 import { assertAccountDeletionNotInProgress } from "../accountDeletion/classification";
 import type { SystemAdminGroupOperationDeps } from "./deps";
 import { requireSystemAdminActor } from "./actor";
@@ -388,8 +389,7 @@ async function insertMembershipOperationAuditLog({
     actorUserId: actor.docId,
     targetKind: "user",
     targetUserId: targetUser.docId,
-    targetDisplayNameSnapshot:
-      targetUser.displayName?.trim() || targetUser.email || targetUser.userId,
+    targetDisplayNameSnapshot: resolveUserDisplayLabel(targetUser, targetUser.userId),
     sourceGroupId: sourceGroup?.id ?? clearActiveGroup?.id,
     sourceGroupNameSnapshot: sourceGroup?.name ?? clearActiveGroup?.name,
     targetGroupId: targetGroup?.id,
