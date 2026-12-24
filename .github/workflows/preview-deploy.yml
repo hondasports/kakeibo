@@ -318,7 +318,7 @@ jobs:
       # staging への読み書きを増やさないよう @staging（認証・保存・設定保存）だけに絞る。
       # ロジックの回帰は local-e2e job が見るため、ここは staging 固有の接続・設定の確認に限る。
       - name: Run staging integration smoke E2E tests
-        run: pnpm run e2e:staging -- --project=chromium
+        run: pnpm run e2e:staging --project=chromium
         env:
           CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
           CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}

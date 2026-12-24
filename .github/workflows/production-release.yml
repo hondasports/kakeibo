@@ -276,7 +276,7 @@ jobs:
         run: pnpm exec playwright install-deps chromium
 
       - name: Run Vercel release candidate smoke E2E
-        run: pnpm run e2e:smoke -- --project=chromium
+        run: pnpm run e2e:smoke --project=chromium
         env:
           E2E_BASE_URL: ${{ steps.vercel.outputs.url }}
           PLAYWRIGHT_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}

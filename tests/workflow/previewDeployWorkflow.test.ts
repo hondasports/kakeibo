@@ -13,7 +13,8 @@ describe("preview-deploy workflow", () => {
     expect(yaml).toContain("Deploy Vercel Preview");
     expect(yaml).toContain("Configure local Vite E2E");
     expect(yaml).toContain("Run staging integration smoke E2E tests");
-    expect(yaml).toContain("run: pnpm run e2e:staging -- --project=chromium");
+    expect(yaml).toContain("run: pnpm run e2e:staging --project=chromium");
+    expect(yaml).not.toContain("run: pnpm run e2e:staging -- --project=chromium");
     expect(yaml).not.toContain("run: pnpm run e2e:smoke -- --project=chromium");
     expect(yaml).not.toContain("E2E_BASE_URL: ${{ steps.vercel.outputs.url }}");
     expect(yaml).not.toContain("PLAYWRIGHT_BYPASS_SECRET:");
