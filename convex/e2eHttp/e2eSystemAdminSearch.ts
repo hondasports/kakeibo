@@ -34,13 +34,14 @@ async function deleteFixture(ctx: MutationCtx, prefix: string) {
     const audits = await ctx.db
       .query("systemAdminAuditLogs")
       .withIndex("by_action_and_actor_user_id_and_created_at", (q) =>
-        q.eq("action", action).eq("actorUserId", fixture.actorUserId),
+        q
+          .eq("action", action)
+          .eq("actorUserId", fixture.actorUserId)
+          .gte("createdAt", fixture.createdAt),
       )
       .take(101);
     if (audits.length > 100) throw new ConvexError("E2E fixture has too many audit logs");
-    for (const audit of audits) {
-      if (audit.createdAt >= fixture.createdAt) await ctx.db.delete(audit._id);
-    }
+    for (const audit of audits) await ctx.db.delete(audit._id);
   }
 
   if (fixture.createdAdmin) {

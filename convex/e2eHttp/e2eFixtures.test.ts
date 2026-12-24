@@ -358,6 +358,75 @@ describe("system admin E2E fixtures", () => {
     ).resolves.toEqual({ ok: true });
   });
 
+  it("search cleanupは過去ログが100件以上あっても今回分だけを削除してfixtureを解除する", async () => {
+    const t = convexTest(schema, convexTestModules);
+    const actorUserId = "clerk|fixture-actor";
+    const prefix = "e2e-system-admin-504-old-100-audits";
+    configure(actorUserId);
+    await createActor(t);
+    await t.mutation(internal.e2eHttp.e2eSystemAdminSearch.seedSystemAdminSearchFixture, {
+      actorUserId,
+      prefix,
+    });
+
+    const seeded = await t.run(async (ctx) => {
+      const fixture = await ctx.db
+        .query("e2eSystemAdminSearchFixtures")
+        .withIndex("by_prefix", (q) => q.eq("prefix", prefix))
+        .unique();
+      if (!fixture) throw new Error("fixture not found");
+      const oldAuditIds = [];
+      for (let index = 0; index < 100; index += 1) {
+        oldAuditIds.push(
+          await ctx.db.insert("systemAdminAuditLogs", {
+            action: "system_admin_user_searched",
+            actorType: "system_admin",
+            actorUserId: fixture.actorUserId,
+            targetKind: "user",
+            targetUserId: fixture.userIds[0],
+            createdAt: fixture.createdAt - 100 + index,
+          }),
+        );
+      }
+      const currentAuditId = await ctx.db.insert("systemAdminAuditLogs", {
+        action: "system_admin_user_searched",
+        actorType: "system_admin",
+        actorUserId: fixture.actorUserId,
+        targetKind: "user",
+        targetUserId: fixture.userIds[0],
+        createdAt: fixture.createdAt,
+      });
+      return {
+        fixtureId: fixture._id,
+        actorUserId: fixture.actorUserId,
+        userIds: fixture.userIds,
+        groupIds: fixture.groupIds,
+        oldAuditIds,
+        currentAuditId,
+      };
+    });
+
+    await expect(
+      t.mutation(internal.e2eHttp.e2eSystemAdminSearch.cleanupSystemAdminSearchFixture, {
+        actorUserId,
+        prefix,
+      }),
+    ).resolves.toEqual({ ok: true });
+
+    await t.run(async (ctx) => {
+      expect(await ctx.db.get(seeded.fixtureId)).toBeNull();
+      for (const userId of seeded.userIds) expect(await ctx.db.get(userId)).toBeNull();
+      for (const groupId of seeded.groupIds) expect(await ctx.db.get(groupId)).toBeNull();
+      for (const auditId of seeded.oldAuditIds) expect(await ctx.db.get(auditId)).not.toBeNull();
+      expect(await ctx.db.get(seeded.currentAuditId)).toBeNull();
+      const admin = await ctx.db
+        .query("systemAdmins")
+        .withIndex("by_user_id", (q) => q.eq("userId", seeded.actorUserId))
+        .unique();
+      expect(admin).toBeNull();
+    });
+  });
+
   it("search fixtureはrevoked adminを拒否し、不正環境も拒否する", async () => {
     const t = convexTest(schema, convexTestModules);
     const actorUserId = "clerk|fixture-actor";
@@ -534,22 +603,32 @@ describe("system admin E2E fixtures", () => {
       prefix,
     });
 
-    await t.run(async (ctx) => {
+    const seeded = await t.run(async (ctx) => {
       const fixture = await ctx.db
         .query("e2eSystemAdminSearchFixtures")
         .withIndex("by_prefix", (q) => q.eq("prefix", prefix))
         .unique();
       if (!fixture) throw new Error("fixture not found");
+      const currentAuditIds = [];
       for (let index = 0; index < 101; index += 1) {
-        await ctx.db.insert("systemAdminAuditLogs", {
-          action: "system_admin_user_searched",
-          actorType: "system_admin",
-          actorUserId: fixture.actorUserId,
-          targetKind: "user",
-          targetUserId: fixture.userIds[0],
-          createdAt: fixture.createdAt + index,
-        });
+        currentAuditIds.push(
+          await ctx.db.insert("systemAdminAuditLogs", {
+            action: "system_admin_user_searched",
+            actorType: "system_admin",
+            actorUserId: fixture.actorUserId,
+            targetKind: "user",
+            targetUserId: fixture.userIds[0],
+            createdAt: fixture.createdAt + index,
+          }),
+        );
       }
+      return {
+        fixtureId: fixture._id,
+        actorUserId: fixture.actorUserId,
+        userIds: fixture.userIds,
+        groupIds: fixture.groupIds,
+        currentAuditIds,
+      };
     });
 
     await expect(
@@ -558,6 +637,19 @@ describe("system admin E2E fixtures", () => {
         prefix,
       }),
     ).rejects.toThrow("too many audit logs");
+
+    await t.run(async (ctx) => {
+      expect(await ctx.db.get(seeded.fixtureId)).not.toBeNull();
+      for (const userId of seeded.userIds) expect(await ctx.db.get(userId)).not.toBeNull();
+      for (const groupId of seeded.groupIds) expect(await ctx.db.get(groupId)).not.toBeNull();
+      for (const auditId of seeded.currentAuditIds)
+        expect(await ctx.db.get(auditId)).not.toBeNull();
+      const admin = await ctx.db
+        .query("systemAdmins")
+        .withIndex("by_user_id", (q) => q.eq("userId", seeded.actorUserId))
+        .unique();
+      expect(admin?.grantReason).toBe(`e2e:${prefix}`);
+    });
   });
 });
 
