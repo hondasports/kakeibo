@@ -35,7 +35,10 @@ export function GroupInvitationsSection({
                   {invitation.email}
                 </Box>
               </SystemAdminLedgerRowHeading>
-              <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }} variant="body2">
+              <Typography
+                sx={{ color: "text.secondary", overflowWrap: "anywhere" }}
+                variant="body2"
+              >
                 {displayLabel(invitationStatusLabels, invitation.status)} /{" "}
                 {formatDateTimeForDisplay(invitation.createdAt)}
               </Typography>

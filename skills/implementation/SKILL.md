@@ -31,6 +31,10 @@ preflightの後、**最初の編集の前**に読む。コミット前にもう�
 | リファクタ | 振る舞いを固定する既存テストが足りるか確かめる | 前後で成功のまま。新規テストは原則増やさない |
 | UIのみの変更 | unit・E2E・目視のどれで確かめるか決める | 決めた方法で確認する |
 
+テストを書く時期は、unit・component・server結合・E2Eで変えない。どの層も上の表に従って実装前に書き、実装と同じPRに入れる。仕様変更で既存テストの期待が変わるときも、先に期待を直して失敗を確かめてから実装する。
+
+例外は、構成や文言が決まっていない新しい画面のE2Eだけ。先に書いても「要素が見つからない」で失敗するだけで、想定した故障を検出できる証拠にならないため。操作の流れと期待する結果は実装前に決め、コードは画面が動いてから書き、想定した故障で落ちることを確かめる（`skills/test-design` の「空振りするassertを避ける」）。
+
 ## 原因が確定していないとき
 
 - まずローカルの証跡（ログ・既存fixture・テストデータ）で再現を試みる。足りないときだけ、本番の実データ・実画像に頼る。再構成した入力だけで原因を断定しない。
@@ -57,7 +61,7 @@ preflightの後、**最初の編集の前**に読む。コミット前にもう�
 ## 実行する検証の選び方
 
 - 変更後は、型・lint・直接影響するunitを必ず流し直す。コマンドの成否は**終了コード**で確認し、出力の一部だけで判断しない。unitをファイル指定で流すときは `pnpm run test:agent -- <テストファイル>` を使うと、出力が `COMPACT_TEST status=PASS|FAIL … log=<path>` の1行になる。失敗したときだけlogを読む。
-- browser層の受入条件は `skills/test-design` に従い確認方法を選ぶ。ローカルで証明が要る場面は `docs/development-process.md` の「Verification」に従う（マージ判定はCI）。ローカルで対象specを確かめるときは `pnpm run e2e:isolated -- <spec>` を使う。pathだけを理由にローカル全E2Eを要求しない。
+- browser層の受入条件は `skills/test-design` に従い確認方法を選ぶ。ローカルで証明が要る場面と、追加・修正したspecのpush前の実行は `docs/development-process.md` の「Verification」に従う（マージ判定はCI）。ローカルで対象specを確かめるときは `pnpm run e2e:isolated -- <spec>` を使う。pathだけを理由にローカル全E2Eを要求しない。
 - repo全体の回帰はCIを正本とし、同じ全件をローカルで理由なく重複しない（`docs/development-process.md` の Verification）。
 - UI文言や表示の変更は、その文言を前提にしている既存のunit・E2Eを検索し、期待を更新する。E2Eへの旧文言の残存は `node scripts/check-e2e-copy-drift.mjs` で検出できる（作業ツリーではなく `HEAD` を検査するため、文言変更をcommitしてから実行する。CIのLintでも実行）。
 

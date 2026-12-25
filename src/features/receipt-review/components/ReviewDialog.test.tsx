@@ -118,6 +118,11 @@ function renderStoredDialog(
   return { ...render(<ReviewDialog {...props} />), props };
 }
 
+async function openItemsListIfCollapsed(user: ReturnType<typeof userEvent.setup>) {
+  const openButton = screen.queryByRole("button", { name: "明細を開く" });
+  if (openButton) await user.click(openButton);
+}
+
 function storedDraft(overrides: Partial<AiExpenseDraft> = {}): AiExpenseDraft {
   return {
     _id: "draft",
@@ -494,6 +499,139 @@ function mixedBasisFixture() {
     ],
   };
 }
+
+function uniformMatchedItemsFixture() {
+  return {
+    draft: storedDraft({
+      amountYen: 300,
+      reviewReasons: ["user_confirmation_required"],
+    }),
+    items: ["商品a", "商品b", "商品c"].map((itemName, index) =>
+      storedItem({
+        _id: `item-${index}`,
+        itemName,
+        amountYen: 100,
+      }),
+    ),
+  };
+}
+
+describe("明細一覧の初期折りたたみ", () => {
+  it("全明細が同じカテゴリで明細向け案内がなければ初期表示で畳み、キーボードで開閉できる", async () => {
+    const user = userEvent.setup();
+    const fixture = uniformMatchedItemsFixture();
+    const dialogProps = reviewDialogPropsFromStoredDraft(fixture.draft, fixture.items);
+    expectDialogJudgment(dialogProps, { status: "resolved", amount: "matched" });
+
+    renderStoredDialog(dialogProps);
+    expect(screen.getByText("明細 3件（すべて食費）")).toBeVisible();
+    expect(screen.queryByText("商品a")).not.toBeInTheDocument();
+    const openButton = screen.getByRole("button", { name: "明細を開く" });
+    expect(openButton).toHaveAttribute("aria-expanded", "false");
+    const controlsId = openButton.getAttribute("aria-controls");
+    expect(controlsId).toBeTruthy();
+    expect(document.getElementById(controlsId!)).toBeInTheDocument();
+
+    openButton.focus();
+    await user.keyboard("{Enter}");
+    const closeButton = screen.getByRole("button", { name: "明細を閉じる" });
+    expect(closeButton).toHaveAttribute("aria-expanded", "true");
+    expect(closeButton).toHaveAttribute("aria-controls", controlsId);
+    expect(screen.getByText("商品a")).toBeInTheDocument();
+    expect(screen.getByText("商品c")).toBeInTheDocument();
+
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: "明細を開く" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(screen.queryByText("商品a")).not.toBeInTheDocument();
+  });
+
+  it("明細ID向けの確認案内があるなら初期表示から展開する", () => {
+    const confirmed = resolvedItem({
+      _id: "food",
+      itemName: "ホットケーキ",
+      amountYen: 116,
+      taxRatePercent: 8,
+      allocatedTaxYen: 9,
+    });
+    const dialogProps = reviewDialogPropsFromStoredDraft(storedDraft({ amountYen: 116 }), [
+      invalidateItemTaxRateConfirmation(confirmed),
+    ]);
+    expectDialogJudgment(dialogProps, { status: "unresolved", amount: "matched" });
+
+    renderStoredDialog(dialogProps);
+    expect(screen.queryByRole("button", { name: "明細を開く" })).not.toBeInTheDocument();
+    expect(screen.getByText("ホットケーキ")).toBeInTheDocument();
+  });
+
+  it("カテゴリが混在するなら初期表示から展開する", () => {
+    const fixture = uniformMatchedItemsFixture();
+    const mixedItems = fixture.items.map((item, index) =>
+      index === 1 ? { ...item, categoryId: "other" } : item,
+    );
+    const dialogProps = reviewDialogPropsFromStoredDraft(fixture.draft, mixedItems);
+
+    renderStoredDialog(dialogProps, {
+      categories: [
+        { _id: "food", name: "食費", color: "#886644" },
+        { _id: "other", name: "その他", color: "#446688" },
+      ],
+    });
+    expect(screen.queryByRole("button", { name: "明細を開く" })).not.toBeInTheDocument();
+    expect(screen.getByText("商品b")).toBeInTheDocument();
+  });
+
+  it("金額が一致しないなら明細向け案内がなくても初期表示から展開する", () => {
+    const fixture = uniformMatchedItemsFixture();
+    const dialogProps = reviewDialogPropsFromStoredDraft(
+      { ...fixture.draft, amountYen: 280 },
+      fixture.items,
+    );
+    expectDialogJudgment(dialogProps, { status: "unresolved", amount: "mismatch" });
+
+    renderStoredDialog(dialogProps);
+    expect(screen.queryByRole("button", { name: "明細を開く" })).not.toBeInTheDocument();
+    expect(screen.getByText("商品a")).toBeInTheDocument();
+  });
+
+  it("畳まれた後に案内が発生すれば開き、案内が消えても自動で畳み直さない", () => {
+    const fixture = uniformMatchedItemsFixture();
+    const initial = reviewDialogPropsFromStoredDraft(fixture.draft, fixture.items);
+    const rendered = renderStoredDialog(initial);
+    expect(screen.queryByText("商品a")).not.toBeInTheDocument();
+
+    const edited = {
+      ...initial,
+      reviewItems: initial.reviewItems.map((item, index) =>
+        index === 0 ? { ...item, itemName: "" } : item,
+      ),
+    };
+    rendered.rerender(<ReviewDialog {...rendered.props} {...edited} />);
+    expect(screen.getByText("商品b")).toBeInTheDocument();
+
+    rendered.rerender(<ReviewDialog {...rendered.props} {...initial} />);
+    expect(screen.getByText("商品a")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "明細を閉じる" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+  });
+
+  it("カテゴリを分ける操作では個別編集できるよう明細一覧を開く", async () => {
+    const user = userEvent.setup();
+    const fixture = uniformMatchedItemsFixture();
+    const dialogProps = reviewDialogPropsFromStoredDraft(fixture.draft, fixture.items);
+    const rendered = renderStoredDialog(dialogProps);
+    expect(screen.queryByText("商品a")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "カテゴリを分ける" }));
+
+    expect(rendered.props.onCategorySplitChange).toHaveBeenCalledWith(true);
+    expect(screen.getByText("商品a")).toBeInTheDocument();
+  });
+});
 
 describe("下書きの修正導線", () => {
   it("本番変換で金額と税率別が一致しても、割引対象の税率差は案内し全体一致を表示しない", () => {
@@ -1043,6 +1181,7 @@ describe("下書きの修正導線", () => {
     expect(screen.queryByText("要確認")).not.toBeInTheDocument();
     expect(screen.queryByText("未確定")).not.toBeInTheDocument();
 
+    await openItemsListIfCollapsed(user);
     const item = screen.getByText("ホットケーキ").closest("details")!;
     expect(within(item).getByText("食費 ・ 未設定・不明")).toBeInTheDocument();
     if (!item.hasAttribute("open")) await user.click(item.querySelector("summary")!);
@@ -1260,6 +1399,7 @@ describe("Issue #892 現在の税内訳に揃えた表示", () => {
     });
 
     renderStoredDialog(dialogProps);
+    await openItemsListIfCollapsed(user);
     const item = screen.getByText("ホットケーキ").closest("details")!;
     await user.click(item.querySelector("summary")!);
     expect(within(item as HTMLElement).getByText("登録額: 216円（税込）")).toBeVisible();
@@ -1294,6 +1434,7 @@ it("税内訳を持たないが判定解決する税抜明細では、個別修�
   expectDialogJudgment(dialogProps, { status: "resolved", amount: "matched", taxRate: "matched" });
 
   renderStoredDialog(dialogProps);
+  await openItemsListIfCollapsed(user);
   const item = screen.getByText("ホットケーキ").closest("details")!;
   if (!item.hasAttribute("open")) await user.click(item.querySelector("summary")!);
   expect(within(item as HTMLElement).getByText("登録額: 110円（税込）")).toBeInTheDocument();

@@ -1,5 +1,5 @@
 import { test, expect, type Locator } from "@playwright/test";
-import { expectMinTapTarget } from "./helpers/accessibility";
+import { expectMinTapTarget, expectStandardFocusOutline } from "./helpers/accessibility";
 import { barClasses } from "@mui/x-charts/BarChart";
 import { chartsTooltipClasses } from "@mui/x-charts/ChartsTooltip";
 import { gotoAuthenticated } from "./helpers/auth";
@@ -18,16 +18,9 @@ import {
 import { saveExpense } from "./helpers/expenseEntry";
 import { getTodayDateStringInJapan } from "../lib/domain/common/date";
 import { designTokens } from "../src/designTokens";
+import { hexToRgbText } from "../src/test/hexColor";
 
-function hexToRgbCssColor(hexColor: string) {
-  const normalizedHex = hexColor.replace("#", "");
-  const red = Number.parseInt(normalizedHex.slice(0, 2), 16);
-  const green = Number.parseInt(normalizedHex.slice(2, 4), 16);
-  const blue = Number.parseInt(normalizedHex.slice(4, 6), 16);
-  return `rgb(${red}, ${green}, ${blue})`;
-}
-
-const textSecondaryCssColor = hexToRgbCssColor(designTokens.color.text.secondary);
+const textSecondaryCssColor = hexToRgbText(designTokens.color.text.secondary);
 
 async function expectChartLabelsWithinBounds(graph: Locator) {
   await expect
@@ -53,33 +46,8 @@ async function expectChartLabelsWithinBounds(graph: Locator) {
     .toEqual([]);
 }
 
-/** Snackbarの表示アニメーションが収まるまで、Web Animationsの状態をweb-firstに待つ。 */
-async function expectSnackbarAnimationSettled(alert: Locator) {
-  await expect(alert).toBeVisible();
-  await expect
-    .poll(
-      async () =>
-        await alert.evaluate((target) => {
-          const animationTargets = [target, ...target.querySelectorAll("*")];
-          return animationTargets
-            .flatMap((element) => element.getAnimations())
-            .filter((animation) => animation.pending || animation.playState === "running").length;
-        }),
-      { timeout: 2_000 },
-    )
-    .toBe(0);
-}
-
-/** キーボードフォーカスに輪郭が出ていることをcomputed styleで確かめる。 */
-async function expectVisibleFocusOutline(locator: Locator) {
-  await expect(locator).toHaveCSS("outline-style", "solid");
-  await expect(locator).toHaveCSS("outline-width", "2px");
-  const outlineColor = await locator.evaluate((element) => getComputedStyle(element).outlineColor);
-  expect(outlineColor).not.toBe("rgba(0, 0, 0, 0)");
-}
-
-/** 要素中心の最前面がSnackbarでないことをelementFromPointで確かめる。 */
-async function expectCenterNotCoveredBySnackbar(locator: Locator, label: string) {
+/** 要素中心の最前面が保存メッセージでないことをelementFromPointで確かめる。 */
+async function expectCenterNotCoveredBySaveFeedback(locator: Locator, label: string) {
   const probe = await locator.evaluate((target) => {
     const rect = target.getBoundingClientRect();
     const x = rect.left + rect.width / 2;
@@ -91,7 +59,7 @@ async function expectCenterNotCoveredBySnackbar(locator: Locator, label: string)
       x,
       y,
       inViewport: x >= 0 && x < window.innerWidth && y >= 0 && y < window.innerHeight,
-      coveredBySnackbar: foreground?.closest(".MuiSnackbar-root") !== null,
+      coveredBySaveFeedback: foreground?.closest('[role="status"]') !== null,
       foreground: foreground
         ? `${foreground.tagName.toLowerCase()}${className ? `.${className}` : ""} ${text ?? ""}`
         : "none",
@@ -100,8 +68,8 @@ async function expectCenterNotCoveredBySnackbar(locator: Locator, label: string)
 
   expect(
     probe,
-    `${label}の中心がviewport内にあり、最前面がSnackbarでないこと。foreground=${probe.foreground}`,
-  ).toEqual(expect.objectContaining({ coveredBySnackbar: false, inViewport: true }));
+    `${label}の中心がviewport内にあり、最前面が保存メッセージでないこと。foreground=${probe.foreground}`,
+  ).toEqual(expect.objectContaining({ coveredBySaveFeedback: false, inViewport: true }));
 }
 
 // ---------------------------------------------------------------------------
@@ -116,8 +84,9 @@ test.describe("メイン画面の表示確認", () => {
 
     // Issue #49: ダッシュボードに変更
     await expect(page.getByRole("heading", { name: "今週のダッシュボード" })).toBeVisible();
-    // summary-grid の主要カード
-    await expect(page.locator(".dashboard-summary-panel").getByText("今週の支出")).toBeVisible();
+    // 0件の週でも表示される帯と入力導線
+    await expect(page.getByRole("list", { name: "今週の記録" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "支出・収入を入力する" })).toBeVisible();
   });
 
   test("@smoke シナリオ3: ページリロードしてもログイン状態が維持される", async ({ page }) => {
@@ -198,7 +167,7 @@ test.describe("支出項目保存フロー（Issue #13 / #181 受け入れ確認
 // 保存直後の取り消し（Issue #1730）
 // ---------------------------------------------------------------------------
 
-test.describe("[Issue #1730] 保存直後の取り消し", () => {
+test.describe("保存直後の取り消し", () => {
   test.beforeEach(async ({ page }) => {
     await gotoAuthenticated(page, "/weeks/current/input");
     await cleanupE2eExpenseEntries({ page });
@@ -209,7 +178,7 @@ test.describe("[Issue #1730] 保存直後の取り消し", () => {
     await cleanupE2eExpenseEntries({ page });
   });
 
-  test("@smoke [Issue #1730] 保存直後に金額欄をクリックしても元に戻すと週間天気の帯が保存前に戻る", async ({
+  test("@smoke 保存直後に金額欄をクリックしても元に戻すと週間天気の帯が保存前に戻る", async ({
     page,
   }) => {
     const todayCell = page
@@ -220,14 +189,15 @@ test.describe("[Issue #1730] 保存直後の取り消し", () => {
     const shopName = `E2E取消_${Date.now()}`;
     await saveExpense(page, shopName, "1280");
 
-    const alert = page.getByRole("alert").filter({ hasText: `${shopName} 1,280円を保存しました` });
-    await expect(alert).toBeVisible();
+    const feedback = page
+      .getByRole("status")
+      .filter({ hasText: `${shopName} 1,280円を保存しました` });
+    await expect(feedback).toBeVisible();
     await expect(todayCell).toContainText("1件", { timeout: 15_000 });
     await expect(todayCell).toContainText("1,280円");
 
     await page.getByLabel("合計金額").click();
-    await expectSnackbarAnimationSettled(alert);
-    const undoButton = alert.getByRole("button", { name: "元に戻す" });
+    const undoButton = feedback.getByRole("button", { name: "元に戻す" });
     await expect(undoButton).toBeVisible();
     await expect(undoButton).toBeEnabled();
     await undoButton.click();
@@ -236,12 +206,14 @@ test.describe("[Issue #1730] 保存直後の取り消し", () => {
     await expect(todayCell).not.toContainText("1件");
   });
 
-  test("@smoke [Issue #1730] 成功Snackbarは保存ボタンと下部ナビを覆わない", async ({ page }) => {
+  test("@smoke 成功メッセージは保存ボタンと下部ナビを覆わない", async ({ page }) => {
     const shopName = `E2E通知位置_${Date.now()}`;
     await saveExpense(page, shopName, "1280");
 
-    const alert = page.getByRole("alert").filter({ hasText: `${shopName} 1,280円を保存しました` });
-    await expectSnackbarAnimationSettled(alert);
+    const feedback = page
+      .getByRole("status")
+      .filter({ hasText: `${shopName} 1,280円を保存しました` });
+    await expect(feedback).toBeVisible();
 
     for (const viewport of [
       { width: 1280, height: 900 },
@@ -250,10 +222,10 @@ test.describe("[Issue #1730] 保存直後の取り消し", () => {
       { width: 320, height: 844 },
     ]) {
       await page.setViewportSize(viewport);
-      await expect(alert).toBeVisible({ timeout: 1_000 });
+      await expect(feedback).toBeVisible({ timeout: 1_000 });
       const saveButton = page.getByRole("button", { name: "保存する" });
       await saveButton.scrollIntoViewIfNeeded();
-      await expectCenterNotCoveredBySnackbar(saveButton, `保存する（${viewport.width}px）`);
+      await expectCenterNotCoveredBySaveFeedback(saveButton, `保存する（${viewport.width}px）`);
       if (viewport.width === 900) {
         await expect(page.getByRole("button", { name: "サイドバーを閉じる" })).toBeVisible();
       }
@@ -265,7 +237,7 @@ test.describe("[Issue #1730] 保存直後の取り消し", () => {
         const navItemList = await navItems.all();
         expect(navItemList.length, "下部ナビ項目が存在すること").toBeGreaterThan(0);
         for (const [index, item] of navItemList.entries()) {
-          await expectCenterNotCoveredBySnackbar(
+          await expectCenterNotCoveredBySaveFeedback(
             item,
             `下部ナビ${index + 1}件目（${viewport.width}px）`,
           );
@@ -281,7 +253,7 @@ test.describe("[Issue #1730] 保存直後の取り消し", () => {
 // カテゴリ管理（Issue #17）
 // ---------------------------------------------------------------------------
 
-test.describe("[Issue #17] カテゴリ管理の反映確認（P1 / regression）", () => {
+test.describe("カテゴリ管理の反映確認（P1 / regression）", () => {
   test.beforeEach(async ({ page }) => {
     await gotoAuthenticated(page, "/weeks/current/input");
     await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
@@ -371,7 +343,7 @@ test.describe("[Issue #17] カテゴリ管理の反映確認（P1 / regression�
 // 保存後のリアルタイム更新確認（Issue #14）— PC幅で週次サマリーを確認
 // ---------------------------------------------------------------------------
 
-test.describe("[Issue #14] 保存後のリアルタイム更新確認（P0 / 完了条件）", () => {
+test.describe("保存後のリアルタイム更新確認（P0 / 完了条件）", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
   test.beforeEach(async ({ page }) => {
@@ -389,14 +361,12 @@ test.describe("[Issue #14] 保存後のリアルタイム更新確認（P0 / 完
     await cleanupTestCategories({ page });
   });
 
-  test("@smoke [Issue #14/#15] 保存した支出が週次サマリーに店名・金額・件数で反映される", async ({
-    page,
-  }) => {
+  test("@smoke 保存した支出が週次サマリーに店名・金額・件数で反映される", async ({ page }) => {
     const shopName = `QAサマリー反映_${Date.now()}`;
 
     await saveExpense(page, shopName, "1234");
     await expect(
-      page.getByRole("alert").filter({ hasText: `${shopName} 1,234円を保存しました` }),
+      page.getByRole("status").filter({ hasText: `${shopName} 1,234円を保存しました` }),
     ).toBeVisible();
 
     await page.getByRole("link", { name: "履歴" }).click();
@@ -412,7 +382,7 @@ test.describe("[Issue #14] 保存後のリアルタイム更新確認（P0 / 完
     await expect(receiptRows).toHaveCount(1);
   });
 
-  test("@smoke [Issue #359] 40文字超の1行メモも折り返し時は展開と折りたたみを切り替えられる", async ({
+  test("@smoke 40文字超の1行メモも折り返し時は展開と折りたたみを切り替えられる", async ({
     page,
   }) => {
     const shopName = `QAメモ359wrap_${Date.now()}`;
@@ -450,7 +420,7 @@ test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", (
     await cleanupE2eExpenseEntries();
   });
 
-  test("@smoke [Issue #371] 週次サマリーがPC表形式とSP縦積み表示に切り替わる", async ({ page }) => {
+  test("@smoke 週次サマリーがPC表形式とSP縦積み表示に切り替わる", async ({ page }) => {
     const targetDate = getTodayDateStringInJapan();
     const targetWeekStartDate = getWeekStartDateForDate(targetDate);
     const shopName = `QA週次サマリー371_${Date.now()}`;
@@ -464,7 +434,7 @@ test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", (
     await expect(page.getByRole("heading", { name: "週次サマリー", level: 1 })).toBeVisible();
     await expect(page.getByText("合計支出")).toBeVisible();
     await expect(page.getByText("前週差")).toBeVisible();
-    await expect(page.getByText("直前2週平均との増減率")).toBeVisible();
+    await expect(page.getByText("直前2週平均との増減率")).toHaveCount(0); // e2e-copy-drift: allow
 
     const band = page.getByRole("list", { name: "今週の記録" });
     const targetDayButton = band.locator(`[data-date="${targetDate}"]`);
@@ -536,9 +506,7 @@ test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", (
     await expect(receiptRow.getByRole("button", { name: "もっと見る", exact: true })).toBeVisible();
   });
 
-  test("@smoke [Issue #45] 週次サマリーを前後週ナビゲーションで切り替えられる", async ({
-    page,
-  }) => {
+  test("@smoke 週次サマリーを前後週ナビゲーションで切り替えられる", async ({ page }) => {
     const currentWeekStartDate = getCurrentWeekStartDate();
     const previousWeekStartDate = addWeeks(currentWeekStartDate, -1);
 
@@ -546,11 +514,12 @@ test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", (
     await expect(page.getByRole("heading", { name: "週次サマリー", level: 1 })).toBeVisible({
       timeout: 15_000,
     });
-    // getFourWeeksSummary クエリロード完了を待機（グラフかプレースホルダーのどちらかが出るまで）
+    // 週次サマリーのクエリロード完了を待機（記録がある週はグラフかプレースホルダー、0件の週は空状態が出るまで）
     await expect(
       page
         .getByRole("img", { name: "週別支出推移グラフ" })
-        .or(page.getByText("週別の支出データがあると表示されます")),
+        .or(page.getByText("週別の支出データがあると表示されます"))
+        .or(page.getByText("この週は記録がありません")),
     ).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole("button", { name: "次の週へ" })).toBeDisabled();
 
@@ -563,10 +532,10 @@ test.describe("週次サマリーパネル（Issue #15 受け入れ確認）", (
 });
 
 // ---------------------------------------------------------------------------
-// 週別支出推移グラフ（Issue #47, #232）
+// 週別支出推移グラフ（Issue #232）
 // ---------------------------------------------------------------------------
 
-test.describe("週別支出推移グラフ（Issue #47, #232）", () => {
+test.describe("週別支出推移グラフ（Issue #232）", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
   test.afterEach(async ({ page }) => {
@@ -575,26 +544,7 @@ test.describe("週別支出推移グラフ（Issue #47, #232）", () => {
     await resetTestWeekSession(getCurrentWeekStartDate(), { page });
   });
 
-  test("@smoke [Issue #47] ダッシュボードに前週比較グラフが表示される", async ({ page }) => {
-    // 比較グラフの描画には前週の支出が必須なため、前週分を保存しておく
-    await gotoAuthenticated(page, "/weeks/current/input");
-    await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "前の週へ" }).click();
-    await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
-    await saveExpense(page, "前週比較用ストア", "7000");
-
-    await page.goto("/");
-    await expect(page.getByRole("heading", { name: "今週のダッシュボード" })).toBeVisible();
-
-    await expect(page.getByRole("heading", { name: "前週との比較", level: 2 })).toBeVisible();
-    await expect(page.getByRole("img", { name: /^前週との比較グラフ/ })).toBeVisible({
-      timeout: 15_000,
-    });
-    await expect(page.getByText("前週との比較データがあると表示されます")).toHaveCount(0);
-    await expect(page.getByRole("img", { name: "週別支出推移グラフ" })).not.toBeVisible();
-  });
-
-  test("@smoke [Issue #232] 週別棒グラフに対象週の要約とTooltipが表示される", async ({ page }) => {
+  test("@smoke 週別棒グラフに対象週の要約とTooltipが表示される", async ({ page }) => {
     // グラフ描画に必要な支出を今週分として保存する
     await gotoAuthenticated(page, "/weeks/current/input");
     await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible();
@@ -624,9 +574,10 @@ test.describe("週別支出推移グラフ（Issue #47, #232）", () => {
       }
     };
 
-    // データがある場合はグラフだけでなく上部3指標も読める
+    // データがある場合はグラフだけでなく上部の指標も読める
     await expect(page.getByText("合計支出")).toBeVisible();
-    await expect(page.getByText("直前2週平均との増減率")).toBeVisible();
+    await expect(page.getByText("前週差")).toBeVisible();
+    await expect(page.getByText("直前2週平均との増減率")).toHaveCount(0); // e2e-copy-drift: allow
     await expectChartLabelsWithinBounds(graph);
     const bar = graph.locator(`.${barClasses.element}`).last();
     await expect(bar).toBeVisible();
@@ -673,12 +624,12 @@ test.describe("入力画面リニューアル（Issue #77 受け入れ確認）"
     await title.fill(`${incomeTitle}超`);
     await saveButton.click();
     await expect(title).toHaveAttribute("aria-invalid", "true");
-    await expect(page.getByText("内容は 100 文字以内です")).toBeVisible();
+    await expect(page.getByText("内容は 100 文字まで入れられます")).toBeVisible();
     await amount.fill("10000000");
     await title.fill(incomeTitle);
     await saveButton.click();
     await expect(amount).toHaveAttribute("aria-invalid", "true");
-    await expect(page.getByText("金額は 9,999,999 円以下です")).toBeVisible();
+    await expect(page.getByText("金額は 9,999,999 円まで入れられます")).toBeVisible();
     await expect(title).toHaveAttribute("aria-invalid", "false");
     await expectNoHorizontalOverflow(page);
     await page.screenshot({
@@ -697,7 +648,7 @@ test.describe("入力画面リニューアル（Issue #77 受け入れ確認）"
     await selectedDateOption.press("Tab");
     await expect(saveButton).toBeFocused();
     await saveButton.press("Enter");
-    await expect(page.getByRole("alert").filter({ hasText: "収入を保存しました" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "収入を保存しました" })).toBeVisible();
     await expect(amount).toHaveValue("");
     await expect(title).toHaveValue("");
 
@@ -710,7 +661,7 @@ test.describe("入力画面リニューアル（Issue #77 受け入れ確認）"
     await editAmount.fill("10000000");
     await dialog.getByRole("button", { name: "保存", exact: true }).click();
     await expect(editAmount).toHaveAttribute("aria-invalid", "true");
-    await expect(dialog.getByText("金額は 9,999,999 円以下です")).toBeVisible();
+    await expect(dialog.getByText("金額は 9,999,999 円まで入れられます")).toBeVisible();
     await expectNoHorizontalOverflow(page);
     await editAmount.fill("9999998");
     await dialog.getByRole("button", { name: "保存", exact: true }).click();
@@ -718,9 +669,7 @@ test.describe("入力画面リニューアル（Issue #77 受け入れ確認）"
     await expect(row).toContainText("9,999,998円");
   });
 
-  test("@smoke [Issue #378/#395] 収入保存後にダッシュボードと週次サマリーへ反映される", async ({
-    page,
-  }) => {
+  test("@smoke 収入保存後にダッシュボードと週次サマリーへ反映される", async ({ page }) => {
     await cleanupE2eExpenseEntries({ page });
     const incomeAmount = 77_777;
     const incomeTitle = `E2E収入_${Date.now()}`;
@@ -730,7 +679,7 @@ test.describe("入力画面リニューアル（Issue #77 受け入れ確認）"
     await page.getByLabel("金額").fill(String(incomeAmount));
     await page.getByLabel("収入の内容・メモ").fill(incomeTitle);
     await page.getByRole("button", { name: "保存する" }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "収入を保存しました" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "収入を保存しました" })).toBeVisible();
 
     await page.goto("/");
     await expect(page.locator(".dashboard-summary-panel").getByText("今週の収入")).toBeVisible();
@@ -781,7 +730,7 @@ test.describe("入力画面の週間天気帯（Issue #1769 受け入れ確認�
     await cleanupE2eExpenseEntries({ page });
   });
 
-  test("@smoke [Issue #1769] 今日を入力対象に示し、保存でそのマスが埋まり次の編集で目印が外れる", async ({
+  test("@smoke 今日を入力対象に示し、保存でそのマスが埋まり次の編集で目印が外れる", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -813,7 +762,7 @@ test.describe("入力画面の週間天気帯（Issue #1769 受け入れ確認�
     await expect(todayCell).not.toContainText("1,280円");
   });
 
-  test("@smoke [Issue #1769] 支出フォームの主な入力と日付・カテゴリをキーボードで移動できる", async ({
+  test("@smoke 支出フォームの主な入力と日付・カテゴリをキーボードで移動できる", async ({
     page,
   }) => {
     const amount = page.getByLabel("合計金額");
@@ -829,7 +778,7 @@ test.describe("入力画面の週間天気帯（Issue #1769 受け入れ確認�
     await page.keyboard.press("ArrowRight");
     await expect(categoryOptions.nth(1)).toBeFocused();
     await expect(categoryOptions.nth(1)).toHaveAttribute("aria-selected", "true");
-    await expectVisibleFocusOutline(categoryOptions.nth(1));
+    await expectStandardFocusOutline(categoryOptions.nth(1));
 
     await page.keyboard.press("Tab");
     await expect(page.getByLabel("店舗名 / 支払先")).toBeFocused();
@@ -841,17 +790,15 @@ test.describe("入力画面の週間天気帯（Issue #1769 受け入れ確認�
     await page.keyboard.press("End");
     await expect(dayOptions.last()).toBeFocused();
     await expect(dayOptions.last()).toHaveAttribute("aria-selected", "true");
-    await expectVisibleFocusOutline(dayOptions.last());
+    await expectStandardFocusOutline(dayOptions.last());
 
     await page.keyboard.press("Tab");
-    const favoriteButton = page.getByRole("button", { name: "お気に入りから入力" });
-    await expect(favoriteButton).toBeFocused();
-    await expectVisibleFocusOutline(favoriteButton);
+    const multiModeButton = page.getByRole("button", { name: "カテゴリ別の内訳を追加" });
+    await expect(multiModeButton).toBeFocused();
+    await expectStandardFocusOutline(multiModeButton);
   });
 
-  test("@smoke [Issue #1769] 週ナビゲーションで帯と入力対象が表示週へ切り替わる", async ({
-    page,
-  }) => {
+  test("@smoke 週ナビゲーションで帯と入力対象が表示週へ切り替わる", async ({ page }) => {
     const band = page.getByRole("list", { name: "今週の記録" });
     const firstCell = band.getByRole("listitem").first();
     const currentWeekStartDate = getCurrentWeekStartDate();
@@ -903,9 +850,7 @@ test.describe("複数カテゴリ別支出項目入力フロー（Issue #102 受
     await cleanupE2eExpenseEntries();
   });
 
-  test("@smoke [Issue #102] 複数カテゴリ別支出がカテゴリ別集計と支出一覧に反映される", async ({
-    page,
-  }) => {
+  test("@smoke 複数カテゴリ別支出がカテゴリ別集計と支出一覧に反映される", async ({ page }) => {
     // 複数項目で保存
     await page.getByLabel("店舗名 / 支払先").fill("テストスーパー");
     await page.getByLabel("合計金額").fill("5000");

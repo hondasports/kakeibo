@@ -171,6 +171,71 @@ describe("e2ePurge orphan purge", () => {
         createdAt: 1,
         updatedAt: 1,
       });
+      await ctx.db.insert("entryFavorites", {
+        userId: "e2e-seed|group-member-1",
+        groupId: orphanGroupId,
+        title: "お気に入り",
+        categoryId,
+        amountYen: 100,
+        createdAt: 1,
+        updatedAt: 1,
+      });
+      await ctx.db.insert("savedExpenseSearches", {
+        userId: "e2e-seed|group-member-1",
+        groupId: orphanGroupId,
+        kind: "saved",
+        name: "保存検索",
+        query: "query",
+        createdAt: 1,
+        updatedAt: 1,
+      });
+      await ctx.db.insert("recurringEntryRules", {
+        groupId: orphanGroupId,
+        createdByUserId: "e2e-seed|group-member-1",
+        kind: "expense",
+        title: "定期支出",
+        amountYen: 100,
+        categoryId,
+        frequency: "monthly",
+        dayOfMonth: 1,
+        active: true,
+        createdAt: 1,
+        updatedAt: 1,
+      });
+      await ctx.db.insert("managementAuditLogs", {
+        groupId: orphanGroupId,
+        actorUserId: "e2e-seed|group-member-1",
+        action: "group_name_changed",
+        targetKind: "group",
+        createdAt: 1,
+      });
+      await ctx.db.insert("users", {
+        userId: "e2e-seed|group-member-1",
+        displayName: "orphan seed",
+        activeGroupId: orphanGroupId,
+        createdAt: 1,
+        updatedAt: 1,
+      });
+      const deletionJobId = await ctx.db.insert("groupDeletionJobs", {
+        targetGroupIdSnapshot: orphanGroupId,
+        targetGroupNameSnapshot: "E2E家計グループ",
+        source: "owner",
+        status: "completed",
+        stage: "completedEnqueue",
+        isActive: false,
+        attemptCount: 1,
+        maxAttempts: 3,
+        deletedCounts: { ...DELETION_COUNTS },
+        createdAt: 1,
+        updatedAt: 1,
+        completedAt: 2,
+      });
+      await ctx.db.insert("groupDeletionNotificationRecipients", {
+        jobId: deletionJobId,
+        recipientUserId: "e2e-seed|group-member-1",
+        createdAt: 1,
+        updatedAt: 1,
+      });
 
       const memberedGroupId = await ctx.db.insert("groups", {
         name: "実使用グループ",
@@ -225,6 +290,13 @@ describe("e2ePurge orphan purge", () => {
       draftItems: await ctx.db.query("aiExpenseDraftItems").collect(),
       invitations: await ctx.db.query("groupInvitations").collect(),
       sourceDocuments: await ctx.db.query("sourceDocuments").collect(),
+      entryFavorites: await ctx.db.query("entryFavorites").collect(),
+      savedExpenseSearches: await ctx.db.query("savedExpenseSearches").collect(),
+      recurringEntryRules: await ctx.db.query("recurringEntryRules").collect(),
+      managementAuditLogs: await ctx.db.query("managementAuditLogs").collect(),
+      users: await ctx.db.query("users").collect(),
+      deletionJobs: await ctx.db.query("groupDeletionJobs").collect(),
+      deletionRecipients: await ctx.db.query("groupDeletionNotificationRecipients").collect(),
       emailJobs: await ctx.db.query("transactionalEmailJobs").collect(),
     }));
 
@@ -239,6 +311,13 @@ describe("e2ePurge orphan purge", () => {
     expect(remaining.draftItems).toHaveLength(0);
     expect(remaining.invitations).toHaveLength(0);
     expect(remaining.sourceDocuments).toHaveLength(0);
+    expect(remaining.entryFavorites).toHaveLength(0);
+    expect(remaining.savedExpenseSearches).toHaveLength(0);
+    expect(remaining.recurringEntryRules).toHaveLength(0);
+    expect(remaining.managementAuditLogs).toHaveLength(0);
+    expect(remaining.users).toHaveLength(1);
+    expect(remaining.deletionJobs).toHaveLength(1);
+    expect(remaining.deletionRecipients).toHaveLength(1);
     expect(remaining.emailJobs).toHaveLength(2);
     expect(remaining.emailJobs).toEqual([
       expect.objectContaining({ status: "suppressed", errorCode: "invitation_revoked" }),

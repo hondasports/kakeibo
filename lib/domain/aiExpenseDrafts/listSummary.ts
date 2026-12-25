@@ -1,6 +1,6 @@
 import type { AiExpenseDraftFields } from "./aiExpenseDraft";
 import type { AiExpenseDraftItemFields } from "./aiExpenseDraftItem";
-import { takeDraftJudgmentItems } from "./judgmentItemWindow";
+import { takeDraftJudgmentItems, type DraftJudgmentItemScope } from "./judgmentItemWindow";
 import { judgeDraftAmountAndTax } from "./draftAmountTaxJudgment";
 import { summarizeItems } from "./reviewItems";
 import type { AiExpenseDraftItem, DraftListSummary } from "./reviewTypes";
@@ -15,7 +15,7 @@ export function buildDraftListSummary(
   draft: AiExpenseDraftFields,
   items: AiExpenseDraftItemFields[],
   amountAndTaxResolved?: boolean,
-  itemScope: "judgment_window" | "all_items" = "judgment_window",
+  itemScope: DraftJudgmentItemScope = "judgment_window",
 ): DraftListSummary {
   const judgmentItems = itemScope === "all_items" ? items : takeDraftJudgmentItems(items);
   const reviewItems: AiExpenseDraftItem[] = judgmentItems.map((item) => {

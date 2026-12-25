@@ -29,7 +29,7 @@ export function HistoryComparisonCard({
       title="前期間との比較"
     >
       {!comparison.hasPreviousData ? (
-        <Typography color="text.secondary" variant="body2">
+        <Typography sx={{ color: "text.secondary" }} variant="body2">
           比較できる前期間のデータがありません
         </Typography>
       ) : (
@@ -61,9 +61,9 @@ export function HistoryComparisonCard({
                       {category.categoryName}
                     </Typography>
                     <Typography
-                      color="text.secondary"
                       component="span"
                       sx={{
+                        color: "text.secondary",
                         flexShrink: 0,
                         fontVariantNumeric: "tabular-nums",
                         ml: 1,
@@ -118,7 +118,7 @@ export function HistoryComparisonCard({
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <Stack aria-label={label} role="group" spacing={0.5} sx={{ minWidth: 0 }}>
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         {label}
       </Typography>
       <Typography

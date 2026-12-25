@@ -4,6 +4,7 @@ import type { Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { GroupRole } from "../../lib/domain/groups/role";
 import type { WeekSessionStatus } from "../../lib/domain/weekSessions/store";
+import { createTestGroupDoc } from "../testUtils/common";
 
 // ---------------------------------------------------------------------------
 // テスト用型定義
@@ -33,14 +34,7 @@ export type GroupMemberDoc = {
 // テスト用ヘルパー
 // ---------------------------------------------------------------------------
 
-export function createIdentity(overrides: Partial<UserIdentity> = {}): UserIdentity {
-  return {
-    tokenIdentifier: USER_ID,
-    subject: "user-001",
-    issuer: "https://issuer.example",
-    ...overrides,
-  };
-}
+export { createIdentity } from "../testUtils/common";
 
 export const USER_ID = "https://issuer.example|user-001";
 export const OTHER_USER_ID = "https://issuer.example|user-002";
@@ -85,13 +79,16 @@ export function createMutationCtx(
           role: "owner",
         }
       : null;
-  const groupMember = "groupMember" in opts ? opts.groupMember : defaultGroupMember;
+  const groupMember = ("groupMember" in opts ? opts.groupMember : defaultGroupMember) ?? null;
 
   // insert 後の get と通常の get を区別するために呼び出し回数を追跡
   let insertCalled = false;
   let patchCalled = false;
 
   const getMock = vi.fn().mockImplementation(async (id: string) => {
+    if (groupMember !== null && id === groupMember.groupId) {
+      return createTestGroupDoc(groupMember.groupId);
+    }
     // insert が完了した後の get は insertedDoc を返す
     if (id === "new-session-id" && insertCalled && insertedDoc !== null) {
       return insertedDoc;
@@ -196,7 +193,7 @@ export function createQueryCtx(
           role: "owner",
         }
       : null;
-  const groupMember = "groupMember" in opts ? opts.groupMember : defaultGroupMember;
+  const groupMember = ("groupMember" in opts ? opts.groupMember : defaultGroupMember) ?? null;
 
   // uniqueDoc が明示的に undefined の場合は null
   const uniqueResult = opts.uniqueDoc !== undefined ? opts.uniqueDoc : null;
@@ -247,7 +244,11 @@ export function createQueryCtx(
       getUserIdentity: vi.fn<() => Promise<UserIdentity | null>>().mockResolvedValue(identity),
     },
     db: {
-      get: vi.fn().mockResolvedValue(null),
+      get: vi.fn().mockImplementation(async (id: string) => {
+        return groupMember !== null && id === groupMember.groupId
+          ? createTestGroupDoc(groupMember.groupId)
+          : null;
+      }),
       query: queryMock,
     },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

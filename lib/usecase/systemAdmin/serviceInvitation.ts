@@ -20,7 +20,9 @@ import {
   SERVICE_INVITATION_ERRORS,
   MAX_INVITATION_EMAIL_JOBS,
   SERVICE_INVITATION_EXPIRES_IN_DAYS,
+  SERVICE_INVITATION_REVOCATION_OPERATION_TYPE,
   invitationEmailJobKey,
+  type ServiceInvitationRevocationOperationStatus,
 } from "../../domain/systemAdmin/serviceInvitation";
 import { normalizeEmail } from "../../domain/users/email";
 import { enqueueTransactionalEmailJob, type EnqueueJobDeps } from "../email/enqueueJob";
@@ -69,12 +71,12 @@ export type ServiceInvitationCommitDeps = AuthDeps & {
 
 export type ServiceInvitationRevocationOperation = {
   operationId: string;
-  type: "revoke";
+  type: typeof SERVICE_INVITATION_REVOCATION_OPERATION_TYPE;
   clerkInvitationId: string;
   email: string;
   actorUserId: string;
   reason: string;
-  status: "started" | "completed";
+  status: ServiceInvitationRevocationOperationStatus;
   createdAt: number;
   updatedAt: number;
 };
@@ -394,7 +396,7 @@ export async function finalizeServiceInvitationRevokeOperation(
 ): Promise<null> {
   await requireSystemAdminActor(deps, args.tokenIdentifier);
   const operation = await deps.revocationOperations.findByOperationId(args.operationId);
-  if (!operation || operation.type !== "revoke")
+  if (!operation || operation.type !== SERVICE_INVITATION_REVOCATION_OPERATION_TYPE)
     throw new ConvexError("取り消し操作が見つかりません");
   if (operation.status === "completed") return null;
   const now = Date.now();

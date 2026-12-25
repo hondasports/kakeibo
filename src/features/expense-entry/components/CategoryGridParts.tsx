@@ -51,6 +51,7 @@ function CategoryGridOptionLabel({ compact, name }: { compact: boolean; name: st
 
 /** 1件のカテゴリ選択肢を表示する。 */
 export function CategoryGridOption({
+  ariaDescribedBy,
   category,
   compact,
   isSelected,
@@ -58,6 +59,7 @@ export function CategoryGridOption({
   onKeyDown,
   onSelect,
 }: {
+  ariaDescribedBy?: string;
   category: ExpenseEntryCategory;
   compact: boolean;
   isSelected: boolean;
@@ -67,6 +69,7 @@ export function CategoryGridOption({
 }) {
   return (
     <Box
+      aria-describedby={ariaDescribedBy}
       aria-label={`${category.name}${isSelected ? " 選択中" : ""}`}
       aria-selected={isSelected}
       className="category-button"

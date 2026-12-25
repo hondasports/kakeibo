@@ -3,6 +3,10 @@ import { Box, Stack, Typography } from "@mui/material";
 import { designTokens } from "../../../designTokens";
 import { SuzumemoLogoLockup } from "./SuzumemoLogoLockup";
 
+export type StatusPageComponent = "main" | "div";
+export type StatusPageLabelTone = "neutral" | "error";
+export type StatusPageActionColor = "primary" | "error";
+
 export function StatusPageShell({
   bottomContent,
   brandVisual,
@@ -21,11 +25,11 @@ export function StatusPageShell({
   brandVisual?: ReactNode;
   children?: ReactNode;
   className?: string;
-  component?: "main" | "div";
+  component?: StatusPageComponent;
   description: string;
   footer?: ReactNode;
   label: string;
-  labelTone?: "neutral" | "error";
+  labelTone?: StatusPageLabelTone;
   live?: boolean;
   role?: string;
   title: string;
@@ -67,7 +71,7 @@ export function StatusPageShell({
             <Typography component="h1" variant="h4">
               {title}
             </Typography>
-            <Typography color="text.secondary" variant="body1">
+            <Typography sx={{ color: "text.secondary" }} variant="body1">
               {description}
             </Typography>
           </Stack>

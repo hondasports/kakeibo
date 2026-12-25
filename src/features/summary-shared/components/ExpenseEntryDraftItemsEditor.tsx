@@ -66,11 +66,11 @@ export function DraftItemsEditor({
         登録明細
       </Typography>
       {draftItemsLoading ? (
-        <Typography color="text.secondary" variant="body2">
+        <Typography sx={{ color: "text.secondary" }} variant="body2">
           明細を読み込んでいます。
         </Typography>
       ) : draftItems.length === 0 ? (
-        <Typography color="text.secondary" variant="body2">
+        <Typography sx={{ color: "text.secondary" }} variant="body2">
           保存済みの明細はありません。レシート合計を1件の支出として登録します。
         </Typography>
       ) : (

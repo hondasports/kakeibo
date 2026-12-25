@@ -7,7 +7,7 @@ import { internal } from "../_generated/api";
 import schema from "../schema";
 import { convexTestModules } from "../test.setup";
 import { processGroupDeletionFailureNotificationHandler, recordRetry } from "./groupDeletion";
-import { zeroDeletedCounts } from "./groupDeletion.test.fixtures";
+import { zeroDeletedCounts } from "../../lib/domain/groupDeletion/counts";
 
 describe("group deletion operations", () => {
   it("terminal failure通知はrequesterへjob lifetimeで1回だけenqueueする", async () => {

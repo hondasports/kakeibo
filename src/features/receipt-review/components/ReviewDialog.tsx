@@ -13,6 +13,7 @@ import {
 } from "@mui/material";
 import type {
   AiExpenseDraft,
+  EditableReviewItemField,
   ReviewFormValues,
   ReviewItemValues,
 } from "../../../../lib/domain/aiExpenseDrafts/reviewTypes";
@@ -49,11 +50,7 @@ type ReviewDialogProps = {
   reviewSubmitting: boolean;
   onClose: () => void;
   onFieldChange: (field: keyof ReviewFormValues, value: string) => void;
-  onItemChange: (
-    itemId: string,
-    field: keyof Pick<ReviewItemValues, "itemName" | "amountYen" | "categoryId" | "lineType">,
-    value: string,
-  ) => void;
+  onItemChange: (itemId: string, field: EditableReviewItemField, value: string) => void;
   onAddItem: () => void;
   onRemoveItem: (itemId: string) => void;
   onCategorySplitChange: (split: boolean) => void;
@@ -79,10 +76,12 @@ function ReviewDialogWorkspace({
   dialogProps,
   derived,
   controller,
+  collapseResetKey,
 }: {
   dialogProps: ReviewDialogProps;
   derived: DerivedState;
   controller: Controller;
+  collapseResetKey: string;
 }) {
   const {
     categories,
@@ -149,7 +148,7 @@ function ReviewDialogWorkspace({
             requiredCount={required.length}
             submitLabel={submitLabel}
           />
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>
             閉じると未保存の入力は失われます。
           </Typography>
           <ReviewDialogBasicsSection
@@ -192,6 +191,9 @@ function ReviewDialogWorkspace({
             items={items}
             products={products}
             guidance={amountConfirmed ? [] : guidance}
+            collapseGuidance={guidance}
+            amountMatched={checks.amount.status === "matched"}
+            collapseResetKey={collapseResetKey}
             expanded={expanded}
             taxDetails={taxDetails}
             busy={busy}
@@ -307,7 +309,12 @@ export function ReviewDialog(props: ReviewDialogProps) {
         ) : isReviewDraftNotFound ? (
           <ReviewDialogNotFound onClose={props.onClose} />
         ) : (
-          <ReviewDialogWorkspace dialogProps={props} derived={derived} controller={controller} />
+          <ReviewDialogWorkspace
+            dialogProps={props}
+            derived={derived}
+            controller={controller}
+            collapseResetKey={dialogKey}
+          />
         )}
       </DialogContent>
       <ReviewDialogActions

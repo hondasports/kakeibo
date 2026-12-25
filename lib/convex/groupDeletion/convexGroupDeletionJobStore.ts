@@ -33,21 +33,20 @@ export function groupDeletionJobDocToRecord(doc: Doc<"groupDeletionJobs">): Grou
   };
 }
 
-/** 読み取り専用コンテキスト（query）向けのジョブ参照。 */
-export function createGroupDeletionJobReader(ctx: Pick<QueryCtx, "db">): GroupDeletionJobReader {
+function createReaderMethods(db: Pick<QueryCtx["db"], "get" | "query">): GroupDeletionJobReader {
   return {
     async get(jobId) {
-      const doc = await ctx.db.get(jobId as Id<"groupDeletionJobs">);
+      const doc = await db.get(jobId as Id<"groupDeletionJobs">);
       return doc === null ? null : groupDeletionJobDocToRecord(doc);
     },
     async paginate(filter, opts) {
       const page = filter.status
-        ? await ctx.db
+        ? await db
             .query("groupDeletionJobs")
             .withIndex("by_status_and_updated_at", (q) => q.eq("status", filter.status!))
             .order("desc")
             .paginate(opts)
-        : await ctx.db
+        : await db
             .query("groupDeletionJobs")
             .withIndex("by_updated_at")
             .order("desc")
@@ -57,26 +56,14 @@ export function createGroupDeletionJobReader(ctx: Pick<QueryCtx, "db">): GroupDe
   };
 }
 
+/** 読み取り専用コンテキスト（query）向けのジョブ参照。 */
+export function createGroupDeletionJobReader(ctx: Pick<QueryCtx, "db">): GroupDeletionJobReader {
+  return createReaderMethods(ctx.db);
+}
+
 export function createGroupDeletionJobStore(ctx: Pick<MutationCtx, "db">): GroupDeletionJobStore {
   return {
-    async get(jobId) {
-      const doc = await ctx.db.get(jobId as Id<"groupDeletionJobs">);
-      return doc === null ? null : groupDeletionJobDocToRecord(doc);
-    },
-    async paginate(filter, opts) {
-      const page = filter.status
-        ? await ctx.db
-            .query("groupDeletionJobs")
-            .withIndex("by_status_and_updated_at", (q) => q.eq("status", filter.status!))
-            .order("desc")
-            .paginate(opts)
-        : await ctx.db
-            .query("groupDeletionJobs")
-            .withIndex("by_updated_at")
-            .order("desc")
-            .paginate(opts);
-      return { ...page, page: page.page.map(groupDeletionJobDocToRecord) };
-    },
+    ...createReaderMethods(ctx.db),
     async insert(fields) {
       return await ctx.db.insert(
         "groupDeletionJobs",

@@ -13,15 +13,18 @@ function useBulkRegisterState() {
   const [registeringIds, setRegisteringIds] = useState<string[]>([]);
   const [registrationError, setRegistrationError] = useState("");
   const [registrationErrorDraftIds, setRegistrationErrorDraftIds] = useState<string[]>([]);
+  const [registrationSuccess, setRegistrationSuccess] = useState<{ message: string } | null>(null);
   return {
     previousReadyItemIdsRef,
     registeringIds,
     registrationError,
     registrationErrorDraftIds,
+    registrationSuccess,
     selectedReadyIds,
     setRegisteringIds,
     setRegistrationError,
     setRegistrationErrorDraftIds,
+    setRegistrationSuccess,
     setSelectedReadyIds,
   };
 }
@@ -59,6 +62,7 @@ function useRegisterReadyDrafts({
   setRegisteringIds,
   setRegistrationError,
   setRegistrationErrorDraftIds,
+  setRegistrationSuccess,
   setSelectedReadyIds,
   selectedReadyIds,
 }: {
@@ -68,6 +72,7 @@ function useRegisterReadyDrafts({
   setRegisteringIds: BulkRegisterState["setRegisteringIds"];
   setRegistrationError: BulkRegisterState["setRegistrationError"];
   setRegistrationErrorDraftIds: BulkRegisterState["setRegistrationErrorDraftIds"];
+  setRegistrationSuccess: BulkRegisterState["setRegistrationSuccess"];
   setSelectedReadyIds: BulkRegisterState["setSelectedReadyIds"];
   selectedReadyIds: string[];
 }) {
@@ -77,12 +82,14 @@ function useRegisterReadyDrafts({
     }
     setRegistrationError("");
     setRegistrationErrorDraftIds([]);
+    setRegistrationSuccess(null);
     setRegisteringIds(draftIds);
     try {
       await registerReadyDraftsAsExpenseEntries({
         draftIds: draftIds as Id<"aiExpenseDrafts">[],
       });
       setSelectedReadyIds((current) => current.filter((id) => !draftIds.includes(id)));
+      setRegistrationSuccess({ message: `${draftIds.length}件の下書きを登録しました` });
     } catch (error) {
       console.error("AI expense queue registration failed", error);
       setRegistrationError(getAiExpenseQueueRegistrationErrorMessage());
@@ -140,6 +147,7 @@ export function useBulkRegister({ readyItemIds }: { readyItemIds: string[] }) {
     setRegisteringIds: state.setRegisteringIds,
     setRegistrationError: state.setRegistrationError,
     setRegistrationErrorDraftIds: state.setRegistrationErrorDraftIds,
+    setRegistrationSuccess: state.setRegistrationSuccess,
     setSelectedReadyIds: state.setSelectedReadyIds,
   });
   const handleToggleReadySelection = createToggleReadySelection(state.setSelectedReadyIds);
@@ -154,6 +162,8 @@ export function useBulkRegister({ readyItemIds }: { readyItemIds: string[] }) {
     registeringIds: state.registeringIds,
     registrationError: state.registrationError,
     registrationErrorDraftIds: retryableErrorDraftIds,
+    registrationSuccess: state.registrationSuccess,
+    clearRegistrationSuccess: () => state.setRegistrationSuccess(null),
     setSelectedReadyIds: state.setSelectedReadyIds,
     setRegisteringIds: state.setRegisteringIds,
     setRegistrationError: state.setRegistrationError,

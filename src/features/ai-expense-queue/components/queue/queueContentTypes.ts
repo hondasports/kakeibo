@@ -1,6 +1,7 @@
 import type { useAiExpenseQueuePanel } from "../../hooks/useAiExpenseQueuePanel";
 import type { AiExpenseQueueItem } from "../../../../types/aiExpenseQueue";
 import type { AiExpenseQueueBatchSummary } from "../../types/types";
+import type { ReviewSaveFeedback } from "../../../receipt-review/hooks/reviewSubmitTypes";
 
 export type QueueContentProps = {
   clearableCount: number;
@@ -14,8 +15,12 @@ export type QueueContentProps = {
   registeringIds: string[];
   registrationError: string;
   registrationErrorDraftIds: string[];
+  registrationSuccess?: { message: string } | null;
+  reviewSaveFeedback?: ReviewSaveFeedback;
   selectedReadyIds: string[];
   onClearOpenQueue: () => Promise<void>;
+  onClearRegistrationSuccess?: () => void;
+  onClearReviewSaveFeedback?: () => void;
   onDeleteQueueItem: ReturnType<typeof useAiExpenseQueuePanel>["deleteQueueItem"];
   onOpenReview: (itemId: string) => void;
   onRegisterReady: (itemIds?: string[]) => Promise<void>;

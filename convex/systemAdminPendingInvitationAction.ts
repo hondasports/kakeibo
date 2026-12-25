@@ -6,10 +6,8 @@ import { ConvexError, v } from "convex/values";
 import type { ActionCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { getClerkClient } from "../lib/convex/groups/clerkInvitationLib/inviteActions";
-import {
-  runSystemAdminReverifiedOperation,
-  systemAdminReverificationHintValidator,
-} from "./systemAdminReverification";
+import { runSystemAdminReverifiedOperation } from "./systemAdminReverification";
+import { strictReverificationHintValidator } from "./lib/strictReverificationHint";
 
 type RevokeDeps = {
   revokeInvitation: (invitationId: string) => Promise<unknown>;
@@ -58,7 +56,7 @@ export const systemAdminPendingInvitationRevoke = action({
     reason: v.string(),
     sessionToken: v.string(),
   },
-  returns: v.union(v.null(), systemAdminReverificationHintValidator),
+  returns: v.union(v.null(), strictReverificationHintValidator),
   handler: async (ctx, args) =>
     await runSystemAdminReverifiedOperation(ctx, args, async (writeArgs) =>
       systemAdminPendingInvitationRevokeHandler(ctx, writeArgs),

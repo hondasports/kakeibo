@@ -107,7 +107,7 @@ function registrationItems(env: ReturnType<typeof setup>) {
   );
 }
 
-describe("Issue #890: 補正・保存・再表示・登録境界", () => {
+describe("税補正の保存・再表示・登録境界", () => {
   it.each([false, true])(
     "同値の外税内訳2行を再保存しても画面確認と436円登録が一致する（逆順=%s）",
     async (reverse) => {

@@ -55,7 +55,7 @@ function AccountDeletionLeavingGroups({ groups }: { groups: DeletionGroup[] }) {
         以下の共有グループから外れます
       </Typography>
       <AccountDeletionGroupList groups={groups} />
-      <Typography color="text.secondary" sx={{ mt: 0.75 }} variant="body2">
+      <Typography sx={{ color: "text.secondary", mt: 0.75 }} variant="body2">
         これらのグループに登録されている家計データは削除されません。
       </Typography>
     </Box>
@@ -71,7 +71,7 @@ function AccountDeletionDeletingGroups({ groups }: { groups: DeletionGroup[] }) 
         以下のグループと家計データは完全に削除されます
       </Typography>
       <AccountDeletionGroupList groups={groups} />
-      <Typography color="text.secondary" sx={{ mt: 0.75 }} variant="body2">
+      <Typography sx={{ color: "text.secondary", mt: 0.75 }} variant="body2">
         支出、収入、カテゴリ、レシート画像、AI下書きなどの関連データも削除され、復元できません。
       </Typography>
     </Box>
@@ -90,7 +90,7 @@ export function AccountDeletionImpactSections({
     <>
       <AccountDeletionLeavingGroups groups={groupsToLeave} />
       <AccountDeletionDeletingGroups groups={groupsToDelete} />
-      <Typography color="text.secondary" variant="body1">
+      <Typography sx={{ color: "text.secondary" }} variant="body1">
         Suzumemoのアカウントとログイン情報も削除されます。退会完了後は、現在のアカウントでログインできません。
       </Typography>
     </>
@@ -151,7 +151,7 @@ export function AccountDeletionConfirmationForm({
           <Typography component="h3" sx={{ fontWeight: 700 }} variant="body2">
             本人確認について
           </Typography>
-          <Typography color="text.secondary" sx={{ mt: 0.5 }} variant="body2">
+          <Typography sx={{ color: "text.secondary", mt: 0.5 }} variant="body2">
             本人確認の画面は英語で表示され、登録メールアドレスに届くコードの入力を求められる場合があります。
           </Typography>
         </Box>

@@ -2,8 +2,9 @@ import { api } from "../../../../convex/_generated/api";
 import { useQuery } from "convex/react";
 import { useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
+import { useLocation } from "react-router-dom";
 import { useInputPageWeek } from "../hooks/useInputPageWeek";
-import { useInputPagePrefill } from "../hooks/useInputPagePrefill";
+import { readInitialEntryDate, useInputPagePrefill } from "../hooks/useInputPagePrefill";
 import { SuzumemoLoadingState } from "../../ui";
 import { InputPageContent, InputPageSessionError } from "./InputPageSections";
 
@@ -11,6 +12,8 @@ import { InputPageContent, InputPageSessionError } from "./InputPageSections";
 export function InputPage() {
   const theme = useTheme();
   const isCompact = !useMediaQuery(theme.breakpoints.up("md"));
+  const location = useLocation();
+  const initialEntryDateForWeek = readInitialEntryDate(location.state);
   const {
     weekStartDate,
     weekEndDate,
@@ -21,13 +24,13 @@ export function InputPage() {
     goToPreviousWeek,
     goToNextWeek,
     retrySession,
-  } = useInputPageWeek();
+  } = useInputPageWeek({ initialEntryDate: initialEntryDateForWeek });
 
   const categories = useQuery(api.categories.queries.listActive);
   const weekSummary = useQuery(api.receipts.summaries.getWeekSummaryWithCategories, {
     weekStartDate,
   });
-  const { initialPrefill, prefillApplied } = useInputPagePrefill({
+  const { initialEntryDate, initialPrefill, initialValuesApplied } = useInputPagePrefill({
     categoriesLoaded: categories !== undefined,
     weekSessionReady: weekSession !== null,
   });
@@ -51,10 +54,11 @@ export function InputPage() {
       categories={categories}
       goToNextWeek={goToNextWeek}
       goToPreviousWeek={goToPreviousWeek}
+      initialEntryDate={initialEntryDate}
       initialPrefill={initialPrefill}
       isCompact={isCompact}
       isCurrentWeek={isCurrentWeek}
-      prefillApplied={prefillApplied}
+      initialValuesApplied={initialValuesApplied}
       weekEndDate={weekEndDate}
       weekStartDate={weekStartDate}
       weekSummary={weekSummary}

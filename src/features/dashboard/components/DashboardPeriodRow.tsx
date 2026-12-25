@@ -8,7 +8,7 @@ type DashboardPeriodRowProps = {
 
 export function DashboardPeriodRow({ weekEndDate, weekStartDate }: DashboardPeriodRowProps) {
   return (
-    <Typography color="text.secondary" component="p" variant="body2">
+    <Typography sx={{ color: "text.secondary" }} component="p" variant="body2">
       {formatAggregationPeriod(weekStartDate, weekEndDate)}
     </Typography>
   );

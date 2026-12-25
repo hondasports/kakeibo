@@ -1,9 +1,9 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { getTodayDateStringInJapan } from "../lib/domain/common/date";
 import {
   expectInputRootHeight,
-  expectMinTapTarget,
+  expectTapTargetInsideViewport,
   expectVisibleFocusOutline,
   tabUntilFocused,
 } from "./helpers/accessibility";
@@ -11,16 +11,6 @@ import { gotoAuthenticated } from "./helpers/auth";
 import { cleanupE2eExpenseEntries } from "./helpers/cleanup";
 import { saveExpense } from "./helpers/expenseEntry";
 import { expectNoHorizontalOverflow } from "./helpers/viewport";
-
-async function expectTapTargetInsideViewport(locator: Locator, viewportWidth: number) {
-  await expectMinTapTarget(locator);
-  const box = await locator.boundingBox();
-  if (!box) {
-    throw new Error("タップ対象の描画範囲を取得できません");
-  }
-  expect(box.x).toBeGreaterThanOrEqual(-1);
-  expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth + 1);
-}
 
 // Issue #1559: ブラウザのダウンロードに固有の動作なのでE2Eで確認する。
 // 明細の登録と後始末は既存helper（auth・expenseEntry・cleanup）の経路だけを使う。
@@ -88,7 +78,7 @@ test("@smoke 登録した明細が /export からCSVとしてダウンロード�
 });
 
 // Issue #1781: 表示幅とフォーカス表示は実ブラウザでないと確かめられない。
-test("@smoke [Issue #1781] /exportはSP幅で横スクロールせず、キーボード操作・入力欄の高さ・44pxのタップ領域を保つ", async ({
+test("@smoke /exportはSP幅で横スクロールせず、キーボード操作・入力欄の高さ・44pxのタップ領域を保つ", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });

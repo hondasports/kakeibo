@@ -118,8 +118,13 @@ function SelectableHistoryCategoryRow({
         {category.categoryName}
       </Typography>
       <Typography
-        color="text.secondary"
-        sx={{ flexShrink: 0, fontVariantNumeric: "tabular-nums", ml: 1, whiteSpace: "nowrap" }}
+        sx={{
+          color: "text.secondary",
+          flexShrink: 0,
+          fontVariantNumeric: "tabular-nums",
+          ml: 1,
+          whiteSpace: "nowrap",
+        }}
         variant="body2"
       >
         {amountText}
@@ -150,8 +155,13 @@ function StaticHistoryCategoryRow({
         {category.categoryName}
       </Typography>
       <Typography
-        color="text.secondary"
-        sx={{ flexShrink: 0, fontVariantNumeric: "tabular-nums", ml: 1, whiteSpace: "nowrap" }}
+        sx={{
+          color: "text.secondary",
+          flexShrink: 0,
+          fontVariantNumeric: "tabular-nums",
+          ml: 1,
+          whiteSpace: "nowrap",
+        }}
         variant="body2"
       >
         {amountText}
@@ -204,7 +214,7 @@ export function HistoryCategorySelectionHint({
 }) {
   if (!config.hasData || !onCategorySelect) return null;
   return (
-    <Typography color="text.secondary" variant="caption">
+    <Typography sx={{ color: "text.secondary" }} variant="caption">
       棒または一覧の行をクリックすると、そのカテゴリで絞り込めます
       {config.hasOtherCategory ? "（その他を除く）" : ""}
     </Typography>
@@ -214,7 +224,11 @@ export function HistoryCategorySelectionHint({
 /** カテゴリ別支出データがない状態を表示する。 */
 export function HistoryCategoryChartEmpty() {
   return (
-    <Typography color="text.secondary" data-testid="history-category-chart-empty" variant="body2">
+    <Typography
+      sx={{ color: "text.secondary" }}
+      data-testid="history-category-chart-empty"
+      variant="body2"
+    >
       カテゴリ別の支出データがあると表示されます
     </Typography>
   );

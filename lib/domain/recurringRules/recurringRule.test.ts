@@ -24,6 +24,21 @@ describe("validateRecurringRuleInput", () => {
   });
 
   it.each([
+    [
+      "毎週・日曜（dayOfWeek 0）",
+      { ...base, frequency: "weekly" as const, dayOfMonth: undefined, dayOfWeek: 0 },
+    ],
+    [
+      "毎週・土曜（dayOfWeek 6）",
+      { ...base, frequency: "weekly" as const, dayOfMonth: undefined, dayOfWeek: 6 },
+    ],
+    ["毎月・1日（dayOfMonth 1）", { ...base, dayOfMonth: 1 }],
+    ["毎月・31日（dayOfMonth 31）", { ...base, dayOfMonth: 31 }],
+  ])("%s を受け付ける", (_label, input) => {
+    expect(validateRecurringRuleInput(input)).toEqual({ success: true });
+  });
+
+  it.each([
     [{ ...base, title: " " }, "項目名"],
     [{ ...base, amountYen: 0 }, "金額"],
     [{ ...base, kind: "income" as const, categoryId: undefined }, true],

@@ -1,6 +1,6 @@
 import type {
   ExtractedTaxSummary,
-  TaxMode,
+  ResolvedTaxMode,
   TaxSummaryConsistency,
   TaxSummaryConsistencyReason,
   TaxSummaryConsistencyStatus,
@@ -12,7 +12,7 @@ type ReconcileTaxSummaryArgs = {
   summary: ExtractedTaxSummary;
 };
 
-type ResolvedMode = Extract<TaxMode, "included" | "external">;
+type ResolvedMode = ResolvedTaxMode;
 
 function resolveReason(reason: ResolvedMode): TaxSummaryConsistencyReason {
   return reason === "included" ? "reconciled_to_included" : "reconciled_to_external";

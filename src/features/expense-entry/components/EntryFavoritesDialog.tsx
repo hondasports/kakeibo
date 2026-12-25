@@ -1,5 +1,5 @@
 import { api } from "../../../../convex/_generated/api";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import { useState } from "react";
 import DeleteIcon from "@mui/icons-material/Delete";
 import {
@@ -17,28 +17,22 @@ import {
   Typography,
 } from "@mui/material";
 import { formatYen } from "../../../../lib/domain/common/currency";
+import type { ExpenseEntryFavoriteListItem } from "../types/entryFavorite";
 import type { ExpenseEntryPrefill } from "../types/prefill";
-
-type EntryFavorite = {
-  id: string;
-  title: string;
-  categoryId: string;
-  amountYen: number;
-  memo?: string;
-};
 
 export function EntryFavoritesDialog({
   categoryNames,
+  favorites,
   open,
   onApply,
   onClose,
 }: {
   categoryNames: Map<string, string>;
+  favorites: ExpenseEntryFavoriteListItem[] | undefined;
   open: boolean;
   onApply: (prefill: ExpenseEntryPrefill) => void;
   onClose: () => void;
 }) {
-  const favorites = useQuery(api.entryFavorites.queries.listEntryFavorites);
   const deleteFavorite = useMutation(api.entryFavorites.mutations.deleteEntryFavorite);
   const [actionError, setActionError] = useState("");
 
@@ -63,16 +57,16 @@ export function EntryFavoritesDialog({
           </Alert>
         )}
         {favorites === undefined ? (
-          <Typography color="text.secondary" variant="body2">
+          <Typography sx={{ color: "text.secondary" }} variant="body2">
             読み込んでいます…
           </Typography>
         ) : favorites.length === 0 ? (
-          <Typography color="text.secondary" variant="body2">
+          <Typography sx={{ color: "text.secondary" }} variant="body2">
             お気に入りはまだありません。「お気に入りに保存」で登録できます。
           </Typography>
         ) : (
           <List>
-            {(favorites as EntryFavorite[]).map((favorite) => (
+            {favorites.map((favorite) => (
               <ListItem
                 key={favorite.id}
                 secondaryAction={

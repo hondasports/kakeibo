@@ -8,7 +8,6 @@ import { isTerminalLineNotificationJobStatus, type LineNotificationJobRecord } f
 import { CURRENT_WEEK_INPUT_PATH } from "../common/appRoutes";
 
 export const LINE_NOTIFICATION_LEASE_MS = 30 * 1000;
-export const LINE_NOTIFICATION_PROVIDER_TIMEOUT_MS = 10 * 1000;
 export const LINE_RETRY_KEY_TTL_MS = 24 * 60 * 60 * 1000;
 export const LINE_NOTIFICATION_CLEANUP_BATCH_SIZE = 100;
 export const LINE_NOTIFICATION_STALE_JOB_MS = 60 * 1000;
@@ -30,9 +29,16 @@ export function isLineNotificationJobDue(
   return (job.leaseUntil ?? 0) <= now;
 }
 
+type LineNotificationRetryState = Pick<
+  LineNotificationJobRecord,
+  "attemptCount" | "firstAttemptAt"
+>;
+
+type LineNotificationRetryErrorCode = "max_attempts_reached" | "retry_key_expired";
+
 type LineNotificationRetryPlan =
   | { kind: "retry"; nextRetryAt: number; delayMs: number }
-  | { kind: "exhausted"; errorCode: string };
+  | { kind: "exhausted"; errorCode: LineNotificationRetryErrorCode };
 
 export function planLineNotificationRetry(args: {
   attemptCount: number;
@@ -55,9 +61,9 @@ export function planLineNotificationRetry(args: {
 }
 
 export function getLineNotificationExhaustionErrorCode(
-  job: Pick<LineNotificationJobRecord, "attemptCount" | "firstAttemptAt">,
+  job: LineNotificationRetryState,
   now: number,
-): "max_attempts_reached" | "retry_key_expired" | null {
+): LineNotificationRetryErrorCode | null {
   if (job.attemptCount >= DEFAULT_MAX_RETRY_ATTEMPTS) {
     return "max_attempts_reached";
   }
@@ -68,9 +74,9 @@ export function getLineNotificationExhaustionErrorCode(
 }
 
 export function getLineNotificationSendAuthorizationErrorCode(
-  job: Pick<LineNotificationJobRecord, "attemptCount" | "firstAttemptAt">,
+  job: LineNotificationRetryState,
   now: number,
-): "max_attempts_reached" | "retry_key_expired" | null {
+): LineNotificationRetryErrorCode | null {
   if (job.attemptCount > DEFAULT_MAX_RETRY_ATTEMPTS) {
     return "max_attempts_reached";
   }

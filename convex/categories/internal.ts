@@ -12,10 +12,6 @@ import { listActive as listActiveUsecase } from "../../lib/usecase/categories";
 import { requireGroupMembershipForGroup } from "../groups/membership";
 import { toConvexEndpointError } from "../lib/errors";
 
-function convexError(error: unknown): never {
-  toConvexEndpointError(error, [CategoryDomainError]);
-}
-
 export const deleteE2eCategoriesByUser = internalMutation({
   args: {
     groupId: v.id("groups"),
@@ -24,7 +20,7 @@ export const deleteE2eCategoriesByUser = internalMutation({
     try {
       return await deleteE2eCategoriesByGroup(createCategoryStore(ctx), groupId);
     } catch (error) {
-      convexError(error);
+      toConvexEndpointError(error, [CategoryDomainError]);
     }
   },
 });
@@ -59,7 +55,7 @@ export const ensureE2eCategoryByUser = internalMutation({
       );
       return id as Id<"categories">;
     } catch (error) {
-      convexError(error);
+      toConvexEndpointError(error, [CategoryDomainError]);
     }
   },
 });

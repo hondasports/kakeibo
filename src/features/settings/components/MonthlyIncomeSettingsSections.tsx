@@ -33,7 +33,7 @@ export function MonthlyIncomeSettingsHeading() {
       <Typography component="h2" variant="h5">
         月収入
       </Typography>
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         給与などの固定収入を登録します。現在、この値は集計には使われません。
       </Typography>
     </Box>
@@ -57,7 +57,7 @@ export function MonthlyIncomeSettingsControls({ settings }: { settings: MonthlyI
           fullWidth
           helperText={
             settings.inputError
-              ? `0以上${MAX_MONTHLY_INCOME_YEN.toLocaleString("ja-JP")}以下の整数（円）で入力してください`
+              ? `月収入は 0 円から ${MAX_MONTHLY_INCOME_YEN.toLocaleString("ja-JP")} 円まで整数で入れられます`
               : "空欄にすると未設定に戻ります"
           }
           id="monthly-income"

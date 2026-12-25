@@ -1,8 +1,58 @@
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { Alert, Button, Stack, Typography } from "@mui/material";
 import type { ReviewGuidanceItem } from "../../../../lib/domain/aiExpenseDrafts/reviewGuidance";
 import { ReviewItemCard } from "./ReviewItemCard";
 import { ReviewItemRow } from "./ReviewItemRow";
 import type { ReviewDialogItemsSectionProps } from "./ReviewDialogItemsSection";
+
+export function ReviewItemsCollapseControl({
+  categoryName,
+  controlsId,
+  expanded,
+  itemCount,
+  onToggle,
+}: {
+  categoryName: string;
+  controlsId: string;
+  expanded: boolean;
+  itemCount: number;
+  onToggle: () => void;
+}) {
+  return (
+    <Stack
+      direction="row"
+      spacing={1}
+      sx={{
+        alignItems: "center",
+        border: "1px solid",
+        borderColor: "divider",
+        borderRadius: 1.5,
+        justifyContent: "space-between",
+        mb: 1,
+        pl: 1.5,
+      }}
+    >
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
+        {`明細 ${itemCount}件（すべて${categoryName}）`}
+      </Typography>
+      <Button
+        aria-controls={controlsId}
+        aria-expanded={expanded}
+        endIcon={<ExpandMoreIcon />}
+        onClick={onToggle}
+        size="small"
+        sx={{
+          flexShrink: 0,
+          ...(expanded && { "& .MuiButton-endIcon": { transform: "rotate(180deg)" } }),
+        }}
+        type="button"
+        variant="text"
+      >
+        {expanded ? "明細を閉じる" : "明細を開く"}
+      </Button>
+    </Stack>
+  );
+}
 
 /** 商品一覧の件数と明細操作を表示する。 */
 export function ReviewItemsSectionHeader({
@@ -111,7 +161,12 @@ export function ReviewItemsColumnHeader() {
 }
 
 /** 商品明細ごとの行と編集カードを表示する。 */
-export function ReviewItemsRows(props: ReviewDialogItemsSectionProps) {
+export function ReviewItemsRows(
+  props: Omit<
+    ReviewDialogItemsSectionProps,
+    "collapseGuidance" | "amountMatched" | "collapseResetKey"
+  >,
+) {
   const {
     items,
     products,

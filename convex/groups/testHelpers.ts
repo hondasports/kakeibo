@@ -3,6 +3,7 @@ import { vi } from "vitest";
 import type { Id } from "../_generated/dataModel";
 import type { QueryCtx, MutationCtx } from "../_generated/server";
 import type { GroupRole } from "../../lib/domain/groups/role";
+import type { AccountDeletionRequestStatus } from "../../lib/domain/accountDeletion/request";
 
 export type GroupDoc = {
   _id: Id<"groups">;
@@ -30,6 +31,19 @@ export type GroupMemberDoc = {
   groupId: Id<"groups">;
   userId: string;
   role: GroupRole;
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type AccountDeletionRequestDoc = {
+  _id: Id<"accountDeletionRequests">;
+  userId: string;
+  clerkUserId: string;
+  status: AccountDeletionRequestStatus;
+  leftGroupCount: number;
+  deletedGroupCount: number;
+  attemptCount: number;
+  maxAttempts: number;
   createdAt: number;
   updatedAt: number;
 };
@@ -114,6 +128,7 @@ type MockCollections = {
   users: UserDoc[];
   groupMembers: GroupMemberDoc[];
   groupInvitations: GroupInvitationDoc[];
+  accountDeletionRequests: AccountDeletionRequestDoc[];
 };
 
 function createMockCollections(state: {
@@ -121,12 +136,14 @@ function createMockCollections(state: {
   users?: UserDoc[];
   groupMembers?: GroupMemberDoc[];
   groupInvitations?: GroupInvitationDoc[];
+  accountDeletionRequests?: AccountDeletionRequestDoc[];
 }): MockCollections {
   const collections = {
     groups: [...(state.groups ?? [])],
     users: [...(state.users ?? [])],
     groupMembers: [...(state.groupMembers ?? [])],
     groupInvitations: [...(state.groupInvitations ?? [])],
+    accountDeletionRequests: [...(state.accountDeletionRequests ?? [])],
   };
   const groupIds = new Set<Id<"groups">>([
     ...collections.groupMembers.map((m) => m.groupId),
@@ -146,13 +163,14 @@ function createMockCollections(state: {
 }
 
 function createMockCrud(collections: MockCollections) {
-  const { groups, users, groupMembers, groupInvitations } = collections;
+  const { groups, users, groupMembers, groupInvitations, accountDeletionRequests } = collections;
   const insert = vi.fn(async (tableName: string, doc: Record<string, unknown>) => {
     const id = `${tableName}-${insert.mock.calls.length}` as Id<
       | "groups"
       | "users"
       | "groupMembers"
       | "groupInvitations"
+      | "accountDeletionRequests"
       | "managementAuditLogs"
       | "transactionalEmailJobs"
     >;
@@ -161,11 +179,13 @@ function createMockCrud(collections: MockCollections) {
     if (tableName === "users") users.push(created as UserDoc);
     if (tableName === "groupMembers") groupMembers.push(created as GroupMemberDoc);
     if (tableName === "groupInvitations") groupInvitations.push(created as GroupInvitationDoc);
+    if (tableName === "accountDeletionRequests")
+      accountDeletionRequests.push(created as AccountDeletionRequestDoc);
     return id;
   });
 
   const patch = vi.fn(async (id: string, patchDoc: Record<string, unknown>) => {
-    const allDocs = [groups, users, groupMembers, groupInvitations];
+    const allDocs = [groups, users, groupMembers, groupInvitations, accountDeletionRequests];
     for (const docs of allDocs) {
       const doc = docs.find((item) => item._id === id);
       if (doc) {
@@ -176,7 +196,7 @@ function createMockCrud(collections: MockCollections) {
   });
 
   const remove = vi.fn(async (id: string) => {
-    const docs = [groups, users, groupMembers, groupInvitations];
+    const docs = [groups, users, groupMembers, groupInvitations, accountDeletionRequests];
     for (const list of docs) {
       const index = list.findIndex((item) => item._id === id);
       if (index >= 0) {
@@ -188,8 +208,9 @@ function createMockCrud(collections: MockCollections) {
 
   const get = vi.fn(async (id: string) => {
     return (
-      [...groups, ...users, ...groupMembers, ...groupInvitations].find((doc) => doc._id === id) ??
-      null
+      [...groups, ...users, ...groupMembers, ...groupInvitations, ...accountDeletionRequests].find(
+        (doc) => doc._id === id,
+      ) ?? null
     );
   });
   return { get, insert, patch, remove };
@@ -245,7 +266,9 @@ function selectMockSource(collections: MockCollections, tableName: string) {
         ? collections.groupMembers
         : tableName === "groupInvitations"
           ? collections.groupInvitations
-          : [];
+          : tableName === "accountDeletionRequests"
+            ? collections.accountDeletionRequests
+            : [];
 }
 
 function createIndexedQueryResult<T extends object>(docs: T[]) {
@@ -302,6 +325,7 @@ export function createMockDb(state: {
   users?: UserDoc[];
   groupMembers?: GroupMemberDoc[];
   groupInvitations?: GroupInvitationDoc[];
+  accountDeletionRequests?: AccountDeletionRequestDoc[];
 }) {
   const collections = createMockCollections(state);
   const { get, insert, patch, remove } = createMockCrud(collections);

@@ -5,7 +5,7 @@
  *
  * 使い方:
  *   node scripts/wait-handoff-report.mjs --report <report.mdの絶対path> --round <N>
- *     [--pid <PID>] [--surface <画面のref> --approval-pattern <許可待ちの文言>]
+ *     [--pid <PID>] [--surface <cmuxのterminal（term_… のid等）> --approval-pattern <許可待ちの文言>]
  *     [--timeout-minutes <分>] [--interval-seconds <秒>]
  *
  * 終了コード: 0 REPORT_READY / 2 WAITING_APPROVAL / 3 WORKER_EXITED / 1 TIMEOUT・引数エラー
@@ -119,8 +119,12 @@ export function parseArguments(argv) {
   return options;
 }
 
+export function screenReadArgs(surface) {
+  return ["terminal", surface, "screen", "read", "--lines", "15"];
+}
+
 function readScreen(surface) {
-  const result = spawnSync("cmux", ["read-screen", "--surface", surface, "--lines", "15"], {
+  const result = spawnSync("cmux", screenReadArgs(surface), {
     encoding: "utf8",
   });
   return result.status === 0 ? result.stdout : null;

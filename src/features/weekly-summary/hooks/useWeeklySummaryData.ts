@@ -16,6 +16,16 @@ export function useWeeklySummaryData({
   const weeklySummary = useQuery(api.receipts.summaries.getWeekSummaryWithCategories, {
     weekStartDate,
   });
+  const hasAnyRecord =
+    weeklySummary != null && (weeklySummary.count ?? 0) + (weeklySummary.incomeCount ?? 0) > 0;
+  const shouldLoadLatestRecordDate =
+    weeklySummary != null && !hasAnyRecord && weekStartDate !== currentWeekStartDate;
+  const latestRecordDateQuery = useQuery(
+    api.receipts.summaries.getLatestRecordDate,
+    shouldLoadLatestRecordDate ? {} : "skip",
+  );
+  const latestRecordDate = shouldLoadLatestRecordDate ? latestRecordDateQuery : undefined;
+  const isLatestRecordLoading = shouldLoadLatestRecordDate && latestRecordDate === undefined;
   const categoriesResult = useQuery_experimental({
     query: api.categories.queries.listActive,
     args: {},
@@ -50,5 +60,7 @@ export function useWeeklySummaryData({
     fourWeeksResult,
     weeklyExpenseTrend,
     receipts,
+    latestRecordDate,
+    isLatestRecordLoading,
   };
 }

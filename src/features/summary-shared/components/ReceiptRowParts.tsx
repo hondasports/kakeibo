@@ -115,7 +115,7 @@ export function ReceiptRowNameCell({
               flexShrink: 0,
             }}
           />
-          <Typography color="text.secondary" variant="body2">
+          <Typography sx={{ color: "text.secondary" }} variant="body2">
             {view.categoryName}
           </Typography>
         </Stack>
@@ -136,7 +136,7 @@ export function ReceiptRowIncomeMemoCell({ memo }: { memo?: string }) {
       {memo ? (
         <MemoExpandableText memo={memo} />
       ) : (
-        <Typography color="text.secondary" variant="caption">
+        <Typography sx={{ color: "text.secondary" }} variant="caption">
           —
         </Typography>
       )}

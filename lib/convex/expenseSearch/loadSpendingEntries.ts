@@ -1,5 +1,6 @@
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import type { QueryCtx } from "../../../convex/_generated/server";
+import type { SearchHistoryFetchOrder } from "../../usecase/expenseSearch/searchExpenses";
 import {
   mergeSearchEntrySources,
   partitionExpenseEntriesByKind,
@@ -32,7 +33,7 @@ async function fetchExpenseEntriesForSearch(
   groupId: Id<"groups">,
   startDate: string | undefined,
   endDate: string | undefined,
-  order: "asc" | "desc",
+  order: SearchHistoryFetchOrder,
   maxRecords: number,
 ): Promise<SearchDocsResult<Doc<"expenseEntries">>> {
   const query = ctx.db
@@ -65,7 +66,7 @@ async function fetchReceiptsForSearch(
   groupId: Id<"groups">,
   startDate: string | undefined,
   endDate: string | undefined,
-  order: "asc" | "desc",
+  order: SearchHistoryFetchOrder,
   maxRecords: number,
 ): Promise<SearchDocsResult<Doc<"receipts">>> {
   const query = ctx.db
@@ -102,7 +103,7 @@ export async function loadHistoryEntriesForSearch(
   groupId: Id<"groups">,
   startDate: string | undefined,
   endDate: string | undefined,
-  order: "asc" | "desc" = "desc",
+  order: SearchHistoryFetchOrder = "desc",
   maxRecords: number = SEARCH_MAX_RECORDS,
 ): Promise<SearchHistoryEntries> {
   const [newEntryResult, receiptResult] = await Promise.all([

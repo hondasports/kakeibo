@@ -98,7 +98,7 @@ function GroupSettingsPanelContent({ defaultExpanded = true }: GroupSettingsPane
           <Typography component="h2" variant="h5">
             グループ
           </Typography>
-          <Typography color="text.secondary" variant="body2">
+          <Typography sx={{ color: "text.secondary" }} variant="body2">
             現在のグループとメンバー・招待の状態を確認します。
           </Typography>
         </Box>

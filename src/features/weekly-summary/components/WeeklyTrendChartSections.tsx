@@ -51,7 +51,7 @@ export function WeeklyTrendChartEmpty() {
         <Typography component="h2" sx={{ mb: 1.5 }} variant="h6">
           週別支出推移
         </Typography>
-        <Typography color="text.secondary" variant="body2">
+        <Typography sx={{ color: "text.secondary" }} variant="body2">
           週別の支出データがあると表示されます
         </Typography>
       </Box>
@@ -80,7 +80,7 @@ export function WeeklyChartRanges({ items }: { items: WeeklyChartItem[] }) {
   return (
     <Box className="weekly-chart-ranges" aria-label="週ごとの期間" role="group">
       {items.map((item) => (
-        <Typography key={item.weekStartDate} color="text.secondary" variant="caption">
+        <Typography key={item.weekStartDate} sx={{ color: "text.secondary" }} variant="caption">
           {formatDateForDisplay(item.weekStartDate)}〜{formatDateForDisplay(item.weekEndDate)}
         </Typography>
       ))}

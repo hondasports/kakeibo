@@ -48,3 +48,29 @@ export async function getFourWeeksSummaryHandler(
   const { groupId } = await requireGroupMembership(ctx);
   return getFourWeeksSummary(createSummaryStore(ctx), groupId, args);
 }
+
+/** getLatestRecordDate query の handler ロジック（テスト用に export） */
+export async function getLatestRecordDateHandler(ctx: QueryCtx): Promise<string | null> {
+  const { groupId } = await requireGroupMembership(ctx);
+  const [latestEntries, latestLegacyReceipts] = await Promise.all([
+    ctx.db
+      .query("expenseEntries")
+      .withIndex("by_group_id_and_date", (q) => q.eq("groupId", groupId))
+      .order("desc")
+      .take(1),
+    ctx.db
+      .query("receipts")
+      .withIndex("by_group_id_and_date", (q) => q.eq("groupId", groupId))
+      .order("desc")
+      .take(1),
+  ]);
+  const latestEntryDate = latestEntries[0]?.date ?? null;
+  const latestLegacyReceiptDate = latestLegacyReceipts[0]?.date ?? null;
+  if (latestEntryDate === null) {
+    return latestLegacyReceiptDate;
+  }
+  if (latestLegacyReceiptDate === null) {
+    return latestEntryDate;
+  }
+  return latestEntryDate >= latestLegacyReceiptDate ? latestEntryDate : latestLegacyReceiptDate;
+}

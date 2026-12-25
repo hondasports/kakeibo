@@ -1,7 +1,14 @@
 import type { ReactNode } from "react";
 import { Box, Button, Link as MuiLink, Stack } from "@mui/material";
 import { designTokens } from "../../../designTokens";
-import { focusVisibleOutline, reducedMotionTransitionNoneSx, StatusPageShell } from "../../ui";
+import {
+  focusVisibleOutline,
+  reducedMotionTransitionNoneSx,
+  StatusPageShell,
+  type StatusPageActionColor,
+  type StatusPageComponent,
+  type StatusPageLabelTone,
+} from "../../ui";
 import { SiteCreditsFooter } from "./SiteCreditsFooter";
 
 type PublicStatusLinkAction = {
@@ -12,13 +19,11 @@ type PublicStatusLinkAction = {
 type PublicStatusButtonAction = {
   label: string;
   onClick: () => void;
-  color?: "primary" | "error";
+  color?: StatusPageActionColor;
   disabled?: boolean;
 };
 
 type PublicStatusAction = PublicStatusLinkAction | PublicStatusButtonAction;
-
-type PublicStatusLabelTone = "neutral" | "error";
 
 type PublicStatusSupportingLink = {
   label: string;
@@ -26,9 +31,9 @@ type PublicStatusSupportingLink = {
 };
 
 type PublicStatusPageBaseProps = {
-  component?: "main" | "div";
+  component?: StatusPageComponent;
   label: string;
-  labelTone?: PublicStatusLabelTone;
+  labelTone?: StatusPageLabelTone;
   title: string;
   description: string;
   brandVisual?: ReactNode;

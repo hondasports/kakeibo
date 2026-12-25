@@ -21,7 +21,7 @@ export function SuzumemoLoadingState({ label, message, variant }: SuzumemoLoadin
           <Typography color="inherit" component="h2" variant="h6">
             {label}
           </Typography>
-          <Typography color="text.secondary" variant="body1">
+          <Typography sx={{ color: "text.secondary" }} variant="body1">
             {message}
           </Typography>
         </Box>

@@ -50,7 +50,7 @@ export function ReceiptImageConsentDialog({
             外部APIへの送信について
           </Button>
           <Collapse in={detailsOpen}>
-            <Typography color="text.secondary" variant="body2">
+            <Typography sx={{ color: "text.secondary" }} variant="body2">
               解析のため画像を外部APIへ送信します。画像は長期保存しません。読み取った内容は下書きとして表示され、自動では登録されません。
             </Typography>
           </Collapse>

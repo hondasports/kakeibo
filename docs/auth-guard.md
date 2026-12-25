@@ -96,9 +96,6 @@ Clerk API を呼ばない。
 ```typescript
 // 未認証時は ConvexError をスロー、認証時は tokenIdentifier を返す
 export async function requireAuthenticatedUserId(ctx: AuthContext): Promise<string>
-
-// identity から AuthState を生成する純粋関数（query の返り値作成に使う）
-export function getAuthStateFromIdentity(identity: UserIdentity | null): AuthState
 ```
 
 **ユーザー upsert（`convex/users/mutations.ts`）**
@@ -117,9 +114,11 @@ export async function requireGroupMembership(ctx): Promise<GroupMembership>
 // active group のオーナー権限を要求
 export async function requireGroupOwner(ctx): Promise<GroupMembership>
 
-// クライアントが指定した groupId（targetGroupId）が active group と一致するか確認
-export function assertActiveGroupScope(activeGroupId, targetGroupId): void
+// 既知のロールがオーナーであることを要求
+export function assertGroupOwnerRole(role): void
 ```
+
+ID で受け取った対象が active group に属するかの確認など、操作対象ごとの検証は usecase で行う。手順は `docs/group-admin-guards.md` を正本とする。
 
 ### query / mutation での使用例
 
@@ -145,8 +144,8 @@ export const listExpenseEntries = query({
 ### システム管理者の認可
 
 システム管理者向け query / mutation は、通常ユーザー向けの認証ヘルパーに加えて
-`requireSystemAdmin(ctx)` を入口で実行する。`systemAdmins` の active record だけを許可し、
-クライアント引数、Clerk metadata、メールアドレスを権限根拠にしない。
+`requireSystemAdminActor` による active admin 確認を入口で実行する。`systemAdmins` の
+active record だけを許可し、クライアント引数、Clerk metadata、メールアドレスを権限根拠にしない。
 
 **現行コードでは `systemAdmins` テーブルと関連関数は実装済み**である。`/admin` UI と
 管理 API（ユーザー・グループ検索、権限付与・剥奪、監査ログ、グループ復旧・削除など）も
@@ -218,7 +217,7 @@ users テーブルにレコードを作成・更新します。
 | `convex/users/auth.ts`                         | 認証ヘルパー（`requireAuthenticatedUserId` 等）                    |
 | `convex/users/mutations.ts`                    | ユーザー向け mutation（`upsertUser` 等）                           |
 | `convex/groups/membership.ts`                  | グループ所属確認（`requireGroupMembership` 等）                    |
-| `convex/groups/adminGuards.ts`               | active group スコープ・オーナー権限                                |
+| `convex/groups/adminGuards.ts`               | オーナー権限・最後の owner 保護                                    |
 | `src/main.tsx`                                 | ClerkProvider + ConvexProviderWithClerk の Provider 構成           |
 | `src/App.tsx`                                  | 認証状態ガード（AuthenticatedApp）、公開パス分岐、`/sso-callback`（`OAUTH_CALLBACK_PATH`）の Clerk コールバック処理 |
 | `src/router.tsx`                               | ルーティングと `GroupRouteGuard`                                   |

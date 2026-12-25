@@ -9,6 +9,7 @@ import type { Id } from "./_generated/dataModel";
 import { getClerkClient } from "../lib/convex/groups/clerkInvitationLib/inviteActions";
 import { buildServiceInvitationRedirectUrl } from "../lib/convex/groups/clerkInvitationLib/redirectUrls";
 import {
+  SERVICE_INVITATION_ORIGIN_KINDS,
   SERVICE_INVITATION_STATUSES,
   buildResendNonce,
 } from "../lib/domain/systemAdmin/serviceInvitation";
@@ -23,10 +24,8 @@ import {
 } from "../lib/usecase/systemAdmin/serviceInvitationFlow";
 import { systemAdminPendingInvitationRevokeHandler } from "./systemAdminPendingInvitationAction";
 import { transactionalEmailJobStatusValidator } from "./email/model";
-import {
-  runSystemAdminReverifiedOperation,
-  systemAdminReverificationHintValidator,
-} from "./systemAdminReverification";
+import { runSystemAdminReverifiedOperation } from "./systemAdminReverification";
+import { strictReverificationHintValidator } from "./lib/strictReverificationHint";
 
 type Ctx = Pick<ActionCtx, "runQuery" | "runMutation">;
 
@@ -118,7 +117,7 @@ export const systemAdminServiceInvitationList = action({
         id: v.string(),
         email: v.string(),
         status: v.string(),
-        origin: v.union(v.literal("system_admin"), v.literal("group"), v.literal("unknown")),
+        origin: v.union(...SERVICE_INVITATION_ORIGIN_KINDS.map((kind) => v.literal(kind))),
         groupName: v.union(v.string(), v.null()),
         createdAt: v.number(),
         expiresAt: v.union(v.number(), v.null()),
@@ -146,10 +145,7 @@ export const systemAdminServiceInvitationSend = action({
     redirectUrl: v.string(),
     sessionToken: v.string(),
   },
-  returns: v.union(
-    v.object({ clerkInvitationId: v.string() }),
-    systemAdminReverificationHintValidator,
-  ),
+  returns: v.union(v.object({ clerkInvitationId: v.string() }), strictReverificationHintValidator),
   handler: async (ctx, args) =>
     await runSystemAdminReverifiedOperation(ctx, args, async (writeArgs) =>
       sendServiceInvitation(createServiceInvitationFlowDeps(ctx), writeArgs),
@@ -158,7 +154,7 @@ export const systemAdminServiceInvitationSend = action({
 
 export const systemAdminServiceInvitationRevoke = action({
   args: { invitationId: v.string(), reason: v.string(), sessionToken: v.string() },
-  returns: v.union(v.null(), systemAdminReverificationHintValidator),
+  returns: v.union(v.null(), strictReverificationHintValidator),
   handler: async (ctx, args) =>
     await runSystemAdminReverifiedOperation(ctx, args, async (writeArgs) =>
       revokeServiceInvitation(createServiceInvitationFlowDeps(ctx), writeArgs),
@@ -174,7 +170,7 @@ export const systemAdminServiceInvitationResend = action({
   },
   returns: v.union(
     v.object({ clerkInvitationId: v.string(), recreated: v.boolean() }),
-    systemAdminReverificationHintValidator,
+    strictReverificationHintValidator,
   ),
   handler: async (ctx, args) =>
     await runSystemAdminReverifiedOperation(ctx, args, async (writeArgs) =>

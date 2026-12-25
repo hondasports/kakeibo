@@ -10,6 +10,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
+import type { SaveFeedbackSeverity } from "../../ui";
 import { formatYen } from "../../../../lib/domain/common/currency";
 import { MAX_MONTHLY_BUDGET_YEN } from "../../../../lib/domain/groups/monthlyBudget";
 
@@ -20,7 +21,7 @@ export function MonthlyBudgetDescription() {
       <Typography component="h2" variant="h5">
         月予算
       </Typography>
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         月ごとの支出の上限。月次サマリーとダッシュボードで消化率と残額を確認できます。
       </Typography>
     </>
@@ -73,7 +74,7 @@ export function MonthlyBudgetOwnerForm({
           fullWidth
           helperText={
             inputError
-              ? `0以上${MAX_MONTHLY_BUDGET_YEN.toLocaleString("ja-JP")}以下の整数（円）で入力してください`
+              ? `月予算は 0 円から ${MAX_MONTHLY_BUDGET_YEN.toLocaleString("ja-JP")} 円まで整数で入れられます`
               : "空欄にすると予算を解除します"
           }
           id="monthly-budget"
@@ -158,7 +159,7 @@ export function MonthlyBudgetFeedbackSnackbar({
   feedback,
   onClose,
 }: {
-  feedback: { message: string; severity: "success" | "error" } | null;
+  feedback: { message: string; severity: SaveFeedbackSeverity } | null;
   onClose: () => void;
 }) {
   return (

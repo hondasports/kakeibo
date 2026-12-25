@@ -166,17 +166,17 @@ function SignedOutScreen() {
           <Typography sx={{ fontWeight: 700 }}>小さな支出と日々のメモを、軽く残せます。</Typography>
 
           <Box>
-            <Typography color="text.secondary" component="p" sx={{ mb: 0.5 }} variant="caption">
+            <Typography component="p" sx={{ color: "text.secondary", mb: 0.5 }} variant="caption">
               はじめての方は、次の3つで記録を始められます
             </Typography>
             <FirstRunSteps current={1} />
           </Box>
 
           <Box>
-            <Typography color="text.secondary" variant="body2">
+            <Typography sx={{ color: "text.secondary" }} variant="body2">
               招待を受けた方は、同じボタンからGoogleアカウントで登録へ進めます（招待制です）。
             </Typography>
-            <Typography color="text.secondary" variant="body2">
+            <Typography sx={{ color: "text.secondary" }} variant="body2">
               ログインまたは登録を進めると、利用規約とプライバシーポリシーに同意したものとみなします。
             </Typography>
           </Box>

@@ -1,4 +1,7 @@
 import { expect } from "vitest";
+import { escapeRegExp } from "../../lib/domain/common/regexp";
+
+export { hexToRgbText } from "./hexColor";
 
 /**
  * document に挿入された CSS（emotion 等）のテキストを集める。
@@ -56,16 +59,18 @@ export function collectEmotionDeclarations(element: Element): string {
 }
 
 function declarationsForSelector(css: string, selector: string) {
-  const selectorIndex = css.indexOf(selector);
-  if (selectorIndex < 0) return "";
-  const bodyStart = css.indexOf("{", selectorIndex);
-  const bodyEnd = css.indexOf("}", bodyStart);
-  if (bodyStart < 0 || bodyEnd < 0) return "";
-  return css.slice(bodyStart + 1, bodyEnd);
-}
-
-function escapeRegExp(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const declarations: string[] = [];
+  let searchStart = 0;
+  while (searchStart < css.length) {
+    const selectorIndex = css.indexOf(selector, searchStart);
+    if (selectorIndex < 0) break;
+    const bodyStart = css.indexOf("{", selectorIndex);
+    const bodyEnd = css.indexOf("}", bodyStart);
+    if (bodyStart < 0 || bodyEnd < 0) break;
+    declarations.push(css.slice(bodyStart + 1, bodyEnd));
+    searchStart = bodyEnd + 1;
+  }
+  return declarations.join("\n");
 }
 
 /** 要素の emotion クラスに、主色の focus-visible 輪郭を示す規則があることを確かめる。 */
@@ -74,7 +79,8 @@ export function expectFocusVisibleOutline(
   {
     outlineOffset = "2px",
     selectorSuffix = ":focus-visible",
-  }: { outlineOffset?: string; selectorSuffix?: string } = {},
+    outlineColor,
+  }: { outlineOffset?: string; selectorSuffix?: string; outlineColor?: string } = {},
 ) {
   const css = collectDocumentCssText();
   const declarations = Array.from(element.classList)
@@ -86,7 +92,13 @@ export function expectFocusVisibleOutline(
   const hasOutlineLonghand =
     /outline-style:\s*solid/.test(declarations) && /outline-width:\s*2px/.test(declarations);
   expect(hasOutlineShorthand || hasOutlineLonghand).toBe(true);
-  expect(declarations).toMatch(/outline-color:/);
+  if (outlineColor) {
+    expect(declarations).toMatch(
+      new RegExp(`outline-color:\\s*${escapeRegExp(outlineColor)}(?:;|\\s|$)`, "i"),
+    );
+  } else {
+    expect(declarations).toMatch(/outline-color:/);
+  }
   expect(declarations).toMatch(
     new RegExp(
       `outline-offset:\\s*(?:${escapeRegExp(outlineOffset)}(?:;|\\s|$)|calc\\(var\\(--_focusVisible-offset, 1\\) \\* ${escapeRegExp(outlineOffset)}\\))`,
@@ -108,4 +120,10 @@ export function mediaMinWidthRule(
   return new RegExp(
     `@media \\(min-width:\\s*${minWidth}\\)\\s*\\{(?:[^{}]|\\{[^}]*\\})*\\.${className}\\s*\\{[^}]*${declarations}`,
   );
+}
+
+/** 指定classへ `@media (min-width)` ruleを作るmatcher factoryを返す。 */
+export function mediaMinWidthRuleForClass(className: string) {
+  return (minWidth: string, declarations: string) =>
+    mediaMinWidthRule(className, minWidth, declarations);
 }

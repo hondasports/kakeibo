@@ -109,7 +109,7 @@ describe("MonthlySummaryPage（編集・削除）", () => {
     await user.clear(within(dialog).getByLabelText("金額"));
     await user.click(within(dialog).getByRole("button", { name: "保存" }));
 
-    expect(await within(dialog).findByText("金額は必須です")).toBeInTheDocument();
+    expect(await within(dialog).findByText("金額を入れると保存できます")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("金額")).toHaveAttribute("aria-invalid", "true");
     expect(updateMock).not.toHaveBeenCalled();
   });
@@ -131,7 +131,7 @@ describe("MonthlySummaryPage（編集・削除）", () => {
     await user.clear(within(dialog).getByLabelText("タイトル"));
     await user.click(within(dialog).getByRole("button", { name: "保存" }));
 
-    expect(await within(dialog).findByText("内容は必須です")).toBeInTheDocument();
+    expect(await within(dialog).findByText("内容を入れると保存できます")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("タイトル")).toHaveAttribute("aria-invalid", "true");
     expect(updateMock).not.toHaveBeenCalled();
   });
@@ -153,7 +153,7 @@ describe("MonthlySummaryPage（編集・削除）", () => {
     await user.clear(within(dialog).getByLabelText("日付"));
     await user.click(within(dialog).getByRole("button", { name: "保存" }));
 
-    expect(await within(dialog).findByText("日付を入力してください。")).toBeInTheDocument();
+    expect(await within(dialog).findByText("日付を入れると保存できます")).toBeInTheDocument();
     expect(updateMock).not.toHaveBeenCalled();
   });
   it("旧レシートを入力内容を変更して編集保存できる", async () => {

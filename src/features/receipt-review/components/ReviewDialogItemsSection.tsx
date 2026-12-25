@@ -1,12 +1,16 @@
 import { Box } from "@mui/material";
+import { useId, useState } from "react";
 import type {
   AiExpenseDraft,
+  EditableReviewItemField,
   ReviewItemValues,
 } from "../../../../lib/domain/aiExpenseDrafts/reviewTypes";
 import type { AiExpenseQueueCategory } from "../../../types/aiExpenseQueue";
 import type { ReviewGuidanceItem } from "../../../../lib/domain/aiExpenseDrafts/reviewGuidance";
 import type { AmountBasis } from "../../../../lib/domain/receipt/tax/types";
+import { getReviewItemsCollapseState } from "./reviewItemsCollapseModel";
 import {
+  ReviewItemsCollapseControl,
   ReviewItemsColumnHeader,
   ReviewItemsEmptyState,
   ReviewItemsGuidanceAlerts,
@@ -15,10 +19,35 @@ import {
   ReviewItemsTotalOnlyNotice,
 } from "./ReviewDialogItemsSectionParts";
 
+function useReviewItemsListCollapsed({
+  collapsible,
+  resetKey,
+}: {
+  collapsible: boolean;
+  resetKey: string;
+}) {
+  const [state, setState] = useState({ resetKey, collapsed: collapsible });
+  if (state.resetKey !== resetKey) {
+    setState({ resetKey, collapsed: collapsible });
+  } else if (state.collapsed && !collapsible) {
+    setState({ resetKey, collapsed: false });
+  }
+
+  const collapsed = (state.resetKey === resetKey ? state.collapsed : collapsible) && collapsible;
+  const openItemsList = () => setState({ resetKey, collapsed: false });
+  const toggleItemsList = () =>
+    setState((current) => ({ resetKey, collapsed: !current.collapsed }));
+
+  return { collapsed, openItemsList, toggleItemsList };
+}
+
 export type ReviewDialogItemsSectionProps = {
   items: ReviewItemValues[];
   products: ReviewItemValues[];
   guidance: ReviewGuidanceItem[];
+  collapseGuidance: ReviewGuidanceItem[];
+  amountMatched: boolean;
+  collapseResetKey: string;
   expanded: Record<string, boolean>;
   taxDetails: Record<string, boolean>;
   busy: boolean;
@@ -36,11 +65,7 @@ export type ReviewDialogItemsSectionProps = {
   onCategorySplitChange: (split: boolean) => void;
   onAddItem: () => void;
   onRemoveItem: (itemId: string) => void;
-  onItemChange: (
-    itemId: string,
-    field: keyof Pick<ReviewItemValues, "itemName" | "amountYen" | "categoryId" | "lineType">,
-    value: string,
-  ) => void;
+  onItemChange: (itemId: string, field: EditableReviewItemField, value: string) => void;
   onAssignCategoryToItems: (itemIds: string[], categoryId: string) => void;
   onDiscountTargetChange: (discountItemId: string, targetItemId: string) => void;
   onTaxRateChange?: (itemId: string, taxRatePercent: 0 | 8 | 10 | null) => void;
@@ -52,6 +77,9 @@ export function ReviewDialogItemsSection({
   items,
   products,
   guidance,
+  collapseGuidance,
+  amountMatched,
+  collapseResetKey,
   expanded,
   taxDetails,
   busy,
@@ -76,6 +104,23 @@ export function ReviewDialogItemsSection({
   onConfirmItemTax,
   onAmountBasisChange,
 }: ReviewDialogItemsSectionProps) {
+  const itemsListId = useId();
+  const collapseState = getReviewItemsCollapseState({
+    items,
+    guidance: collapseGuidance,
+    categoryNames,
+    amountMatched,
+  });
+  const { collapsed, openItemsList, toggleItemsList } = useReviewItemsListCollapsed({
+    collapsible: collapseState.collapsible,
+    resetKey: collapseResetKey,
+  });
+  const rowsVisible = !collapseState.collapsible || !collapsed;
+  const handleCategorySplitChange = (split: boolean) => {
+    if (split) openItemsList();
+    onCategorySplitChange(split);
+  };
+
   return (
     <Box
       component="fieldset"
@@ -95,41 +140,54 @@ export function ReviewDialogItemsSection({
           isCategorySplit={isCategorySplit}
           itemCount={items.length}
           onAddItem={onAddItem}
-          onCategorySplitChange={onCategorySplitChange}
+          onCategorySplitChange={handleCategorySplitChange}
           productCount={products.length}
         />
         <ReviewItemsGuidanceAlerts guidance={guidance} />
         {totalOnly && <ReviewItemsTotalOnlyNotice />}
         {!items.length && <ReviewItemsEmptyState />}
-        {items.length > 0 && <ReviewItemsColumnHeader />}
-        <ReviewItemsRows
-          items={items}
-          products={products}
-          guidance={guidance}
-          expanded={expanded}
-          taxDetails={taxDetails}
-          busy={busy}
-          categories={categories}
-          categoryNames={categoryNames}
-          isCategorySplit={isCategorySplit}
-          draft={draft}
-          totalOnly={totalOnly}
-          taxModelActive={taxModelActive}
-          taxUpdatingItemId={taxUpdatingItemId}
-          register={register}
-          onToggleItem={onToggleItem}
-          onOpenItem={onOpenItem}
-          onToggleTaxDetail={onToggleTaxDetail}
-          onCategorySplitChange={onCategorySplitChange}
-          onAddItem={onAddItem}
-          onRemoveItem={onRemoveItem}
-          onItemChange={onItemChange}
-          onAssignCategoryToItems={onAssignCategoryToItems}
-          onDiscountTargetChange={onDiscountTargetChange}
-          onTaxRateChange={onTaxRateChange}
-          onConfirmItemTax={onConfirmItemTax}
-          onAmountBasisChange={onAmountBasisChange}
-        />
+        {collapseState.collapsible && (
+          <ReviewItemsCollapseControl
+            categoryName={collapseState.categoryName}
+            controlsId={itemsListId}
+            expanded={!collapsed}
+            itemCount={items.length}
+            onToggle={toggleItemsList}
+          />
+        )}
+        {rowsVisible && items.length > 0 && <ReviewItemsColumnHeader />}
+        <Box id={itemsListId}>
+          {rowsVisible && (
+            <ReviewItemsRows
+              items={items}
+              products={products}
+              guidance={guidance}
+              expanded={expanded}
+              taxDetails={taxDetails}
+              busy={busy}
+              categories={categories}
+              categoryNames={categoryNames}
+              isCategorySplit={isCategorySplit}
+              draft={draft}
+              totalOnly={totalOnly}
+              taxModelActive={taxModelActive}
+              taxUpdatingItemId={taxUpdatingItemId}
+              register={register}
+              onToggleItem={onToggleItem}
+              onOpenItem={onOpenItem}
+              onToggleTaxDetail={onToggleTaxDetail}
+              onCategorySplitChange={handleCategorySplitChange}
+              onAddItem={onAddItem}
+              onRemoveItem={onRemoveItem}
+              onItemChange={onItemChange}
+              onAssignCategoryToItems={onAssignCategoryToItems}
+              onDiscountTargetChange={onDiscountTargetChange}
+              onTaxRateChange={onTaxRateChange}
+              onConfirmItemTax={onConfirmItemTax}
+              onAmountBasisChange={onAmountBasisChange}
+            />
+          )}
+        </Box>
       </Box>
     </Box>
   );

@@ -3,24 +3,20 @@
  * domain 層の型（string ID）と Convex の Id<> の変換をここで吸収する。
  */
 import type { MutationCtx, QueryCtx } from "../../../convex/_generated/server";
-import type { Doc, Id } from "../../../convex/_generated/dataModel";
+import type { Id } from "../../../convex/_generated/dataModel";
+import { docToFieldsWithId } from "../docMapping";
 import type { EntryFavoriteFields } from "../../domain/entryFavorites/entryFavorite";
 import type {
   EntryFavoriteReadRepository,
   EntryFavoriteRepository,
 } from "../../domain/entryFavorites/entryFavoriteRepository";
 
-function toFields(doc: Doc<"entryFavorites">): EntryFavoriteFields {
-  const { _id, _creationTime, ...fields } = doc;
-  return { ...fields, id: _id };
-}
-
 async function findFavoriteById(
   ctx: Pick<QueryCtx | MutationCtx, "db">,
   id: string,
 ): Promise<EntryFavoriteFields | null> {
   const doc = await ctx.db.get(id as Id<"entryFavorites">);
-  return doc === null ? null : toFields(doc);
+  return doc === null ? null : docToFieldsWithId(doc);
 }
 
 async function listFavoritesByUserAndGroup(
@@ -34,7 +30,7 @@ async function listFavoritesByUserAndGroup(
       q.eq("userId", userId).eq("groupId", groupId as Id<"groups">),
     )
     .collect();
-  return docs.sort((a, b) => b.createdAt - a.createdAt).map(toFields);
+  return docs.sort((a, b) => b.createdAt - a.createdAt).map(docToFieldsWithId);
 }
 
 export function createEntryFavoriteReadRepository(

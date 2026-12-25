@@ -102,7 +102,7 @@ src/
                                #   （確認結果の判定は lib/domain/aiExpenseDrafts の reviewChecks 等）
     monthly-summary/           # 月次サマリページ
       components/
-      lib/
+      hooks/
       pages/
       utils/
     yearly-summary/            # 年次サマリページ
@@ -123,6 +123,7 @@ src/
                                #   ExpenseEntryEditDialog, ExpenseEntryDraftItemsEditor,
                                #   ExpenseEntryDeleteDialog, MemoExpandableText, ...
       hooks/                   # useExpenseEntryEditDialogState
+      lib/                     # receiptToEntryPrefill
       types/                   # CategorySummary, ReceiptItem, ReceiptGroup, IncomeItem, ...
       utils/                   # bulkSelection, memoExpandableTextUtils
     app-shell/                 # レイアウト・公開・異常系ページ
@@ -135,8 +136,9 @@ src/
       lib/                     # clerkError, convexError, clerkUserDisplayName
       index.ts
     dashboard/
-      components/              # DashboardInputPanel, DashboardSummaryRow, WeekComparisonChart, ...
+      components/              # DashboardInputPanel, DashboardSummaryRow, DashboardWeekOverview, ...
       hooks/
+      lib/                     # weekOverview
       pages/
       utils/
       index.ts
@@ -165,16 +167,19 @@ src/
       index.ts
     week/                      # 週ナビ・日付ユーティリティ
       components/
+      hooks/
       lib/
       index.ts
     weekly-summary/            # 週次サマリページ
       components/              # WeeklySummaryPanel, SummaryMetricsPanel,
                                #   WeeklyCategoryBreakdown,
                                #   ExpenseBulkCategoryDialog, ExpenseBulkDeleteDialog, ...
+      hooks/
       pages/
       types/                   # WeeklySummaryPanelProps（共有表示型は summary-shared/types 参照）
       utils/                   # weeklyExpenseChartData
     account-deletion/          # アカウント削除リクエスト・status UI
+      components/
       pages/
       index.ts
     first-run/                 # 初回体験の最後の「最初の1件」（`/welcome`）
@@ -185,6 +190,7 @@ src/
     system-admin/                # `/admin` システム管理者 UI
       components/
       hooks/
+      lib/                     # displayLabels
       pages/
       types.ts
       index.ts
@@ -339,12 +345,12 @@ feature（例: `summary-shared`、`receipt-review`）へ分離し、特定の表
 
 | 依存元 | 依存先 | 用途 |
 | --- | --- | --- |
-| `app-shell` | `week`, `auth`, `ui`, `expense-search` | レイアウト・ナビ・ユーザー表示・検索ボックス（`ExpenseSearchBox`） |
+| `app-shell` | `week`, `auth`, `ui`, `expense-search`, `group-admin` | レイアウト・ナビ・ユーザー表示・検索ボックス（`ExpenseSearchBox`）・利用中グループ表示（`ActiveGroupLink`） |
 | `account-deletion` | `app-shell` | 状態画面（`PublicStatusPage`）・問い合わせ先 |
-| `group-admin` | `app-shell`, `first-run`, `auth`, `ui` | OAuth callback パス・初回体験のステップ表示（`FirstRunSteps`） |
+| `group-admin` | `auth`, `ui` | OAuth callback パス・初回体験のステップ表示（`FirstRunSteps`） |
 | `first-run` | `dashboard`, `expense-entry`, `week`, `ui` | 週セッション（`useWeekSession`）・入力欄の下部固定バー |
 | `settings` | `group-admin`, `expense-entry`, `week`, `auth`, `ui` | グループ設定パネル・定期ルールの表示・週設定 |
-| `expense-entry` | `ai-expense-queue`, `ui`, `week` | AI キュー UI・共通 UI・週選択 |
+| `expense-entry` | `ai-expense-queue`, `ui`, `week`, `group-admin` | AI キュー UI・共通 UI・週選択・利用中グループ表示（`ActiveGroupLink`） |
 | `ai-expense-queue` | `receipt-review`, `ui`, `src/types` | レビューダイアログ・受け渡し型 |
 | `summary-shared` | `receipt-review`, `expense-entry`, `ui` | 明細の確認部品・入力への複写データ型 |
 | `weekly-summary`, `monthly-summary`, `yearly-summary`, `dashboard`, `expense-search` | `summary-shared`, `week`, `ui` | 集計表示部品・履歴ナビ（`HistoryNavigation`）・週ユーティリティ |
@@ -436,7 +442,7 @@ feature 間の import に循環は無い（`src/featureImportBoundary.test.ts` �
   （`GroupInvitationCleanupService`）を interface として宣言する。監査ログのポートは
   `lib/domain/groups/managementAuditLogRepository.ts`（`ManagementAuditLogReadRepository`・
   `ManagementAuditLogRecorder`）にある。`lib/convex/groups/` のアダプタは次の既存実装へ委譲する。
-  メール通知は `convex/email/jobs.ts`、アカウント削除ガードは `convex/accountDeletion.ts`、
+  メール通知は `convex/email/jobs.ts`、アカウント削除ガードは `lib/convex/groups/convexAccountDeletionGuard.ts`、
   最後の owner 保護は `convex/groups/adminGuards.ts`、招待クリーンアップは
   `lib/convex/groups/invitationHandlers/`（`revoke`・`staleCleanup`）。
   監査ログのアダプタ（`convexManagementAuditLog.ts`）は委譲せず `ctx.db` を直接使う。
@@ -480,9 +486,7 @@ feature 間の import に循環は無い（`src/featureImportBoundary.test.ts` �
   進行中ガードの共有 helper と、プレビュー/ステータス参照、退会リクエスト開始、
   リトライ、failed purge リセット、準備バッチ、purge 進捗確認、mark 系、
   finalize、完了リクエスト掃除を 1 操作 1 関数で提供する。
-- **プレゼンテーション**: `convex/accountDeletion.ts` は endpoint 定義と
-  `loadAccountDeletionClassification` / `deleteOrphanedGroupMemberships` /
-  `assertAccountDeletionNotInProgress` の互換シムのみを持ち、
+- **プレゼンテーション**: `convex/accountDeletion.ts` は endpoint 定義のみを持ち、
   ctx.db/ctx.scheduler の直接アクセスはゼロ。退会開始 mutation は internal で、
   公開入口は `convex/accountDeletionActions.ts` の `"use node"` action である。
   この action は退会開始の本人再認証の条件（正本は `docs/auth-guard.md`）を検証し、
@@ -534,10 +538,10 @@ feature 間の import に循環は無い（`src/featureImportBoundary.test.ts` �
   ゲート、管理者コンテキスト/一覧/監査一覧、grant/revoke/bootstrap/recover、
   メンバーシップ 5 操作・ロール 2 操作・ownerless 復旧、検索 4 件
   （監査 insert つき）、pending 招待 3 件、削除ジョブ一覧/再開を提供する。
-- **プレゼンテーション**: `convex/systemAdmin*.ts` は endpoint 定義と
-  `requireSystemAdmin` 互換シムのみを持ち、ctx.db/ctx.scheduler の直接アクセスは
-  ゼロ。`systemAdminPendingInvitationAction.ts` は `"use node"` の Clerk 連携
-  action として据え置き。
+- **プレゼンテーション**: `convex/systemAdmin*.ts` は endpoint 定義のみを持ち、
+  ctx.db/ctx.scheduler の直接アクセスはゼロ。action 公開入口の事前認可は
+  `convex/lib/systemAdminAuth.ts` が `requireSystemAdminActor` へ委譲する。
+  `systemAdminPendingInvitationAction.ts` は `"use node"` の Clerk 連携 action として据え置き。
 - **監査フィールド・通知 dedupe キー（`auditId:recipientUserId` /
   `auditId:user:...` / `auditId:email:...`）・payloadJson・エラー文言・
   発生順序は不変**。
@@ -1010,8 +1014,9 @@ Convex関数を実装する時点で、未認証の場合に拒否されるこ�
 ### 6.4 システム管理者の認可
 
 システム管理者権限は `groupMembers.role` や Clerk metadata から分離し、Convex の
-`systemAdmins` を正本とする。全管理 API は `requireSystemAdmin` を入口で実行し、
-active record が確認できない場合は fail closed にする。
+`systemAdmins` を正本とする。全管理 API は `requireSystemAdminActor` による
+active admin 確認を入口または公開actionの事前認可で実行し、active record が確認できない場合は
+fail closed にする。
 
 システム管理者は管理情報だけを扱い、家計データのグループ認可を迂回できない。
 現行コードでは `systemAdmins` テーブル、関連 API、`/admin` UI は実装済みである。
@@ -1046,6 +1051,7 @@ active record が確認できない場合は fail closed にする。
 | `/__e2e__/ai-expense-queue`    | E2E専用画面        | 開発時または release candidate E2E build のみAI支出下書きキューを検証する     |
 | `/__e2e__/input-workbench`     | E2E専用画面        | 開発時または release candidate E2E build のみ入力ワークベンチのレイアウトを検証する |
 | `/__e2e__/ai-expense-queue-expense-entries` | E2E専用画面 | 開発時または release candidate E2E build のみ expenseEntries 登録を検証する |
+| `/__e2e__/group-invitation-profile-form` | E2E専用画面 | 開発時または release candidate E2E build のみ招待後プロフィール入力フォームを検証する |
 | `/guide` | 使い方 | アプリ内ガイドを表示する |
 | `/updates` | 更新履歴 | ユーザー向け更新履歴を表示する |
 | `/settings/account/delete` | アカウント削除 | アカウント削除をリクエストする |
@@ -1281,6 +1287,7 @@ MVPの画面で全明細を常時表示しない場合でも、将来の複数�
 ## 10. Convex function設計
 
 Convex API は `api.<module>.<queries|mutations|actions>.<functionName>` 形式で参照する。
+この節に挙げる関数は設計上重要な代表例であり、網羅一覧ではない。公開・internal 関数の正本は `convex/**` のコードであり、主要な振る舞いは対応するテストで検証する。関数の追加・整理ごとにここへ手動で全件を同期しない。
 
 ### 10.1 手入力（expenseEntries）
 
@@ -1426,7 +1433,7 @@ Convex API は `api.<module>.<queries|mutations|actions>.<functionName>` 形式�
 - `receiptAnalysisJobs.actions.checkAiReviewRequired(batchId)`（internal action）
 
 バッチ画像解析は `receiptAnalysisBatches` / `receiptAnalysisImageJobs` テーブルで管理する。
-各ジョブは `analyzeImageJob` action で非同期に処理する。完了時に `finalizeAnalysisAttempt` でジョブを終端に確定し、適用されたときは `recomputeBatchProgress` でジョブの実状態からバッチの進捗を再計算する。`incrementBatchProcessedCount` と `finalizeBatchStatus` はデプロイ前に開始した action の互換入口として同じ再計算を呼ぶ。
+各ジョブは `analyzeImageJob` action で非同期に処理する。完了時に `finalizeAnalysisAttempt` でジョブを終端に確定し、適用されたときは `recomputeBatchProgress` でジョブの実状態からバッチの進捗を再計算する。
 
 `analyzeImageJob` は job が `queued` のときだけ画像解析を実行し、それ以外の状態では解析せずに終了する。
 有料の解析呼び出しを不正な状態で開始しないよう、`updateJobStatus` も `running` への遷移時に
@@ -2022,13 +2029,13 @@ Messaging API channel の default Rich Menu は、既存の読み取り専用テ
 
 ### 22.6 LINE画像intakeとAI下書き
 
-連携済みユーザーが1:1で送ったレシート画像は、`messageId` をキーに Messaging API の content 取得を内部actionで行う。取得バイナリはaction内の一時値だけとし、`lineWebhookEvents` / `lineImageJobs` / `aiExpenseDrafts` / Convex Storage へ画像本体を保存しない。`lineImageJobs` は `webhookEventId`、kakeibo `userId`、`messageId`、処理状態、任意の `skipReason` / `draftId` だけを持つ。
+連携済みユーザーが1:1で送ったレシート画像は、`messageId` をキーに Messaging API の content 取得を内部actionで行う。取得バイナリはaction内の一時値だけとし、`lineWebhookEvents` / `lineImageJobs` / `aiExpenseDrafts` / Convex Storage へ画像本体を保存しない。`lineImageJobs` は `webhookEventId`、kakeibo `userId`、`messageId`、処理状態、任意の `skipReason` / `draftId` / 日次利用枠の消費状態と消費先groupId、作成・更新時刻を持つ。
 
 - 認可は unique な active `lineAccountLinks` から解決した kakeibo `userId` を使い、LINE userId を認可キーにしない。Clerk は webhook HTTP action に載せない。
 - 未連携、複数active linkの不整合、グループ未所属、activeグループ未解決では下書きを作らず、家計金額も返さない。未所属・未解決の返信文は読み取り専用サマリーと同じ文言を使う。
 - OpenAI へ送る前に、既存Webと同じ `users.receiptImageExternalApiConsentAcceptedAt` を確認する。LINE画像送信そのものを同意とは扱わない。同意UIはLINE側に作らない。
 - 抽出と下書き作成は Web と同じ `extractReceiptFieldsFromImage` と `classifyCreatedDraft()` を使う。画像作成直後は `user_confirmation_required` により常に `needs_review` とする。`expenseEntries` / `receipts` への自動登録はしない。
-- 有料解析の開始前に、Webと同じグループごと・日本時間の暦日100回の日次利用枠を同じtransactionで消費する。上限に達していれば有料解析は実行せず、jobを `daily_limit` でスキップし、上限に達した案内を返信する。枠の判定・消費は `lib/convex/receiptAnalysisJobs/dailyUsageConsumption.ts` をWeb経路と共有する。
+- 有料解析の開始前に、Webと同じグループごと・日本時間の暦日100回の日次利用枠を同じtransactionで消費する。上限に達していれば有料解析は実行せず、jobを `daily_limit` でスキップし、上限に達した案内を返信する。枠の判定・消費は `lib/convex/receiptAnalysisJobs/dailyUsageConsumption.ts` をWeb経路と共有する。初回消費で消費先groupIdをjobへ保存し、自動再試行ではactive groupが変わってもそのグループのカテゴリと保存先へ固定する。固定先グループへの現在の所属が無ければ別グループへ切り替えず、下書きを保存しない。
 - 返信は Messaging API の reply のみとし、Push は使わない。確認導線は `APP_BASE_URL` の `/weeks/current/input` へ誘導する。返信文に家計金額を含めない。
 - 過大または非対応画像はリサイズせずスキップして失敗返信する。解析失敗時は Web と同じ failed 下書きを残す。
 - Development / Preview / CI の未設定時は `LINE_INTEGRATION_MODE=mock` と `RECEIPT_IMAGE_EXTRACTOR_MODE=mock` を既定にする。preview-deploy と e2e は既存の `LINE_INTEGRATION_MODE=real` を上書きしない。`real` のときは共有 DEV / Preview deployment から実 LINE API を呼びうる。テストコード自体は mock client のまま実 LINE に依存しない。

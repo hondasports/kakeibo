@@ -63,21 +63,19 @@ function AuditLogRow({
           sx={{ justifyContent: "space-between" }}
         >
           <Stack spacing={0.25} sx={{ minWidth: 0 }}>
-            <Typography color="text.secondary" id={createdAtId} variant="body2">
+            <Typography sx={{ color: "text.secondary" }} id={createdAtId} variant="body2">
               {formatDateTimeWithSecondsInJapanTime(item.createdAt)}
             </Typography>
             <Typography
-              color="text.secondary"
               id={actorId}
-              sx={{ overflowWrap: "anywhere" }}
+              sx={{ color: "text.secondary", overflowWrap: "anywhere" }}
               variant="body2"
             >
               操作者: {item.actorDisplayName ?? item.actorUserId ?? item.actorType}
             </Typography>
             <Typography
-              color="text.secondary"
               id={targetId}
-              sx={{ overflowWrap: "anywhere" }}
+              sx={{ color: "text.secondary", overflowWrap: "anywhere" }}
               variant="body2"
             >
               対象: {item.targetDisplayName ?? item.targetUserId ?? item.targetId ?? "-"}
@@ -139,7 +137,7 @@ export function AuditLogList({
         })}
       </SystemAdminLedgerList>
       {logs.isDone ? (
-        <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
+        <Typography sx={{ color: "text.secondary", mt: 1 }} variant="body2">
           最後のページです
         </Typography>
       ) : (

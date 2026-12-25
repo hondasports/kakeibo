@@ -1,9 +1,16 @@
+import { ConvexError } from "convex/values";
 import { httpAction } from "../_generated/server";
 
 const E2E_ALLOWED_APP_ENVS = new Set(["development"]);
 const MAX_E2E_BODY_BYTES = 32_768;
 
-function jsonResponse(body: Record<string, unknown>, status: number) {
+/** E2E HTTP endpointの文字列入力に共通の上限。 */
+export const MAX_E2E_FIELD_LENGTH = 512;
+
+/** E2E fixture prefixに共通の上限。fixture識別子のpatternはfixtureごとに固定する。 */
+export const MAX_E2E_FIXTURE_PREFIX_LENGTH = 80;
+
+export function e2eJsonResponse(body: Record<string, unknown>, status: number) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -23,23 +30,23 @@ export function getConfiguredE2eUserId() {
 }
 
 export function invalidJsonResponse() {
-  return jsonResponse({ error: "Invalid JSON body." }, 400);
+  return e2eJsonResponse({ error: "Invalid JSON body." }, 400);
 }
 
 export function requireE2eSecret(req: Request, notEnabledMessage: string): Response | null {
   // APP_ENV未設定・未知値・productionではfail-closedにする。
   if (!isE2eAppEnvironment()) {
-    return jsonResponse({ error: "E2E endpoints are disabled in this environment." }, 503);
+    return e2eJsonResponse({ error: "E2E endpoints are disabled in this environment." }, 503);
   }
 
   const secret = process.env.E2E_CLEANUP_SECRET;
   if (!secret) {
-    return jsonResponse({ error: notEnabledMessage }, 503);
+    return e2eJsonResponse({ error: notEnabledMessage }, 503);
   }
 
   const clientSecret = req.headers.get("X-E2E-Cleanup-Secret");
   if (!clientSecret || !constantTimeStringEqual(clientSecret, secret)) {
-    return jsonResponse({ error: "Unauthorized." }, 401);
+    return e2eJsonResponse({ error: "Unauthorized." }, 401);
   }
 
   return null;
@@ -48,12 +55,45 @@ export function requireE2eSecret(req: Request, notEnabledMessage: string): Respo
 export function requireE2eUserId(requestedUserId: string | null | undefined): Response | null {
   const configuredUserId = getConfiguredE2eUserId();
   if (!configuredUserId) {
-    return jsonResponse({ error: "E2E test user is not configured." }, 503);
+    return e2eJsonResponse({ error: "E2E test user is not configured." }, 503);
   }
   if (requestedUserId !== configuredUserId) {
-    return jsonResponse({ error: "Forbidden." }, 403);
+    return e2eJsonResponse({ error: "Forbidden." }, 403);
   }
   return null;
+}
+
+export function assertE2eFixtureEnvironment({
+  prefix,
+  actorUserId,
+  prefixPattern,
+  maxPrefixLength,
+}: {
+  prefix: string;
+  actorUserId: string;
+  prefixPattern: RegExp;
+  maxPrefixLength: number;
+}) {
+  if (!isE2eAppEnvironment()) throw new ConvexError("E2E fixture is disabled in production");
+  const configuredUserId = getConfiguredE2eUserId();
+  if (!configuredUserId || actorUserId !== configuredUserId)
+    throw new ConvexError("E2E actor is not authorized");
+  if (prefix.length > maxPrefixLength || !prefixPattern.test(prefix)) {
+    throw new ConvexError("invalid fixture prefix");
+  }
+}
+
+export type E2eActorFixtureBody = { actorUserId?: string; prefix?: string };
+
+export async function readE2eActorFixtureBody(
+  req: Request,
+): Promise<E2eActorFixtureBody | Response> {
+  const result = await readE2eJsonObject<E2eActorFixtureBody>(req);
+  if (result instanceof Response) return result;
+  if (typeof result.actorUserId !== "string" || typeof result.prefix !== "string") {
+    return invalidJsonResponse();
+  }
+  return result;
 }
 
 export async function readE2eJsonObject<T extends Record<string, unknown>>(
@@ -61,7 +101,7 @@ export async function readE2eJsonObject<T extends Record<string, unknown>>(
 ): Promise<T | Response> {
   const contentLength = req.headers.get("content-length");
   if (contentLength && Number(contentLength) > MAX_E2E_BODY_BYTES) {
-    return jsonResponse({ error: "Payload Too Large." }, 413);
+    return e2eJsonResponse({ error: "Payload Too Large." }, 413);
   }
 
   const chunks: Uint8Array[] = [];
@@ -75,7 +115,7 @@ export async function readE2eJsonObject<T extends Record<string, unknown>>(
         totalBytes += value.byteLength;
         if (totalBytes > MAX_E2E_BODY_BYTES) {
           await reader.cancel();
-          return jsonResponse({ error: "Payload Too Large." }, 413);
+          return e2eJsonResponse({ error: "Payload Too Large." }, 413);
         }
         chunks.push(value);
       }
@@ -128,7 +168,7 @@ export function createE2eAuthCheckResponse(req: Request): Response {
   if (userConfigurationError) {
     return userConfigurationError;
   }
-  return jsonResponse({ ok: true }, 200);
+  return e2eJsonResponse({ ok: true }, 200);
 }
 
 export const e2eCleanupAuthCheckHandler = httpAction(async (_ctx, req) =>

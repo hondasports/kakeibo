@@ -162,6 +162,12 @@ export type ReviewItemValues = AiExpenseItemTaxDetails & {
   warnings?: string[];
 };
 
+/** 確認画面で直接編集できる明細項目。 */
+export type EditableReviewItemField = keyof Pick<
+  ReviewItemValues,
+  "itemName" | "amountYen" | "categoryId" | "lineType"
+>;
+
 export type AiExpenseReviewSubmitResult = {
   status: ReviewableDraftStatus;
   reviewReasons: string[];

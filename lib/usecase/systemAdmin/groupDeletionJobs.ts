@@ -2,15 +2,12 @@
  * listGroupDeletionJobs / resumeGroupDeletion ユースケース。
  */
 import { ConvexError } from "convex/values";
-import {
-  getNormalizeReasonErrorMessage,
-  normalizeSystemAdminReason,
-} from "../../domain/systemAdmin/reason";
 import { sanitizeGroupDeletionErrorCategory } from "../../domain/systemAdmin/groupDeletion";
 import type { GroupDeletionJobStatus } from "../../domain/groupDeletion/groupDeletionJob";
 import type { PaginationOpts } from "../../domain/pagination";
 import type { SystemAdminMutationDeps, SystemAdminQueryDeps } from "./deps";
 import { requireSystemAdminActor } from "./actor";
+import { requireNormalizedReason } from "./reason";
 
 export async function listGroupDeletionJobs(
   deps: Pick<SystemAdminQueryDeps, "admins" | "users" | "groupDeletionJobs">,
@@ -55,11 +52,7 @@ export async function resumeGroupDeletionForSystemAdmin(
   args: { tokenIdentifier: string; jobId: string; reason: string },
 ): Promise<null> {
   const actor = await requireSystemAdminActor(deps, args.tokenIdentifier);
-  const reasonResult = normalizeSystemAdminReason(args.reason);
-  if (!reasonResult.success) {
-    throw new ConvexError(getNormalizeReasonErrorMessage(reasonResult.error));
-  }
-  const reason = reasonResult.reason;
+  const reason = requireNormalizedReason(args.reason);
   const job = await deps.groupDeletionJobs.get(args.jobId);
   if (job === null) throw new ConvexError("削除ジョブが見つかりません");
   await deps.groupDeletionWorkflow.resume({ jobId: args.jobId });

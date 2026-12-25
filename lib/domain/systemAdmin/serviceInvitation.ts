@@ -1,4 +1,8 @@
-import { CLERK_INVITATION_EXPIRES_IN_DAYS } from "../groups/clerkInvitations";
+import {
+  CLERK_INVITATION_EXPIRES_IN_DAYS,
+  CLERK_INVITATION_STATUSES,
+  type ClerkInvitationStatus,
+} from "../groups/clerkInvitations";
 
 export {
   MAX_INVITATION_EMAIL_JOBS,
@@ -14,12 +18,22 @@ export const SERVICE_INVITATION_EXPIRES_IN_DAYS = CLERK_INVITATION_EXPIRES_IN_DA
 /** 管理者が作った招待に付ける publicMetadata.source の値。 */
 export const SERVICE_INVITATION_SOURCE = "system_admin";
 
-export const SERVICE_INVITATION_STATUSES = ["pending", "accepted", "revoked", "expired"] as const;
-export type ServiceInvitationStatus = (typeof SERVICE_INVITATION_STATUSES)[number];
+export const SERVICE_INVITATION_STATUSES = CLERK_INVITATION_STATUSES;
+export type ServiceInvitationStatus = ClerkInvitationStatus;
+
+/** Clerk取消とConvex確定の間を回復する操作記録の種別。現状はrevokeだけ。 */
+export const SERVICE_INVITATION_REVOCATION_OPERATION_TYPE = "revoke" as const;
+/** 取消操作記録の状態遷移。started後にcompletedへ確定する。 */
+export const SERVICE_INVITATION_REVOCATION_OPERATION_STATUSES = ["started", "completed"] as const;
+export type ServiceInvitationRevocationOperationStatus =
+  (typeof SERVICE_INVITATION_REVOCATION_OPERATION_STATUSES)[number];
 
 export function isServiceInvitationStatus(value: unknown): value is ServiceInvitationStatus {
   return (SERVICE_INVITATION_STATUSES as readonly unknown[]).includes(value);
 }
+
+/** 招待元の種別。API validatorとドメイン判定で同じ集合を使う。 */
+export const SERVICE_INVITATION_ORIGIN_KINDS = ["system_admin", "group", "unknown"] as const;
 
 /**
  * 招待元。管理者=publicMetadata.source、グループ=publicMetadata.groupId、

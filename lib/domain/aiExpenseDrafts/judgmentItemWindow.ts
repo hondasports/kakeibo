@@ -6,6 +6,10 @@
  */
 export const DRAFT_JUDGMENT_ITEM_LIMIT = 100;
 
+/** 金額・税判定に使う明細範囲。既定の判定窓か、保存経路向けの全件かを表す。 */
+export const DRAFT_JUDGMENT_ITEM_SCOPES = ["judgment_window", "all_items"] as const;
+export type DraftJudgmentItemScope = (typeof DRAFT_JUDGMENT_ITEM_SCOPES)[number];
+
 /**
  * 判定対象の明細窓（先頭 DRAFT_JUDGMENT_ITEM_LIMIT 件）を切り出す。
  * items は作成順の昇順（listByDraftAsc と同じ順序）で渡す。

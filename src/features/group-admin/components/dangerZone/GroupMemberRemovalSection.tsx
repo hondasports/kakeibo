@@ -20,7 +20,7 @@ export function GroupMemberRemovalSection({
         <Typography component="h3" sx={{ mb: 1 }} variant="subtitle1">
           メンバー解除
         </Typography>
-        <Typography color="text.secondary" variant="body2">
+        <Typography sx={{ color: "text.secondary" }} variant="body2">
           解除できるメンバーはいません。
         </Typography>
       </Box>

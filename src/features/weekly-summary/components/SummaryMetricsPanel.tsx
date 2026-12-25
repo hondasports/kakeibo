@@ -1,18 +1,9 @@
 import { Box, Paper, Skeleton, Typography } from "@mui/material";
-import {
-  formatSignedPercent,
-  formatSignedYen,
-  formatYen,
-} from "../../../../lib/domain/common/currency";
+import { formatSignedYen, formatYen } from "../../../../lib/domain/common/currency";
 
 function formatSignedAmount(value: number | null): string {
   if (value === null) return "比較データなし";
   return formatSignedYen(value);
-}
-
-function formatSignedRate(value: number | null): string {
-  if (value === null) return "比較データなし";
-  return formatSignedPercent(value);
 }
 
 function Metric({
@@ -30,7 +21,7 @@ function Metric({
     tone === "good" ? "success.main" : tone === "warning" ? "error.main" : "text.primary";
   return (
     <Box aria-label={label} className="weekly-summary-metric" role="group">
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         {label}
       </Typography>
       <Typography
@@ -49,13 +40,11 @@ export function SummaryMetricsPanel({
   totalAmountYen,
   totalIncomeYen,
   previousDiff,
-  averageRate,
   isLoading = false,
 }: {
   totalAmountYen: number;
   totalIncomeYen: number;
   previousDiff: number | null;
-  averageRate: number | null;
   isLoading?: boolean;
 }) {
   return (
@@ -65,8 +54,8 @@ export function SummaryMetricsPanel({
       elevation={0}
     >
       {isLoading ? (
-        <Box className="weekly-summary-metrics-grid">
-          {[0, 1, 2].map((key) => (
+        <Box className="weekly-summary-metrics-grid weekly-summary-metrics-grid--loading">
+          {[0, 1].map((key) => (
             <Skeleton key={key} height={58} variant="rounded" />
           ))}
         </Box>
@@ -80,11 +69,6 @@ export function SummaryMetricsPanel({
             label="前週差"
             value={formatSignedAmount(previousDiff)}
             tone={previousDiff === null ? "default" : previousDiff <= 0 ? "good" : "warning"}
-          />
-          <Metric
-            label="直前2週平均との増減率"
-            value={formatSignedRate(averageRate)}
-            tone={averageRate === null ? "default" : averageRate <= 0 ? "good" : "warning"}
           />
         </Box>
       )}

@@ -6,7 +6,7 @@ export function readCssSource(path: string): string {
   return readFileSync(resolve(process.cwd(), path), "utf8");
 }
 
-function closingBraceIndex(source: string, from: number): number {
+export function closingBraceIndex(source: string, from: number): number {
   let depth = 1;
   for (let i = from; i < source.length; i += 1) {
     if (source[i] === "{") depth += 1;

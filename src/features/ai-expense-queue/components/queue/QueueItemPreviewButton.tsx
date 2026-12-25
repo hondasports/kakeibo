@@ -36,7 +36,7 @@ export function QueueItemPreviewButton({
       >
         <Stack spacing={0.25} sx={{ alignItems: "center", justifyContent: "center" }}>
           <ImageOutlinedIcon color="disabled" fontSize="small" />
-          <Typography color="text.secondary" variant="caption">
+          <Typography sx={{ color: "text.secondary" }} variant="caption">
             画像なし
           </Typography>
         </Stack>

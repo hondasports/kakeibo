@@ -13,9 +13,9 @@ import { getCurrentWeekStartDate } from "../../week";
 import { YearlyMetrics } from "../components/YearlyMetrics";
 import { YearlyMonthList } from "../components/YearlyMonthList";
 import { YearNavigator } from "../components/YearNavigator";
-import { YearlyTrendChart, type YearlyChartMode } from "../components/YearlyTrendChart";
+import { YearlyTrendChart } from "../components/YearlyTrendChart";
 import { addYears, getCurrentYear, isFutureYear, normalizeYear } from "../lib/yearNavigation";
-import { buildYearlyTrendChartData } from "../utils/yearlyTrendChartData";
+import { buildYearlyTrendChartData, type YearlyChartMode } from "../utils/yearlyTrendChartData";
 
 function YearlySummarySection({ year }: { year: string }) {
   const [chartMode, setChartMode] = useState<YearlyChartMode>("balance");

@@ -5,24 +5,16 @@ import { internal } from "../_generated/api";
 import type { MutationCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 import {
-  isE2eAppEnvironment,
-  readE2eJsonObject,
+  assertE2eFixtureEnvironment,
+  e2eJsonResponse,
+  invalidJsonResponse,
+  MAX_E2E_FIXTURE_PREFIX_LENGTH,
+  readE2eActorFixtureBody,
   requireE2eSecret,
   requireE2eUserId,
 } from "./e2eAuth";
 
 const prefixPattern = /^e2e-system-admin-291-[a-z0-9-]+$/;
-const MAX_PREFIX_LENGTH = 80;
-
-function assertFixtureEnvironment(prefix: string, actorUserId: string) {
-  if (!isE2eAppEnvironment()) throw new ConvexError("E2E fixture is disabled in production");
-  const configuredUserId = process.env.E2E_CLERK_USER_ID?.trim().replace(/^['"]+|['"]+$/g, "");
-  if (!configuredUserId || actorUserId !== configuredUserId)
-    throw new ConvexError("E2E actor is not authorized");
-  if (prefix.length > MAX_PREFIX_LENGTH || !prefixPattern.test(prefix)) {
-    throw new ConvexError("invalid fixture prefix");
-  }
-}
 
 async function deleteFixture(ctx: MutationCtx, prefix: string) {
   const fixture = await ctx.db
@@ -78,7 +70,12 @@ async function deleteFixture(ctx: MutationCtx, prefix: string) {
 export const seedSystemAdminMembershipFixture = internalMutation({
   args: { actorUserId: v.string(), prefix: v.string() },
   handler: async (ctx, args) => {
-    assertFixtureEnvironment(args.prefix, args.actorUserId);
+    assertE2eFixtureEnvironment({
+      prefix: args.prefix,
+      actorUserId: args.actorUserId,
+      prefixPattern,
+      maxPrefixLength: MAX_E2E_FIXTURE_PREFIX_LENGTH,
+    });
     await deleteFixture(ctx, args.prefix);
     const actor = await ctx.db
       .query("users")
@@ -157,7 +154,12 @@ export const seedSystemAdminMembershipFixture = internalMutation({
 export const cleanupSystemAdminMembershipFixture = internalMutation({
   args: { actorUserId: v.string(), prefix: v.string() },
   handler: async (ctx, args) => {
-    assertFixtureEnvironment(args.prefix, args.actorUserId);
+    assertE2eFixtureEnvironment({
+      prefix: args.prefix,
+      actorUserId: args.actorUserId,
+      prefixPattern,
+      maxPrefixLength: MAX_E2E_FIXTURE_PREFIX_LENGTH,
+    });
     await deleteFixture(ctx, args.prefix);
     const actor = await ctx.db
       .query("users")
@@ -174,31 +176,12 @@ export const cleanupSystemAdminMembershipFixture = internalMutation({
   },
 });
 
-type FixtureBody = { actorUserId?: string; prefix?: string };
-
-async function readBody(req: Request): Promise<FixtureBody | Response> {
-  const result = await readE2eJsonObject<FixtureBody>(req);
-  if (result instanceof Response) return result;
-  if (typeof result.actorUserId !== "string" || typeof result.prefix !== "string") {
-    return new Response(JSON.stringify({ error: "Invalid JSON body." }), {
-      status: 400,
-      headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-    });
-  }
-  return result;
-}
-
 export const seedSystemAdminMembershipHandler = httpAction(async (ctx, req) => {
   const authError = requireE2eSecret(req, "E2E fixture is not enabled in this environment.");
   if (authError) return authError;
-  const body = await readBody(req);
+  const body = await readE2eActorFixtureBody(req);
   if (body instanceof Response || !body.actorUserId || !body.prefix)
-    return body instanceof Response
-      ? body
-      : new Response(JSON.stringify({ error: "Invalid JSON body." }), {
-          status: 400,
-          headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-        });
+    return body instanceof Response ? body : invalidJsonResponse();
   const userAuthorizationError = requireE2eUserId(body.actorUserId);
   if (userAuthorizationError) return userAuthorizationError;
   const args = { actorUserId: body.actorUserId, prefix: body.prefix };
@@ -208,29 +191,18 @@ export const seedSystemAdminMembershipHandler = httpAction(async (ctx, req) => {
         internal.e2eHttp.e2eSystemAdminMembership.seedSystemAdminMembershipFixture,
         args,
       );
-    return new Response(JSON.stringify(result), {
-      status: 200,
-      headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-    });
+    return e2eJsonResponse(result, 200);
   } catch {
-    return new Response(JSON.stringify({ error: "fixture seed failed" }), {
-      status: 400,
-      headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-    });
+    return e2eJsonResponse({ error: "fixture seed failed" }, 400);
   }
 });
 
 export const cleanupSystemAdminMembershipHandler = httpAction(async (ctx, req) => {
   const authError = requireE2eSecret(req, "E2E fixture is not enabled in this environment.");
   if (authError) return authError;
-  const body = await readBody(req);
+  const body = await readE2eActorFixtureBody(req);
   if (body instanceof Response || !body.actorUserId || !body.prefix)
-    return body instanceof Response
-      ? body
-      : new Response(JSON.stringify({ error: "Invalid JSON body." }), {
-          status: 400,
-          headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-        });
+    return body instanceof Response ? body : invalidJsonResponse();
   const userAuthorizationError = requireE2eUserId(body.actorUserId);
   if (userAuthorizationError) return userAuthorizationError;
   const args = { actorUserId: body.actorUserId, prefix: body.prefix };
@@ -239,14 +211,8 @@ export const cleanupSystemAdminMembershipHandler = httpAction(async (ctx, req) =
       internal.e2eHttp.e2eSystemAdminMembership.cleanupSystemAdminMembershipFixture,
       args,
     );
-    return new Response(JSON.stringify({ ok: true }), {
-      status: 200,
-      headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-    });
+    return e2eJsonResponse({ ok: true }, 200);
   } catch {
-    return new Response(JSON.stringify({ error: "fixture cleanup failed" }), {
-      status: 400,
-      headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
-    });
+    return e2eJsonResponse({ error: "fixture cleanup failed" }, 400);
   }
 });

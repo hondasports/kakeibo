@@ -51,7 +51,7 @@ export function GroupDeletionResumeDialog({
         <Stack spacing={2} sx={{ pt: 1 }}>
           <SystemAdminEnvironmentNotice environment={environment} />
           <Typography>対象: {targetGroupNameSnapshot ?? "-"}</Typography>
-          <Typography color="text.secondary" variant="body2">
+          <Typography sx={{ color: "text.secondary" }} variant="body2">
             失敗したstageから再開します。削除開始・取消・復元は行いません。
           </Typography>
           <TextField

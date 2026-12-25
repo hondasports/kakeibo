@@ -41,7 +41,7 @@ function EmptyHistoryState({
 }) {
   return (
     <Stack spacing={1} sx={{ alignItems: "flex-start" }}>
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         条件に合う履歴はありません
       </Typography>
       {hasFilters ? (

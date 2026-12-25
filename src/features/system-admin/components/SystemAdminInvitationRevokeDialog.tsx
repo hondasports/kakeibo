@@ -79,7 +79,7 @@ export function SystemAdminInvitationRevokeDialog({
             onChange={(event) => setReason(event.target.value)}
             value={reason}
           />
-          <Typography aria-live="polite" color="text.secondary" variant="caption">
+          <Typography aria-live="polite" sx={{ color: "text.secondary" }} variant="caption">
             {normalizedReason.length}/{MAX_REASON_LENGTH}文字
           </Typography>
           {error ? (

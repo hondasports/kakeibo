@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { designTokens, rootCssVariables } from "./designTokens";
 import { theme } from "./theme";
+import { contrastRatio } from "./test/colorContrast";
 
 // 値そのものは designTokens.ts が正本。ここでは値を書き写さず、CSS 変数と theme への導出だけを確かめる。
 function hexToChannels(hex: string) {
@@ -31,14 +32,26 @@ describe("typography tokens", () => {
     expect(rootCssVariables["--font-family-sans"]).toBe(designTokens.typography.fontFamily);
     expect(theme.typography.fontFamily).toBe(designTokens.typography.fontFamily);
   });
+
+  it("keeps secondary text at WCAG AA contrast on every surface token", () => {
+    for (const background of Object.values(designTokens.color.surface)) {
+      expect(contrastRatio(designTokens.color.text.secondary, background)).toBeGreaterThanOrEqual(
+        4.5,
+      );
+    }
+  });
 });
 
 describe("motion tokens", () => {
-  it("exposes durations and easing as CSS variables in CSS units", () => {
+  it("exposes quiet motion durations and easing without long or spring tokens", () => {
     const { duration, easing } = designTokens.motion;
+    expect(duration.short).toBe(150);
+    expect(duration.medium).toBe(200);
+    expect("long" in duration).toBe(false);
+    expect("spring" in designTokens.motion).toBe(false);
     expect(rootCssVariables["--motion-duration-short"]).toBe(`${duration.short}ms`);
     expect(rootCssVariables["--motion-duration-medium"]).toBe(`${duration.medium}ms`);
-    expect(rootCssVariables["--motion-duration-long"]).toBe(`${duration.long}ms`);
+    expect("--motion-duration-long" in rootCssVariables).toBe(false);
     expect(rootCssVariables["--motion-easing-standard"]).toBe(
       `cubic-bezier(${easing.standard.join(", ")})`,
     );

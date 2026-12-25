@@ -21,7 +21,7 @@ export function GroupManagementAuditLogList({ logs }: GroupManagementAuditLogLis
           borderRadius: 1,
         }}
       >
-        <Typography color="text.secondary" variant="body2">
+        <Typography sx={{ color: "text.secondary" }} variant="body2">
           管理操作の履歴はまだありません。
         </Typography>
       </Box>
@@ -52,10 +52,10 @@ export function GroupManagementAuditLogList({ logs }: GroupManagementAuditLogLis
             <Typography sx={{ fontWeight: 700 }} variant="body2">
               {log.actionLabel}
             </Typography>
-            <Typography color="text.secondary" variant="body2">
+            <Typography sx={{ color: "text.secondary" }} variant="body2">
               {getManagementAuditLogDetailLabel(log)}
             </Typography>
-            <Typography color="text.secondary" variant="caption">
+            <Typography sx={{ color: "text.secondary" }} variant="caption">
               {log.actorDisplayName} · {formatDateTimeForDisplay(log.createdAt)}
             </Typography>
           </Stack>

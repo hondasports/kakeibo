@@ -251,7 +251,7 @@ AI解析結果は直接確定登録せず、下書き・明細・解析ジョブ
 
 画像本体は長期保存を前提とせず、同一ブラウザセッション内のプレビューを基本とする。OpenAIへの実送信は環境変数で制御し、通常のLocal / Preview / CIではmockを使う方針である。
 
-画像解析の開始には、グループごとに日本時間の暦日で100回の上限があり、Webのバッチ解析とLINE画像解析が同じ利用枠を共有する。モック解析も回数に含め、開始を確定した再試行も1回として数える。上限に達すると有料の画像解析を行わず、Webはジョブを失敗に確定し、LINEはジョブを `daily_limit` でスキップして上限到達の案内を返信する。上限は日本時間の毎日午前0時にリセットされる。
+画像解析の開始には、グループごとに日本時間の暦日で100回の上限があり、Webのバッチ解析とLINE画像解析が同じ利用枠を共有する。モック解析も回数に含め、開始を確定した再試行も1回として数える。上限に達すると有料の画像解析を行わず、Webはジョブを失敗に確定し、LINEはジョブを `daily_limit` でスキップして上限到達の案内を返信する。LINE画像の自動再試行では、初回に利用枠を消費したグループへ解析対象を固定し、active groupが変わっても別グループの枠・カテゴリ・保存先を使わない。上限は日本時間の毎日午前0時にリセットされる。
 
 ## 7. 認証・グループ・システム管理
 
@@ -310,7 +310,7 @@ LINEはClerk認証を置き換えるログイン方式ではなく、認証済�
 - 未連携ユーザーへの案内返信
 - 連携済みtextメッセージからの読み取り専用サマリー返信（今週の支出・収入・カテゴリ別・週別推移。未知テキストは使い方案内のみ。代表的な自然文はルールベースで既存intentへ正規化する）
 - サマリー返信と使い方へのクイックリプライ（既存テキストコマンドと `APP_BASE_URL` の `/weeks/current/input`。未連携案内には家計操作を付けない）
-- 連携済みimageメッセージの一時取得とAI支出下書き作成（Webと日次100回のグループ利用枠を共有し、上限到達時は `daily_limit` でスキップ。Web確認必須でLINE側での登録・編集・削除はしない）
+- 連携済みimageメッセージの一時取得とAI支出下書き作成（Webと日次100回のグループ利用枠を共有し、上限到達時は `daily_limit` でスキップ。自動再試行は初回消費グループへ固定し、Web確認必須でLINE側での登録・編集・削除はしない）
 - Messaging API channel 向け default Rich Menu のセル定義（`lib/domain/lineSummary/richMenu.ts`）、設置用画像、および mock-safe な apply client（`lib/convex/lineWebhook/lineRichMenuClient.ts`）。実行時の自動適用はしない。人間が `pnpm run line:rich-menu -- --apply` で非Production channelへ設置する。セルは読み取り専用サマリーの message action のみで、レシート送信と Web 起動はクイックリプライ側に置く
 
 関連テーブル:
@@ -368,9 +368,9 @@ pnpm test --run
 pnpm run lint
 pnpm run format:check
 pnpm run build
-pnpm run e2e:smoke -- --project=chromium
-pnpm run e2e -- --project=chromium
-pnpm run e2e:public -- --project=chromium
+pnpm run e2e:smoke --project=chromium
+pnpm run e2e --project=chromium
+pnpm run e2e:public --project=chromium
 pnpm run test:email-integration
 ```
 

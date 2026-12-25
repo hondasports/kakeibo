@@ -17,6 +17,13 @@ export const RECEIPT_ANALYSIS_JOB_STATUSES = [
 ] as const;
 export type ReceiptAnalysisJobStatus = (typeof RECEIPT_ANALYSIS_JOB_STATUSES)[number];
 
+/** まだ処理中で、active job件数やstale回収の対象になるjob status。配列順は意味を持たない。 */
+export const ACTIVE_RECEIPT_ANALYSIS_JOB_STATUSES = [
+  "queued",
+  "running",
+] as const satisfies readonly ReceiptAnalysisJobStatus[];
+export type ActiveReceiptAnalysisJobStatus = (typeof ACTIVE_RECEIPT_ANALYSIS_JOB_STATUSES)[number];
+
 export type ReceiptAnalysisBatchRecord = {
   id: string;
   creationTime: number;

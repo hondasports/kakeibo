@@ -70,7 +70,7 @@ function validateRecurringEntryFields(input: RecurringRuleInput): RecurringRuleV
     };
   }
   if (input.kind === "expense" && !input.categoryId) {
-    return { success: false, message: "支出の定期定義にはカテゴリが必要です" };
+    return { success: false, message: "支出にはカテゴリが必要です" };
   }
   return { success: true };
 }
@@ -83,7 +83,7 @@ function validateWeeklyRecurrence(input: RecurringRuleInput): RecurringRuleValid
     input.dayOfWeek < 0 ||
     input.dayOfWeek > 6
   ) {
-    return { success: false, message: "毎週の定期定義には曜日を指定してください" };
+    return { success: false, message: "毎週のくり返しには曜日を指定してください" };
   }
   return { success: true };
 }
@@ -98,7 +98,7 @@ function validateMonthlyRecurrence(input: RecurringRuleInput): RecurringRuleVali
   ) {
     return {
       success: false,
-      message: "毎月の定期定義には1〜31の日付を指定してください",
+      message: "毎月のくり返しには1〜31の日付を指定してください",
     };
   }
   return { success: true };

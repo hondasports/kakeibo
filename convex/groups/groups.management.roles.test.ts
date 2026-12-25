@@ -69,6 +69,138 @@ describe("groups (management) (role changes)", () => {
     );
   });
 
+  it("changeMemberRoleHandler は退会処理中ユーザーの owner 昇格を拒否して副作用を残さない", async () => {
+    const ownerId = "https://issuer.example|owner";
+    const targetUserId = "https://issuer.example|member";
+    const ctx = createMockDb({
+      users: [
+        {
+          _id: "user-owner" as Id<"users">,
+          userId: ownerId,
+          displayName: "オーナー",
+          activeGroupId: "group-001" as Id<"groups">,
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+        {
+          _id: "user-member" as Id<"users">,
+          userId: targetUserId,
+          displayName: "メンバー",
+          email: "member@example.com",
+          activeGroupId: "group-001" as Id<"groups">,
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+      ],
+      groupMembers: [
+        {
+          _id: "member-owner" as Id<"groupMembers">,
+          groupId: "group-001" as Id<"groups">,
+          userId: ownerId,
+          role: "owner",
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+        {
+          _id: "member-target" as Id<"groupMembers">,
+          groupId: "group-001" as Id<"groups">,
+          userId: targetUserId,
+          role: "member",
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+      ],
+      accountDeletionRequests: [
+        {
+          _id: "deletion-target" as Id<"accountDeletionRequests">,
+          userId: targetUserId,
+          clerkUserId: targetUserId,
+          status: "requested",
+          leftGroupCount: 0,
+          deletedGroupCount: 0,
+          attemptCount: 0,
+          maxAttempts: 3,
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+      ],
+    });
+    ctx.auth.getUserIdentity = vi.fn().mockResolvedValue(createIdentity(ownerId));
+
+    await expect(changeMemberRoleHandler(ctx, { targetUserId, newRole: "owner" })).rejects.toThrow(
+      "アカウント削除処理中のため、この操作はできません",
+    );
+    expect(ctx.db.patch).not.toHaveBeenCalled();
+    expect(ctx.db.insert).not.toHaveBeenCalled();
+    expect(ctx.scheduler.runAfter).not.toHaveBeenCalled();
+  });
+
+  it("changeMemberRoleHandler は退会処理中ユーザーの owner 降格を許可する", async () => {
+    const ownerId = "https://issuer.example|owner";
+    const targetUserId = "https://issuer.example|other-owner";
+    const ctx = createMockDb({
+      users: [
+        {
+          _id: "user-owner" as Id<"users">,
+          userId: ownerId,
+          displayName: "操作者",
+          activeGroupId: "group-001" as Id<"groups">,
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+        {
+          _id: "user-other-owner" as Id<"users">,
+          userId: targetUserId,
+          displayName: "共同オーナー",
+          activeGroupId: "group-001" as Id<"groups">,
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+      ],
+      groupMembers: [
+        {
+          _id: "member-owner" as Id<"groupMembers">,
+          groupId: "group-001" as Id<"groups">,
+          userId: ownerId,
+          role: "owner",
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+        {
+          _id: "member-target" as Id<"groupMembers">,
+          groupId: "group-001" as Id<"groups">,
+          userId: targetUserId,
+          role: "owner",
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+      ],
+      accountDeletionRequests: [
+        {
+          _id: "deletion-target" as Id<"accountDeletionRequests">,
+          userId: targetUserId,
+          clerkUserId: targetUserId,
+          status: "requested",
+          leftGroupCount: 0,
+          deletedGroupCount: 0,
+          attemptCount: 0,
+          maxAttempts: 3,
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+      ],
+    });
+    ctx.auth.getUserIdentity = vi.fn().mockResolvedValue(createIdentity(ownerId));
+
+    await expect(
+      changeMemberRoleHandler(ctx, { targetUserId, newRole: "member" }),
+    ).resolves.toBeUndefined();
+    expect(ctx.db.patch).toHaveBeenCalledWith(
+      "member-target",
+      expect.objectContaining({ role: "member" }),
+    );
+  });
+
   it("changeMemberRoleHandler は member ロールの呼び出しを拒否する", async () => {
     const memberId = "https://issuer.example|member";
     const ctx = createMockDb({

@@ -56,10 +56,9 @@ function CategoryChoice({
   return (
     <Box>
       <Typography
-        color="text.secondary"
         component="p"
         id="first-entry-category-label"
-        sx={{ mb: 1, typography: "caption" }}
+        sx={{ color: "text.secondary", mb: 1, typography: "caption" }}
       >
         種類
       </Typography>
@@ -270,7 +269,7 @@ export function FirstEntryForm({
               </option>
             ) : isSelectedDateStale ? (
               <option disabled value="">
-                選び直してください
+                日付を選び直す
               </option>
             ) : null}
             {dateOptions.map((option) => (

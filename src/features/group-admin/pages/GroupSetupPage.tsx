@@ -15,7 +15,7 @@ import {
 } from "@mui/material";
 import GroupAddIcon from "@mui/icons-material/GroupAdd";
 import { MAX_GROUP_NAME_LENGTH } from "../../../../lib/domain/groups/groupName";
-import { FirstRunSteps } from "../../first-run";
+import { FirstRunSteps } from "../../ui";
 import { useGroupMembership } from "../hooks/useGroupMembership";
 
 function getErrorMessage(error: unknown, fallback: string) {
@@ -62,10 +62,12 @@ export function GroupSetupPage() {
             <Typography component="h1" sx={{ fontWeight: 700 }} variant="h4">
               グループを作成
             </Typography>
-            <Typography color="text.secondary">家計データはグループ単位で共有されます。</Typography>
+            <Typography sx={{ color: "text.secondary" }}>
+              家計データはグループ単位で共有されます。
+            </Typography>
           </Box>
 
-          <Typography color="text.secondary" variant="body2">
+          <Typography sx={{ color: "text.secondary" }} variant="body2">
             招待された方は、招待リンクからログインし、招待先と表示するグループを確認して参加できます。
           </Typography>
 
@@ -108,7 +110,7 @@ export function GroupSetupPage() {
             </Button>
           ) : null}
           {!isMembershipLoading && !hasGroups ? (
-            <Typography color="text.secondary" variant="body2">
+            <Typography sx={{ color: "text.secondary" }} variant="body2">
               グループを作成しない場合は、
               <Button onClick={() => signOut({ redirectUrl: "/" })} variant="text">
                 ログアウト

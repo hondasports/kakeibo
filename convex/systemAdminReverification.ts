@@ -1,5 +1,4 @@
-import { reverificationError } from "@clerk/backend/internal";
-import { ConvexError, v } from "convex/values";
+import { ConvexError } from "convex/values";
 import type { ActionCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { ReverificationRequirement } from "../lib/domain/auth/reverification";
@@ -7,31 +6,15 @@ import { verifySessionTokenReverification } from "../lib/domain/auth/sessionToke
 import type { SessionTokenVerifier } from "../lib/domain/auth/sessionTokenVerifier";
 import { SYSTEM_ADMIN_REAUTHENTICATION_FAILED_CODE } from "../lib/domain/systemAdmin/reverification";
 import { createClerkSessionTokenVerifier } from "../lib/convex/auth/clerkSessionTokenVerifier";
-
-export const systemAdminReverificationHintValidator = v.object({
-  clerk_error: v.object({
-    type: v.literal("forbidden"),
-    reason: v.literal("reverification-error"),
-    metadata: v.object({ reverification: v.literal("strict") }),
-  }),
-});
-
-export type SystemAdminReverificationHint = {
-  clerk_error: {
-    type: "forbidden";
-    reason: "reverification-error";
-    metadata: { reverification: "strict" };
-  };
-};
+import {
+  createStrictReverificationHint,
+  type StrictReverificationHint,
+} from "./lib/strictReverificationHint";
 
 type SystemAdminReverificationDeps = {
   sessionTokenVerifier?: SessionTokenVerifier;
   requirement?: ReverificationRequirement;
 };
-
-function createReverificationHint(): SystemAdminReverificationHint {
-  return reverificationError("strict") as SystemAdminReverificationHint;
-}
 
 function throwReauthenticationFailed(): never {
   throw new ConvexError({ code: SYSTEM_ADMIN_REAUTHENTICATION_FAILED_CODE });
@@ -49,7 +32,7 @@ export async function runSystemAdminReverifiedOperation<
   args: Args,
   operation: (args: Omit<Args, "sessionToken">) => Promise<Result>,
   deps: SystemAdminReverificationDeps = {},
-): Promise<Result | SystemAdminReverificationHint> {
+): Promise<Result | StrictReverificationHint> {
   const identity = await ctx.auth.getUserIdentity();
   if (!identity) throw new ConvexError("システム管理者権限が必要です");
   await ctx.runQuery(internal.systemAdminEntry.authorizeSystemAdmin, {});
@@ -65,7 +48,7 @@ export async function runSystemAdminReverifiedOperation<
     nowInSeconds: Date.now() / 1000,
   });
   if (evaluation === "invalid") throwReauthenticationFailed();
-  if (evaluation === "reverification_required") return createReverificationHint();
+  if (evaluation === "reverification_required") return createStrictReverificationHint();
 
   const { sessionToken: _sessionToken, ...writeArgs } = args;
   return await operation(writeArgs as Omit<Args, "sessionToken">);

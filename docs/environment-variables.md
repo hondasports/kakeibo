@@ -322,7 +322,7 @@ Vercelのビルドコマンドは **`pnpm run build`（`tsc -b && vite build`）
 
 通常のローカル開発では `pnpm run dev` がlocal deploymentを選択し、Convex watcherとViteを起動する。Convexだけを起動する場合は `pnpm run convex:dev` を使う。
 公開Webhook等の確認でcloud dev deploymentへ反映する場合だけ、ローカル開発者が
-`pnpm run convex:dev:cloud -- --once` を明示的に実行する。PR CI E2Eのための事前反映は不要である。
+`pnpm run convex:dev:cloud --once` を明示的に実行する。PR CI E2Eのための事前反映は不要である。
 
 **Vercel Preview / PREVIEW 環境の Convex 接続先**
 

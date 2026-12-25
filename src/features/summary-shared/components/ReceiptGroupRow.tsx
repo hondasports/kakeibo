@@ -75,7 +75,12 @@ export function ReceiptGroupRow({
         tabIndex={isFocusTarget ? -1 : undefined}
       >
         {selectionEnabled && <Box aria-hidden className="receipt-row-select" role="cell" />}
-        <Typography className="receipt-row-date" color="text.secondary" role="cell" variant="body2">
+        <Typography
+          className="receipt-row-date"
+          sx={{ color: "text.secondary" }}
+          role="cell"
+          variant="body2"
+        >
           <ReceiptRowDate
             actionLabelSubject={`${group.shopName}（${formatDate(group.date)}）`}
             date={group.date}

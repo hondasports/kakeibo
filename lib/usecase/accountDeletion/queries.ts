@@ -3,10 +3,9 @@
  */
 import { ACCOUNT_DELETION_GROUP_MEMBERSHIP_INVARIANT_MESSAGE } from "../../domain/accountDeletion/classification";
 import { getAccountDeletionErrorCategory } from "../../domain/accountDeletion/errorCategory";
+import { ACCOUNT_DELETION_REQUEST_SCAN_LIMIT } from "./constants";
 import type { AccountDeletionQueryDeps } from "./deps";
 import { isBlockedByActiveSystemAdmin, loadAccountDeletionClassification } from "./classification";
-
-const DEFAULT_BATCH_LIMIT = 25;
 
 export async function getAccountDeletionPreview(
   deps: Pick<AccountDeletionQueryDeps, "memberships" | "groups" | "users" | "systemAdmins">,
@@ -44,7 +43,7 @@ export async function getMyAccountDeletionStatus(
   deps: Pick<AccountDeletionQueryDeps, "requests">,
   userId: string,
 ) {
-  const requests = await deps.requests.listByUser(userId, DEFAULT_BATCH_LIMIT);
+  const requests = await deps.requests.listByUser(userId, ACCOUNT_DELETION_REQUEST_SCAN_LIMIT);
   const request = requests.sort((a, b) => b.updatedAt - a.updatedAt)[0];
   if (!request || request.status === "completed") return null;
   return {

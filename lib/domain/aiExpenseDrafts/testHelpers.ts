@@ -1,6 +1,9 @@
 import { expect } from "vitest";
 import type { CategoryLike } from "../categories/candidate";
 import { mapExtractionToDraftArgs } from "./extractionMapping";
+import { buildExtractedDraftFields } from "./createFromExtraction";
+import type { ExtractedDraftInput } from "./createFromExtraction";
+import { judgeDraftAmountAndTax } from "./draftAmountTaxJudgment";
 import { trialExternal8Fixture } from "../receiptImageExtraction/fixtures/taxFixtures";
 import type { ReceiptRawObservationLine } from "../receipt/observations";
 
@@ -57,4 +60,12 @@ export function check(
   if (!allowMismatch) expect(result.reviewReasons ?? []).not.toContain("amount_mismatch");
   expect(result.amountYen).toBe(total);
   expect(result.items!.every((i) => i.taxResolutionStatus === "resolved")).toBe(true);
+}
+
+export function judgeMapped(mapped: ExtractedDraftInput<string>) {
+  const { draft } = buildExtractedDraftFields({ userId: "user", groupId: "group" }, mapped, 0);
+  return judgeDraftAmountAndTax({
+    ...draft,
+    items: mapped.items?.map((item, index) => ({ ...item, _id: String(index) })),
+  });
 }

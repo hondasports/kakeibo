@@ -1,5 +1,5 @@
 import { SERVICE_INVITATION_ACCEPT_PATH } from "../../../../lib/domain/groups/clerkInvitations";
-export const OAUTH_CALLBACK_PATH = "/sso-callback";
+export { OAUTH_CALLBACK_PATH } from "../../auth";
 export const GROUP_INVITATION_ACCEPT_PATH = "/group/invitations/accept";
 /** 管理者がシステムへ招待した人の受け入れ画面。グループ招待（GROUP_INVITATION_ACCEPT_PATH）とは別。 */
 export { SERVICE_INVITATION_ACCEPT_PATH };

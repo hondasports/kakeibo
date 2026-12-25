@@ -32,7 +32,8 @@
 触るpathや操作が該当する行のskillを、その編集・操作の前に `skills/<name>/SKILL.md` から読む（作業テーマが別でも、複数該当しても全て）。同じ作業で読んだskillは読み直さず、段階が変わったら適用するチェックだけ確認する。差分が広がって新しく該当したskillは読む。
 
 - `.claude/skills/<name>` は `skills/<name>` へのsymlinkで、実行環境のskill一覧に出すためだけにある（`docs/agent-runtimes.md`）。正本は `skills/`、起動条件はこの表。skillを足したらsymlinkも足す（`skills/skills.test.mjs` が検査する）。Windowsでは、symlinkを作れる状態（開発者モード等）で `core.symlinks=true` にしてcheckoutする。
-- 読むのは表の該当行のskillだけ。skill本文が他のskillや `references/` を参照していても、その手順を実行する段になるまで読まない。参照をたどって先読みしない。
+- 読むのは表の該当行のskillだけ。該当しないskillは読まない。単一ドメイン作業では該当skillのみで足りる（2026-12-20実測: 税判定5ケースで精度同等・入力約84%減、各条件1回）。skill本文が他のskillや `references/` を参照していても、その手順を実行する段になるまで読まない。参照をたどって先読みしない。
+- 常時同梱してよいのは短い境界系のみ（`security-review`・`prompt-injection-guard`・`service-ops-safety`）とし、`receipt-tax-domain` は税作業時のみ同梱する。それ以外の専門・運用skill（`codebase-audit`・`repo-code-review`・`ui-design`・`agent-handoff`・`preview-promotion`・`local-dev-env`・`e2e-spec-authoring`・`convex-local-ops`・`line-integration`・`issue-filing`）は常時ロードにせず、表の該当行に当たるときだけ読む。
 - 複数のskillが同じことに触れていたら、各skillの「他のskillとの関係」が指す正本に従う。
 - 個人メモリやruntime固有のskill（`~/.codex/memories/`・`~/.claude/` 配下等）と手順が重なったら、この表のskillを正本にし、個人側には参照だけを残す。
 
@@ -62,6 +63,8 @@
 ## Code Review Rules
 
 GitHub Codex PRレビューの判断基準。実装・セルフレビューには既存の契約も適用する。評価例は `docs/codex-pr-review-policy.md`。
+
+分離可否の結論（2026-12-20確認）: GitHub Codex PRレビューは対象コードに最も近い `AGENTS.md` の `## Code Review Rules` を直接参照する前提（公式ドキュメントおよび `docs/codex-pr-review-policy.md` の正本・共通ルール配布境界の規定）のため、別ファイル・レビュー時限定ロードへの分離は行わず現状維持とする。
 
 ### 指摘コメントの言語
 
@@ -97,7 +100,7 @@ GitHub Codex PRレビューの判断基準。実装・セルフレビューに�
 ### Suzumemo固有
 
 - **家計の共同利用**。所属グループ内のメンバーは共同利用できる。Convexで認証済み主体の `groupMembers` 所属を検証し、未所属グループの参照・更新を拒む。クライアント指定の `groupId` や画面ガードだけでは認可しない。
-- **管理権限**。`requireSystemAdmin` だけで家計の参照・更新やグループownerの通常権限を許可する変更を指摘する。
+- **管理権限**。`requireSystemAdminActor` だけで家計の参照・更新やグループownerの通常権限を許可する変更を指摘する。
 - **削除・監査**。グループ削除・退会・権限変更で、必要な関連データ・監査証跡・最終ownerの保護を失う変更を指摘する。対象データと残す証跡は既存仕様に従う。
 - **金額・日付**。円整数やJSTの週・月境界を壊し、集計・税額に誤差が出る変更を指摘する。
 - **性能**。増え続けるConvexテーブルで無制限読込やクエリ増加が主要操作を著しく遅くする具体例を指摘する。小規模・固定件数は一律に違反としない。

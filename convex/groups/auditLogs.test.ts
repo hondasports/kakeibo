@@ -1,10 +1,11 @@
-import type { UserIdentity } from "convex/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { recordManagementAuditLog } from "./lib/managementAuditLog";
 import type { GroupRole } from "../../lib/domain/groups/role";
 import { listManagementAuditLogsHandler, MANAGEMENT_AUDIT_LOG_LIST_LIMIT } from "./auditLogs";
+import { createIdentity } from "./testHelpers";
+import { createTestGroupDoc } from "../testUtils/common";
 
 type ManagementAuditLogDoc = {
   _id: Id<"managementAuditLogs">;
@@ -50,15 +51,6 @@ type GroupMemberDoc = {
   updatedAt: number;
 };
 
-function createIdentity(userId: string, email = "owner@example.com"): UserIdentity {
-  return {
-    tokenIdentifier: userId,
-    subject: userId,
-    issuer: "https://issuer.example",
-    email,
-  };
-}
-
 function createMockDb(state: {
   users?: UserDoc[];
   groupMembers?: GroupMemberDoc[];
@@ -67,6 +59,9 @@ function createMockDb(state: {
   const users = [...(state.users ?? [])];
   const groupMembers = [...(state.groupMembers ?? [])];
   const managementAuditLogs = [...(state.managementAuditLogs ?? [])];
+  const groups = [...new Set(groupMembers.map((member) => member.groupId))].map((groupId) =>
+    createTestGroupDoc(groupId),
+  );
 
   const insert = vi.fn(async (tableName: string, doc: Record<string, unknown>) => {
     const id = `${tableName}-${insert.mock.calls.length}` as Id<
@@ -83,7 +78,9 @@ function createMockDb(state: {
 
   const get = vi.fn(async (id: string) => {
     return (
-      [...users, ...groupMembers, ...managementAuditLogs].find((doc) => doc._id === id) ?? null
+      [...users, ...groupMembers, ...managementAuditLogs, ...groups].find(
+        (doc) => doc._id === id,
+      ) ?? null
     );
   });
 

@@ -20,6 +20,7 @@ import {
   lineWebhookEventInputValidator,
 } from "./model";
 import { LINE_GROUP_RESOLUTION_STATUSES } from "../../lib/domain/lineWebhook/activeGroupResolver";
+import { LINE_IMAGE_ANALYSIS_QUOTA_OUTCOMES } from "../../lib/domain/lineWebhook/actionRunner";
 
 export const claimEvents = internalMutation({
   args: {
@@ -49,12 +50,7 @@ export const consumeAnalysisDailyUsageForImageJob = internalMutation({
     groupId: v.id("groups"),
   },
   returns: v.object({
-    outcome: v.union(
-      v.literal("consumed"),
-      v.literal("already_consumed"),
-      v.literal("capped"),
-      v.literal("membership_lost"),
-    ),
+    outcome: v.union(...LINE_IMAGE_ANALYSIS_QUOTA_OUTCOMES.map((outcome) => v.literal(outcome))),
   }),
   handler: async (ctx, args) => {
     return await consumeAnalysisQuotaForImageJob(ctx, args);
@@ -68,6 +64,8 @@ const imageJobValidator = v.object({
   status: lineImageJobStatusValidator,
   skipReason: v.optional(lineImageSkipReasonValidator),
   draftId: v.optional(v.id("aiExpenseDrafts")),
+  analysisQuotaConsumed: v.optional(v.boolean()),
+  analysisQuotaGroupId: v.optional(v.id("groups")),
 });
 
 export const getImageJob = internalQuery({
@@ -85,6 +83,12 @@ export const getImageJob = internalQuery({
       status: job.status,
       ...(job.skipReason === undefined ? {} : { skipReason: job.skipReason }),
       ...(job.draftId === undefined ? {} : { draftId: job.draftId as Id<"aiExpenseDrafts"> }),
+      ...(job.analysisQuotaConsumed === undefined
+        ? {}
+        : { analysisQuotaConsumed: job.analysisQuotaConsumed }),
+      ...(job.analysisQuotaGroupId === undefined
+        ? {}
+        : { analysisQuotaGroupId: job.analysisQuotaGroupId as Id<"groups"> }),
     };
   },
 });
@@ -96,7 +100,7 @@ const categoryHintValidator = v.object({
 });
 
 export const loadImageProcessingContext = internalQuery({
-  args: { userId: v.string() },
+  args: { userId: v.string(), fixedGroupId: v.optional(v.id("groups")) },
   returns: v.object({
     hasUniqueActiveLink: v.boolean(),
     hasConsent: v.boolean(),
@@ -105,12 +109,20 @@ export const loadImageProcessingContext = internalQuery({
     categories: v.array(categoryHintValidator),
   }),
   handler: async (ctx, args) => {
-    return await loadImageProcessingContextHandler(ctx, args.userId);
+    return await loadImageProcessingContextHandler(ctx, args.userId, args.fixedGroupId);
   },
 });
 
-export async function loadImageProcessingContextHandler(ctx: QueryCtx, userId: string) {
-  const context = await loadImageProcessingContextUseCase(createLineWebhookQueryDeps(ctx), userId);
+export async function loadImageProcessingContextHandler(
+  ctx: QueryCtx,
+  userId: string,
+  fixedGroupId?: Id<"groups">,
+) {
+  const context = await loadImageProcessingContextUseCase(
+    createLineWebhookQueryDeps(ctx),
+    userId,
+    fixedGroupId,
+  );
   return {
     hasUniqueActiveLink: context.hasUniqueActiveLink,
     hasConsent: context.hasConsent,

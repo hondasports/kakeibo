@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { convexTestModules } from "./test.setup";
+import { createClerkTestIdentityWithEmail as identity } from "./testUtils/common";
 
 type RegisteredFunction = {
   isPublic: boolean;
@@ -74,13 +75,6 @@ async function listSystemAdminPublicFunctions() {
   }
   return rows.sort((a, b) => a.endpoint.localeCompare(b.endpoint));
 }
-
-const identity = (userId: string) => ({
-  tokenIdentifier: userId,
-  subject: `clerk-${userId}`,
-  issuer: "https://issuer.example",
-  email: `${userId}@example.test`,
-});
 
 describe("system admin security matrix", () => {
   it("strict再認証が必要な書き込みは公開actionだけに露出し、状態変更mutationはinternalへ閉じる", async () => {

@@ -1,19 +1,13 @@
 import type { UserIdentity } from "convex/server";
 import { vi } from "vitest";
 import type { ActionCtx, MutationCtx, QueryCtx } from "../_generated/server";
+import { createTestGroupDoc } from "../testUtils/common";
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
-export function createIdentity(overrides: Partial<UserIdentity> = {}): UserIdentity {
-  return {
-    tokenIdentifier: "https://issuer.example|user-001",
-    subject: "user-001",
-    issuer: "https://issuer.example",
-    ...overrides,
-  };
-}
+export { createIdentity } from "../testUtils/common";
 
 export const GROUP_ID = "group-001";
 
@@ -43,6 +37,9 @@ export function createMutationCtx(
   const getMock = vi.fn().mockImplementation(async (id: string) => {
     if (opts.docs && id in opts.docs) {
       return opts.docs[id];
+    }
+    if (identity !== null && id === GROUP_ID) {
+      return createTestGroupDoc(GROUP_ID);
     }
     return null;
   });
@@ -126,6 +123,9 @@ export function createQueryCtx(
     if (opts.docs && id in opts.docs) {
       return opts.docs[id];
     }
+    if (identity !== null && id === GROUP_ID) {
+      return createTestGroupDoc(GROUP_ID);
+    }
     return null;
   });
 
@@ -186,33 +186,7 @@ export function createActionCtx(identity: UserIdentity | null): ActionCtx {
   } as unknown as ActionCtx;
 }
 
-export async function withEnv(
-  envVars: Record<string, string | undefined>,
-  fn: () => Promise<void>,
-): Promise<void> {
-  const original: Record<string, string | undefined> = {};
-  for (const key of Object.keys(envVars)) {
-    original[key] = process.env[key];
-    if (envVars[key] === undefined) {
-      delete process.env[key];
-    } else {
-      process.env[key] = envVars[key];
-    }
-  }
-  try {
-    await fn();
-  } finally {
-    for (const key of Object.keys(original)) {
-      if (original[key] === undefined) {
-        delete process.env[key];
-      } else {
-        process.env[key] = original[key];
-      }
-    }
-  }
-}
-
-export const VALID_IMAGE_DATA_URL = "data:image/jpeg;base64," + "A".repeat(100);
+export { VALID_IMAGE_DATA_URL, withEnv } from "../testUtils/common";
 
 export function createInternalCtx({
   docs = {},

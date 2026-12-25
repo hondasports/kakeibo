@@ -5,13 +5,7 @@ import { describe, expect, it } from "vitest";
 import { internal } from "./_generated/api";
 import schema from "./schema";
 import { convexTestModules } from "./test.setup";
-
-const identity = (userId: string) => ({
-  tokenIdentifier: userId,
-  subject: `clerk-${userId}`,
-  issuer: "https://issuer.example",
-  email: `${userId}@example.test`,
-});
+import { createClerkTestIdentityWithEmail as identity } from "./testUtils/common";
 
 async function seedFixture(t: ReturnType<typeof convexTest>) {
   return t.run(async (ctx) => {
@@ -210,6 +204,31 @@ describe("system admin membership operations", () => {
         }),
     ).resolves.toEqual({ operation: "set_active", status: "success" });
     expect((await t.run((ctx) => ctx.db.get(fixture.target)))?.activeGroupId).toBe(fixture.groupA);
+  });
+
+  it("監査の表示名は空白だけのemailを使わずuserIdへfallbackする", async () => {
+    const t = convexTest(schema, convexTestModules);
+    const fixture = await seedFixture(t);
+    await t.run((ctx) =>
+      ctx.db.patch(fixture.target, {
+        displayName: "   ",
+        email: "   ",
+      }),
+    );
+
+    await expect(
+      t
+        .withIdentity(identity("admin"))
+        .mutation(internal.systemAdminMembership.systemAdminMembershipOperation, {
+          targetUserId: fixture.target,
+          operation: "clear_active",
+          reason: "選択を解除",
+        }),
+    ).resolves.toEqual({ operation: "clear_active", status: "success" });
+
+    const audits = await t.run((ctx) => ctx.db.query("systemAdminAuditLogs").collect());
+    expect(audits).toHaveLength(1);
+    expect(audits[0].targetDisplayNameSnapshot).toBe("target");
   });
 
   it("transferは所属とactiveGroupIdを原子的にAからBへ移し、監査とoutboxを記録する", async () => {

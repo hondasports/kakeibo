@@ -3,7 +3,6 @@ import { useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useQuery } from "convex/react";
 import { Box, Typography, useMediaQuery } from "@mui/material";
-import { AnimatePresence } from "framer-motion";
 import { useTheme } from "@mui/material/styles";
 import { PageTransition } from "../../ui";
 import { AppBottomNav } from "./AppBottomNav";
@@ -12,6 +11,7 @@ import { NavigationPendingOutlet } from "./NavigationPendingOutlet";
 import { UserMenu } from "./UserMenu";
 import { createNavItems, isNavItemSelected } from "../lib/navigationConfig";
 import { ExpenseSearchBox } from "../../expense-search";
+import { ActiveGroupLink } from "../../group-admin";
 import { designTokens } from "../../../designTokens";
 export function AppLayout() {
   const theme = useTheme();
@@ -82,17 +82,16 @@ export function AppLayout() {
             <Box />
           )}
           <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 1, sm: 1.5 }, minWidth: 0 }}>
+            {isPC ? <ActiveGroupLink /> : null}
             <ExpenseSearchBox />
             <UserMenu />
           </Box>
         </Box>
 
         <Box component="main" sx={{ flex: 1 }}>
-          <AnimatePresence mode="wait">
-            <PageTransition key={location.pathname}>
-              <NavigationPendingOutlet />
-            </PageTransition>
-          </AnimatePresence>
+          <PageTransition key={location.pathname}>
+            <NavigationPendingOutlet />
+          </PageTransition>
         </Box>
       </Box>
 

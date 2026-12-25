@@ -70,7 +70,7 @@ Issueの補完・ユーザーへ確認する範囲・Human Requestの保持は `
 
 - **受入条件**は1件に1条件。外から観測できる結果（画面・API応答・保存状態・副作用）で書く。「適切に」「正しく」など判定できない語を使わない。出所を `[Human]`（依頼に書かれた条件）・`[Agent補完]`（調査から補った条件）・`[維持]`（壊してはいけない既存挙動）で分ける。
 - **Assumptions**には `AGENTS.md` のCore contractでAgentが決めてよい判断だけを書く。Product / UX / Security / Data semanticsを実質的に決める補完は「人の判断が要る項目」へ回し、受入条件として確定しない。
-- **Verification Strategy**は条件ごとの確認方法を決める。層の選び方は `skills/test-design`、caller側の確認は `skills/impact-analysis` に従う。
+- **Verification Strategy**は条件ごとの確認方法を決める。層の選び方は `skills/test-design`、caller側の確認は `skills/impact-analysis` に従う。画面に触れる変更では、影響する既存のE2E specと、追加・修正・不要の判断も書く（見直すきっかけは `skills/test-design`）。
 
 ## 4. 書き戻す
 

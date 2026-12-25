@@ -99,64 +99,6 @@
   gap: var(--space-md);
 }
 
-.dashboard-comparison-grid {
-  align-items: center;
-  column-gap: var(--space-sm);
-  display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr) auto;
-  row-gap: var(--space-xs);
-  width: 100%;
-}
-
-.dashboard-comparison-grid-item {
-  display: contents;
-}
-
-.dashboard-comparison-bar-track-horizontal {
-  align-items: center;
-  display: flex;
-  height: var(--space-xs);
-  min-width: 0;
-  width: 100%;
-}
-
-.dashboard-comparison-bar-label {
-  flex-shrink: 0;
-  text-align: left;
-}
-
-.dashboard-comparison-grid .dashboard-comparison-bar-label {
-  min-width: 0;
-}
-
-.dashboard-comparison-bar--horizontal {
-  border-radius: var(--radius-pill);
-  flex-shrink: 0;
-  height: var(--space-xs);
-  max-width: 100%;
-  min-width: 0;
-}
-
-.dashboard-comparison-bar--previous {
-  background: var(--color-brand-mist);
-}
-
-.dashboard-comparison-bar--current {
-  background: var(--color-brand-sparrow);
-}
-
-.dashboard-comparison-bar-amount {
-  flex-shrink: 0;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.dashboard-comparison-grid .dashboard-comparison-bar-amount {
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  white-space: nowrap;
-}
-
 .paper-panel {
   border: 1px solid var(--color-border-subtle);
 }
@@ -176,6 +118,14 @@
 .settings-ledger-section {
   min-width: 0;
   padding: var(--space-lg);
+}
+
+.settings-ledger-group-heading {
+  padding: var(--space-lg) var(--space-lg) 0;
+}
+
+.settings-ledger-group-heading + .settings-ledger-section {
+  padding-top: var(--space-md);
 }
 
 @media (min-width: 900px) {
@@ -360,7 +310,7 @@
 
 .category-settings-summary {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   gap: var(--space-md);
   align-items: center;
   min-width: 0;
@@ -872,7 +822,11 @@
 
 .weekly-summary-metrics-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.weekly-summary-metrics-grid--loading {
+  gap: var(--space-md);
 }
 
 .weekly-summary-metric {
@@ -1070,6 +1024,14 @@
     padding: var(--space-md);
   }
 
+  .settings-ledger-group-heading {
+    padding: var(--space-md) var(--space-md) 0;
+  }
+
+  .settings-ledger-group-heading + .settings-ledger-section {
+    padding-top: var(--space-sm);
+  }
+
   .settings-row {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1080,6 +1042,10 @@
 
   .category-settings-summary {
     grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .category-settings-summary > :first-child {
+    grid-column: 1 / -1;
   }
 
   .category-settings-editor-fields,
@@ -1146,7 +1112,8 @@
     margin: 0;
   }
 
-  .weekly-summary-metric {
+  .weekly-summary-metric,
+  .weekly-summary-metric-stack {
     padding: 0 var(--space-xs);
   }
 

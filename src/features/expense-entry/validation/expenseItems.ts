@@ -4,6 +4,7 @@ import {
   validateExpenseItems as validateExpenseItemsDomain,
   validateExpenseMemo,
   type ExpenseItemErrors,
+  type ExpenseItemField,
 } from "../../../../lib/domain/expenseEntries/expenseEntryItem";
 
 export type ExpenseItemEntryInput = {
@@ -20,19 +21,14 @@ type ExpenseItemEntryParsed = {
   memo?: string;
 };
 
-export type ExpenseItemEntryErrors = Partial<{
-  categoryId: string;
-  amountYen: string;
-  title: string;
-  memo: string;
-}>;
+export type ExpenseItemEntryErrors = Partial<Record<ExpenseItemField, string>>;
 
 function mapExpenseItemErrors(errors: ExpenseItemErrors): ExpenseItemEntryErrors {
   const mapped: ExpenseItemEntryErrors = {};
   for (const [field, code] of Object.entries(errors)) {
     if (code) {
       mapped[field as keyof ExpenseItemEntryErrors] = getExpenseItemFieldErrorMessage(
-        field as "categoryId" | "amountYen" | "title" | "memo",
+        field as ExpenseItemField,
         code,
       );
     }

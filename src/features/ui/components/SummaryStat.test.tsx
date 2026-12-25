@@ -56,10 +56,15 @@ describe("SummaryStat", () => {
     expect(normal).toHaveStyle({ color: designTokens.color.error.main });
   });
 
-  it("detail を値の下に表示する", () => {
+  it("detail を値の下に補助色で表示する", () => {
     renderWithProviders(<SummaryStat detail="2件の合計" label="支出" value="1,500円" />);
 
     expect(screen.getByRole("group", { name: "支出" })).toHaveTextContent("2件の合計");
+    const detail = screen.getByText("2件の合計");
+    expect(detail).toHaveStyle({
+      color: designTokens.color.text.secondary,
+    });
+    expect(findEmotionClassName(detail, "font-variant-numeric:\\s*tabular-nums")).toBeTruthy();
   });
 
   it("読み込み中はラベルを残して値をスケルトンにする", () => {

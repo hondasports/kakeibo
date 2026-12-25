@@ -201,6 +201,7 @@ describe("runPrepush", () => {
     expect(unitCalls).toHaveLength(1);
     expect(unitCalls[0]).toContain("skills/skills.test.mjs");
     expect(lines.join("\n")).toContain("PASS");
+    expect(calls.some((c) => c.args.join(" ").includes("tsc -p convex/tsconfig.json"))).toBe(true);
   });
 
   test("feature変更ならunit(related)が対象のファイルを実行する", async () => {
@@ -239,13 +240,13 @@ describe("runPrepush", () => {
         calls.push(args.join(" "));
         writeFileSync(log, "x");
         n += 1;
-        return n === 4 ? 1 : 0; // unit-relatedで失敗
+        return n === 5 ? 1 : 0; // unit-relatedで失敗
       },
       gitOps: gitOpsFor(),
       out,
     });
     expect(code).toBe(1);
-    expect(calls.length).toBe(4); // typecheck/lint/format/unit-related で停止
+    expect(calls.length).toBe(5); // typecheck/convex-typecheck/lint/format/unit-related で停止
     const tail = lines.at(-1);
     expect(tail).toContain("FAILED");
     expect(tail).toContain("再実行:");
@@ -331,7 +332,7 @@ describe("runPrepush", () => {
       out: () => {},
     });
     expect(code).toBe(0);
-    expect(calls.length).toBe(4); // typecheck/lint/format/unit-related
+    expect(calls.length).toBe(5); // typecheck/convex-typecheck/lint/format/unit-related
     const unitCall = calls.find((c) => c.includes("vitest related"));
     expect(unitCall).toContain("skills/skills.test.mjs");
     expect(unitCall).not.toContain("AGENTS.md");

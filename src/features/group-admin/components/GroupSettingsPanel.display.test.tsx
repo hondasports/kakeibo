@@ -1,10 +1,102 @@
-import { screen, waitFor } from "@testing-library/react";
+import { CssBaseline, ThemeProvider } from "@mui/material";
+import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import "./GroupSettingsPanelTestMocks";
 import { renderWithProviders } from "../../../test/render";
+import { theme } from "../../../theme";
 import { GroupSettingsPanel } from "./GroupSettingsPanel";
 import { inviteMemberMock, useQueryMock, useUserMock } from "./GroupSettingsPanelTestMocks";
+
+type GroupSettingsQueryFixture = {
+  groupId?: string;
+  groupName?: string;
+  groups?: Array<{ _id: string; name: string; role: "owner" | "member"; isActive: boolean }>;
+  memberCount?: 1 | 2;
+  pendingInvitationCount?: 0 | 1;
+};
+
+function mockOwnerGroupQueries({
+  groupId = "group-001",
+  groupName = "佐藤家",
+  groups = [{ _id: groupId, name: groupName, role: "owner", isActive: true }],
+  memberCount = 1,
+  pendingInvitationCount = 0,
+}: GroupSettingsQueryFixture = {}) {
+  const members = [
+    {
+      userId: "https://issuer.example|owner-clerk-id",
+      role: "owner",
+      displayName: "オーナー",
+      email: "owner@example.com",
+      createdAt: 1000,
+    },
+    ...(memberCount === 2
+      ? [
+          {
+            userId: "user-member",
+            role: "member",
+            displayName: "メンバー",
+            email: "member@example.com",
+            createdAt: 1000,
+          },
+        ]
+      : []),
+  ];
+  const pendingInvitations =
+    pendingInvitationCount === 1
+      ? [
+          {
+            _id: "invite-001",
+            email: "pending@example.com",
+            status: "pending",
+            createdAt: Date.UTC(2026, 0, 15, 3, 30),
+          },
+        ]
+      : [];
+
+  useQueryMock.mockImplementation((reference: string, args?: unknown) => {
+    if (args === "skip") return undefined;
+    if (typeof reference === "string" && reference.includes("groups.queries.getMyGroup")) {
+      return {
+        _id: groupId,
+        name: groupName,
+        role: "owner",
+        createdAt: 1000,
+      };
+    }
+    if (typeof reference === "string" && reference.includes("groups.queries.listMyGroups")) {
+      return groups;
+    }
+    if (typeof reference === "string" && reference.includes("groups.queries.getGroupMembers")) {
+      return members;
+    }
+    if (
+      typeof reference === "string" &&
+      reference.includes("groups.queries.listPendingGroupInvitations")
+    ) {
+      return pendingInvitations;
+    }
+    if (
+      typeof reference === "string" &&
+      reference.includes("groups.auditLogs.listManagementAuditLogs")
+    ) {
+      return [
+        {
+          _id: `log-${groupId}`,
+          action: "group_name_changed",
+          actionLabel: "グループ名を変更",
+          actorDisplayName: "オーナー",
+          targetLabel: groupName,
+          beforeValue: groupName,
+          afterValue: `${groupName}（更新後）`,
+          createdAt: Date.UTC(2026, 0, 10, 12, 0),
+        },
+      ];
+    }
+    return [];
+  });
+}
 
 describe("GroupSettingsPanel（表示）", () => {
   it("複数グループがあると切替 UI を表示する", () => {
@@ -195,5 +287,158 @@ describe("GroupSettingsPanel（表示）", () => {
       "id",
       "group-info-section-heading",
     );
+  });
+  it("1人グループ（招待0件）では役割・人数Chipを非表示にし、招待を残して管理操作ログを初期状態で畳む", async () => {
+    const user = userEvent.setup();
+    mockOwnerGroupQueries({ memberCount: 1, pendingInvitationCount: 0 });
+
+    renderWithProviders(<GroupSettingsPanel />);
+
+    const groupInfoSection = screen.getByTestId("group-info-section");
+    expect(within(groupInfoSection).queryByText("オーナー")).not.toBeInTheDocument();
+    expect(within(groupInfoSection).queryByText("1人")).not.toBeInTheDocument();
+    expect(within(groupInfoSection).getByLabelText("グループ名")).toHaveValue("佐藤家");
+
+    const inviteSection = screen.getByTestId("invite-management-section");
+    expect(inviteSection).toBeInTheDocument();
+    expect(
+      within(inviteSection).getByRole("textbox", { name: "招待するメールアドレス" }),
+    ).toBeVisible();
+    expect(within(inviteSection).getByRole("button", { name: "招待を送る" })).toBeVisible();
+
+    const auditLogSection = screen.getByTestId("management-audit-log-section");
+    expect(auditLogSection).toHaveAttribute(
+      "aria-labelledby",
+      "management-audit-log-section-heading",
+    );
+    const heading = within(auditLogSection).getByRole("heading", {
+      level: 3,
+      name: "管理操作ログ",
+    });
+    expect(heading).toHaveAttribute("id", "management-audit-log-section-heading");
+
+    const toggleButton = within(heading).getByRole("button", { name: "管理操作ログ" });
+    expect(toggleButton).toHaveAttribute("aria-expanded", "false");
+    expect(toggleButton).toHaveAttribute("aria-controls", "management-audit-log-content");
+    expect(screen.queryByTestId("group-management-audit-log-list")).not.toBeInTheDocument();
+    expect(screen.queryByText("グループ名を変更")).not.toBeInTheDocument();
+
+    await user.click(toggleButton);
+
+    expect(toggleButton).toHaveAttribute("aria-expanded", "true");
+    expect(
+      within(auditLogSection).getByText(
+        "グループ名変更、メンバー解除、招待取り消しなどの管理操作履歴を確認できます。",
+      ),
+    ).toBeVisible();
+    expect(within(auditLogSection).getByTestId("group-management-audit-log-list")).toBeVisible();
+    expect(within(auditLogSection).getByText("グループ名を変更")).toBeVisible();
+    expect(within(auditLogSection).getByText("佐藤家 → 佐藤家（更新後）")).toBeVisible();
+  });
+  it.each([
+    {
+      label: "メンバー1人・保留招待1件",
+      memberCount: 1 as const,
+      pendingInvitationCount: 1 as const,
+      expectedCountLabel: "1人",
+    },
+    {
+      label: "メンバー2人・保留招待0件",
+      memberCount: 2 as const,
+      pendingInvitationCount: 0 as const,
+      expectedCountLabel: "2人",
+    },
+  ])(
+    "$label の場合は役割・人数Chipと開いた管理操作ログをそのまま表示する",
+    ({ memberCount, pendingInvitationCount, expectedCountLabel }) => {
+      mockOwnerGroupQueries({ memberCount, pendingInvitationCount });
+
+      renderWithProviders(<GroupSettingsPanel />);
+
+      const groupInfoSection = screen.getByTestId("group-info-section");
+      expect(within(groupInfoSection).getByText("オーナー")).toBeVisible();
+      expect(within(groupInfoSection).getByText(expectedCountLabel)).toBeVisible();
+
+      const auditLogSection = screen.getByTestId("management-audit-log-section");
+      expect(
+        within(auditLogSection).queryByRole("button", { name: "管理操作ログ" }),
+      ).not.toBeInTheDocument();
+      expect(
+        within(auditLogSection).getByRole("heading", { level: 3, name: "管理操作ログ" }),
+      ).toBeVisible();
+      expect(within(auditLogSection).getByTestId("group-management-audit-log-list")).toBeVisible();
+      expect(within(auditLogSection).getByText("グループ名を変更")).toBeVisible();
+    },
+  );
+  it("1人グループで管理操作ログを開いた後に別の1人グループへ切り替わると閉じる", async () => {
+    const user = userEvent.setup();
+    const groups = [
+      { _id: "group-001", name: "佐藤家", role: "owner" as const, isActive: true },
+      { _id: "group-002", name: "高橋家", role: "owner" as const, isActive: false },
+    ];
+    mockOwnerGroupQueries({
+      groupId: "group-001",
+      groupName: "佐藤家",
+      groups,
+      memberCount: 1,
+      pendingInvitationCount: 0,
+    });
+
+    const { rerender } = renderWithProviders(<GroupSettingsPanel />);
+
+    await user.click(screen.getByRole("button", { name: "管理操作ログ" }));
+    expect(screen.getByRole("button", { name: "管理操作ログ" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(screen.getByText("佐藤家 → 佐藤家（更新後）")).toBeVisible();
+
+    mockOwnerGroupQueries({
+      groupId: "group-002",
+      groupName: "高橋家",
+      groups: [
+        { _id: "group-001", name: "佐藤家", role: "owner", isActive: false },
+        { _id: "group-002", name: "高橋家", role: "owner", isActive: true },
+      ],
+      memberCount: 1,
+      pendingInvitationCount: 0,
+    });
+
+    rerender(
+      <ThemeProvider theme={theme}>
+        <CssBaseline />
+        <GroupSettingsPanel />
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByText("高橋家")).toBeVisible();
+    expect(screen.getByRole("button", { name: "管理操作ログ" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(screen.queryByTestId("group-management-audit-log-list")).not.toBeInTheDocument();
+
+    // 元の1人グループAへ戻しても、開閉状態を持ち越さず閉じている
+    mockOwnerGroupQueries({
+      groupId: "group-001",
+      groupName: "佐藤家",
+      groups,
+      memberCount: 1,
+      pendingInvitationCount: 0,
+    });
+
+    rerender(
+      <ThemeProvider theme={theme}>
+        <CssBaseline />
+        <GroupSettingsPanel />
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByText("佐藤家")).toBeVisible();
+    expect(screen.getByRole("button", { name: "管理操作ログ" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(screen.queryByTestId("group-management-audit-log-list")).not.toBeInTheDocument();
   });
 });

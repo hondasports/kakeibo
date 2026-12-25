@@ -5,6 +5,7 @@
 import { ConvexError } from "convex/values";
 import { getGroupAdminErrorMessage, validateNotSelfOperator } from "../../domain/groups/admin";
 import { formatGroupRoleLabel } from "../../domain/groups/role";
+import { resolveUserDisplayLabel } from "../../domain/users/displayName";
 import { GROUP_ADMIN_ERROR_MESSAGES } from "./groupAdminErrors";
 import type { UsecaseGroupContext } from "../context";
 import { assertOwnedGroupLimit } from "./assertOwnedGroupLimit";
@@ -12,7 +13,7 @@ import type { GroupMutationDeps } from "./deps";
 
 type OwnershipTransferDeps = Pick<
   GroupMutationDeps,
-  "groups" | "memberships" | "users" | "auditLog" | "emailQueue"
+  "groups" | "memberships" | "users" | "auditLog" | "emailQueue" | "accountDeletion"
 >;
 
 type OwnershipTransferContext = UsecaseGroupContext & { membershipId: string };
@@ -41,17 +42,10 @@ async function validateOwnershipTransferTarget(
     throw new ConvexError(GROUP_ADMIN_ERROR_MESSAGES.TRANSFER_TARGET_MUST_BE_MEMBER);
   }
 
-  // 譲渡先は新たにこのグループの owner になるため、保持数上限を確認する。
+  // 譲渡先は新たにこのグループの owner になるため、退会処理中でないことと保持数上限を確認する。
+  await deps.accountDeletion.assertNotInProgress(targetUserId);
   await assertOwnedGroupLimit(deps, targetUserId, { subject: "target" });
   return { group, targetMembership };
-}
-
-/** ユーザー表示名として displayName、email、ユーザーIDの順に使える値を返す。 */
-function resolveUserLabel(
-  user: { displayName?: string; email?: string } | null | undefined,
-  fallback: string,
-): string {
-  return user?.displayName?.trim() || user?.email?.trim() || fallback;
 }
 
 /** 譲渡元と譲渡先のユーザー情報を読み込み、監査・通知用の表示名を解決する。 */
@@ -65,8 +59,8 @@ async function resolveOwnershipTransferParticipants(
   return {
     actorUser,
     targetUser,
-    actorLabel: resolveUserLabel(actorUser, actorUserId),
-    targetLabel: resolveUserLabel(targetUser, targetUserId),
+    actorLabel: resolveUserDisplayLabel(actorUser, actorUserId),
+    targetLabel: resolveUserDisplayLabel(targetUser, targetUserId),
   };
 }
 

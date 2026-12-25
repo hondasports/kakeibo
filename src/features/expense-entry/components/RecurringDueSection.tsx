@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Button, List, ListItem, Paper, Stack, Typography } from "@mui/material";
+import { Alert, Button, Link, List, ListItem, Paper, Stack, Typography } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
@@ -11,6 +11,10 @@ import {
   isRuleDue,
   latestOccurrenceDate,
 } from "../../../../lib/domain/recurringRules/recurringRule";
+import {
+  formatRecurringOccurrenceDate,
+  RECURRING_ENTRY_LABEL,
+} from "../../../../lib/domain/recurringRules/recurringCopy";
 import { focusVisibleOutlineSx } from "../../ui";
 import { WEEKDAY_LABELS } from "../../../utils/date";
 
@@ -47,12 +51,12 @@ export function RecurringDueSection() {
     try {
       const result = await register({ ruleId });
       if (result.registered) {
-        setMessage(`${label}を${result.date}の記録として登録しました`);
+        setMessage(`${label}を${formatRecurringOccurrenceDate(result.date)}に記録しました`);
       } else {
-        setMessage("この定期定義はすでに登録済みです");
+        setMessage("この分はすでに記録済みです");
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "登録に失敗しました");
+      setError(cause instanceof Error ? cause.message : "記録に失敗しました");
     } finally {
       setRegisteringId(null);
     }
@@ -61,13 +65,20 @@ export function RecurringDueSection() {
   return (
     <Paper className="paper-panel" elevation={0} sx={{ p: 2 }}>
       <Stack spacing={1.5}>
-        <Typography component="h2" variant="subtitle1">
-          期日が来た定期定義
-        </Typography>
-        <Typography color="text.secondary" variant="body2">
-          登録するとその日付の支出・収入として記録されます。定期定義の追加・編集は
-          <RouterLink to="/settings">設定</RouterLink>
-          から行えます。
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{ alignItems: "baseline", justifyContent: "space-between" }}
+        >
+          <Typography component="h2" variant="subtitle1">
+            {RECURRING_ENTRY_LABEL}
+          </Typography>
+          <Link component={RouterLink} sx={{ flexShrink: 0 }} to="/settings" variant="caption">
+            設定で変える
+          </Link>
+        </Stack>
+        <Typography sx={{ color: "text.secondary" }} variant="body2">
+          期日が来た分を、その日付の支出・収入として記録します。
         </Typography>
         {message ? <Alert severity="success">{message}</Alert> : null}
         {error ? <Alert severity="error">{error}</Alert> : null}
@@ -86,7 +97,7 @@ export function RecurringDueSection() {
                   sx={focusVisibleOutlineSx}
                   variant="contained"
                 >
-                  {occurrence}分を登録
+                  {formatRecurringOccurrenceDate(occurrence)}分を記録
                 </Button>
               }
             >
@@ -94,7 +105,7 @@ export function RecurringDueSection() {
                 <Typography variant="body2">
                   {ENTRY_KIND_LABELS[rule.kind]}・{rule.title}・{formatYen(rule.amountYen)}
                 </Typography>
-                <Typography color="text.secondary" variant="caption">
+                <Typography sx={{ color: "text.secondary" }} variant="caption">
                   {recurringRuleScheduleLabel(rule)}
                 </Typography>
               </Stack>

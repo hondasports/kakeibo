@@ -30,7 +30,10 @@ export function UserInvitationsSection({
                   {invitation.groupName}
                 </Box>
               </SystemAdminLedgerRowHeading>
-              <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }} variant="body2">
+              <Typography
+                sx={{ color: "text.secondary", overflowWrap: "anywhere" }}
+                variant="body2"
+              >
                 groupId: {invitation.groupId} /{" "}
                 {displayLabel(invitationStatusLabels, invitation.status)}
               </Typography>

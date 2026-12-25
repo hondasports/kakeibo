@@ -112,7 +112,7 @@ repository fileを変更するtaskは、**最初の編集前**にtask worktree r
 
 `preview` worktreeの `.env.local` をローカルE2E用の正本とする。`KAKEIBO_E2E_ENV_CANONICAL` が設定されていればそのpathを正本とし、`.env.local` が local Convex 未選択で正本を参照するときに指定先が無ければ同期は失敗する（既に local Convex を選択済みの場合は正本を参照せず既存の `.env.local` を維持し、`--copy-only` でも成功する。`scripts/sync-e2e-env.mjs`）。
 
-初回bootstrap時、preview側に無ければclone元の `.env.local` からコピーできる。どちらにも無い場合は、devサーバー・ローカルE2Eが要る作業を、環境を復旧するまで進めない。
+初回bootstrap時、preview側に無ければclone元の `.env.local` からコピーできる。どちらにも無い場合は、devサーバー・ローカルE2Eが要る作業を、環境を復旧するまで進めない（追加・修正したspecを実行できないときの扱いは[Verification](#6-verification)）。
 
 ```bash
 if [ ! -f ../kakeibo-worktrees/preview/.env.local ]; then
@@ -197,6 +197,7 @@ HEAD/baseが更新されたら、旧HEAD/baseの検証結果を現在の必須�
 - changed / directly affected tests
 - scopeable lint / format / type / build
 - browser層の受入条件は `skills/test-design` に従い確認方法を選ぶ。PRのマージ判定はCIのE2E（[Functional E2E](#functional-e2e)）で、ローカルE2Eは一律には要求しない。CIが走らない完了地点（`local_verified`、親PR方式の子等）でブラウザの受入条件を証明するときは、対象specかそれと同等の観測をローカルで行い、手段が無ければ未検証として止める
+- E2E specを追加・修正したら、push前にそのspecだけを `pnpm run e2e:isolated -- <spec>` で1回通す（必須）。通した後にそのspecを直したら、通し直す。`e2e/helpers/**` など共通部分だけを変えたときは、それを使うspecを代表で1本通す。実行環境が無いなどで実行できないときは、理由をPR本文の「実行していない検証」に書き、結果はCIで確かめる。specが失敗したときは「実行できない」に含めず、原因を直してからpushする
 - shared/auth/data/financial変更に必要なcaller / denial / failure-path test
 
 repo-wide regression checkはlatest contentのCIを正本にできる。
@@ -213,7 +214,7 @@ required checksがPASSした後は、content change / material failure / unresol
 
 ### Functional E2E
 
-push前の検証は `.husky/pre-push` から走る `node scripts/verify-prepush.mjs`（手動で流すときは同じ処理の `pnpm run verify:prepush`）に一本化する。内容は型（`tsc -b`）→ lint/format → `vitest related`（差分に関係するunit）。unitのrelated対象は `scripts/unit-related-map.json` の変更パスglobで、import グラフに乗らない fs 読み込み依存のテストも合流させる（テストがrepo内ファイルを `readFileSync` 等で読む構造を追加したらmapへ追記する）。pre-push からは E2E を起動しない（Issue #1333: E2EはCIに集約し、ローカルとの2重実行を廃止）。E2E を任意にローカル実行する場合は `pnpm run e2e:isolated -- <spec>` を使う。ローカル実行はマージ判定材料ではない（判定はCIのcheckが正本）。
+push前の検証は `.husky/pre-push` から走る `node scripts/verify-prepush.mjs`（手動で流すときは同じ処理の `pnpm run verify:prepush`）に一本化する。内容は型（`tsc -b`）→ Convex型（`tsc -p convex/tsconfig.json --noEmit`）→ lint/format → `vitest related`（差分に関係するunit）。unitのrelated対象は `scripts/unit-related-map.json` の変更パスglobで、import グラフに乗らない fs 読み込み依存のテストも合流させる（テストがrepo内ファイルを `readFileSync` 等で読む構造を追加したらmapへ追記する）。pre-push からは E2E を起動しない（Issue #1333: E2EはCIに集約し、ローカルとの2重実行を廃止）。追加・修正したspecのローカル実行は必須だが（[Verification](#6-verification)）、pre-pushには組み込まず手順として行う。対象を直したspecに絞るのは、CIとの重複を抑えつつ、specの誤りによるCIのやり直しを減らすため。ローカル実行はマージ判定材料ではない（判定はCIのcheckが正本）。
 
 E2Eをどのbackendで実行するかは次の通り。cloudのConvexはDatabase I/OをFree枠のteam合算で消費するため、全件を流さない。
 
@@ -259,7 +260,9 @@ run 49811243018 の spec 別計測は次の通り（上位7specで約7割）。
 
 仕分けの結論（監査 tests#4、2026-12-10 のラウンドで確認。2026-12-16 の再計測では上位に `responsive.spec.ts` が加わったが、ほかの上位specは同じ）: 誤配分は限定的で、実行時間は直列の実ブラウザ検証に固有のコストである。現行の配分を維持し、下位レイヤへの移動は行わない。大幅な短縮が必要になった場合の選択肢は (a) `@smoke` を最小critical pathに絞り詳細regressionを別タグ・夜間/RCへ分ける（検出遅延のリスクあり）、(b) 複数テストユーザー基盤で並列化する（最大の投資）の2つで、導入するときはこの文書と `skills/e2e-spec-authoring/SKILL.md` を同時に更新する。
 
-再検討の目安は、authenticated の Playwright 実行時間の**合計**（PR の shard 2本の和。`preview` の未分割 `local-e2e` とほぼ同じ値）が恒常的に20分を超える場合とする。この目安は shard 分割（#1703、2026-12-12）より前の 2026-12-10 に単一 job を前提に決めたもので、shard 1本あたりの値ではない。shard 1本ごとの上限は別に、job timeout 20分・`globalTimeout` 16分（[PR CI E2Eの差分判定](#pr-ci-e2eの差分判定)）があり、こちらに近づいたら shard 数の見直しを検討する。2026-12-16 時点の合計は 17.5分（PR）・16.8分（`preview`）で、目安に近づいている。
+2026-12-22 の再点検（`85d41632`）では、`setup` projectを除く件数は `@smoke` 全体105件・23 spec、authenticated 101件・22 spec、`@public` 17件・3 specだった。同じheadのPR CIでは authenticated shard 1/2が10.2分、shard 2/2が6.3分で合計16.5分、publicは23.8秒だった。`responsive.spec.ts` の入力ワークベンチ系は、viewportごとのレイアウト・描画順・空状態の独立したregressionを見ている。統合すると失敗時の切り分けが悪くなり、合計実行時間も20分の目安を下回っているため、2026-12-22時点では統合・削除・下位レイヤ移動をしない判断に確定する。
+
+再検討の目安は、authenticated の Playwright 実行時間の**合計**（PR の shard 2本の和。`preview` の未分割 `local-e2e` とほぼ同じ値）が恒常的に20分を超える場合とする。この目安は shard 分割（#1703、2026-12-12）より前の 2026-12-10 に単一 job を前提に決めたもので、shard 1本あたりの値ではない。shard 1本ごとの上限は別に、job timeout 20分・`globalTimeout` 16分（[PR CI E2Eの差分判定](#pr-ci-e2eの差分判定)）があり、こちらに近づいたら shard 数の見直しを検討する。2026-12-16 時点の合計は 17.5分（PR）・16.8分（`preview`）、2026-12-22 時点の合計は16.5分（PR）で、目安を下回っている。
 
 CIで失敗したE2Eをローカルで再現するときは `pnpm run e2e:isolated -- <spec>` で対象を指定する（複数指定可）。`verify:prepush` の `--include` は unit test だけを受け付ける。
 
@@ -269,7 +272,7 @@ pnpm run e2e:isolated -- e2e/settings.spec.ts
 
 E2Eの実行には事前条件がある（`e2e:isolated` の起動時にも検査される）。
 
-- Convex local backendのバイナリが取得済み、またはダウンロードできるネットワークがあること（macOS/Linuxのバイナリキャッシュは `~/.cache/convex/binaries/` 配下。制限された環境では先に `pnpm run e2e:isolated -- --probe` で取得しておく）
+- Convex local backendのバイナリが取得済み、またはダウンロードできるネットワークがあること（macOS/Linuxのバイナリキャッシュは `~/.cache/convex/binaries/` 配下。制限された環境では先に `node scripts/start-ci-convex.mjs --probe` で取得しておく）
 - 使用するVite・Convex API・HTTP actionsのポートが空いていること（既定は `5173` / `3210` / `3211`）。別作業が使用中の場合は、そのサーバーを停止しない（並行の条件は下記）
 - `.env.local` に `VITE_CLERK_PUBLISHABLE_KEY` / `CLERK_SECRET_KEY` / `E2E_CLERK_USER_EMAIL` があること（`docs/environment-variables.md` 参照）
 - PlaywrightのChromiumがインストール済みであること（`pnpm exec playwright install chromium`）

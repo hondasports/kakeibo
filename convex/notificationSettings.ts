@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import type { Infer } from "convex/values";
 import { internalMutation, query } from "./_generated/server";
-import { requireSystemAdmin } from "./systemAdmins";
+import { requireActiveSystemAdminTokenIdentifier } from "./lib/systemAdminAuth";
 import { transactionalEmailTypeValidator } from "./email/model";
 import {
   adminNotificationSettingItemValidator,
@@ -24,10 +24,10 @@ export const getNotificationSettings = query({
   args: {},
   returns: listResultValidator,
   handler: async (ctx) => {
-    const { identity } = await requireSystemAdmin(ctx);
+    const tokenIdentifier = await requireActiveSystemAdminTokenIdentifier(ctx);
     return (await listNotificationSettingsUsecase(
       createNotificationAdminQueryDeps(ctx),
-      identity.tokenIdentifier,
+      tokenIdentifier,
     )) as Infer<typeof listResultValidator>;
   },
 });
@@ -45,9 +45,9 @@ export const updateNotificationSetting = internalMutation({
     enabled: v.boolean(),
   }),
   handler: async (ctx, args) => {
-    const { identity } = await requireSystemAdmin(ctx);
+    const tokenIdentifier = await requireActiveSystemAdminTokenIdentifier(ctx);
     return await updateNotificationSettingUsecase(createNotificationAdminMutationDeps(ctx), {
-      tokenIdentifier: identity.tokenIdentifier,
+      tokenIdentifier,
       type: args.type,
       channel: args.channel,
       enabled: args.enabled,

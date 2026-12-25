@@ -9,6 +9,7 @@ import {
 } from "../../domain/lineImage/content";
 import { getLineIntegrationMode } from "../lineLink/lineIntegrationConfig";
 import {
+  LINE_PROVIDER_TIMEOUT_MS,
   MAX_LINE_MESSAGE_ID_LENGTH,
   MAX_LINE_TEXT_LENGTH,
 } from "../../domain/lineMessaging/limits";
@@ -23,7 +24,6 @@ export { LINE_UNLINKED_GUIDANCE_MESSAGE } from "../../domain/lineWebhook/reply";
 
 const LINE_REPLY_ENDPOINT = "https://api.line.me/v2/bot/message/reply";
 const LINE_CONTENT_ENDPOINT_PREFIX = "https://api-data.line.me/v2/bot/message/";
-const PROVIDER_TIMEOUT_MS = 10_000;
 
 export const MOCK_LINE_IMAGE_BYTES = Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]);
 
@@ -64,7 +64,7 @@ export async function sendLineTextReply(
         Authorization: `Bearer ${accessToken}`,
         "Content-Type": "application/json",
       },
-      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+      signal: AbortSignal.timeout(LINE_PROVIDER_TIMEOUT_MS),
       body: JSON.stringify({
         replyToken,
         messages: [message],
@@ -106,7 +106,7 @@ export async function getLineMessageContent(
         headers: {
           Authorization: `Bearer ${accessToken}`,
         },
-        signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+        signal: AbortSignal.timeout(LINE_PROVIDER_TIMEOUT_MS),
       },
     );
   } catch {

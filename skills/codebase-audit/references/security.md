@@ -7,7 +7,7 @@
 - **Convex 関数の一覧を作って照らし合わせる。** 公開されている `query` / `mutation` / `action` / `httpAction` を列挙し、関数ごとに次を表にする。
   - 未認証を拒否しているか
   - 家計データなら `requireGroupMembership`（`convex/groups/membership.ts`）等でグループ所属を確かめているか。クライアント指定の `groupId` だけで認可していないか
-  - システム管理者の操作なら `requireSystemAdmin`（`convex/systemAdmins.ts`）を通り、家計操作の認可と分かれているか。`convex/systemAdminSecurityMatrix.test.ts` に行があるか
+  - システム管理者の操作なら `requireSystemAdminActor`（`lib/usecase/systemAdmin/actor.ts`）を通り、家計操作の認可と分かれているか。`convex/systemAdminSecurityMatrix.test.ts` に行があるか
   - サーバー内からだけ呼ぶものが `internal*` になっているか
   - `args` の validator が `v.any()` などで緩んでいないか
 - **拒否のテストがあるか。** 上の表の各関数に、未認証・別グループ・権限なしで拒否されることを確かめるテストがあるかを書く（無いものは tests のテーマとも関係する）。

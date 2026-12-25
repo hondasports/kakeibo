@@ -15,14 +15,14 @@ pnpm test --run
 pnpm run lint
 pnpm run format:check
 pnpm run build
-pnpm run e2e:smoke -- --project=chromium
-pnpm run e2e -- --project=chromium
+pnpm run e2e:smoke --project=chromium
+pnpm run e2e --project=chromium
 ```
 
 エージェント作業（`AGENTS.md` / `skills/*/SKILL.md`）でコード変更を含むPRを納品する場合は、PR作成前または差し戻し修正後に
 ローカルで必要なE2Eを実行します。Issue 用 worktree では作成直後に `preview` 用 worktree の
 正本 `.env.local` をコピーし、Convex 反映または E2E の直前には
-`pnpm run e2e:env-sync` を実行して `.env.local` 同期、Convex `APP_ENV`・
+`pnpm run e2e:env-sync` を実行して `.env.local` 同期、Convex `APP_ENV`・`APP_DISPLAY_ENV`・
 `E2E_CLERK_USER_ID`・`E2E_CLEANUP_SECRET` 反映、
 cleanup 認証確認まで成功させます。正本が無い場合は `docs/development-process.md` の bootstrap 手順で復旧します。
 
@@ -32,8 +32,8 @@ cloud dev deploymentへ同期する必要がある場合だけ、`pnpm run conve
 `pnpm run e2e:env-sync:cloud` を明示的に実行します。
 
 環境変数不足、Convex CLI 認証不足、Clerk/Convex/Vercel の一時的な問題で必要なローカル E2E が
-実行できない場合は、**その状態を理由として PR 作成や次フェーズへ進みません**。
-不足や障害を解消して同期・Convex 反映・E2E を再実行し、成功してから納品を続行します。
+実行できない場合は、まず不足や障害を解消して再実行します。解消できないときの扱いは
+[`docs/development-process.md`](development-process.md#6-verification) の「Verification」に従います。
 
 ### テストケース判断
 
@@ -54,7 +54,7 @@ cloud dev deploymentへ同期する必要がある場合だけ、`pnpm run conve
 - 週次サマリーの一括操作（`e2e/weekly-summary-bulk-ops.spec.ts`）: 明細選択、表示中のみ全選択、カテゴリのステージ付きプレビューと「変更する」、キャンセルで非反映、一括削除の件数確認と取り消し不可、週移動で選択解除
 - 一括カテゴリ変更・一括削除の成功後、ownerの設定画面管理操作ログに件数が残ること。失敗時は監査行が増えないこと。金額・店名がログに出ないこと
 - 週次サマリーのレスポンシブ: PCはグラフとカテゴリ内訳が2カラム、SPは1カラムかつ横スクロールなしで、編集・削除操作が44px以上あること
-- 週次サマリー境界値: 直前2週間の支出がともに0円の場合、平均比が「比較データなし」と表示されること
+- 週次サマリー境界値: 前週の支出合計が0円または前週データがない場合、前週差が「比較データなし」（増減の色なし）と表示されること
 - 設定: カテゴリ設定と週の開始曜日を保存できること（終了曜日は自動）
 - グループ管理（`e2e/group-access.spec.ts`）: グループ作成、招待、切り替え、メンバー削除。グループ削除はownerの名称確認、status画面、開始直後のアクセス遮断、実engine完了後の選択/setup遷移を確認する。開始・失敗・完了通知の宛先とdedupeはConvex testで確認する
 - 公開ページ（`e2e/public-pages.spec.ts`）: `/privacy`、`/terms` が認証なしで表示されること

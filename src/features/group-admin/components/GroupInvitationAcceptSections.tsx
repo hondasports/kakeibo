@@ -53,7 +53,7 @@ export function GroupInvitationProgress({ label, message }: { label: string; mes
   return (
     <Stack spacing={1} role="status" sx={{ alignItems: "flex-start" }}>
       {shouldReduceMotion ? null : <CircularProgress aria-label={label} size={28} />}
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         {message}
       </Typography>
     </Stack>
@@ -95,7 +95,7 @@ export function InvitationAcceptHeader({
       <Typography component="h1" sx={{ fontWeight: 700 }} variant="h4">
         {heading}
       </Typography>
-      <Typography color="text.secondary" sx={{ mt: 0.75 }} variant="body2">
+      <Typography sx={{ color: "text.secondary", mt: 0.75 }} variant="body2">
         {description}
       </Typography>
     </Box>
@@ -200,8 +200,7 @@ export function GroupInvitationDetails({
           {invitation.groupName}
         </Typography>
         <Typography
-          color="text.secondary"
-          sx={{ mt: 0.75, overflowWrap: "anywhere" }}
+          sx={{ color: "text.secondary", mt: 0.75, overflowWrap: "anywhere" }}
           variant="body2"
         >
           {invitation.invitedByName

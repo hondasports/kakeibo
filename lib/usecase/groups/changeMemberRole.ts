@@ -5,13 +5,20 @@
 import { ConvexError } from "convex/values";
 import { getGroupAdminErrorMessage, validateNotSelfOperator } from "../../domain/groups/admin";
 import { formatGroupRoleLabel, type GroupRole } from "../../domain/groups/role";
+import { resolveUserDisplayLabel } from "../../domain/users/displayName";
 import type { UsecaseGroupContext } from "../context";
 import { assertOwnedGroupLimit } from "./assertOwnedGroupLimit";
 import type { GroupMutationDeps } from "./deps";
 
 type ChangeMemberRoleDeps = Pick<
   GroupMutationDeps,
-  "groups" | "memberships" | "users" | "auditLog" | "emailQueue" | "ownerTransition"
+  | "groups"
+  | "memberships"
+  | "users"
+  | "auditLog"
+  | "emailQueue"
+  | "ownerTransition"
+  | "accountDeletion"
 >;
 
 /** ロール変更対象のグループとmembershipを検証して返す。 */
@@ -43,7 +50,10 @@ async function requireRoleChangeTarget(
 
 /** 最終owner降格の防止と、昇格時のowner保持数上限を確認する。 */
 async function assertRoleChangeProtections(
-  deps: Pick<ChangeMemberRoleDeps, "memberships" | "ownerTransition" | "groups" | "users">,
+  deps: Pick<
+    ChangeMemberRoleDeps,
+    "memberships" | "ownerTransition" | "groups" | "users" | "accountDeletion"
+  >,
   ctx: UsecaseGroupContext,
   targetMembership: { id: string; role: GroupRole },
   args: { targetUserId: string; newRole: GroupRole },
@@ -52,18 +62,11 @@ async function assertRoleChangeProtections(
     await deps.ownerTransition.assertAnotherOwnerRemains(ctx.groupId, targetMembership.id);
   }
 
-  // 新たに owner を増やす昇格のみ、対象ユーザーの owner 保持数上限を確認する。
+  // 新たに owner を増やす昇格のみ、退会処理中の対象を拒否し、owner 保持数上限を確認する。
   if (args.newRole === "owner" && targetMembership.role !== "owner") {
+    await deps.accountDeletion.assertNotInProgress(args.targetUserId);
     await assertOwnedGroupLimit(deps, args.targetUserId, { subject: "target" });
   }
-}
-
-/** 監査用の操作対象ラベルを表示名・メール・IDの優先順で解決する。 */
-function resolveTargetMemberLabel(
-  targetUser: { displayName?: string | null; email?: string | null } | null,
-  targetUserId: string,
-) {
-  return targetUser?.displayName?.trim() || targetUser?.email?.trim() || targetUserId;
 }
 
 export async function changeMemberRole(
@@ -94,7 +97,7 @@ export async function changeMemberRole(
     action: "member_role_changed",
     targetKind: "member",
     targetId: args.targetUserId,
-    targetLabel: resolveTargetMemberLabel(targetUser, args.targetUserId),
+    targetLabel: resolveUserDisplayLabel(targetUser, args.targetUserId),
     beforeValue: formatGroupRoleLabel(currentRole),
     afterValue: formatGroupRoleLabel(args.newRole),
   });

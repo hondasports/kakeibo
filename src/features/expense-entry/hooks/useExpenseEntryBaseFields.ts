@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { isValidIsoDateString } from "../../../../lib/domain/common/date";
 import { getWeekEndDate } from "../../week";
 import type { ExpenseEntryPrefill } from "../types/prefill";
 
@@ -19,18 +20,28 @@ export function resolveEntryDefaultDate(weekStartDate: string, todayDate: string
 export function useExpenseEntryBaseFields({
   weekStartDate,
   todayDate,
+  initialEntryDate,
   initialPrefill,
 }: {
   weekStartDate: string;
   todayDate: string;
+  initialEntryDate?: string;
   initialPrefill?: ExpenseEntryPrefill;
 }) {
+  const hasValidInitialEntryDate =
+    initialEntryDate !== undefined &&
+    isValidIsoDateString(initialEntryDate) &&
+    isDateWithinWeek(weekStartDate, initialEntryDate);
   const [shopName, setShopNameState] = useState(initialPrefill?.title ?? "");
   const [sourceAmount, setSourceAmountState] = useState(
     initialPrefill ? String(initialPrefill.amountYen) : "",
   );
-  const [date, setDateState] = useState(() => resolveEntryDefaultDate(weekStartDate, todayDate));
-  const [hasManualDateSelection, setHasManualDateSelection] = useState(false);
+  const [date, setDateState] = useState(() =>
+    hasValidInitialEntryDate && initialEntryDate
+      ? initialEntryDate
+      : resolveEntryDefaultDate(weekStartDate, todayDate),
+  );
+  const [hasManualDateSelection, setHasManualDateSelection] = useState(hasValidInitialEntryDate);
   const [shopNameError, setShopNameError] = useState("");
   const [sourceAmountError, setSourceAmountError] = useState("");
   // 支出全体のメモは明細（items）とは別のフォーム状態として持つ。

@@ -1,11 +1,12 @@
 import { api } from "../../../../convex/_generated/api";
+import type { SaveFeedbackSeverity } from "../../ui";
 import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { validateMonthlyBudgetYen } from "../../../../lib/domain/groups/monthlyBudget";
 
 type BudgetFeedback = {
   message: string;
-  severity: "success" | "error";
+  severity: SaveFeedbackSeverity;
 };
 
 /** 月予算の入力・検証・dirty判定を管理する。 */

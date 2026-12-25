@@ -6,13 +6,15 @@ import {
   getCurrentWeekStartDate,
   getWeekEndDate,
   isFutureWeek,
+  normalizeWeekStartDate,
   WEEK_SESSION_LOAD_ERROR_MESSAGE,
 } from "../../week";
+import type { WeekSessionStatus } from "../../../../lib/domain/weekSessions/store";
 
 export type InputPageWeekSession = {
   weekStartDate: string;
   weekEndDate: string;
-  status: "draft" | "completed";
+  status: WeekSessionStatus;
   reviewMemo?: string;
 };
 
@@ -24,7 +26,7 @@ function useUserProfile() {
 }
 
 /** 週開始曜日の設定反映と選択中週を管理する。 */
-function useInputPageWeekStart(userProfile: UserProfile) {
+function useInputPageWeekStart(userProfile: UserProfile, initialEntryDate?: string) {
   const weeklyStartDay = userProfile?.weeklyStartDay ?? 1;
   const currentWeekStartDate = useMemo(
     () => getCurrentWeekStartDate(weeklyStartDay),
@@ -35,7 +37,12 @@ function useInputPageWeekStart(userProfile: UserProfile) {
 
   if (userProfile !== undefined && !settingsApplied) {
     setSettingsApplied(true);
-    setWeekStartDate(currentWeekStartDate);
+    const initialWeekStartDate = initialEntryDate
+      ? normalizeWeekStartDate(initialEntryDate, weeklyStartDay)
+      : null;
+    const initialWeekIsOpen =
+      initialWeekStartDate !== null && !isFutureWeek(initialWeekStartDate, currentWeekStartDate);
+    setWeekStartDate(initialWeekIsOpen ? initialWeekStartDate : currentWeekStartDate);
   }
 
   return {
@@ -189,10 +196,11 @@ function createSessionRetry({
  * 入力ページで任意週のセッションを取得または作成するカスタムフック。
  * 前週・次週ナビゲーションもサポートする。
  */
-export function useInputPageWeek() {
+export function useInputPageWeek({ initialEntryDate }: { initialEntryDate?: string } = {}) {
   const userProfile = useUserProfile();
+  const [initialEntryDateAtMount] = useState(initialEntryDate);
   const { currentWeekStartDate, setWeekStartDate, settingsApplied, weekStartDate } =
-    useInputPageWeekStart(userProfile);
+    useInputPageWeekStart(userProfile, initialEntryDateAtMount);
   const weekEndDate = getWeekEndDate(weekStartDate);
   const sessionState = useInputPageSessionState();
   useResetSessionOnWeekChange({

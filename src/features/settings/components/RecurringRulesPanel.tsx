@@ -2,6 +2,7 @@ import { Button, Stack, Typography } from "@mui/material";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import type { Doc } from "../../../../convex/_generated/dataModel";
+import { RECURRING_ENTRY_LABEL } from "../../../../lib/domain/recurringRules/recurringCopy";
 import { useRecurringRuleDialog } from "../hooks/useRecurringRuleDialog";
 import { RecurringRuleDialog } from "./RecurringRuleDialog";
 import { RecurringRuleList } from "./RecurringRuleList";
@@ -25,14 +26,14 @@ export function RecurringRulesPanel() {
         sx={{ alignItems: "center", justifyContent: "space-between" }}
       >
         <Typography component="h2" variant="h5">
-          定期定義
+          {RECURRING_ENTRY_LABEL}
         </Typography>
         <Button onClick={dialog.openCreate} size="small" variant="outlined">
           追加
         </Button>
       </Stack>
-      <Typography color="text.secondary" variant="body2">
-        家賃や光熱費など、毎週・毎月くり返し発生する支出・収入を登録しておくと、期日が来たとき入力画面からワンタップで記録できます。
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
+        家賃や光熱費など、毎週・毎月くり返す支出・収入を決めておくと、期日が来たとき入力画面からワンタップで記録できます。
       </Typography>
       <RecurringRuleList rules={rules} onEdit={dialog.openEdit} onToggleActive={toggleActive} />
       <RecurringRuleDialog

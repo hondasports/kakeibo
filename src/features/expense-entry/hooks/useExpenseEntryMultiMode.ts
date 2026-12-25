@@ -39,11 +39,11 @@ export function useExpenseEntryMultiMode({
 
   const handleEnterMultiMode = () => {
     if (!shopName.trim()) {
-      setShopNameError("店舗名 / 支払先は必須です");
+      setShopNameError("店舗名 / 支払先を入れると保存できます");
       return;
     }
     if (!sourceAmount || parseInt(sourceAmount, 10) <= 0) {
-      setSourceAmountError("金額は必須です");
+      setSourceAmountError("金額を入れると保存できます");
       return;
     }
     setIsMultiMode(true);

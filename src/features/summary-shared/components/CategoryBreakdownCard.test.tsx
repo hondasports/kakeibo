@@ -81,7 +81,9 @@ describe("CategoryBreakdownCard", () => {
       "aria-valuenow",
       "50",
     );
-    expect(screen.queryByText("2件")).not.toBeInTheDocument();
+    expect(
+      screen.getByText((_, element) => element?.getAttribute("data-value") === "2件"),
+    ).toHaveTextContent("2件");
   });
 
   it("既定ではPaperのpanel構造を維持する", () => {

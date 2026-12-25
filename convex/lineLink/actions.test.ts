@@ -9,6 +9,7 @@ import {
   type LineProviderClient,
 } from "./actions";
 import { sha256 } from "./actions";
+import { setEnvironment } from "../../lib/testUtils/environment";
 
 function createActionCtx(identity: UserIdentity | null, mutations = vi.fn()) {
   return {
@@ -22,20 +23,6 @@ const authenticatedIdentity: UserIdentity = {
   subject: "user-a",
   issuer: "https://issuer.example",
 };
-
-function setEnvironment(values: Record<string, string | undefined>) {
-  const original = Object.fromEntries(Object.keys(values).map((key) => [key, process.env[key]]));
-  for (const [key, value] of Object.entries(values)) {
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
-  }
-  return () => {
-    for (const [key, value] of Object.entries(original)) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
-  };
-}
 
 describe("LINE OAuth action", () => {
   beforeEach(() => {

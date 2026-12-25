@@ -1,6 +1,10 @@
 /** Clerk invitation に共通の有効日数。Clerk側のnotifyは無効化し、同じ期限をResend側の案内にも使う。 */
 export const CLERK_INVITATION_EXPIRES_IN_DAYS = 7;
 
+/** Clerk invitation の状態遷移。グループ招待の内部記録とシステム招待のClerk側状態が共有する。 */
+export const CLERK_INVITATION_STATUSES = ["pending", "accepted", "revoked", "expired"] as const;
+export type ClerkInvitationStatus = (typeof CLERK_INVITATION_STATUSES)[number];
+
 export const INVITATION_ACCEPT_PATH = "/group/invitations/accept";
 /** 管理者がシステムへ招待した人の受け入れ画面。グループ招待の受け入れ画面とは別。 */
 export const SERVICE_INVITATION_ACCEPT_PATH = "/invitations/accept";

@@ -1,19 +1,13 @@
-import type { UserIdentity } from "convex/server";
 import { vi } from "vitest";
 import type { Id } from "../../../convex/_generated/dataModel";
 import type { MutationCtx } from "../../../convex/_generated/server";
+import { createIdentity, createTestGroupDoc } from "../../../convex/testUtils/common";
 
 export const GROUP_ID = "group-001" as Id<"groups">;
 export const DRAFT_ID = "draft-tax" as Id<"aiExpenseDrafts">;
 export const CAT_ID = "cat-food" as Id<"categories">;
 
-export function createIdentity(): UserIdentity {
-  return {
-    tokenIdentifier: "https://issuer.example|user-001",
-    subject: "user-001",
-    issuer: "https://issuer.example",
-  };
-}
+export { createIdentity } from "../../../convex/testUtils/common";
 
 export type StoredDoc = Record<string, unknown> & { _id: string };
 
@@ -93,6 +87,7 @@ export function createInMemoryMutationCtx(initial: { draft: StoredDoc; items: St
     },
   } as unknown as MutationCtx;
 
+  docs.set(GROUP_ID, createTestGroupDoc(GROUP_ID));
   docs.set(CAT_ID, { _id: CAT_ID, groupId: GROUP_ID, isActive: true });
 
   return {

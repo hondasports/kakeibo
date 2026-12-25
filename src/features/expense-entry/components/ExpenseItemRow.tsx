@@ -41,7 +41,7 @@ export function ExpenseItemRow({
           spacing={1}
           sx={{ justifyContent: "space-between", alignItems: "center" }}
         >
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>
             項目 {index + 1}
           </Typography>
           {canRemove && (
@@ -91,11 +91,12 @@ export function ExpenseItemRow({
         />
 
         {itemErrors.categoryId && (
-          <Typography color="error" variant="caption">
+          <Typography color="error" id={`item-${index}-category-error`} variant="caption">
             {itemErrors.categoryId}
           </Typography>
         )}
         <CategoryGrid
+          ariaDescribedBy={itemErrors.categoryId ? `item-${index}-category-error` : undefined}
           ariaLabel={`項目${index + 1}のカテゴリ候補`}
           categories={categories}
           compact

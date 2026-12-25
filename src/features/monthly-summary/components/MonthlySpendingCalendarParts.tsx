@@ -1,8 +1,15 @@
-import { Box, ButtonBase, Skeleton, Stack, Typography } from "@mui/material";
+import { Box, ButtonBase, Stack, Typography } from "@mui/material";
 import { formatYen } from "../../../../lib/domain/common/currency";
 import { designTokens } from "../../../designTokens";
 import { formatJapaneseDate } from "../../../utils/date";
-import { focusVisibleInnerOutline, focusVisibleInnerOutlineSx, visuallyHiddenSx } from "../../ui";
+import {
+  focusVisibleInnerOutline,
+  focusVisibleInnerOutlineSx,
+  QuietLoadingLines,
+  recordPrimaryLineMinHeight,
+  recordSecondaryLineMinHeight,
+  visuallyHiddenSx,
+} from "../../ui";
 import type { MonthlyCalendarDay, MonthlyCalendarWeek } from "../utils/monthlySpendingCalendar";
 
 const todayFocusVisibleInnerOutline = {
@@ -21,7 +28,7 @@ export function MonthlySpendingCalendarHeader({ monthLabel }: { monthLabel: stri
       <Typography component="h2" gutterBottom variant="h6">
         週ごとの支出
       </Typography>
-      <Typography color="text.secondary" variant="body2">
+      <Typography sx={{ color: "text.secondary" }} variant="body2">
         {`${monthLabel}の日を選ぶと、その日の支出・収入一覧を表示します。件数と合計は支出だけを数えます。`}
       </Typography>
     </Box>
@@ -67,9 +74,22 @@ function MonthlyDayRecord({ day }: { day: MonthlyCalendarDay }) {
   if (day.expenseCount === 0) {
     return (
       <>
-        <Box aria-hidden component="span" sx={{ display: "block" }}>
+        <Box
+          aria-hidden
+          component="span"
+          sx={{ display: "block", minHeight: recordPrimaryLineMinHeight }}
+        >
           —
         </Box>
+        <Box
+          aria-hidden
+          component="span"
+          sx={{
+            display: { xs: "none", md: "block" },
+            minHeight: recordSecondaryLineMinHeight,
+            typography: "caption",
+          }}
+        />
         <Box component="span" sx={visuallyHiddenSx}>
           {day.hasIncome ? "収入の記録あり" : "記録なし"}
         </Box>
@@ -79,10 +99,20 @@ function MonthlyDayRecord({ day }: { day: MonthlyCalendarDay }) {
 
   return (
     <>
-      <Box component="span" sx={{ display: "block", fontWeight: 700 }}>
+      <Box
+        component="span"
+        sx={{ display: "block", fontWeight: 700, minHeight: recordPrimaryLineMinHeight }}
+      >
         {day.expenseCount}件
       </Box>
-      <Box component="span" sx={{ display: { xs: "none", md: "block" }, typography: "caption" }}>
+      <Box
+        component="span"
+        sx={{
+          display: { xs: "none", md: "block" },
+          minHeight: recordSecondaryLineMinHeight,
+          typography: "caption",
+        }}
+      >
         {formatYen(day.expenseTotalYen)}
       </Box>
     </>
@@ -91,10 +121,12 @@ function MonthlyDayRecord({ day }: { day: MonthlyCalendarDay }) {
 
 function MonthlyWeekBandDayCell({
   day,
+  isLoading = false,
   selectedDate,
   onDateSelect,
 }: {
   day: MonthlyCalendarDay;
+  isLoading?: boolean;
   selectedDate?: string;
   onDateSelect?: (date: string) => void;
 }) {
@@ -102,7 +134,8 @@ function MonthlyWeekBandDayCell({
   const isTodayInMonth = day.isToday && day.isInMonth;
   const statusLabel = getDayStatusLabel(day, isUnrecordedFuture);
   const isSelected = day.isInMonth && selectedDate === day.isoDate;
-  const canSelect = day.isInMonth && !isUnrecordedFuture && onDateSelect !== undefined;
+  const canSelect =
+    !isLoading && day.isInMonth && !isUnrecordedFuture && onDateSelect !== undefined;
   const textColor = isTodayInMonth
     ? "primary.contrastText"
     : !day.isInMonth || isUnrecordedFuture
@@ -113,7 +146,9 @@ function MonthlyWeekBandDayCell({
     <Box component="li" sx={{ display: "flex", listStyle: "none", minWidth: 0 }}>
       <ButtonBase
         aria-current={isTodayInMonth ? "date" : undefined}
-        aria-label={getDayAriaLabel(day)}
+        aria-label={
+          isLoading ? `${formatJapaneseDate(day.isoDate)}、読み込み中` : getDayAriaLabel(day)
+        }
         aria-pressed={canSelect ? isSelected : undefined}
         className="monthly-week-band-day"
         data-date={day.isoDate}
@@ -205,7 +240,7 @@ function MonthlyWeekBandDayCell({
             width: "100%",
           }}
         >
-          <MonthlyDayRecord day={day} />
+          {isLoading ? <QuietLoadingLines showTotalLine /> : <MonthlyDayRecord day={day} />}
         </Box>
       </ButtonBase>
     </Box>
@@ -214,10 +249,12 @@ function MonthlyWeekBandDayCell({
 
 export function MonthlySpendingCalendarWeekRow({
   week,
+  isLoading = false,
   selectedDate,
   onDateSelect,
 }: {
   week: MonthlyCalendarWeek;
+  isLoading?: boolean;
   selectedDate?: string;
   onDateSelect?: (date: string) => void;
 }) {
@@ -227,7 +264,8 @@ export function MonthlySpendingCalendarWeekRow({
 
   return (
     <Box
-      aria-label={weekLabel}
+      aria-busy={isLoading ? "true" : undefined}
+      aria-label={isLoading ? `${weekLabel}を読み込み中` : weekLabel}
       component="ol"
       role="list"
       sx={{
@@ -249,6 +287,7 @@ export function MonthlySpendingCalendarWeekRow({
       {week.days.map((day) => (
         <MonthlyWeekBandDayCell
           day={day}
+          isLoading={isLoading}
           key={day.isoDate}
           onDateSelect={onDateSelect}
           selectedDate={selectedDate}
@@ -258,11 +297,37 @@ export function MonthlySpendingCalendarWeekRow({
   );
 }
 
-export function MonthlySpendingCalendarSkeleton() {
+export function MonthlySpendingCalendarSkeleton({ weeks }: { weeks?: MonthlyCalendarWeek[] }) {
+  if (!weeks) {
+    return (
+      <Stack
+        aria-busy="true"
+        aria-label="週ごとの支出を読み込み中"
+        data-testid="monthly-spending-calendar-loading"
+        role="status"
+        spacing={0.75}
+      >
+        {Array.from({ length: 5 }, (_, index) => (
+          <Box
+            data-monthly-loading-blank-row
+            key={index}
+            sx={{ height: 72, position: "relative", width: "100%" }}
+          >
+            {index === 0 ? (
+              <Box component="span" sx={visuallyHiddenSx}>
+                週ごとの支出を読み込み中
+              </Box>
+            ) : null}
+          </Box>
+        ))}
+      </Stack>
+    );
+  }
+
   return (
     <Stack data-testid="monthly-spending-calendar-loading" spacing={0.75}>
-      {Array.from({ length: 5 }, (_, index) => (
-        <Skeleton height={72} key={index} sx={{ borderRadius: 1 }} variant="rounded" width="100%" />
+      {weeks.map((week) => (
+        <MonthlySpendingCalendarWeekRow isLoading key={week.weekStartDate} week={week} />
       ))}
     </Stack>
   );

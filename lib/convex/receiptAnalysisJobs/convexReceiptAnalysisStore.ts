@@ -2,10 +2,11 @@ import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../../convex/_generated/server";
 import { deleteDraftAndItems } from "../aiExpenseDrafts/draftRepository";
 import { persistFailedDraft } from "../aiExpenseDrafts/createFromExtraction";
-import type {
-  ReceiptAnalysisBatchRecord,
-  ReceiptAnalysisJobRecord,
-  ReceiptAnalysisJobStatus,
+import {
+  ACTIVE_RECEIPT_ANALYSIS_JOB_STATUSES,
+  type ReceiptAnalysisBatchRecord,
+  type ReceiptAnalysisJobRecord,
+  type ReceiptAnalysisJobStatus,
 } from "../../domain/receiptAnalysisJobs/records";
 import type {
   ReceiptAnalysisReader,
@@ -112,7 +113,7 @@ async function listActiveJobsByGroup(
   limit: number,
 ): Promise<ReceiptAnalysisJobRecord[]> {
   const jobsByStatus = await Promise.all(
-    (["queued", "running"] as const).map((status) =>
+    ACTIVE_RECEIPT_ANALYSIS_JOB_STATUSES.map((status) =>
       ctx.db
         .query("receiptAnalysisImageJobs")
         .withIndex("by_group_id_and_status", (q) =>

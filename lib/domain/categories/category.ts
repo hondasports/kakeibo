@@ -1,3 +1,5 @@
+import type { RequiredTextValidationError } from "../common/string";
+
 /**
  * カテゴリに関するドメインルール。
  * UI / Convex の両方から利用できる純粋関数のみを含む。
@@ -14,7 +16,7 @@ export const MAX_CATEGORY_NAME_LENGTH = 40;
 export const MAX_CATEGORY_DESCRIPTION_LENGTH = 200;
 
 /** カテゴリ名の検証失敗理由。 */
-type CategoryNameError = "empty" | "too_long";
+type CategoryNameError = RequiredTextValidationError;
 
 /**
  * カテゴリ名を trim し、空文字・長さ超過を検証する。

@@ -437,7 +437,7 @@ describe("ExpenseEntryForm（multi）", () => {
       await user.type(within(item0).getByLabelText("金額"), "3000");
       await user.click(screen.getByRole("button", { name: "保存する" }));
 
-      expect(await screen.findByText("メモは 500 文字以内です")).toBeInTheDocument();
+      expect(await screen.findByText("メモは 500 文字まで入れられます")).toBeInTheDocument();
       expect(createExpenseEntriesMock).not.toHaveBeenCalled();
     });
 

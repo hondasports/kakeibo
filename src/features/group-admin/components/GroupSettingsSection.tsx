@@ -25,7 +25,7 @@ export function GroupSettingsSection({
             {title}
           </Typography>
           {description ? (
-            <Typography color="text.secondary" variant="body2">
+            <Typography sx={{ color: "text.secondary" }} variant="body2">
               {description}
             </Typography>
           ) : null}

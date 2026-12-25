@@ -38,7 +38,7 @@ export function LineLinkStatusRow({
               ? "LINEアカウントは連携されています"
               : "LINEアカウントは連携されていません"}
         </Typography>
-        <Typography color="text.secondary" variant="body2">
+        <Typography sx={{ color: "text.secondary" }} variant="body2">
           {multiple
             ? "LINE通知を受け取れません。一度連携を解除してから、もう一度連携してください。"
             : linked

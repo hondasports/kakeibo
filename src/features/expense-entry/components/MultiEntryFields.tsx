@@ -1,4 +1,5 @@
 import { Button, Divider, Stack, Typography } from "@mui/material";
+import type { ExpenseItemField } from "../../../../lib/domain/expenseEntries/expenseEntryItem";
 import { designTokens } from "../../../designTokens";
 import { focusVisibleOutlineSx } from "../../ui";
 import { DifferenceDisplay } from "./DifferenceDisplay";
@@ -17,11 +18,7 @@ interface MultiEntryFieldsProps {
   items: ExpenseEntryItem[];
   sourceAmount: number;
   onAddItem: () => void;
-  onItemChange: (
-    index: number,
-    field: "categoryId" | "amountYen" | "title" | "memo",
-    value: string,
-  ) => void;
+  onItemChange: (index: number, field: ExpenseItemField, value: string) => void;
   onRemoveItem: (index: number) => void;
   onExitMultiMode: () => void;
 }

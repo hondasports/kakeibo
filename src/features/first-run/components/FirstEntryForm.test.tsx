@@ -1,12 +1,9 @@
-import type { ReactNode } from "react";
-import { ThemeProvider } from "@mui/material";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Id } from "../../../../convex/_generated/dataModel";
-import { renderWithProviders } from "../../../test/render";
-import { theme } from "../../../theme";
+import { renderWithProviders, TestThemeRouterWrapper } from "../../../test/render";
 import { FirstEntryForm } from "./FirstEntryForm";
 
 const { createExpenseEntriesMock } = vi.hoisted(() => ({
@@ -113,9 +110,9 @@ describe("FirstEntryForm", () => {
   });
 
   it.each([
-    ["", "金額は必須です"],
-    ["0", "金額は 1 円以上です"],
-    ["12.5", "金額は数字のみで入力してください"],
+    ["", "金額を入れると保存できます"],
+    ["0", "金額は 1 円から入れられます"],
+    ["12.5", "金額は数字で入れると保存できます"],
   ])("金額が「%s」なら保存せず、金額欄にエラーを出す", async (amount, message) => {
     const user = userEvent.setup();
     const { onSaved } = renderForm();
@@ -190,14 +187,8 @@ describe("FirstEntryForm", () => {
       onEditStart: vi.fn(),
       onSaved: vi.fn(),
     };
-    // 同じ Provider のまま描き直し、フォームの状態（選んだ種類）を保つ
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <ThemeProvider theme={theme}>
-        <MemoryRouter>{children}</MemoryRouter>
-      </ThemeProvider>
-    );
     const { rerender } = render(<FirstEntryForm categories={categories} {...props} />, {
-      wrapper,
+      wrapper: TestThemeRouterWrapper,
     });
     await user.click(screen.getByRole("button", { name: "日用品" }));
     expect(screen.getByRole("button", { name: "日用品", pressed: true })).toBeInTheDocument();

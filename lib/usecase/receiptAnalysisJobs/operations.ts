@@ -2,10 +2,11 @@ import type {
   ReceiptAnalysisScheduler,
   ReceiptAnalysisStore,
 } from "../../domain/receiptAnalysisJobs/store";
-import type {
-  ReceiptAnalysisBatchRecord,
-  ReceiptAnalysisJobRecord,
-  ReceiptAnalysisJobStatus,
+import {
+  ACTIVE_RECEIPT_ANALYSIS_JOB_STATUSES,
+  type ReceiptAnalysisBatchRecord,
+  type ReceiptAnalysisJobRecord,
+  type ReceiptAnalysisJobStatus,
 } from "../../domain/receiptAnalysisJobs/records";
 import {
   canAnalyzeReceiptAnalysisJob,
@@ -19,6 +20,7 @@ import {
   RECEIPT_ANALYSIS_STALE_JOB_ERROR,
   RECEIPT_ANALYSIS_STALE_JOB_MS,
   RECEIPT_ANALYSIS_STALE_RECOVERY_BATCH_SIZE,
+  isActiveReceiptAnalysisJobStatus,
   ReceiptAnalysisJobDomainError,
   resolveReceiptAnalysisBatchStatus,
   shouldScheduleAiReviewNotification,
@@ -408,7 +410,7 @@ type RecoverStaleReceiptAnalysisDeps = {
 /** 回収対象の古い running / queued jobを重複なく時系列順で返す。 */
 async function listStaleReceiptAnalysisJobs(deps: RecoverStaleReceiptAnalysisDeps, cutoff: number) {
   const jobsById = new Map<string, ReceiptAnalysisJobRecord>();
-  for (const status of ["running", "queued"] as const) {
+  for (const status of ACTIVE_RECEIPT_ANALYSIS_JOB_STATUSES) {
     for (const job of await deps.store.listJobsByStatusUpdatedBefore(
       status,
       cutoff,
@@ -464,8 +466,7 @@ async function recoverStaleReceiptAnalysisJob(
   cutoff: number,
   now: number,
 ) {
-  if ((job.status !== "running" && job.status !== "queued") || job.updatedAt >= cutoff)
-    return false;
+  if (!isActiveReceiptAnalysisJobStatus(job.status) || job.updatedAt >= cutoff) return false;
   // 通常の解析失敗と同じ最終状態にする。初回解析（draftId なし）は失敗 draft を作って
   // job に紐づけ、再解析（draftId あり）は既存 draft をそのまま維持する
   const newDraftId = await insertStaleJobFailureDraft(deps, job);

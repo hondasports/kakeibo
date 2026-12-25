@@ -14,6 +14,7 @@ export const designTokens = {
       sparrow: "#8B5E3C",
       leaf: "#A6B28B",
       coral: "#F4A27A",
+      coralDark: "#98441B",
       mist: "#AAB7C4",
     },
     primary: {
@@ -89,14 +90,10 @@ export const designTokens = {
     /** ミリ秒。framer-motion の秒指定へは 1000 で割って渡す */
     duration: {
       short: 150,
-      medium: 300,
-      long: 500,
+      medium: 200,
     },
     easing: {
       standard: [0.25, 0.1, 0.25, 1] as const,
-    },
-    spring: {
-      press: { stiffness: 400, damping: 17 },
     },
   },
   typography: {
@@ -151,6 +148,7 @@ export const rootCssVariables: Record<CssVariableName, string> = {
   "--color-brand-sparrow": designTokens.color.brand.sparrow,
   "--color-brand-leaf": designTokens.color.brand.leaf,
   "--color-brand-coral": designTokens.color.brand.coral,
+  "--color-brand-coral-dark": designTokens.color.brand.coralDark,
   "--color-brand-mist": designTokens.color.brand.mist,
   "--color-primary-main": designTokens.color.primary.main,
   "--color-primary-light": designTokens.color.primary.light,
@@ -192,6 +190,5 @@ export const rootCssVariables: Record<CssVariableName, string> = {
   "--layout-shell-inset-xs": designTokens.layout.shellInsetXs,
   "--motion-duration-short": `${designTokens.motion.duration.short}ms`,
   "--motion-duration-medium": `${designTokens.motion.duration.medium}ms`,
-  "--motion-duration-long": `${designTokens.motion.duration.long}ms`,
   "--motion-easing-standard": `cubic-bezier(${designTokens.motion.easing.standard.join(", ")})`,
 };

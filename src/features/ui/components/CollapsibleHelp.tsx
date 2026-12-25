@@ -31,7 +31,7 @@ export function CollapsibleHelp({
       <Collapse id={contentId} in={expanded}>
         <Stack spacing={0.5} sx={{ pt: 0.5 }}>
           {typeof children === "string" ? (
-            <Typography color="text.secondary" variant="body2">
+            <Typography sx={{ color: "text.secondary" }} variant="body2">
               {children}
             </Typography>
           ) : (

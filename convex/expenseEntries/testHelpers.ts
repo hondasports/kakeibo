@@ -4,6 +4,7 @@ import type { Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import type { EntryKind } from "../../lib/domain/common/entryKind";
 import type { ExpenseEntrySource } from "../../lib/domain/expenseEntries/expenseEntry";
+import { createTestGroupDoc } from "../testUtils/common";
 
 // ---------------------------------------------------------------------------
 // テスト用型定義
@@ -80,30 +81,13 @@ export const entryId = "entry-001" as Id<"expenseEntries">;
 export const GROUP_ID = "group-001" as Id<"groups">;
 export const OTHER_GROUP_ID = "group-other" as Id<"groups">;
 
-export type RegisteredMutation = {
-  _handler: (ctx: MutationCtx, args: unknown) => Promise<unknown>;
-};
-
-export function invokeRegisteredMutation(
-  mutation: unknown,
-  ctx: MutationCtx,
-  args: unknown,
-): Promise<unknown> {
-  return (mutation as RegisteredMutation)._handler(ctx, args);
-}
+export { invokeRegisteredMutation, type RegisteredMutation } from "../testUtils/common";
 
 // ---------------------------------------------------------------------------
 // テスト用ヘルパー
 // ---------------------------------------------------------------------------
 
-export function createIdentity(overrides: Partial<UserIdentity> = {}): UserIdentity {
-  return {
-    tokenIdentifier: "https://issuer.example|user-001",
-    subject: "user-001",
-    issuer: "https://issuer.example",
-    ...overrides,
-  };
-}
+export { createIdentity } from "../testUtils/common";
 
 export function createMutationCtx(
   identity: UserIdentity | null,
@@ -120,6 +104,9 @@ export function createMutationCtx(
   const ctxGroupId = opts.groupId ?? GROUP_ID;
 
   const getMock = vi.fn().mockImplementation(async (id: string) => {
+    if (identity !== null && id === ctxGroupId) {
+      return createTestGroupDoc(ctxGroupId);
+    }
     return getDocById[id] ?? null;
   });
 

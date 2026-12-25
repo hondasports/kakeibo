@@ -180,6 +180,12 @@ test.describe("グループアクセス", () => {
     await expandGroupManagement(page);
     await expect(page.getByRole("heading", { name: "グループ情報", level: 3 })).toBeVisible();
     await expect(page.getByRole("heading", { name: "メンバー管理", level: 3 })).toBeVisible();
+    const auditLogToggle = page
+      .getByTestId("management-audit-log-section")
+      .getByRole("button", { name: "管理操作ログ" });
+    await expect(auditLogToggle).toHaveAttribute("aria-expanded", "false");
+    await auditLogToggle.click();
+    await expect(auditLogToggle).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByTestId("group-management-audit-log-list-empty")).toHaveText(
       "管理操作の履歴はまだありません。",
     );
@@ -198,24 +204,40 @@ test.describe("グループアクセス", () => {
   });
 
   // フォーカス表示（:focus-visible の実描画）とSPのタップ領域は jsdom では確かめられないためブラウザで確認する（#1783）。
-  test("@smoke @group-access 複数グループでは /group/select で利用中を文字で示し、キーボードと44pxのタップ領域で選べる", async ({
+  test("@smoke @group-access 複数グループでは家計簿名から /group/select へ進み、利用中を文字で示し、キーボードと44pxのタップ領域で選べる", async ({
     page,
   }) => {
     await gotoAuthenticated(page, "/", { ensureGroup: false });
     const userId = await getCurrentClerkTokenIdentifier(page);
     const operations = await invitationGroupOperationsForPage(page, userId);
     await withInvitationTestGroups(operations, userId, async (createGroup) => {
-      await createGroup("切替先の家計");
+      const targetGroupName = "切替先のとても長い家計簿名前です";
+      const currentGroupName = "いまの家計";
+      await createGroup(targetGroupName);
       // 後に作ったグループが利用中になる
-      await createGroup("いまの家計");
+      await createGroup(currentGroupName);
+      await page.goto("/");
+      await expect(page.getByRole("heading", { name: "今週のダッシュボード" })).toBeVisible({
+        timeout: 15_000,
+      });
 
-      await page.goto("/group/select");
+      const activeGroupLink = page.getByRole("link", {
+        name: `家計簿：${currentGroupName}を切り替える`,
+      });
+      await expect(activeGroupLink).toBeVisible({ timeout: 15_000 });
+      await expect(activeGroupLink).toHaveAttribute("href", "/group/select");
+      await tabUntilFocused(page, activeGroupLink, { label: "activeGroupLink", maxPresses: 40 });
+      await expect(activeGroupLink).toBeFocused();
+      await expectVisibleFocusOutline(activeGroupLink);
+      await page.keyboard.press("Enter");
+
+      await expect(page).toHaveURL("/group/select", { timeout: 15_000 });
       await expect(page.getByRole("heading", { level: 1, name: "グループを選択" })).toBeVisible({
         timeout: 15_000,
       });
 
       // 利用中のグループは文字で示し、選択操作を出さない
-      const activeItem = page.getByRole("listitem").filter({ hasText: "いまの家計" });
+      const activeItem = page.getByRole("listitem").filter({ hasText: currentGroupName });
       await expect(activeItem.getByText("利用中", { exact: true })).toBeVisible();
       await expect(activeItem.getByRole("button")).toHaveCount(0);
 
@@ -237,7 +259,7 @@ test.describe("グループアクセス", () => {
       // キーボードだけでグループを選べ、フォーカスが見える
       const targetButton = page
         .getByRole("listitem")
-        .filter({ hasText: "切替先の家計" })
+        .filter({ hasText: targetGroupName })
         .getByRole("button", { name: "このグループを使う" });
       await tabUntilFocused(page, targetButton, { label: "targetButton", maxPresses: 40 });
       await expect(targetButton).toBeFocused();
@@ -248,6 +270,22 @@ test.describe("グループアクセス", () => {
       await expect(page.getByRole("heading", { name: "今週のダッシュボード" })).toBeVisible({
         timeout: 15_000,
       });
+      await expect(
+        page.getByRole("link", { name: `家計簿：${targetGroupName}を切り替える` }),
+      ).toBeVisible({ timeout: 15_000 });
+
+      await page.setViewportSize({ width: 320, height: 844 });
+      await page.goto("/weeks/current/input");
+      await expect(page.getByRole("heading", { name: "入力", exact: true })).toBeVisible({
+        timeout: 15_000,
+      });
+      const compactActiveGroupLink = page.getByRole("link", {
+        name: `家計簿：${targetGroupName}を切り替える`,
+      });
+      await expect(compactActiveGroupLink).toBeVisible({ timeout: 15_000 });
+      await expect(compactActiveGroupLink).toHaveAttribute("href", "/group/select");
+      await expectMinTapTarget(compactActiveGroupLink);
+      await expectNoHorizontalOverflow(page);
     });
   });
 
@@ -429,7 +467,19 @@ test.describe("グループアクセス", () => {
     await expect(
       page.getByTestId("member-management-section").getByText(memberDisplayName),
     ).toHaveCount(0);
-    await expect(page.getByTestId("management-audit-log-section")).toContainText(memberDisplayName);
+    await expect(
+      page.getByRole("heading", { name: "メンバーをグループから外しますか？" }),
+    ).toBeHidden();
+    const auditLogSection = page.getByTestId("management-audit-log-section");
+    const auditLogToggle = auditLogSection.getByRole("button", { name: "管理操作ログ" });
+    await expect(
+      auditLogToggle.or(auditLogSection.getByTestId("group-management-audit-log-list")),
+    ).toBeVisible();
+    if (await auditLogToggle.isVisible()) {
+      await auditLogToggle.click();
+      await expect(auditLogToggle).toHaveAttribute("aria-expanded", "true");
+    }
+    await expect(auditLogSection).toContainText(memberDisplayName);
   });
 
   test("@smoke @group-access owner はメンバーのロール変更を確認ダイアログ経由で実行できる", async ({

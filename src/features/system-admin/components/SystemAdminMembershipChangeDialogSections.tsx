@@ -178,7 +178,7 @@ export function MembershipReasonSection({
         onChange={(event) => reasonState.setReason(event.target.value)}
         value={reasonState.reason}
       />
-      <Typography aria-live="polite" color="text.secondary" variant="caption">
+      <Typography aria-live="polite" sx={{ color: "text.secondary" }} variant="caption">
         {reasonState.normalizedReason.length}/{MAX_REASON_LENGTH}文字
       </Typography>
       {error ? (

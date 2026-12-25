@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../test/render";
 import type { SystemAdminAuditItem } from "../types";
 import { AuditLogList } from "./AuditLogList";
+import { escapeRegExp } from "../../../../lib/domain/common/regexp";
 
 const auditItem: SystemAdminAuditItem = {
   id: "audit-1",
@@ -26,10 +27,6 @@ function renderAuditLogList(onSelect = vi.fn(), page: SystemAdminAuditItem[] = [
     />,
   );
   return { onSelect, ...utils };
-}
-
-function escapeRegExp(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function accessibleNameIncluding(...parts: string[]) {

@@ -41,7 +41,7 @@ export async function resolveActiveGroupForUserId(
   const activeMemberships: typeof memberships = [];
   for (const membership of memberships) {
     const group = await deps.groups.get(membership.groupId);
-    if (group !== null && isGroupDeleted(group)) {
+    if (group === null || isGroupDeleted(group)) {
       continue;
     }
     activeMemberships.push(membership);
@@ -126,7 +126,11 @@ export async function requireGroupMembership(
   return membership;
 }
 
-async function resolveMembershipInGroup(
+/**
+ * Clerk 認証を介さず、既知の userId の指定グループにおける現在有効な所属を返す。
+ * グループ行が無い・削除済みの所属は null として扱う。
+ */
+export async function getGroupMembershipForUserInGroup(
   ctx: Pick<QueryCtx, "db">,
   userId: string,
   groupId: Id<"groups">,
@@ -137,7 +141,7 @@ async function resolveMembershipInGroup(
     return null;
   }
   const group = await deps.groups.get(groupId);
-  if (group !== null && isGroupDeleted(group)) {
+  if (group === null || isGroupDeleted(group)) {
     return null;
   }
   return {
@@ -158,7 +162,7 @@ export async function requireGroupMembershipForGroup(
   groupId: Id<"groups">,
 ): Promise<GroupMembership> {
   const userId = await requireAuthenticatedUserId(ctx);
-  const membership = await resolveMembershipInGroup(ctx, userId, groupId);
+  const membership = await getGroupMembershipForUserInGroup(ctx, userId, groupId);
   if (membership === null) {
     throw new ConvexError("グループに所属していません");
   }
@@ -174,7 +178,7 @@ export async function requireGroupMembershipForUserInGroup(
   userId: string,
   groupId: Id<"groups">,
 ): Promise<GroupMembership> {
-  const membership = await resolveMembershipInGroup(ctx, userId, groupId);
+  const membership = await getGroupMembershipForUserInGroup(ctx, userId, groupId);
   if (membership === null) {
     throw new ConvexError("グループに所属していません");
   }
@@ -183,7 +187,7 @@ export async function requireGroupMembershipForUserInGroup(
 
 /**
  * active group のオーナー権限を要求する。
- * 管理系 mutation はこのヘルパーまたは groupAdminGuards の assertion を使う。
+ * 管理系 mutation は入口でこのヘルパーを使う。使い分けは docs/group-admin-guards.md を参照。
  */
 export async function requireGroupOwner(
   ctx: Pick<QueryCtx, "auth" | "db">,

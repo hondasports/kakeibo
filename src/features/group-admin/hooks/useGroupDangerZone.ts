@@ -5,6 +5,7 @@ import { getClerkUserFriendlyDisplayName, getConvexErrorMessage } from "../../au
 import { getMemberPrimaryLabel, isCurrentUserMember } from "../utils/groupMemberDisplay";
 import { useGroupSettings } from "../components/GroupSettingsProvider";
 import type { PendingMember } from "../components/dangerZone/types";
+import type { Id } from "../../../../convex/_generated/dataModel";
 
 type GroupSettings = ReturnType<typeof useGroupSettings>;
 
@@ -124,25 +125,69 @@ function useOwnershipTransfer({
   };
 }
 
-/** グループ削除の確認状態と削除要求・ステータス画面への遷移を管理する。 */
+/**
+ * グループ削除の確認状態と削除要求・ステータス画面への遷移を管理する。
+ * 確認を開いた時点のグループIDを固定し、確定時にサーバーへ渡して、確認中に別グループへ切り替わった場合の削除を防ぐ。
+ */
 function useGroupDeletionRequest({
   requestGroupDeletion,
+  group,
+  savingTarget,
   feedback,
 }: {
   requestGroupDeletion: GroupSettings["requestGroupDeletion"];
+  group: GroupSettings["group"];
+  savingTarget: string | null;
   feedback: DangerZoneFeedback;
 }) {
   const navigate = useNavigate();
-  const [pendingDeleteGroup, setPendingDeleteGroup] = useState(false);
+  const [pendingDeleteGroupId, setPendingDeleteGroupId] = useState<Id<"groups"> | null>(null);
   const [deleteConfirmationName, setDeleteConfirmationName] = useState("");
+  // error と分ける。error は owner 向けの欄にしか出ず、メンバーのグループへ切り替わると見えないため。
+  const [deletionAborted, setDeletionAborted] = useState(false);
+
+  // 描画中に判定して state を直す。useEffect だと一瞬古いダイアログが見えるため。
+  // 削除の実行中は判定しない。成功すると active group が外れて別グループになるため、「切り替わった」と誤判定してしまう。
+  if (
+    pendingDeleteGroupId !== null &&
+    group !== undefined &&
+    savingTarget !== "delete-group" &&
+    group?._id !== pendingDeleteGroupId
+  ) {
+    setPendingDeleteGroupId(null);
+    setDeleteConfirmationName("");
+    if (group !== null) {
+      feedback.setError("");
+      setDeletionAborted(true);
+    }
+  }
+
+  const handleRequestDeleteGroup = () => {
+    if (!group) return;
+    setDeleteConfirmationName("");
+    feedback.setError("");
+    setDeletionAborted(false);
+    setPendingDeleteGroupId(group._id);
+  };
+
+  const handleCancelDeleteGroup = () => {
+    setPendingDeleteGroupId(null);
+    setDeleteConfirmationName("");
+  };
 
   const handleConfirmDeleteGroup = async () => {
+    if (pendingDeleteGroupId === null) return;
     await runDangerZoneOperation({
       feedback,
       savingTarget: "delete-group",
-      operation: () => requestGroupDeletion({ confirmationGroupName: deleteConfirmationName }),
+      // 確定時点の group ではなく、確認を開いた時点のIDを送る。
+      operation: () =>
+        requestGroupDeletion({
+          confirmationGroupName: deleteConfirmationName,
+          expectedGroupId: pendingDeleteGroupId,
+        }),
       onSuccess: (jobId) => {
-        setPendingDeleteGroup(false);
+        setPendingDeleteGroupId(null);
         setDeleteConfirmationName("");
         navigate(`/group/delete/status/${jobId}`, { flushSync: true, replace: true });
       },
@@ -151,10 +196,13 @@ function useGroupDeletionRequest({
   };
 
   return {
-    pendingDeleteGroup,
-    setPendingDeleteGroup,
+    pendingDeleteGroup: pendingDeleteGroupId !== null,
+    deletionAborted,
+    dismissDeletionAborted: () => setDeletionAborted(false),
     deleteConfirmationName,
     setDeleteConfirmationName,
+    handleRequestDeleteGroup,
+    handleCancelDeleteGroup,
     handleConfirmDeleteGroup,
   };
 }
@@ -172,7 +220,12 @@ export function useGroupDangerZone() {
   const feedback: DangerZoneFeedback = { setSavingTarget, setError, setSnackbar };
 
   const removal = useMemberRemoval({ removeMember, feedback });
-  const deletion = useGroupDeletionRequest({ requestGroupDeletion, feedback });
+  const deletion = useGroupDeletionRequest({
+    requestGroupDeletion,
+    group,
+    savingTarget,
+    feedback,
+  });
 
   const removableMembers = members?.filter((member) => member.role === "member") ?? [];
   const transferableMembers = removableMembers.filter(

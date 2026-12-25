@@ -1,7 +1,7 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import {
   expectInputRootHeight,
-  expectMinTapTarget,
+  expectTapTargetInsideViewport,
   expectNoTransitionWhenReducedMotion,
   expectVisibleFocusOutline,
   tabUntilFocused,
@@ -11,14 +11,6 @@ import { cleanupGroupMembershipsByUser } from "./helpers/cleanup";
 import { seedGroupMemberForUser } from "./helpers/seed";
 import { expandDangerZone } from "./helpers/ui";
 import { expectNoHorizontalOverflow } from "./helpers/viewport";
-
-async function expectTapTargetInsideViewport(locator: Locator, viewportWidth: number) {
-  await expectMinTapTarget(locator, { width: true });
-  const box = await locator.boundingBox();
-  if (!box) throw new Error("タップ対象の描画範囲を取得できません");
-  expect(box.x).toBeGreaterThanOrEqual(-1);
-  expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth + 1);
-}
 
 test("@smoke @group-access 唯一ownerは退会をブロックされ、owner譲渡後に退会確認へ進める", async ({
   page,
@@ -44,7 +36,7 @@ test("@smoke @group-access 唯一ownerは退会をブロックされ、owner譲�
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       for (const target of [openGroupButton, blockedBackButton]) {
-        await expectTapTargetInsideViewport(target, width);
+        await expectTapTargetInsideViewport(target, width, { width: true });
       }
       await expectNoHorizontalOverflow(page);
     }
@@ -96,7 +88,7 @@ test("@smoke @group-access 唯一ownerは退会をブロックされ、owner譲�
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       for (const target of [confirmationInput, emailInput, button, backButton]) {
-        await expectTapTargetInsideViewport(target, width);
+        await expectTapTargetInsideViewport(target, width, { width: true });
       }
       for (const input of [confirmationInput, emailInput]) {
         await expectInputRootHeight(input, 44);

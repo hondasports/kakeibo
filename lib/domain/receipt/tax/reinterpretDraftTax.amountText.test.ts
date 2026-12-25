@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { reinterpretDraftTax } from "./reinterpretDraftTax";
+import { allItemsAllocated as allocated } from "./reinterpretDraftTaxTestUtils";
 import { splitCombinedSummaryLines } from "./combinedSummaryLines";
 import { positionEvidence } from "./interpretTaxEvidence";
 import { unprovenTargetReceipt } from "./fixtures/unprovenTargetReceipt";
@@ -65,12 +66,6 @@ function subtotalWithAmountTextOnly(subtotal: Pick<ReceiptRawObservationLine, "a
       classification(6, "classified", [["tax", 1]]),
     ],
   };
-}
-
-function allocated(input: ReturnType<typeof subtotalWithAmountTextOnly>) {
-  return reinterpretDraftTax(input).itemFields.every(
-    (item) => item.taxAllocationStatus === "allocated",
-  );
 }
 
 describe("金額が amountText にだけ残る印字行（Issue #1018）", () => {

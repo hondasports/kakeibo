@@ -55,7 +55,7 @@ export function UserMembershipListItem({
             {membership.groupName}
           </Box>
         </SystemAdminLedgerRowHeading>
-        <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }} variant="body2">
+        <Typography sx={{ color: "text.secondary", overflowWrap: "anywhere" }} variant="body2">
           groupId: {membership.groupId} / {displayLabel(groupRoleLabels, membership.role)}
         </Typography>
         <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1, mt: 0.5 }}>
@@ -96,7 +96,7 @@ export function UserMembershipListItem({
           </Button>
         </Stack>
         {isOwner ? (
-          <Typography color="text.secondary" variant="caption">
+          <Typography sx={{ color: "text.secondary" }} variant="caption">
             ownerの権限変更・付替えはグループ詳細から行えます。
           </Typography>
         ) : null}
@@ -126,7 +126,7 @@ export function GroupCandidateSearchStatus(
   const { candidateSearch, candidates, candidatesTruncated, onRetryCandidateSearch } = props;
   if (candidateSearch === "loading") {
     return (
-      <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
+      <Typography sx={{ color: "text.secondary", mt: 1 }} variant="body2">
         グループ候補を検索しています…
       </Typography>
     );
@@ -179,10 +179,10 @@ export function GroupCandidateRow({
           {candidate.name}
         </Box>
       </SystemAdminLedgerRowHeading>
-      <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }} variant="body2">
+      <Typography sx={{ color: "text.secondary", overflowWrap: "anywhere" }} variant="body2">
         groupId: {candidate.id}
       </Typography>
-      <Typography color="text.secondary" variant="caption">
+      <Typography sx={{ color: "text.secondary" }} variant="caption">
         {displayLabel(groupStatusLabels, candidate.status)} / 登録{" "}
         {formatDateTimeForDisplay(candidate.createdAt)}
       </Typography>

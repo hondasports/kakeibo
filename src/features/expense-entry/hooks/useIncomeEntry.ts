@@ -16,6 +16,7 @@ export function useIncomeEntry(date: string) {
   const [incomeTitleError, setIncomeTitleError] = useState("");
   const [incomeError, setIncomeError] = useState("");
   const [incomeSaved, setIncomeSaved] = useState(false);
+  const [incomeSaveCount, setIncomeSaveCount] = useState(0);
   const [incomeSubmitting, setIncomeSubmitting] = useState(false);
 
   const handleSubmit = useCallback(
@@ -48,6 +49,7 @@ export function useIncomeEntry(date: string) {
         setIncomeAmount("");
         setIncomeTitle("");
         setIncomeSaved(true);
+        setIncomeSaveCount((count) => count + 1);
       } catch (error) {
         setIncomeError(
           error instanceof Error ? error.message : "保存に失敗しました。もう一度お試しください。",
@@ -70,6 +72,7 @@ export function useIncomeEntry(date: string) {
     setIncomeTitleError,
     incomeError,
     incomeSaved,
+    incomeSaveCount,
     setIncomeSaved,
     incomeSubmitting,
     handleSubmit,

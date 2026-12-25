@@ -30,10 +30,6 @@ import { DRAFT_RESULT_IMAGE_JOB_STATUSES } from "../../lib/domain/receiptAnalysi
 
 export { isTerminalImageJobStatus } from "../../lib/domain/receiptAnalysisJobs/status";
 
-function convexError(error: unknown): never {
-  toConvexEndpointError(error, [ReceiptAnalysisJobDomainError]);
-}
-
 export async function getBatchByIdHandler(
   ctx: QueryCtx,
   { batchId }: { batchId: Id<"receiptAnalysisBatches"> },
@@ -185,7 +181,7 @@ export async function updateJobStatusHandler(ctx: MutationCtx, args: UpdateJobSt
     if (dailyLimitDenial) return dailyLimitDenial;
     return await updateReceiptAnalysisJobStatus(createReceiptAnalysisMutationDeps(ctx), args);
   } catch (error) {
-    convexError(error);
+    toConvexEndpointError(error, [ReceiptAnalysisJobDomainError]);
   }
 }
 
@@ -204,7 +200,7 @@ export async function finalizeAnalysisAttemptHandler(
   try {
     return await finalizeReceiptAnalysisAttempt(createReceiptAnalysisMutationDeps(ctx), args);
   } catch (error) {
-    convexError(error);
+    toConvexEndpointError(error, [ReceiptAnalysisJobDomainError]);
   }
 }
 
@@ -218,7 +214,7 @@ export async function recomputeBatchProgressHandler(
       args.batchId,
     );
   } catch (error) {
-    convexError(error);
+    toConvexEndpointError(error, [ReceiptAnalysisJobDomainError]);
   }
 }
 
@@ -275,20 +271,6 @@ export const finalizeAnalysisAttempt = internalMutation({
 });
 
 export const recomputeBatchProgress = internalMutation({
-  args: { batchId: v.id("receiptAnalysisBatches") },
-  handler: recomputeBatchProgressHandler,
-});
-
-// デプロイ開始前に起動した旧 analyzeImageJob action は、処理終了時に旧2 mutation 名を
-// 別トランザクションの runMutation で呼ぶ。Convex のデプロイをまたいでも job 終端後の
-// バッチ更新が失敗しないよう、旧名と旧 {batchId} 引数を冪等な再計算へ接続して維持する。
-// 再計算は job の実状態から導くため、旧経路が2つを順に呼んでも件数を重複加算しない。
-export const incrementBatchProcessedCount = internalMutation({
-  args: { batchId: v.id("receiptAnalysisBatches") },
-  handler: recomputeBatchProgressHandler,
-});
-
-export const finalizeBatchStatus = internalMutation({
   args: { batchId: v.id("receiptAnalysisBatches") },
   handler: recomputeBatchProgressHandler,
 });

@@ -14,15 +14,14 @@ import { toConvexEndpointError } from "../lib/errors";
 type CheckAiReviewRequiredArgs = { batchId: Id<"receiptAnalysisBatches"> };
 type AnalyzeImageJobArgs = { jobId: Id<"receiptAnalysisImageJobs">; imageDataUrl: string };
 
-function convexError(error: unknown): never {
-  toConvexEndpointError(error, [ReceiptAnalysisJobDomainError, ReceiptImageExtractionDomainError]);
-}
-
 export async function analyzeImageJobHandler(ctx: ActionCtx, args: AnalyzeImageJobArgs) {
   try {
     await analyzeReceiptImageJob(createReceiptAnalysisActionDeps(ctx).runner, args);
   } catch (error) {
-    convexError(error);
+    toConvexEndpointError(error, [
+      ReceiptAnalysisJobDomainError,
+      ReceiptImageExtractionDomainError,
+    ]);
   }
 }
 

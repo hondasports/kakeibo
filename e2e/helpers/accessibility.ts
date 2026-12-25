@@ -45,6 +45,14 @@ export async function expectVisibleFocusOutline(
     .toBe("visible");
 }
 
+/** Suzumemo標準の `2px solid` かつ透明でないフォーカス輪郭であることを確かめる。 */
+export async function expectStandardFocusOutline(locator: Locator): Promise<void> {
+  await expect(locator).toHaveCSS("outline-style", "solid");
+  await expect(locator).toHaveCSS("outline-width", "2px");
+  const outlineColor = await locator.evaluate((element) => getComputedStyle(element).outlineColor);
+  expect(outlineColor).not.toBe("rgba(0, 0, 0, 0)");
+}
+
 /**
  * 動きを減らす設定（prefers-reduced-motion: reduce）で、対象の transition が全て 0s になることを確かめる。
  * 確かめたあとは設定を元（no-preference）に戻す。
@@ -79,6 +87,19 @@ export async function expectMinTapTarget(
   if (width) {
     expect(box?.width ?? 0).toBeGreaterThanOrEqual(MIN_TAP_TARGET_PX);
   }
+}
+
+/** タップ領域が44px以上で、viewport内に水平方向へ収まることを確かめる。 */
+export async function expectTapTargetInsideViewport(
+  locator: Locator,
+  viewportWidth: number,
+  { width = false }: { width?: boolean } = {},
+): Promise<void> {
+  await expectMinTapTarget(locator, { width });
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("タップ対象の描画範囲を取得できません");
+  expect(box.x).toBeGreaterThanOrEqual(-1);
+  expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth + 1);
 }
 
 /** 入力欄の外枠（.MuiInputBase-root）の高さが期待値になることを確かめる。 */

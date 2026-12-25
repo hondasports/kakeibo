@@ -106,7 +106,12 @@ export function ReceiptRow({
           onToggleSelection={onToggleSelection}
         />
       )}
-      <Typography className="receipt-row-date" color="text.secondary" role="cell" variant="body2">
+      <Typography
+        className="receipt-row-date"
+        sx={{ color: "text.secondary" }}
+        role="cell"
+        variant="body2"
+      >
         {isDetail ? (
           ""
         ) : (

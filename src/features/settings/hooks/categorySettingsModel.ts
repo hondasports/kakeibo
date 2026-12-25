@@ -41,16 +41,16 @@ export function validateCategoryFields(values: CategoryFieldValues): CategoryFie
   if (!nameResult.success) {
     errors.name =
       nameResult.error === "empty"
-        ? "カテゴリ名を入力してください"
-        : `カテゴリ名は${MAX_CATEGORY_NAME_LENGTH}文字以内で入力してください`;
+        ? "カテゴリ名を入れると保存できます"
+        : `カテゴリ名は ${MAX_CATEGORY_NAME_LENGTH} 文字まで入れられます`;
   }
   const colorResult = validateCategoryColor(values.color);
   if (!colorResult.success) {
-    errors.color = "カテゴリ色を正しい形式で指定してください";
+    errors.color = "カテゴリ色は #RRGGBB の形で入れられます";
   }
   const descriptionResult = validateCategoryDescription(values.description);
   if (!descriptionResult.success) {
-    errors.description = `AI分類ヒントは${MAX_CATEGORY_DESCRIPTION_LENGTH}文字以内で入力してください`;
+    errors.description = `AI分類ヒントは ${MAX_CATEGORY_DESCRIPTION_LENGTH} 文字まで入れられます`;
   }
   return errors;
 }

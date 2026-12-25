@@ -83,7 +83,7 @@ export function SavedSearchEntriesSection({
   if (entries.length === 0) return null;
   return (
     <Stack spacing={0.5}>
-      <Typography color="text.secondary" component="h3" variant="subtitle2">
+      <Typography sx={{ color: "text.secondary" }} component="h3" variant="subtitle2">
         {title}
       </Typography>
       <List aria-label={ariaLabel} dense disablePadding role="list">
@@ -141,7 +141,7 @@ export function SaveExpenseSearchDialog({ controller }: { controller: Controller
       <DialogTitle id="save-expense-search-title">検索条件を保存</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
-          <Typography color="text.secondary" variant="body2">
+          <Typography sx={{ color: "text.secondary" }} variant="body2">
             {summarizeSearchQuery(controller.appliedQuery, controller.categoryNames)}
           </Typography>
           {controller.dialogError ? (

@@ -3,23 +3,21 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiMockWith } from "../../../test/apiMock";
 import { renderWithProviders } from "../../../test/render";
+import type { ExpenseEntryFavoriteListItem } from "../types/entryFavorite";
 import { EntryFavoritesDialog } from "./EntryFavoritesDialog";
 
-const useQueryMock = vi.fn();
 const deleteMock = vi.fn();
 vi.mock("convex/react", () => ({
-  useQuery: (...args: unknown[]) => useQueryMock(...args),
   useMutation: (endpoint: unknown) => (endpoint === "delete-favorite" ? deleteMock : vi.fn()),
 }));
 
 vi.mock("../../../../convex/_generated/api", () => ({
   api: apiMockWith({
-    "entryFavorites.queries.listEntryFavorites": "list-favorites",
     "entryFavorites.mutations.deleteEntryFavorite": "delete-favorite",
   }),
 }));
 
-const favorite = {
+const favorite: ExpenseEntryFavoriteListItem = {
   id: "fav1",
   title: "スーパー",
   categoryId: "cat-food",
@@ -29,17 +27,15 @@ const favorite = {
 
 const categoryNames = new Map([["cat-food", "食費"]]);
 
-let favorites: unknown;
+let favorites: ExpenseEntryFavoriteListItem[] | undefined;
 const onApplyMock = vi.fn();
 const onCloseMock = vi.fn();
 
 function renderDialog() {
-  useQueryMock.mockImplementation((endpoint: unknown) =>
-    endpoint === "list-favorites" ? favorites : undefined,
-  );
   return renderWithProviders(
     <EntryFavoritesDialog
       categoryNames={categoryNames}
+      favorites={favorites}
       onApply={onApplyMock}
       onClose={onCloseMock}
       open

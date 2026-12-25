@@ -7,6 +7,10 @@ import { ConvexError } from "convex/values";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import schema from "./schema";
 import { convexTestModules } from "./test.setup";
+import {
+  VALID_IMAGE_DATA_URL,
+  createClerkTestIdentityWithEmail as identity,
+} from "./testUtils/common";
 
 const { clerkCreateInvitation, clerkRevokeInvitation, clerkGetUser } = vi.hoisted(() => ({
   clerkCreateInvitation: vi.fn(),
@@ -317,6 +321,10 @@ const PUBLIC_FUNCTION_COVERAGE: Record<string, { classification: Classification;
       classification: "household",
       reason: "所属グループの家計データを扱う",
     },
+    "receipts/summaries:getLatestRecordDate": {
+      classification: "household",
+      reason: "所属グループの家計データを扱う",
+    },
     "receipts/summaries:getMonthSummaryWithCategories": {
       classification: "household",
       reason: "所属グループの家計データを扱う",
@@ -545,6 +553,7 @@ const HOUSEHOLD_MATRIX: Record<string, Record<string, never>> = {
   "receipts/crud:deleteReceipt": {},
   "receipts/crud:updateReceipt": {},
   "receipts/summaries:getFourWeeksSummary": {},
+  "receipts/summaries:getLatestRecordDate": {},
   "receipts/summaries:getMonthSummaryWithCategories": {},
   "receipts/summaries:getWeekSummary": {},
   "receipts/summaries:getWeekSummaryWithCategories": {},
@@ -567,13 +576,6 @@ const NO_GROUP_USER_ID = "matrix-no-group";
 const OTHER_USER_ID = "matrix-other-user";
 const HOME_MEMBER_USER_ID = "matrix-home-member";
 const OTHER_MEMBER_USER_ID = "matrix-other-member";
-const VALID_IMAGE_DATA_URL = "data:image/jpeg;base64," + "A".repeat(100);
-const identity = (userId: string) => ({
-  tokenIdentifier: userId,
-  subject: `clerk-${userId}`,
-  issuer: "https://issuer.example",
-  email: `${userId}@example.test`,
-});
 
 type TestT = ReturnType<typeof convexTest>;
 type FixtureIds = Awaited<ReturnType<typeof seedBoundaryFixture>>;
@@ -737,11 +739,12 @@ async function seedBoundaryFixture(t: TestT) {
       categoryId: typeof homeCategoryId | typeof otherCategoryId,
       title: string,
       amount: number,
+      date = "2026-01-01",
     ) =>
       ctx.db.insert("expenseEntries", {
         groupId,
         categoryId,
-        date: "2026-01-01",
+        date,
         amount,
         title,
         entryType: "expense",
@@ -760,6 +763,7 @@ async function seedBoundaryFixture(t: TestT) {
       otherCategoryId,
       "other expense",
       300,
+      "2026-01-02",
     );
 
     const insertRecurringRule = (
@@ -848,10 +852,11 @@ async function seedBoundaryFixture(t: TestT) {
       categoryId: typeof homeCategoryId | typeof otherCategoryId,
       shopName: string,
       amountYen: number,
+      date = "2026-01-01",
     ) =>
       ctx.db.insert("receipts", {
         groupId,
-        date: "2026-01-01",
+        date,
         type: "expense",
         shopName,
         amountYen,
@@ -861,7 +866,13 @@ async function seedBoundaryFixture(t: TestT) {
         updatedAt: 1,
       });
     const homeReceiptId = await insertReceipt(homeGroupId, homeCategoryId, "home shop", 100);
-    const otherReceiptId = await insertReceipt(otherGroupId, otherCategoryId, "other shop", 300);
+    const otherReceiptId = await insertReceipt(
+      otherGroupId,
+      otherCategoryId,
+      "other shop",
+      300,
+      "2026-01-02",
+    );
 
     const confidence = { documentType: 1, shopName: 1, date: 1, amountYen: 1, categoryId: 1 };
     const itemConfidence = { itemName: 1, amountYen: 1, categoryId: 1 };
@@ -1308,6 +1319,7 @@ function validArgs(endpoint: string, ids: FixtureIds): Record<string, unknown> {
       categoryId: ids.homeCategoryId,
     },
     "receipts/summaries:getFourWeeksSummary": { weekStartDate: "2025-12-29" },
+    "receipts/summaries:getLatestRecordDate": {},
     "receipts/summaries:getMonthSummaryWithCategories": { month: "2026-01" },
     "receipts/summaries:getWeekSummary": { weekStartDate: "2025-12-29" },
     "receipts/summaries:getWeekSummaryWithCategories": { weekStartDate: "2025-12-29" },
@@ -1676,6 +1688,7 @@ describe("household group boundary matrix", () => {
         "groups/auditLogs:listManagementAuditLogs": resultStrings.includes("matrix home"),
         "groups/deletion:getGroupDeletionPreview": resultStrings.includes("matrix home"),
         "groups/queries:getGroupMembers": resultStrings.includes(MEMBER_USER_ID),
+        "receipts/summaries:getLatestRecordDate": value === "2026-01-01",
         "receipts/summaries:getWeekSummary":
           (value as { totalAmountYen?: number; count?: number }).totalAmountYen === 100 &&
           (value as { totalAmountYen?: number; count?: number }).count === 1,

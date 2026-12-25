@@ -4,50 +4,13 @@ import { reinterpretDraftTax } from "./reinterpretDraftTax";
 import { interpretReceiptTax } from "./interpretReceiptTax";
 import { taxSummaryEvidenceLines } from "./summaryEvidence";
 import { observationLine } from "./fixtures/unprovenTargetReceipt";
-import type { ExtractedReceiptItem, ExtractedTaxSummary, ReceiptTaxInput } from "./types";
 import { receiptTaxBasisCases, receiptTaxBasisInput } from "./fixtures/receiptTaxBasisCases";
+import {
+  createReceiptTaxInput as input,
+  createReceiptTaxItem as item,
+  createReceiptTaxSummary as summary,
+} from "./fixtures/receiptTaxTestFactories";
 import { EXPENSE_ENTRY_AMOUNT_MAX } from "../../expenseEntries/expenseEntryItem";
-
-function item(overrides: Partial<ExtractedReceiptItem> = {}): ExtractedReceiptItem {
-  return {
-    itemName: "item",
-    printedAmountYen: 100,
-    amountBasis: "unknown",
-    taxRatePercent: null,
-    markers: [],
-    taxMarker: undefined,
-    categoryName: undefined,
-    quantity: 1,
-    unitPriceYen: undefined,
-    warnings: [],
-    ...overrides,
-  };
-}
-
-function summary(overrides: Partial<ExtractedTaxSummary> = {}): ExtractedTaxSummary {
-  return {
-    taxRatePercent: 10,
-    taxMode: "included",
-    taxableAmountYen: 100,
-    taxableAmountBasis: "tax_included",
-    taxYen: 10,
-    taxIncludedAmountYen: 100,
-    roundingMethod: "unknown",
-    confidence: {},
-    warnings: [],
-    ...overrides,
-  };
-}
-
-function input(overrides: Partial<ReceiptTaxInput> = {}): ReceiptTaxInput {
-  return {
-    amountYen: 100,
-    items: [item()],
-    taxSummaries: [summary()],
-    markerDefinitions: [],
-    ...overrides,
-  };
-}
 
 describe("receiptTax invariants", () => {
   it.each([

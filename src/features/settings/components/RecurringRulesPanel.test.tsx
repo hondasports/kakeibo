@@ -86,7 +86,18 @@ describe("RecurringRulesPanel", () => {
 
   it("空なら空の案内を表示する", () => {
     renderPanel();
-    expect(screen.getByText("定期定義はまだありません。")).toBeInTheDocument();
+    expect(screen.getByText("いつもの支出・収入はまだありません。")).toBeInTheDocument();
+  });
+
+  it("見出しと説明を生活の言葉で表示する", () => {
+    renderPanel();
+
+    expect(screen.getByRole("heading", { name: "いつもの支出・収入" })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "家賃や光熱費など、毎週・毎月くり返す支出・収入を決めておくと、期日が来たとき入力画面からワンタップで記録できます。",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("定義の一覧とスケジュールを表示する", () => {
@@ -102,6 +113,9 @@ describe("RecurringRulesPanel", () => {
     renderPanel();
     const dialog = await openCreateDialog(user);
 
+    expect(
+      within(dialog).getByRole("heading", { name: "いつもの支出・収入を追加" }),
+    ).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText(/項目名/), "家賃");
     await user.type(within(dialog).getByLabelText(/金額（円）/), "80000");
     await user.click(within(dialog).getByRole("combobox", { name: "カテゴリ" }));
@@ -181,6 +195,9 @@ describe("RecurringRulesPanel", () => {
 
     await user.click(screen.getByRole("button", { name: "編集" }));
     const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByRole("heading", { name: "いつもの支出・収入を編集" }),
+    ).toBeInTheDocument();
     expect(within(dialog).getByLabelText(/項目名/)).toHaveValue("家賃");
     expect(within(dialog).getByLabelText(/金額（円）/)).toHaveValue("80000");
 
@@ -249,7 +266,7 @@ describe("RecurringRulesPanel", () => {
   });
 
   it("Errorのmessageがある失敗ではそのmessageをダイアログに表示する", async () => {
-    createMock.mockRejectedValue(new Error("定期定義の保存が混雑しています"));
+    createMock.mockRejectedValue(new Error("いつもの支出・収入の保存が混雑しています"));
     const user = userEvent.setup();
     renderPanel();
     const dialog = await openCreateDialog(user);
@@ -260,7 +277,9 @@ describe("RecurringRulesPanel", () => {
     await user.click(await screen.findByRole("option", { name: "食費" }));
     await user.click(within(dialog).getByRole("button", { name: "保存" }));
 
-    expect(await within(dialog).findByText("定期定義の保存が混雑しています")).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText("いつもの支出・収入の保存が混雑しています"),
+    ).toBeInTheDocument();
   });
 
   it("Error以外の失敗では既定文言をダイアログに表示する", async () => {

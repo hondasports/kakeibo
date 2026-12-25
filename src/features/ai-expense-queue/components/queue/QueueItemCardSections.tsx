@@ -59,7 +59,7 @@ export function QueueItemHeaderRow({
         {item.title && (
           <Typography
             className="ai-expense-queue-item-secondary"
-            color="text.secondary"
+            sx={{ color: "text.secondary" }}
             title={secondaryLabel}
             variant="body2"
           >
@@ -84,12 +84,12 @@ export function QueueItemNoticeSection({
   return (
     <>
       {!canPreview && (
-        <Typography color="text.secondary" variant="caption">
+        <Typography sx={{ color: "text.secondary" }} variant="caption">
           このセッションでは画像を表示できません
         </Typography>
       )}
       {item.status === "failed" && item.failureHint && (
-        <Typography color="text.secondary" variant="body2">
+        <Typography sx={{ color: "text.secondary" }} variant="body2">
           {item.failureHint}
         </Typography>
       )}

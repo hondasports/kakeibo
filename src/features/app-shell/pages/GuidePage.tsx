@@ -44,7 +44,7 @@ const guideSections = [
     description: "今週7日の帯と集計を開いてすぐ確認できます。",
     points: [
       "帯はその週の日ごとの支出件数を示し、今日は「今日」の文字でも区別できます。",
-      "週が未完了なら「支出・収入を入力する」、完了済みなら「今週のサマリーを見る」が目立つボタンに切り替わります。",
+      "「支出・収入を入力する」から入力画面へ、「今週のサマリーを見る」から週次サマリーへ進めます。",
       "月や年へは「今月の月次サマリーを見る」「今年の年次サマリーを見る」から進めます。",
     ],
   },
@@ -132,7 +132,7 @@ function GuideSection({
         <Typography component="h2" variant="h5">
           {section.title}
         </Typography>
-        <Typography color="text.secondary" sx={{ mt: 0.75 }} variant="body1">
+        <Typography sx={{ color: "text.secondary", mt: 0.75 }} variant="body1">
           {section.description}
         </Typography>
         <Box
@@ -188,7 +188,7 @@ export function GuidePage() {
                 </Typography>
               </Box>
             </Stack>
-            <Typography color="text.secondary" sx={{ mt: 1.5 }} variant="body1">
+            <Typography sx={{ color: "text.secondary", mt: 1.5 }} variant="body1">
               週の記録をつけて、あとから見返す流れを、今の画面の名前で短く確認できます。
             </Typography>
           </Box>
