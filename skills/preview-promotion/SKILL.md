@@ -39,6 +39,7 @@ node scripts/sync-preview.mjs             # 同期する。worktreeを明示す�
 
 ### 監視とマージ
 
+- `promote-preview.mjs` は `origin` のリポジトリで昇格PRを扱う。`collect-pr-findings.mjs`・`check-merge-ready.mjs` は `gh` の既定リポジトリを使うため、別リポジトリの同じ番号のPRを見ないよう、昇格PRのURLの `owner/name` を `--repo` で渡す。
 - 昇格PRのE2Eは、`preview` push時に同じHEADを検証済みとしてskipされる（`docs/development-process.md` の「PR CI E2Eの差分判定」）。代わりに、`preview-deploy.yml` の同じSHAの結果を確認する。
 - `main` のruleset（`gh api repos/{owner}/{repo}/rules/branches/main`）は未解決threadがあるとマージさせない。required checksの最新化（strict）は求めないので、前回の昇格のmerge commitが `preview` に無いだけの `BEHIND` は、それだけを理由に更新しない。マージを阻んでいる条件（strictが戻っていないか・check・競合・thread）を確かめる。最新化が要るなら `gh pr update-branch <番号>` は `preview` への書き込みなので、ユーザーの明示承認を得てから実行する。
 - 昇格PRのマージは本番反映の承認を兼ねる。`main` へのマージで `production-release.yml` が起動し、release candidate E2Eが成功すれば承認待ちなしでProductionへ反映される（`docs/production-release.md`）。マージは本番操作として扱い、完了地点 `merged` の明示に加えて本番反映の明示承認を得る。マージの依頼が本番反映に触れていなければ、本番に出ることを伝えて承認を待つ（承認待ち）。
