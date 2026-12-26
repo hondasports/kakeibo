@@ -73,6 +73,8 @@ import type * as groups_testHelpers from "../groups/testHelpers.js";
 import type * as groups_validators from "../groups/validators.js";
 import type * as http from "../http.js";
 import type * as lib_errors from "../lib/errors.js";
+import type * as lib_strictReverificationHint from "../lib/strictReverificationHint.js";
+import type * as lib_systemAdminAuth from "../lib/systemAdminAuth.js";
 import type * as lib_validators from "../lib/validators.js";
 import type * as lineLink_actions from "../lineLink/actions.js";
 import type * as lineLink_internal from "../lineLink/internal.js";
@@ -98,6 +100,7 @@ import type * as receiptAnalysisJobs_internal from "../receiptAnalysisJobs/inter
 import type * as receiptAnalysisJobs_mutations from "../receiptAnalysisJobs/mutations.js";
 import type * as receiptAnalysisJobs_queries from "../receiptAnalysisJobs/queries.js";
 import type * as receiptAnalysisJobs_testHelpers from "../receiptAnalysisJobs/testHelpers.js";
+import type * as receiptChatLab_chat from "../receiptChatLab/chat.js";
 import type * as receiptImageExtraction_extraction from "../receiptImageExtraction/extraction.js";
 import type * as receiptImageExtraction_testHelpers from "../receiptImageExtraction/testHelpers.js";
 import type * as receipts_crud from "../receipts/crud.js";
@@ -120,6 +123,7 @@ import type * as systemAdminRoleOperations from "../systemAdminRoleOperations.js
 import type * as systemAdminSearch from "../systemAdminSearch.js";
 import type * as systemAdminWriteActions from "../systemAdminWriteActions.js";
 import type * as systemAdmins from "../systemAdmins.js";
+import type * as testUtils_common from "../testUtils/common.js";
 import type * as users_auth from "../users/auth.js";
 import type * as users_internal from "../users/internal.js";
 import type * as users_mutations from "../users/mutations.js";
@@ -202,6 +206,8 @@ declare const fullApi: ApiFromModules<{
   "groups/validators": typeof groups_validators;
   http: typeof http;
   "lib/errors": typeof lib_errors;
+  "lib/strictReverificationHint": typeof lib_strictReverificationHint;
+  "lib/systemAdminAuth": typeof lib_systemAdminAuth;
   "lib/validators": typeof lib_validators;
   "lineLink/actions": typeof lineLink_actions;
   "lineLink/internal": typeof lineLink_internal;
@@ -227,6 +233,7 @@ declare const fullApi: ApiFromModules<{
   "receiptAnalysisJobs/mutations": typeof receiptAnalysisJobs_mutations;
   "receiptAnalysisJobs/queries": typeof receiptAnalysisJobs_queries;
   "receiptAnalysisJobs/testHelpers": typeof receiptAnalysisJobs_testHelpers;
+  "receiptChatLab/chat": typeof receiptChatLab_chat;
   "receiptImageExtraction/extraction": typeof receiptImageExtraction_extraction;
   "receiptImageExtraction/testHelpers": typeof receiptImageExtraction_testHelpers;
   "receipts/crud": typeof receipts_crud;
@@ -249,6 +256,7 @@ declare const fullApi: ApiFromModules<{
   systemAdminSearch: typeof systemAdminSearch;
   systemAdminWriteActions: typeof systemAdminWriteActions;
   systemAdmins: typeof systemAdmins;
+  "testUtils/common": typeof testUtils_common;
   "users/auth": typeof users_auth;
   "users/internal": typeof users_internal;
   "users/mutations": typeof users_mutations;

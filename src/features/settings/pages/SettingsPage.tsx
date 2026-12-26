@@ -2,6 +2,7 @@ import { Box, Button, Divider, Link, Paper, Stack, Typography } from "@mui/mater
 import { Link as RouterLink } from "react-router-dom";
 import { CategorySettingsPanel } from "../components/CategorySettingsPanel";
 import { GroupDangerZone, GroupSettingsPanel, GroupSettingsProvider } from "../../group-admin";
+import { RECEIPT_CHAT_LAB_PATH, receiptChatLabEnabled } from "../../receipt-chat-lab";
 import { QuietInteractionThemeProvider } from "../../ui";
 import { WeekDaySettingsPanel } from "../components/WeekDaySettingsPanel";
 import { MonthlyIncomeSettingsPanel } from "../components/MonthlyIncomeSettingsPanel";
@@ -22,6 +23,16 @@ export function SettingsPage() {
           <Typography sx={{ color: "text.secondary", mt: 0.75 }} variant="body2">
             グループやカテゴリ、週の設定を確認・管理します。
           </Typography>
+          {receiptChatLabEnabled && (
+            <Button
+              component={RouterLink}
+              to={RECEIPT_CHAT_LAB_PATH}
+              variant="outlined"
+              sx={{ mt: 1.5 }}
+            >
+              AIレシートチャットを試す
+            </Button>
+          )}
         </Box>
 
         <Paper className="settings-ledger" data-testid="settings-ledger" elevation={0}>

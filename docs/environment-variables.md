@@ -82,7 +82,7 @@ Clerk Dashboard の JWT template `convex` には `email`（`{{user.primary_email
 | `OPENAI_API_KEY`               | OpenAI API 認証キー                          | ❌    | ❌             | ❌         | ✅   | ✅         | Convex Dashboard       |
 | `RECEIPT_IMAGE_EXTRACTOR_MODE` | OpenAI 呼び出しの切り替え（`mock` / `real`） | ✅    | ✅             | ✅         | ✅   | ❌         | Convex Dashboard       |
 | `APP_ENV`                      | **全デプロイで必須**。実行モードの明示（`development` / `production` の完全一致）。real mode・mock・開発専用操作の許可判定に使う。表示用の環境名には使わない | ✅ | ✅ | ✅ | ✅ | ❌ | Convex Dashboard |
-| `APP_DISPLAY_ENV`              | **DEV/PREVIEW RC/PROD で必須**。表示用の環境ラベル（`development` / `preview` / `production` の完全一致）。system admin の画面表示・`expectedEnvironment` 照合・管理通知payloadに使う。機能実行モードの判定には使わない（`APP_BASE_URL` 未設定時の共有 Preview 識別・localhost フォールバック抑止にのみ参照する） | 任意 | ✅ | ✅ | ✅ | ❌ | Convex Dashboard |
+| `APP_DISPLAY_ENV`              | **DEV/PREVIEW RC/PROD で必須**。表示用の環境ラベル（`development` / `preview` / `production` の完全一致）。system admin の画面表示・`expectedEnvironment` 照合・管理通知payloadに使う。共有 Preview の識別にも使う（`APP_BASE_URL` の localhost フォールバック抑止、AIレシートチャットの試作対象外判定） | 任意 | ✅ | ✅ | ✅ | ❌ | Convex Dashboard |
 
 ### トランザクションメール (Resend) 関連
 
@@ -100,7 +100,7 @@ Clerk Dashboard の JWT template `convex` には `email`（`{{user.primary_email
 > メール通知の宛先は `users.email` から解決する。`users.email` はログイン時の `upsertUser` が Clerk JWT の `email` claim から格納するため、JWT template の `email` claim が前提になる（Clerk 節を参照）。
 
 > `OPENAI_API_KEY` は Convex Action 内（サーバー側）でのみ使用する。フロントエンドには渡さない。
-> ローカル・PR・Preview・CI では `RECEIPT_IMAGE_EXTRACTOR_MODE=mock` を使い、OpenAI API を呼ばない。
+> 通常のレシート解析は、ローカル・PR・Preview・CI で `RECEIPT_IMAGE_EXTRACTOR_MODE=mock` を使う。
 > `real` mode は `APP_ENV=production` のときのみ許可する。
 >
 > **`APP_ENV` は全デプロイで必須**。許可値は `development` / `production` の完全一致のみ（`prod` や `Production` は不正）。
@@ -121,6 +121,10 @@ Clerk Dashboard の JWT template `convex` には `email`（`{{user.primary_email
 >
 > 各環境の設定元: Local は `pnpm run e2e:env-sync`（`APP_ENV`・`APP_DISPLAY_ENV` ともに `development`）、CI E2E は `scripts/start-ci-convex.mjs`（`APP_ENV`・`APP_DISPLAY_ENV` ともに `development`）、PREVIEW / PREVIEW RC は `preview-deploy.yml` / `production-release.yml`（`APP_ENV` は `development`、`APP_DISPLAY_ENV` は `preview`）、PROD は `production-release.yml`（ともに `production`）。`APP_DISPLAY_ENV` は Local では任意（未設定なら管理機能の環境ラベルは不明として拒否される）。
 > `convex env set APP_ENV ...` / `convex env set APP_DISPLAY_ENV ...` を手動で行う環境（新規 Convex deployment など）は、機能を使う前に必ず設定する。
+
+### AIレシートチャットの試作
+
+AIレシートチャットの試作（#1992）は Vite の開発サーバーで、ログイン後の「設定 → AIレシートチャットを試す」から開く。開発用の Convex deployment で `APP_ENV`・`APP_DISPLAY_ENV` がともに `development` の場合に限り、試作専用の `RECEIPT_CHAT_LAB_OPENAI_API_KEY` を使う。ローカル Convex を起動し、ローカルを選択中であることを確認してから `pnpm exec convex env set --deployment local RECEIPT_CHAT_LAB_OPENAI_API_KEY` で専用キーを設定する。架空のレシートを使用する。画像・会話は OpenAI に送信される。登録結果は試作画面を開いている間だけ保持される。
 
 ### E2E テストクリーンアップ関連
 

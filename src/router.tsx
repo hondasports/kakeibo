@@ -41,6 +41,7 @@ import {
   SystemAdminUserDetailPage,
   SystemAdminUserSearchPage,
 } from "./features/system-admin";
+import { RECEIPT_CHAT_LAB_PATH, receiptChatLabEnabled } from "./features/receipt-chat-lab";
 import { CURRENT_WEEK_INPUT_PATH } from "../lib/domain/common/appRoutes";
 
 export function GroupRouteGuard() {
@@ -179,7 +180,22 @@ if (shouldEnableE2eRoutes()) {
   appRoutes.push(...e2eRoutes);
 }
 
+const labRoutes: RouteObject[] = receiptChatLabEnabled
+  ? [
+      {
+        path: RECEIPT_CHAT_LAB_PATH,
+        caseSensitive: true,
+        lazy: async () => {
+          const { ReceiptChatPage } =
+            await import("./features/receipt-chat-lab/pages/ReceiptChatPage");
+          return { Component: ReceiptChatPage };
+        },
+      },
+    ]
+  : [];
+
 export const router = createBrowserRouter([
+  ...labRoutes,
   {
     path: "/privacy",
     element: <PrivacyPolicyPage />,

@@ -309,6 +309,14 @@ const PUBLIC_FUNCTION_COVERAGE: Record<string, { classification: Classification;
       classification: "household",
       reason: "所属グループの家計データを扱う",
     },
+    "receiptChatLab/chat:readImage": {
+      classification: "self",
+      reason: "認証済み本人が送った試作用画像だけを扱う",
+    },
+    "receiptChatLab/chat:respond": {
+      classification: "self",
+      reason: "認証済み本人が送った試作用会話だけを扱う",
+    },
     "receipts/crud:deleteReceipt": {
       classification: "household",
       reason: "所属グループの家計データを扱う",
@@ -1616,6 +1624,8 @@ const SELF_ARGS: Record<string, Record<string, unknown>> = {
     enabled: true,
   },
   "notifications/queries:getMyNotificationSettings": {},
+  "receiptChatLab/chat:readImage": { imageDataUrl: "data:image/png;base64,iVBORw0KGgo=" },
+  "receiptChatLab/chat:respond": { message: "パンは食費にして", items: [], context: [] },
   "users/mutations:acceptReceiptImageExternalApiConsent": {},
   "users/mutations:updateMonthlyIncome": { monthlyIncome: 300000 },
   "users/mutations:updateWeeklyDays": { weeklyStartDay: 1, weeklyEndDay: 0 },

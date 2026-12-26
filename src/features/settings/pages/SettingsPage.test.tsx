@@ -40,6 +40,19 @@ vi.mock("../components/RecurringRulesPanel", () => ({
 }));
 
 describe("SettingsPage", () => {
+  it("開発時は設定から試作チャットの専用ページを開ける", () => {
+    renderWithProviders(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("link", { name: "AIレシートチャットを試す" })).toHaveAttribute(
+      "href",
+      "/settings/receipt-chat-lab",
+    );
+  });
+
   it("h1 見出し「設定」が表示される", () => {
     renderWithProviders(
       <MemoryRouter>
