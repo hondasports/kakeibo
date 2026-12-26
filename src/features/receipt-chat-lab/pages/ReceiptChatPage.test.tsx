@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../test/render";
 import type { LabReceipt, LabTurn } from "../../../../lib/domain/receiptChatLab/model";
-import { ReceiptChat } from "./ReceiptChatPage";
+import { ReceiptChat, ReceiptChatSample } from "./ReceiptChatPage";
 import { resizeImageFileToDataUrl } from "../../../utils/imageDataUrl";
 
 vi.mock("../../../utils/imageDataUrl", () => ({ resizeImageFileToDataUrl: vi.fn() }));
@@ -112,4 +112,26 @@ describe("試作チャット", () => {
     await send("メモを更新して。");
     expect(conversation.queryByRole("button", { name: "この内容で登録" })).not.toBeInTheDocument();
   });
+});
+
+it("PreviewサンプルはAI接続なしで登録完了まで進める", async () => {
+  const user = userEvent.setup();
+  renderWithProviders(
+    <MemoryRouter>
+      <ReceiptChatSample />
+    </MemoryRouter>,
+  );
+  expect(screen.getByText("Preview用サンプル")).toBeInTheDocument();
+  expect(screen.queryByLabelText("レシート画像")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "サンプルのレシートを送る" }));
+  await user.click(screen.getByRole("button", { name: "例文を入力" }));
+  await user.click(screen.getByRole("button", { name: "メッセージを送信" }));
+  await screen.findByRole("heading", { name: "更新した下書き" });
+  await user.click(screen.getByRole("button", { name: "例文を入力" }));
+  await user.click(screen.getByRole("button", { name: "メッセージを送信" }));
+  const confirm = await screen.findByRole("button", { name: "この内容で登録" });
+  expect(screen.queryByText(/登録が完了しました/)).not.toBeInTheDocument();
+  await user.click(confirm);
+  expect(screen.getByText(/登録が完了しました/)).toHaveTextContent("864円");
+  expect(resizeImageFileToDataUrl).not.toHaveBeenCalled();
 });

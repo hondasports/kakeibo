@@ -7,6 +7,7 @@ export const resolveAppVersion = (appVersion: string | undefined) => appVersion 
 export default defineConfig({
   plugins: [react()],
   define: {
+    "import.meta.env.VITE_RECEIPT_CHAT_VERCEL_ENV": JSON.stringify(process.env.VERCEL_ENV ?? ""),
     "import.meta.env.VITE_APP_VERSION": JSON.stringify(
       resolveAppVersion(process.env.VITE_APP_VERSION),
     ),

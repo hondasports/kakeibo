@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 156 176" role="img" aria-label="架空のレシート">
+  <rect width="156" height="176" rx="5" fill="#fffdf8"/>
+  <g fill="#3d2c22" font-family="sans-serif" text-anchor="middle">
+    <text x="78" y="27" font-size="17" font-weight="bold">若葉ストア</text>
+    <text x="78" y="48" font-size="11">2026-12-26</text>
+    <text x="78" y="72" font-size="12">食パン　324円</text>
+    <text x="78" y="94" font-size="11">キッチンペーパー　540円</text>
+    <text x="78" y="122" font-size="15" font-weight="bold">合計　864円</text>
+    <text x="78" y="144" font-size="10">8%内税 24円 / 10%内税 49円</text>
+    <text x="78" y="164" font-size="9">試作用レシート</text>
+  </g>
+  <path d="M12 55h132m-132 48h132" stroke="#b3a59a" stroke-dasharray="3 3"/>
+</svg>
