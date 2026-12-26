@@ -17,7 +17,7 @@ describe("試作チャットの登録ゲート", () => {
     const result = applyChatTurn(receipt, {
       kind: "update",
       message: "反映しました。",
-      edits: [{ itemNumber: 1, category: "食費", memo: "朝ごはん用" }],
+      edits: [{ itemNumber: 1, category: "食費", memo: "朝ごはん用", clearMemo: false }],
     });
     expect(result).toMatchObject({
       kind: "update",
@@ -29,7 +29,7 @@ describe("試作チャットの登録ゲート", () => {
   });
 
   it("曖昧な回答や範囲外の対象がある修正は、他の修正も含めて適用しない", () => {
-    const edits = [{ itemNumber: 1, category: "食費", memo: null }];
+    const edits = [{ itemNumber: 1, category: "食費", memo: null, clearMemo: false }];
     for (const turn of [
       { kind: "clarify", message: "どの明細ですか？", edits },
       {
@@ -42,6 +42,43 @@ describe("試作チャットの登録ゲート", () => {
       expect(applyChatTurn(receipt, { ...turn, edits: [...turn.edits] }).kind).toBe("clarify");
     }
     expect(receipt.items[0].category).toBeNull();
+  });
+
+  it("メモの削除を変更なしと区別し、カテゴリ変更と同時にも単独でも適用する", () => {
+    const withMemo = {
+      ...receipt,
+      items: [
+        { ...receipt.items[0], memo: "朝ごはん用" },
+        { ...receipt.items[1], memo: "特売" },
+      ],
+    };
+    const both = applyChatTurn(withMemo, {
+      kind: "update",
+      message: "変更しました。",
+      edits: [{ itemNumber: 1, category: "その他", memo: null, clearMemo: true }],
+    });
+    expect(both).toMatchObject({
+      kind: "update",
+      receipt: { items: [{ category: "その他", memo: null }, { memo: "特売" }] },
+    });
+    const clearOnly = applyChatTurn(withMemo, {
+      kind: "update",
+      message: "メモを消しました。",
+      edits: [{ itemNumber: 2, category: null, memo: null, clearMemo: true }],
+    });
+    expect(clearOnly).toMatchObject({
+      kind: "update",
+      receipt: { items: [{ memo: "朝ごはん用" }, { category: "日用品", memo: null }] },
+    });
+  });
+
+  it("メモの削除と書き換えを同時に指定した修正は適用しない", () => {
+    const result = applyChatTurn(receipt, {
+      kind: "update",
+      message: "変更しました。",
+      edits: [{ itemNumber: 1, category: "食費", memo: "朝ごはん用", clearMemo: true }],
+    });
+    expect(result.kind).toBe("clarify");
   });
 
   it("必須情報不足・明細と支払額の不一致・税の未確認をそれぞれ止める", () => {

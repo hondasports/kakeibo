@@ -92,10 +92,14 @@ export function ReceiptChat({ readImage, respond, sample }: ReceiptChatProps) {
     const proposal =
       nextReceipt.items.find((item) => item.category === "日用品") ??
       nextReceipt.items.find((item) => item.category);
+    const summary = `${nextReceipt.shopName || "店名は読み取れませんでした。"}${nextReceipt.shopName ? "でのお買い物ですね。" : ""} 支払額は${yenLabel(nextReceipt.totalYen)}です。`;
+    const question = proposal
+      ? `${proposal.name}は${proposal.category}に入れてよさそうですか？`
+      : "";
     const reply = [
-      `${nextReceipt.shopName || "店名は読み取れませんでした。"}${nextReceipt.shopName ? "でのお買い物ですね。" : ""} 支払額は${yenLabel(nextReceipt.totalYen)}です。`,
+      summary,
       amounts ? `${amounts}です。` : "明細を読み取れませんでした。",
-      proposal ? `\n${proposal.name}は${proposal.category}に入れてよさそうですか？` : "",
+      question ? `\n${question}` : "",
     ]
       .filter(Boolean)
       .join("\n");
@@ -103,7 +107,11 @@ export function ReceiptChat({ readImage, respond, sample }: ReceiptChatProps) {
     setMessages([
       ...messages,
       { role: "user", text: "レシート画像を添付しました。", image },
-      { role: "assistant", text: reply },
+      {
+        role: "assistant",
+        text: reply,
+        contextText: [question, summary].filter(Boolean).join("\n"),
+      },
     ]);
   }
 
@@ -112,6 +120,7 @@ export function ReceiptChat({ readImage, respond, sample }: ReceiptChatProps) {
     const message = text.trim();
     if (lock.current || registration || (!file && (!message || !receipt))) return;
 
+    const previousConfirmation = confirmation;
     lock.current = true;
     setError("");
     setConfirmation(null);
@@ -133,9 +142,9 @@ export function ReceiptChat({ readImage, respond, sample }: ReceiptChatProps) {
           context: messages
             .slice(1)
             .slice(-LAB_CONTEXT_LIMIT)
-            .map(({ role, text }) => ({
+            .map(({ role, text, contextText }) => ({
               role,
-              text: text.slice(0, LAB_MESSAGE_LIMIT),
+              text: (contextText ?? text).slice(0, LAB_MESSAGE_LIMIT),
             })),
           items: receipt.items.map(({ name, amountYen, category, memo }) => ({
             name,
@@ -171,6 +180,7 @@ export function ReceiptChat({ readImage, respond, sample }: ReceiptChatProps) {
       setMessages([...messages, { role: "user", text: message }, reply]);
       setText("");
     } catch (caught) {
+      setConfirmation(previousConfirmation);
       setError(
         caught instanceof ConvexError && typeof caught.data === "string"
           ? caught.data

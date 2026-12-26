@@ -22,7 +22,7 @@ export type LabReceipt = {
 export type LabTurn = {
   kind: "update" | "clarify" | "review";
   message: string;
-  edits: { itemNumber: number; category: string | null; memo: string | null }[];
+  edits: { itemNumber: number; category: string | null; memo: string | null; clearMemo: boolean }[];
 };
 
 export function registrationIssue(receipt: LabReceipt): string | null {
@@ -68,7 +68,8 @@ export function applyChatTurn(receipt: LabReceipt, turn: LabTurn) {
         !Number.isInteger(edit.itemNumber) ||
         edit.itemNumber < 1 ||
         edit.itemNumber > receipt.items.length ||
-        (!edit.category?.trim() && !edit.memo?.trim()),
+        (edit.clearMemo && Boolean(edit.memo?.trim())) ||
+        (!edit.category?.trim() && !edit.memo?.trim() && !edit.clearMemo),
     )
   ) {
     return { kind: "clarify" as const, message: "どの明細をどう変更するか教えてください。" };
@@ -81,7 +82,7 @@ export function applyChatTurn(receipt: LabReceipt, turn: LabTurn) {
       return {
         ...item,
         category: edit?.category?.trim() || item.category,
-        memo: edit?.memo?.trim() || item.memo,
+        memo: edit?.clearMemo ? null : edit?.memo?.trim() || item.memo,
       };
     }),
   };

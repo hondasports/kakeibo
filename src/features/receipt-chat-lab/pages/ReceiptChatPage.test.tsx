@@ -23,15 +23,18 @@ const receipt: LabReceipt = {
 const update: LabTurn = {
   kind: "update",
   message: "食パンを食費に変更しました。",
-  edits: [{ itemNumber: 1, category: "食費", memo: "朝ごはん用" }],
+  edits: [{ itemNumber: 1, category: "食費", memo: "朝ごはん用", clearMemo: false }],
 };
 const review: LabTurn = { kind: "review", message: "確認してください。", edits: [] };
 
-async function start(draft: LabReceipt, turns: LabTurn[]) {
+async function start(draft: LabReceipt, turns: (LabTurn | Error)[]) {
   const user = userEvent.setup();
   const readImage = vi.fn().mockResolvedValue(draft);
   const respond = vi.fn();
-  for (const turn of turns) respond.mockResolvedValueOnce(turn);
+  for (const turn of turns) {
+    if (turn instanceof Error) respond.mockRejectedValueOnce(turn);
+    else respond.mockResolvedValueOnce(turn);
+  }
   vi.mocked(resizeImageFileToDataUrl).mockResolvedValue(image);
   renderWithProviders(
     <MemoryRouter>
@@ -111,6 +114,39 @@ describe("試作チャット", () => {
     await conversation.findByRole("button", { name: "この内容で登録" });
     await send("メモを更新して。");
     expect(conversation.queryByRole("button", { name: "この内容で登録" })).not.toBeInTheDocument();
+  });
+
+  it("確認後の送信が失敗したら、変わっていない確認カードを再び操作できる", async () => {
+    const { conversation, send, user } = await start(
+      { ...receipt, items: [{ ...receipt.items[0], category: "食費" }, receipt.items[1]] },
+      [review, new Error("network")],
+    );
+    await send("登録して。");
+    await conversation.findByRole("button", { name: "この内容で登録" });
+    await send("やっぱりメモも付けて。");
+    expect(await screen.findByText(/送信できませんでした/)).toBeInTheDocument();
+    await user.click(conversation.getByRole("button", { name: "この内容で登録" }));
+    expect(conversation.getByText(/登録が完了しました/)).toHaveTextContent("864円");
+  });
+
+  it("明細が多くても、直前のカテゴリ提案を会話履歴としてAIに渡す", async () => {
+    const items = [
+      ...Array.from({ length: 39 }, (_, index) => ({
+        name: `有機栽培の国産野菜${index + 1}`,
+        amountYen: 100,
+        category: null,
+        memo: null,
+      })),
+      { name: "キッチンペーパー", amountYen: 540, category: "日用品", memo: null },
+    ];
+    const { respond, send } = await start({ ...receipt, totalYen: 4440, items }, [
+      { kind: "clarify", message: "どれですか？", edits: [] },
+    ]);
+    await send("うん、それで。");
+    const { context } = respond.mock.calls[0][0];
+    expect(context[1].role).toBe("assistant");
+    expect(context[1].text).toContain("キッチンペーパーは日用品に入れてよさそうですか？");
+    for (const entry of context) expect(entry.text.length).toBeLessThanOrEqual(500);
   });
 });
 

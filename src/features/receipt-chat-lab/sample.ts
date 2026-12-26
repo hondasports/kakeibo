@@ -25,7 +25,7 @@ export async function respondToSample({ message }: { message: string }): Promise
       return {
         kind: "update",
         message: "食パンを食費に分けて、「朝ごはん用」とメモしました。",
-        edits: [{ itemNumber: 1, category: "食費", memo: "朝ごはん用" }],
+        edits: [{ itemNumber: 1, category: "食費", memo: "朝ごはん用", clearMemo: false }],
       };
     case "それで登録して":
     case "この内容で登録して":

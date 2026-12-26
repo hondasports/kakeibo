@@ -6,6 +6,8 @@ import type { LabReceipt } from "../../../lib/domain/receiptChatLab/model";
 export type ChatMessage = {
   role: "user" | "assistant";
   text: string;
+  /** AIへ渡す会話履歴用の文。明細一覧は別に渡すため、表示文から省いた短い文を入れる。 */
+  contextText?: string;
   image?: string;
   card?: { kind: "draft" | "review"; receipt: LabReceipt };
 };

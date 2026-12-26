@@ -9,7 +9,24 @@ import { registrationIssue } from "../../lib/domain/receiptChatLab/model";
 
 const imageDataUrl = "data:image/png;base64,iVBORw0KGgo=";
 const lab = api.receiptChatLab.chat;
-const identity = { subject: "receipt-chat-tester", issuer: "https://issuer.example" };
+const identity = {
+  subject: "receipt-chat-tester",
+  issuer: "https://issuer.example",
+  tokenIdentifier: "https://issuer.example|receipt-chat-tester",
+};
+
+async function withConsentedUser(t: ReturnType<typeof convexTest>) {
+  await t.run(async ({ db }) => {
+    await db.insert("users", {
+      userId: identity.tokenIdentifier,
+      displayName: "試作テスター",
+      receiptImageExternalApiConsentAcceptedAt: 1,
+      createdAt: 1,
+      updatedAt: 1,
+    });
+  });
+  return t.withIdentity(identity);
+}
 const turnRequest = {
   message: "パンは食費にして、朝ごはん用ってメモして",
   items: [{ name: "食パン", amountYen: 324, category: null, memo: null }],
@@ -122,7 +139,7 @@ describe("試作チャット専用アクション", () => {
     const t = convexTest(schema, convexTestModules);
     await expect(t.action(lab.readImage, { imageDataUrl })).rejects.toThrow(/Not authenticated/);
     await expect(t.action(lab.respond, turnRequest)).rejects.toThrow(/Not authenticated/);
-    const caller = t.withIdentity(identity);
+    const caller = await withConsentedUser(t);
     await expect(
       caller.action(lab.readImage, { imageDataUrl: "data:text/html;base64,AAAA" }),
     ).rejects.toThrow(/画像形式/);
@@ -141,7 +158,7 @@ describe("試作チャット専用アクション", () => {
     const fetchModel = vi.fn().mockImplementation(() => modelResponse(extraction));
     vi.stubGlobal("fetch", fetchModel);
     const t = convexTest(schema, convexTestModules);
-    const receipt = await t.withIdentity(identity).action(lab.readImage, { imageDataUrl });
+    const receipt = await (await withConsentedUser(t)).action(lab.readImage, { imageDataUrl });
     expect(receipt).toMatchObject({
       totalYen: 864,
       items: [
@@ -162,6 +179,59 @@ describe("試作チャット専用アクション", () => {
       expect(await db.query("expenseEntries").first()).toBeNull();
       expect(await db.query("receipts").first()).toBeNull();
     });
+  });
+
+  it("画像の外部送信に同意していない利用者の画像はモデルへ送らない", async () => {
+    const fetchModel = vi.fn().mockImplementation(() => modelResponse(extraction));
+    vi.stubGlobal("fetch", fetchModel);
+    const t = convexTest(schema, convexTestModules);
+    await expect(t.withIdentity(identity).action(lab.readImage, { imageDataUrl })).rejects.toThrow(
+      /同意/,
+    );
+    await t.run(async ({ db }) => {
+      await db.insert("users", {
+        userId: identity.tokenIdentifier,
+        displayName: "未同意の試作テスター",
+        createdAt: 1,
+        updatedAt: 1,
+      });
+    });
+    await expect(t.withIdentity(identity).action(lab.readImage, { imageDataUrl })).rejects.toThrow(
+      /同意/,
+    );
+    expect(fetchModel).not.toHaveBeenCalled();
+  });
+
+  it("会話で送れない長さの明細名を読み取ったら、読み取り時に拒否する", async () => {
+    const longName = "長".repeat(501);
+    const longExtraction = {
+      ...extraction,
+      items: extraction.items.map((item, index) =>
+        index === 0 ? { ...item, itemName: longName } : item,
+      ),
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(() => modelResponse(longExtraction)),
+    );
+    const t = convexTest(schema, convexTestModules);
+    await expect(
+      (await withConsentedUser(t)).action(lab.readImage, { imageDataUrl }),
+    ).rejects.toThrow(/明細名が長すぎます/);
+  });
+
+  it("メモ削除の指定を応答形式で必須にし、検証済みの応答を返す", async () => {
+    const turn = {
+      kind: "update",
+      message: "食パンのメモを消しました。",
+      edits: [{ itemNumber: 1, category: null, memo: null, clearMemo: true }],
+    };
+    const fetchModel = vi.fn().mockResolvedValue(modelResponse(turn));
+    vi.stubGlobal("fetch", fetchModel);
+    const caller = convexTest(schema, convexTestModules).withIdentity(identity);
+    await expect(caller.action(lab.respond, turnRequest)).resolves.toEqual(turn);
+    const requestBody = JSON.parse(fetchModel.mock.calls[0][1].body);
+    expect(requestBody.text.format.schema.properties.edits.items.required).toContain("clearMemo");
   });
 
   it("文章と対象明細を送り、スキーマ外のモデル応答を拒否する", async () => {

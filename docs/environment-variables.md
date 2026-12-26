@@ -124,7 +124,7 @@ Clerk Dashboard の JWT template `convex` には `email`（`{{user.primary_email
 
 ### AIレシートチャットの試作
 
-AIレシートチャットの試作（#1992）はログイン後の「設定 → AIレシートチャットを試す」から開く。Vercel Preview ではブラウザ内でサンプルのレシートと会話を試せる。Vite の開発サーバーでは画像解析と自然文の処理が使える。開発用の Convex deployment で `APP_ENV`・`APP_DISPLAY_ENV` がともに `development` の場合に限り、試作専用の `RECEIPT_CHAT_LAB_OPENAI_API_KEY` を使う。ローカル Convex を起動し、ローカルを選択中であることを確認してから `pnpm exec convex env set --deployment local RECEIPT_CHAT_LAB_OPENAI_API_KEY` で専用キーを設定する。架空のレシートを使用する。画像・会話は OpenAI に送信される。登録結果は試作画面を開いている間だけ保持される。
+AIレシートチャットの試作（#1992）はログイン後の「設定 → AIレシートチャットを試す」から開く。Vercel Preview ではブラウザ内でサンプルのレシートと会話を試せる。Vite の開発サーバーでは画像解析と自然文の処理が使える。開発用の Convex deployment で `APP_ENV`・`APP_DISPLAY_ENV` がともに `development` の場合に限り、試作専用の `RECEIPT_CHAT_LAB_OPENAI_API_KEY` を使う。ローカル Convex を起動し、ローカルを選択中であることを確認してから `pnpm exec convex env set --deployment local RECEIPT_CHAT_LAB_OPENAI_API_KEY` で専用キーを設定する。架空のレシートを使用する。開発サーバーでは画像・会話が OpenAI に送信される。画像の送信には、通常のレシート読み取りと同じ外部送信への同意（`users.receiptImageExternalApiConsentAcceptedAt`）が必要で、未同意なら送信前に拒否する。登録結果は試作画面を開いている間だけ保持される。
 
 ### E2E テストクリーンアップ関連
 
