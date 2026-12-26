@@ -86,6 +86,7 @@ import {
 } from "./notifications/model";
 
 export default defineSchema({
+  receiptChatLabQuota: defineTable({ startedAt: v.number(), used: v.number() }),
   users: defineTable({
     // userId には Clerk の tokenIdentifier を格納する。
     // 認可キーとして使用し、email は表示・補助用途に限定する。

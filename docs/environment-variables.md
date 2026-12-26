@@ -82,7 +82,7 @@ Clerk Dashboard の JWT template `convex` には `email`（`{{user.primary_email
 | `OPENAI_API_KEY`               | OpenAI API 認証キー                          | ❌    | ❌             | ❌         | ✅   | ✅         | Convex Dashboard       |
 | `RECEIPT_IMAGE_EXTRACTOR_MODE` | OpenAI 呼び出しの切り替え（`mock` / `real`） | ✅    | ✅             | ✅         | ✅   | ❌         | Convex Dashboard       |
 | `APP_ENV`                      | **全デプロイで必須**。実行モードの明示（`development` / `production` の完全一致）。real mode・mock・開発専用操作の許可判定に使う。表示用の環境名には使わない | ✅ | ✅ | ✅ | ✅ | ❌ | Convex Dashboard |
-| `APP_DISPLAY_ENV`              | **DEV/PREVIEW RC/PROD で必須**。表示用の環境ラベル（`development` / `preview` / `production` の完全一致）。system admin の画面表示・`expectedEnvironment` 照合・管理通知payloadに使う。共有 Preview の識別にも使う（`APP_BASE_URL` の localhost フォールバック抑止、AIレシートチャットの試作対象外判定） | 任意 | ✅ | ✅ | ✅ | ❌ | Convex Dashboard |
+| `APP_DISPLAY_ENV`              | **DEV/PREVIEW RC/PROD で必須**。表示用の環境ラベル（`development` / `preview` / `production` の完全一致）。system admin の画面表示・`expectedEnvironment` 照合・管理通知payloadに使う。共有 Preview の識別にも使う（`APP_BASE_URL` の localhost フォールバック抑止、AIレシートチャットの利用制限） | 任意 | ✅ | ✅ | ✅ | ❌ | Convex Dashboard |
 
 ### トランザクションメール (Resend) 関連
 
@@ -124,7 +124,11 @@ Clerk Dashboard の JWT template `convex` には `email`（`{{user.primary_email
 
 ### AIレシートチャットの試作
 
-AIレシートチャットの試作（#1992）はログイン後の「設定 → AIレシートチャットを試す」から開く。Vercel Preview ではブラウザ内でサンプルのレシートと会話を試せる。Vite の開発サーバーでは画像解析と自然文の処理が使える。開発用の Convex deployment で `APP_ENV`・`APP_DISPLAY_ENV` がともに `development` の場合に限り、試作専用の `RECEIPT_CHAT_LAB_OPENAI_API_KEY` を使う。ローカル Convex を起動し、ローカルを選択中であることを確認してから `pnpm exec convex env set --deployment local RECEIPT_CHAT_LAB_OPENAI_API_KEY` で専用キーを設定する。架空のレシートを使用する。開発サーバーでは画像・会話が OpenAI に送信される。画像の送信には、通常のレシート読み取りと同じ外部送信への同意（`users.receiptImageExternalApiConsentAcceptedAt`）が必要で、未同意なら送信前に拒否する。登録結果は試作画面を開いている間だけ保持される。
+AIレシートチャットの試作（#1992）はログイン後の「設定 → AIレシートチャットを試す」から開く。Vercel Preview ではブラウザ内でサンプルのレシートと会話を試せる。Vite の開発サーバーでは画像解析と自然文の処理が使える。開発用の Convex deployment で `APP_ENV`・`APP_DISPLAY_ENV` がともに `development` の場合、試作専用の `RECEIPT_CHAT_LAB_OPENAI_API_KEY` を使う。ローカル Convex を起動し、ローカルを選択中であることを確認してから `pnpm exec convex env set --deployment local RECEIPT_CHAT_LAB_OPENAI_API_KEY` で専用キーを設定する。架空のレシートを使用する。実AIモードでは画像・会話が OpenAI に送信される。画像の送信には、通常のレシート読み取りと同じ外部送信への同意（`users.receiptImageExternalApiConsentAcceptedAt`）が必要で、未同意なら送信前に拒否する。登録結果は試作画面を開いている間だけ保持される。
+
+実AIを試す場合は、Vercel Preview の対象ブランチ（#1993 は `feat/1992-receipt-chat`）だけに `VITE_RECEIPT_CHAT_LAB_LIVE=true` を設定して再ビルドする。接続先はこのコードを反映した検証専用の Convex（`APP_ENV=development`、`APP_DISPLAY_ENV=preview`）を使用する。共有環境では他のクライアントからも同じ認証主体で呼び出せるため、ブランチ設定だけではアクセスを制限できない。
+
+Convex 側だけに `RECEIPT_CHAT_LAB_ALLOWED_USER_ID`（認証済みの tokenIdentifier、users.userId と同じ値を1件）、`RECEIPT_CHAT_LAB_OPENAI_API_KEY`（試作専用）、`RECEIPT_CHAT_LAB_LIVE_ENABLED=true` を設定する。画像と会話の合計で初回送信から60秒ごとに最大10回（外部APIの失敗も含む）。receiptChatLabQuota は開始時刻と回数のみを1行保持する。検証後はまず Convex の有効化フラグを解除し、専用キーと利用者設定を外す。Vercel のフラグも解除して再ビルドする。
 
 ### E2E テストクリーンアップ関連
 

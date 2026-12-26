@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import * as vb from "valibot";
-import { action } from "../_generated/server";
+import { internal } from "../_generated/api";
+import { action, internalMutation } from "../_generated/server";
 import { requireAuthenticatedUserId } from "../users/auth";
 import { validateImageDataUrl } from "../../lib/domain/common/imageDataUrl";
 import {
@@ -78,13 +79,39 @@ const turnFormat = {
   },
 };
 
-function labKey() {
-  if (process.env.APP_ENV !== "development" || process.env.APP_DISPLAY_ENV !== "development") {
-    throw new ConvexError("試作チャットは開発環境でのみ利用できます。");
+export const reservePreviewCall = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    const quota = await ctx.db.query("receiptChatLabQuota").unique();
+    if (!quota) {
+      await ctx.db.insert("receiptChatLabQuota", { startedAt: now, used: 1 });
+    } else if (now - quota.startedAt >= 60_000) {
+      await ctx.db.patch(quota._id, { startedAt: now, used: 1 });
+    } else {
+      if (quota.used >= 10)
+        throw new ConvexError("試作チャットの送信上限です。1分後にお試しください。");
+      await ctx.db.patch(quota._id, { used: quota.used + 1 });
+    }
+  },
+});
+
+function labKey(userId: string) {
+  const preview = process.env.APP_DISPLAY_ENV === "preview";
+  if (
+    process.env.APP_ENV !== "development" ||
+    (preview
+      ? process.env.RECEIPT_CHAT_LAB_LIVE_ENABLED !== "true"
+      : process.env.APP_DISPLAY_ENV !== "development")
+  ) {
+    throw new ConvexError("許可された開発環境でのみ利用できます。");
+  }
+  if (preview && userId !== process.env.RECEIPT_CHAT_LAB_ALLOWED_USER_ID) {
+    throw new ConvexError("このアカウントでは利用できません。");
   }
   const key = process.env.RECEIPT_CHAT_LAB_OPENAI_API_KEY?.trim();
   if (!key) throw new ConvexError("試作チャットのAI接続が設定されていません。");
-  return key;
+  return { key, preview };
 }
 
 async function requestModel(key: string, body: Record<string, unknown>) {
@@ -107,8 +134,7 @@ async function requestModel(key: string, body: Record<string, unknown>) {
 export const readImage = action({
   args: { imageDataUrl: v.string() },
   handler: async (ctx, { imageDataUrl }): Promise<LabReceipt> => {
-    await requireAuthenticatedUserId(ctx);
-    const key = labKey();
+    const { key, preview } = labKey(await requireAuthenticatedUserId(ctx));
     if (!(await readReceiptImageConsent(ctx)).hasAcceptedExternalApiConsent) {
       throw new ConvexError(
         "画像の外部送信への同意が必要です。家計簿のレシート読み取りで同意してからお試しください。",
@@ -117,6 +143,7 @@ export const readImage = action({
     if (!validateImageDataUrl(imageDataUrl).success) {
       throw new ConvexError("画像形式かサイズを確認してください。");
     }
+    if (preview) await ctx.runMutation(internal.receiptChatLab.chat.reservePreviewCall, {});
     const response = await requestModel(key, {
       ...buildOpenAIReceiptExtractionRequestBody(imageDataUrl, categories),
       max_output_tokens: 12_000,
@@ -170,8 +197,7 @@ const instructions = [
 export const respond = action({
   args: { message: v.string(), items: v.array(contextItem), context: v.array(contextMessage) },
   handler: async (ctx, { message, items, context }): Promise<LabTurn> => {
-    await requireAuthenticatedUserId(ctx);
-    const key = labKey();
+    const { key, preview } = labKey(await requireAuthenticatedUserId(ctx));
     if (
       !message.trim() ||
       message.length > LAB_MESSAGE_LIMIT ||
@@ -188,6 +214,7 @@ export const respond = action({
     ) {
       throw new ConvexError("試作チャットの入力上限を超えています。");
     }
+    if (preview) await ctx.runMutation(internal.receiptChatLab.chat.reservePreviewCall, {});
     const response = await requestModel(key, {
       model: RECEIPT_EXTRACTION_OPENAI_MODEL,
       reasoning: RECEIPT_EXTRACTION_REASONING,

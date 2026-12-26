@@ -11,3 +11,9 @@ describe("試作チャットの公開範囲", () => {
     expect(resolveReceiptChatLabMode(development, vercelEnvironment)).toBe(mode);
   });
 });
+
+it("明示したPreviewだけ実AIを使う", () => {
+  expect(resolveReceiptChatLabMode(false, "preview", "true")).toBe("live");
+  expect(resolveReceiptChatLabMode(false, "preview", "false")).toBe("sample");
+  expect(resolveReceiptChatLabMode(false, "production", "true")).toBe("disabled");
+});
