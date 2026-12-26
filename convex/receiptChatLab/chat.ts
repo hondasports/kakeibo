@@ -96,7 +96,7 @@ export const reservePreviewCall = internalMutation({
   },
 });
 
-function labKey(userId: string) {
+function labKey() {
   const preview = process.env.APP_DISPLAY_ENV === "preview";
   if (
     process.env.APP_ENV !== "development" ||
@@ -105,9 +105,6 @@ function labKey(userId: string) {
       : process.env.APP_DISPLAY_ENV !== "development")
   ) {
     throw new ConvexError("許可された開発環境でのみ利用できます。");
-  }
-  if (preview && userId !== process.env.RECEIPT_CHAT_LAB_ALLOWED_USER_ID) {
-    throw new ConvexError("このアカウントでは利用できません。");
   }
   const key = process.env.RECEIPT_CHAT_LAB_OPENAI_API_KEY?.trim();
   if (!key) throw new ConvexError("試作チャットのAI接続が設定されていません。");
@@ -134,7 +131,8 @@ async function requestModel(key: string, body: Record<string, unknown>) {
 export const readImage = action({
   args: { imageDataUrl: v.string() },
   handler: async (ctx, { imageDataUrl }): Promise<LabReceipt> => {
-    const { key, preview } = labKey(await requireAuthenticatedUserId(ctx));
+    await requireAuthenticatedUserId(ctx);
+    const { key, preview } = labKey();
     if (!(await readReceiptImageConsent(ctx)).hasAcceptedExternalApiConsent) {
       throw new ConvexError(
         "画像の外部送信への同意が必要です。家計簿のレシート読み取りで同意してからお試しください。",
@@ -197,7 +195,8 @@ const instructions = [
 export const respond = action({
   args: { message: v.string(), items: v.array(contextItem), context: v.array(contextMessage) },
   handler: async (ctx, { message, items, context }): Promise<LabTurn> => {
-    const { key, preview } = labKey(await requireAuthenticatedUserId(ctx));
+    await requireAuthenticatedUserId(ctx);
+    const { key, preview } = labKey();
     if (
       !message.trim() ||
       message.length > LAB_MESSAGE_LIMIT ||

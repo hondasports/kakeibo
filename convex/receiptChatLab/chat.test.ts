@@ -250,16 +250,14 @@ describe("試作チャット専用アクション", () => {
   });
 });
 
-it("Previewは指定した利用者のみ許可し画像と会話で送信枠を共有する", async () => {
+it("Previewはログイン必須で全利用者が画像と会話の送信枠を共有する", async () => {
   vi.stubEnv("APP_DISPLAY_ENV", "preview");
   vi.stubEnv("RECEIPT_CHAT_LAB_LIVE_ENABLED", "true");
-  vi.stubEnv("RECEIPT_CHAT_LAB_ALLOWED_USER_ID", "other");
   const fetchModel = vi.fn().mockImplementation(() => modelResponse(extraction));
   vi.stubGlobal("fetch", fetchModel);
   const t = convexTest(schema, convexTestModules);
   const caller = await withConsentedUser(t);
-  await expect(caller.action(lab.respond, turnRequest)).rejects.toThrow(/利用できません/);
-  vi.stubEnv("RECEIPT_CHAT_LAB_ALLOWED_USER_ID", identity.tokenIdentifier);
+  await expect(t.action(lab.respond, turnRequest)).rejects.toThrow(/Not authenticated/);
   vi.stubEnv("APP_ENV", "production");
   await expect(caller.action(lab.readImage, { imageDataUrl })).rejects.toThrow(/開発環境/);
   expect(fetchModel).not.toHaveBeenCalled();
@@ -268,6 +266,7 @@ it("Previewは指定した利用者のみ許可し画像と会話で送信枠を
     await db.insert("receiptChatLabQuota", { startedAt: Date.now(), used: 9 });
   });
   await caller.action(lab.readImage, { imageDataUrl });
-  await expect(caller.action(lab.respond, turnRequest)).rejects.toThrow(/送信上限/);
+  const other = t.withIdentity({ subject: "second-tester", issuer: identity.issuer });
+  await expect(other.action(lab.respond, turnRequest)).rejects.toThrow(/送信上限/);
   expect(fetchModel).toHaveBeenCalledTimes(1);
 });
