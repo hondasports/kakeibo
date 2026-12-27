@@ -380,6 +380,8 @@ export function applyReceiptReviewBatch(
     if (command.type === "set_header") {
       if (!valueAllowedForHeader(command.field, command.value))
         return { ok: false, error: "invalid_command" };
+      if (source === "assistant" && command.field === "multiCategoryConfirmed")
+        return { ok: false, error: "invalid_command" };
       if (touchedHeaders.has(command.field)) return { ok: false, error: "invalid_command" };
       touchedHeaders.add(command.field);
       const before = next[command.field];
@@ -598,6 +600,28 @@ export function undoReceiptReviewChange(
         afterIndex: beforeIndex,
       });
     }
+  }
+  const undoTouchedCategoryOrStructure = changes.some(
+    (change) =>
+      change.command.type === "add_item" ||
+      change.command.type === "remove_item" ||
+      (change.command.type === "set_item" && change.command.field === "categoryId"),
+  );
+  const undoExplicitlyRestoredMultiCategory = changes.some(
+    (change) =>
+      change.command.type === "set_header" && change.command.field === "multiCategoryConfirmed",
+  );
+  if (
+    undoTouchedCategoryOrStructure &&
+    !undoExplicitlyRestoredMultiCategory &&
+    next.multiCategoryConfirmed === true
+  ) {
+    next.multiCategoryConfirmed = false;
+    inverse.push({
+      command: { type: "set_header", field: "multiCategoryConfirmed", value: false },
+      before: true,
+      after: false,
+    });
   }
   next.revision += 1;
   const validation = validateReceiptReviewDraft(next);

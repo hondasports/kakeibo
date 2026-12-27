@@ -90,7 +90,21 @@ function fixedStubGenerate(options: StubGenerateOptions) {
     question?.reason === "multiple_categories" &&
     /^(はい|そう|そうです)[。！!]?$/u.test(message.trim())
   ) {
-    commands.push({ type: "set_header", field: "multiCategoryConfirmed", value: true });
+    return Promise.resolve({
+      content: [
+        {
+          type: "tool-call" as const,
+          toolCallId: "fixture-ask-multi-category",
+          toolName: "ask",
+          input: JSON.stringify({
+            text: "複数カテゴリの承認は本人操作が必要やで。画面の「複数カテゴリで登録することを承認する」ボタンを押してな。",
+          }),
+        },
+      ],
+      finishReason: { unified: "tool-calls" as const, raw: "tool_calls" },
+      usage: STUB_USAGE,
+      warnings: [],
+    });
   }
 
   if (/登録して|確認へ|登録確認/.test(message)) {

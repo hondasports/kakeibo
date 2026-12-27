@@ -39,7 +39,6 @@ const commandSchema = z.discriminatedUnion("type", [
       "amountYen",
       "categoryId",
       "registrationMode",
-      "multiCategoryConfirmed",
     ]),
     value: z.unknown(),
   }),

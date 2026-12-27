@@ -410,6 +410,18 @@ describe("receipt review shared domain", () => {
     if (!undoneRecat.ok) return;
     expect(undoneRecat.draft.multiCategoryConfirmed).toBe(true);
     expect(undoneRecat.validation.status).toBe("ready");
+
+    // Assistant source cannot directly set multiCategoryConfirmed.
+    const assistantConfirmAttempt = applyReceiptReviewBatch(
+      reconciled.draft,
+      {
+        operationId: "assistant-cannot-confirm-multi-category",
+        expectedRevision: reconciled.draft.revision,
+        commands: [{ type: "set_header", field: "multiCategoryConfirmed", value: true }],
+      },
+      "assistant",
+    );
+    expect(assistantConfirmAttempt).toEqual({ ok: false, error: "invalid_command" });
   });
 
   it("restores prior header confidence when undoing a header edit on lowConfidence fixture", () => {
