@@ -384,5 +384,44 @@ describe("receipt review shared domain", () => {
     expect(confirmed.validation.status).toBe("ready");
     expect(confirmed.validation.reviewReasons).toEqual([]);
     expect(buildReceiptReviewQuestion(confirmed.draft)).toBeNull();
+
+    // Changing an item category after multiCategoryConfirmed resets confirmation (f8).
+    const recategorized = applyReceiptReviewBatch(
+      confirmed.draft,
+      {
+        operationId: "change-category-after-confirm",
+        expectedRevision: confirmed.draft.revision,
+        commands: [{ type: "set_item", itemId: "bread-03", field: "categoryId", value: "other" }],
+      },
+      "user",
+    );
+    expect(recategorized.ok).toBe(true);
+    if (!recategorized.ok) return;
+    expect(recategorized.draft.multiCategoryConfirmed).toBe(false);
+    expect(recategorized.validation.reviewReasons).toContain("multiple_categories");
+  });
+
+  it("restores prior header confidence when undoing a header edit on lowConfidence fixture", () => {
+    const initial = receiptReviewFixtures.lowConfidence;
+    expect(initial.confidence.shopName).toBe(0.2);
+    const updated = applyReceiptReviewBatch(
+      initial,
+      {
+        operationId: "fix-shop",
+        expectedRevision: initial.revision,
+        commands: [{ type: "set_header", field: "shopName", value: "修正後ストア" }],
+      },
+      "assistant",
+    );
+    expect(updated.ok).toBe(true);
+    if (!updated.ok) return;
+    expect(updated.draft.confidence.shopName).toBe(1);
+
+    const undone = undoReceiptReviewChange(updated.draft, updated.changes, updated.draft.revision);
+    expect(undone.ok).toBe(true);
+    if (!undone.ok) return;
+    expect(undone.draft.shopName).toBe(initial.shopName);
+    expect(undone.draft.confidence.shopName).toBe(0.2);
+    expect(undone.validation.reviewReasons).toContain("low_confidence");
   });
 });

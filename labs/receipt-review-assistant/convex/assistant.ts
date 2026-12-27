@@ -79,7 +79,7 @@ const commandSchema = z.discriminatedUnion("type", [
       taxRatePercent: z.number().nullable().optional(),
       allocatedTaxYen: z.number().optional(),
       normalizedAmountYen: z.number().optional(),
-      taxResolutionStatus: z.enum(["confirmed", "unresolved", "not_applicable"]).optional(),
+      taxResolutionStatus: z.enum(["resolved", "unresolved"]).optional(),
       taxReviewReasons: z.array(z.string()).optional(),
       taxConfirmedFields: z.array(z.string()).optional(),
     }),
@@ -110,7 +110,7 @@ export const saveConversation = internalMutation({
     if (
       session.activeRequestId !== args.requestId ||
       session.revision !== args.expectedRevision ||
-      session.status !== "reviewing" ||
+      (session.status !== "reviewing" && session.status !== "ready") ||
       !session.threadId
     ) {
       return { saved: false, currentRevision: session.revision };
@@ -184,7 +184,8 @@ function makeTools(
 ) {
   const currentDraft = args.turn.draft;
   const expectedRevision = args.turn.revision;
-  return {
+  let queuedProposalCommands: ReceiptReviewCommand[] | null = null;
+  const tools = {
     getDraft: createTool({
       description: "Read the current draft header and selected item rows.",
       inputSchema: z.object({ itemIds: z.array(z.string()).optional() }),
@@ -236,13 +237,8 @@ function makeTools(
         };
         const preview = applyReceiptReviewBatch(currentDraft, batch, "assistant");
         if (!preview.ok) return { saved: false, reason: preview.error };
-        return await ctx.runMutation(internal.receiptReview.saveProposal, {
-          capability: args.capability,
-          sessionId: args.sessionId,
-          requestId: args.requestId,
-          expectedRevision,
-          commands: input.changes as ReceiptReviewCommand[],
-        });
+        queuedProposalCommands = input.changes as ReceiptReviewCommand[];
+        return { saved: true, queued: true, currentRevision: expectedRevision };
       },
     }),
     undoChanges: createTool({
@@ -256,13 +252,8 @@ function makeTools(
         if (!prior) return { saved: false, reason: "operation_not_found" };
         const inverse = undoReceiptReviewChange(currentDraft, prior.changes, expectedRevision);
         if (!inverse.ok) return { saved: false, reason: inverse.error };
-        return await ctx.runMutation(internal.receiptReview.saveProposal, {
-          capability: args.capability,
-          sessionId: args.sessionId,
-          requestId: args.requestId,
-          expectedRevision,
-          commands: inverse.changes.map((change) => change.command),
-        });
+        queuedProposalCommands = inverse.changes.map((change) => change.command);
+        return { saved: true, queued: true, currentRevision: expectedRevision };
       },
     }),
     requestConfirmation: createTool({
@@ -290,6 +281,10 @@ function makeTools(
         return { ...saved, text: input.text };
       },
     }),
+  };
+  return {
+    tools,
+    getQueuedProposal: () => queuedProposalCommands,
   };
 }
 
@@ -381,12 +376,16 @@ async function runTurn(
       reason: reservation.reason,
       retryAfterMs: reservation.retryAfterMs,
     };
-  const finish = async (outcome: "completed" | "failed"): Promise<{ finished: boolean }> =>
+  const finish = async (
+    outcome: "completed" | "failed",
+    consumedRevision?: number,
+  ): Promise<{ finished: boolean }> =>
     await ctx.runMutation(internal.receiptReview.finishGeneration, {
       capability: args.capability,
       sessionId: args.sessionId,
       requestId: args.requestId,
       outcome,
+      ...(consumedRevision !== undefined ? { consumedRevision } : {}),
     });
 
   try {
@@ -395,7 +394,10 @@ async function runTurn(
       sessionId: args.sessionId,
       requestId: args.requestId,
     });
-    if (!turn.current || turn.status !== "reviewing") {
+    if (
+      !turn.current ||
+      (turn.status !== "reviewing" && (kind !== "message" || turn.status !== "ready"))
+    ) {
       await finish("completed");
       return { accepted: false, stale: true, currentRevision: turn.revision };
     }
@@ -431,7 +433,7 @@ async function runTurn(
       return { accepted: false, error: "thread_unavailable" };
     }
 
-    const tools = makeTools(ctx, { ...args, turn });
+    const { tools, getQueuedProposal } = makeTools(ctx, { ...args, turn });
     const response = await agent.generateText(
       ctx,
       { threadId },
@@ -453,7 +455,11 @@ async function runTurn(
       sessionId: args.sessionId,
       requestId: args.requestId,
     });
-    if (!latest.current || latest.status !== "reviewing" || latest.revision !== turn.revision) {
+    if (
+      !latest.current ||
+      (latest.status !== "reviewing" && latest.status !== "ready") ||
+      latest.revision !== turn.revision
+    ) {
       await finish("completed");
       return { accepted: false, stale: true, currentRevision: latest.revision };
     }
@@ -483,7 +489,17 @@ async function runTurn(
         return { accepted: false, stale: true, currentRevision: conversation.currentRevision };
       }
     }
-    const finished = await finish("completed");
+    const proposalCommands = getQueuedProposal();
+    if (proposalCommands && proposalCommands.length > 0) {
+      await ctx.runMutation(internal.receiptReview.saveProposal, {
+        capability: args.capability,
+        sessionId: args.sessionId,
+        requestId: args.requestId,
+        expectedRevision: turn.revision,
+        commands: proposalCommands,
+      });
+    }
+    const finished = await finish("completed", turn.revision);
     return { accepted: true, currentRevision: latest.revision, finished: finished.finished };
   } catch {
     if (kind === "message" && args.message !== undefined) {

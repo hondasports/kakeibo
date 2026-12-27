@@ -1,39 +1,69 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { HTMLAttributes, ReactNode } from "react";
 import { useAction, useMutation, usePaginatedQuery, useQuery } from "convex/react";
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+} from "@mui/material";
+import UploadFileIcon from "@mui/icons-material/UploadFile";
 import type { Id } from "../convex/_generated/dataModel";
 import { api } from "../convex/_generated/api";
 import {
   buildReceiptReviewQuestion,
-  type ReceiptReviewCommand,
   type ReceiptReviewChange,
-  type ReceiptReviewDraft,
+  type ReceiptReviewCommand,
   type ReceiptReviewQuestion,
 } from "../shared";
 import {
   createReviewConversationCoordinator,
   type ReviewRequest,
 } from "./reviewConversationCoordinator";
-import "./app.css";
-
-const CAPABILITY_KEY = "receipt-review-lab-capability";
-const SESSION_KEY = "receipt-review-lab-session";
-const CATEGORIES = [
-  { id: "food", label: "食費" },
-  { id: "household", label: "日用品" },
-  { id: "transport", label: "交通費" },
-  { id: "other", label: "その他" },
-];
+import { AssistedReviewDialog } from "./components/AssistedReviewDialog";
+import { LabErrorBoundary } from "./components/LabErrorBoundary";
+import {
+  CAPABILITY_EXPIRES_KEY,
+  CAPABILITY_KEY,
+  FIXTURE_OPTIONS,
+  SESSION_KEY,
+  clearLabStorage,
+  isRegistrationRequest,
+  type LabFixtureId,
+} from "./components/labHelpers";
 
 type LocalRegistrationConfirmation = { text: string; revision: number };
 
-export default function App() {
-  const [capability, setCapability] = useState<string | null>(() =>
-    sessionStorage.getItem(CAPABILITY_KEY),
+const CAPABILITY_REFRESH_BUFFER_MS = 5 * 60 * 1000;
+
+function readValidCapability(): string | null {
+  const token = sessionStorage.getItem(CAPABILITY_KEY);
+  if (!token) return null;
+  const rawExpires = sessionStorage.getItem(CAPABILITY_EXPIRES_KEY);
+  if (rawExpires) {
+    const expiresAt = Number(rawExpires);
+    if (!Number.isFinite(expiresAt) || Date.now() >= expiresAt - CAPABILITY_REFRESH_BUFFER_MS) {
+      clearLabStorage();
+      return null;
+    }
+  }
+  return token;
+}
+
+function LabAppInner({ onHardReset }: { onHardReset: () => void }) {
+  const [capability, setCapability] = useState<string | null>(() => readValidCapability());
+  const [sessionId, setSessionId] = useState<Id<"labReviewSessions"> | null>(() =>
+    readValidCapability()
+      ? (sessionStorage.getItem(SESSION_KEY) as Id<"labReviewSessions"> | null)
+      : null,
   );
-  const [sessionId, setSessionId] = useState<Id<"labReviewSessions"> | null>(
-    () => sessionStorage.getItem(SESSION_KEY) as Id<"labReviewSessions"> | null,
-  );
+  const [selectedFixture, setSelectedFixture] = useState<LabFixtureId>("categoryReview");
+  const [imageDataUrl, setImageDataUrl] = useState<string | null>(null);
+  const [imageFileName, setImageFileName] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [chatMinimized, setChatMinimized] = useState(false);
@@ -53,6 +83,7 @@ export default function App() {
   const confirmRegistration = useMutation(api.receiptReview.confirmRegistration);
   const sendMessage = useAction(api.assistant.sendMessage);
   const continueReview = useAction(api.assistant.continueReview);
+
   const remoteSession = useQuery(
     api.receiptReview.getSession,
     capability && sessionId ? { capability, sessionId } : "skip",
@@ -90,9 +121,10 @@ export default function App() {
     if (capability) return;
     let cancelled = false;
     void createLocalCapability({}).then(
-      ({ capability: newCapability }) => {
+      ({ capability: newCapability, expiresAt }) => {
         if (cancelled) return;
         sessionStorage.setItem(CAPABILITY_KEY, newCapability);
+        sessionStorage.setItem(CAPABILITY_EXPIRES_KEY, String(expiresAt));
         setCapability(newCapability);
       },
       () => setError("Labに接続できません。専用のローカル環境を起動し直してください。"),
@@ -163,12 +195,30 @@ export default function App() {
       });
   }, [applyProposal, capability, remoteSession, sessionId]);
 
+  const handleImageSelect = (file: File | null) => {
+    if (!file) {
+      setImageDataUrl(null);
+      setImageFileName(null);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setImageDataUrl(reader.result);
+        setImageFileName(file.name);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   const openFixture = async () => {
     if (!capability || starting) return;
     setStarting(true);
     setError(null);
+    setRegistered(false);
+    setLocalRegistrationConfirmation(null);
     try {
-      const result = await createSession({ capability, fixtureId: "categoryReview" });
+      const result = await createSession({ capability, fixtureId: selectedFixture });
       sessionStorage.setItem(SESSION_KEY, result.sessionId);
       setSessionId(result.sessionId);
     } catch {
@@ -253,11 +303,11 @@ export default function App() {
         | { accepted?: boolean }
         | undefined;
       if (!result?.accepted) {
-        setMessage(normalized);
+        setMessage((prev) => (prev === "" ? normalized : prev));
         setError("メッセージを送信できませんでした。入力を確認してもう一度お試しください。");
       }
     } catch {
-      setMessage(normalized);
+      setMessage((prev) => (prev === "" ? normalized : prev));
       setError("メッセージを送信できませんでした。入力は保持しています。");
     }
   };
@@ -295,81 +345,150 @@ export default function App() {
         operationId: crypto.randomUUID(),
         expectedRevision: remoteSession.draft.revision,
       });
-      if (result.ok) {
-        setRegistered(true);
-        setError(null);
-      } else {
-        setError("登録前の最終確認で更新が必要になりました。最新の下書きを確認してください。");
+      if (!result.ok) {
+        setError("最新の下書き状態ではまだ試作登録できません。未解決の項目を確認してください。");
+        return;
       }
+      setRegistered(true);
+      setLocalRegistrationConfirmation(null);
+      setError(null);
     } catch {
-      setError(
-        "試作登録を完了できませんでした。下書きは保持されています。接続を確認して再度お試しください。",
-      );
+      setError("試作登録を完了できませんでした。接続を確認してください。");
     }
   };
 
   if (!sessionId) {
     return (
-      <LabShell>
-        <section className="panel fixture-screen">
-          <div className="fixture-art" aria-hidden="true">
-            ▤
-          </div>
-          <h2>1枚のレシートから、いっしょに確認</h2>
-          <p>
-            架空のレシートで、フォームの先回り編集とAIとの確認を試せます。登録もこのLab内だけの疑似登録です。
-          </p>
-          <button
-            className="primary-button"
-            data-testid="review-load-fixture"
-            type="button"
-            disabled={!capability || starting}
-            onClick={() => void openFixture()}
-          >
-            {starting ? "レシートを準備中…" : "架空レシートを開く"}
-          </button>
-          {error && (
-            <p className="error-banner" role="alert">
-              {error}
-            </p>
-          )}
-        </section>
-        <p className="lab-footnote">架空データのみを使うローカル試作</p>
-      </LabShell>
+      <Box
+        sx={{
+          minHeight: "100dvh",
+          display: "grid",
+          placeItems: "center",
+          p: 2,
+          bgcolor: "background.default",
+        }}
+      >
+        <Paper variant="outlined" sx={{ maxWidth: 520, width: "100%", p: 3 }}>
+          <Stack spacing={2.5}>
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+              <Chip size="small" color="primary" label="ローカル試作" />
+              <Chip size="small" variant="outlined" label="架空データのみ" />
+            </Stack>
+            <Box>
+              <Typography variant="h5" gutterBottom sx={{ fontWeight: 700 }}>
+                下書き確認ダイアログ × AIアシスタント
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                既存の下書き確認ダイアログの構成に下部AIアシスタントパネルを組み込んだローカルLabです。登録もこのLab内だけの疑似登録になります。
+              </Typography>
+            </Box>
+
+            <TextField
+              select
+              size="small"
+              fullWidth
+              label="架空レシートのシナリオ"
+              value={selectedFixture}
+              slotProps={{
+                select: { native: true },
+                inputLabel: { shrink: true },
+                htmlInput: { "data-testid": "review-fixture-select" },
+              }}
+              onChange={(event) => setSelectedFixture(event.target.value as LabFixtureId)}
+            >
+              {FIXTURE_OPTIONS.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+            </TextField>
+
+            <Box>
+              <Button
+                component="label"
+                variant="outlined"
+                size="small"
+                startIcon={<UploadFileIcon fontSize="small" />}
+              >
+                {imageFileName
+                  ? `画像変更: ${imageFileName}`
+                  : "架空レシート画像を添付（任意・ローカル表示のみ）"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  hidden
+                  data-testid="review-image-upload"
+                  onChange={(event) => handleImageSelect(event.target.files?.[0] ?? null)}
+                />
+              </Button>
+            </Box>
+
+            <Button
+              variant="contained"
+              size="large"
+              data-testid="review-load-fixture"
+              disabled={!capability || starting}
+              onClick={() => void openFixture()}
+            >
+              {starting ? "下書きダイアログを準備中…" : "架空レシートを開く"}
+            </Button>
+
+            {error && (
+              <Alert severity="error" role="alert">
+                {error}
+              </Alert>
+            )}
+          </Stack>
+        </Paper>
+      </Box>
     );
   }
 
   if (remoteSession === undefined) {
     return (
-      <LabShell>
-        <section className="panel fixture-screen" aria-live="polite">
-          <div className="chat-empty-mark" aria-hidden="true">
-            ◌
-          </div>
-          <strong>下書きを読み込んでいます…</strong>
-        </section>
-      </LabShell>
+      <Box
+        sx={{
+          minHeight: "100dvh",
+          display: "grid",
+          placeItems: "center",
+          p: 2,
+          bgcolor: "background.default",
+        }}
+        aria-live="polite"
+      >
+        <Stack spacing={1.5} sx={{ alignItems: "center" }}>
+          <CircularProgress size={32} />
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+            下書きを読み込んでいます…
+          </Typography>
+        </Stack>
+      </Box>
     );
   }
 
   if (remoteSession === null) {
     return (
-      <LabShell>
-        <section className="panel fixture-screen">
-          <h2>この下書きを開けませんでした</h2>
-          <p>Labの保存データに接続できないか、セッションの期限が切れたようです。</p>
-          <button
-            className="secondary-button"
-            type="button"
-            onClick={() => {
-              sessionStorage.removeItem(SESSION_KEY);
-              setSessionId(null);
-            }}
-          >
-            架空レシートからやり直す
-          </button>
-        </section>
-      </LabShell>
+      <Box
+        sx={{
+          minHeight: "100dvh",
+          display: "grid",
+          placeItems: "center",
+          p: 2,
+          bgcolor: "background.default",
+        }}
+      >
+        <Paper variant="outlined" sx={{ maxWidth: 460, width: "100%", p: 3 }}>
+          <Stack spacing={2}>
+            <Typography variant="h6">この下書きを開けませんでした</Typography>
+            <Typography variant="body2" color="text.secondary">
+              Labの保存データに接続できないか、セッションまたは認証の期限が切れたようです。
+            </Typography>
+            <Button variant="contained" onClick={onHardReset}>
+              認証とセッションを初期化してやり直す
+            </Button>
+          </Stack>
+        </Paper>
+      </Box>
     );
   }
 
@@ -381,690 +500,79 @@ export default function App() {
     .reverse()
     .find((event) => event.source === "assistant");
   const assistantChanges = (latestAssistantEvent?.changes ?? []) as ReceiptReviewChange[];
-  const mergedMessages = messagePage.results.map((entry) => ({
-    id: entry.key,
-    role: entry.role === "user" ? ("user" as const) : ("assistant" as const),
-    text: entry.text,
-  }));
   const showRegistrationConfirmation =
     localRegistrationConfirmation?.revision === remoteSession.draft.revision && !isRegistered;
 
-  return (
-    <LabShell>
-      <div className="lab-layout">
-        <section className="panel receipt-panel" data-testid="receipt-review-form">
-          <header className="panel-header">
-            <div className="section-heading">
-              <div>
-                <h2>レシートの下書き</h2>
-                <p className="panel-subtitle">入力欄を抜けると変更が保存されます</p>
-              </div>
-              <span
-                className={`status-pill${isReady ? " is-ready" : ""}`}
-                data-testid="review-status"
-              >
-                <span className="status-dot" aria-hidden="true" />
-                {isRegistered ? "登録済み" : isReady ? "確認できる状態" : "確認中"}
-              </span>
-            </div>
-          </header>
-
-          <ReceiptEditor
-            draft={remoteSession.draft}
-            question={question}
-            assistantChanges={assistantChanges}
-            disabled={isRegistered}
-            onCommit={commit}
-            onSuggest={(suggestion) => void submitMessage(suggestion)}
-          />
-
-          <div className="action-row" style={{ padding: "0 22px 20px" }}>
-            <button
-              className="secondary-button"
-              data-testid="review-undo"
-              type="button"
-              disabled={!hasAssistantChange || assistantBusy || isRegistered}
-              onClick={() => void undo()}
-            >
-              ↶ 直前のAI変更を取り消す
-            </button>
-            <button
-              className="primary-button"
-              data-testid="review-register"
-              type="button"
-              disabled={!isReady || assistantBusy || isRegistered}
-              onClick={() => void register()}
-            >
-              {isRegistered ? "試作登録済み" : "この内容で登録する"}
-            </button>
-          </div>
-        </section>
-
-        <section
-          className={`panel chat-panel${chatMinimized ? " is-minimized" : ""}`}
-          data-testid="review-chat-panel"
-        >
-          <header className="chat-header">
-            <div className="chat-heading">
-              <div className="assistant-avatar" aria-hidden="true">
-                鈴
-              </div>
-              <div>
-                <h2>いっしょに確認</h2>
-                <p>
-                  {assistantBusy
-                    ? "返事を考えています…"
-                    : question
-                      ? "ひとつずつ確認します"
-                      : "必要な項目を確認します"}
-                </p>
-              </div>
-            </div>
-            <div className="chat-tools">
-              <button
-                className="icon-button"
-                data-testid="review-history-toggle"
-                type="button"
-                aria-expanded={historyOpen}
-                aria-label={historyOpen ? "変更履歴を閉じる" : "変更履歴を開く"}
-                onClick={() => setHistoryOpen((open) => !open)}
-              >
-                履歴
-              </button>
-              <button
-                className="icon-button"
-                data-testid="review-chat-toggle"
-                type="button"
-                aria-expanded={!chatMinimized}
-                aria-label={chatMinimized ? "会話パネルを開く" : "会話パネルを小さくする"}
-                onClick={() => setChatMinimized((minimized) => !minimized)}
-              >
-                {chatMinimized ? "開く" : "−"}
-              </button>
-            </div>
-          </header>
-
-          {!chatMinimized && (
-            <>
-              <div className="chat-body" data-testid="review-chat-history" aria-live="polite">
-                <div className="message-list">
-                  {mergedMessages.length === 0 ? (
-                    <div className="chat-empty">
-                      <div className="chat-empty-mark" aria-hidden="true">
-                        ✳
-                      </div>
-                      <strong>
-                        {question
-                          ? questionPrompt(question, remoteSession.draft)
-                          : "下書きを見ながら相談できます"}
-                      </strong>
-                      <p>
-                        {question
-                          ? "フォームを先に直しても大丈夫です。直した内容はそのまま活かします。"
-                          : "商品名や金額、カテゴリの変更をまとめて伝えてください。"}
-                      </p>
-                    </div>
-                  ) : (
-                    mergedMessages.map((entry) => (
-                      <article className={`message ${entry.role}`} key={entry.id}>
-                        <span className="message-caption">
-                          {entry.role === "assistant" ? "AI" : "あなた"}
-                        </span>
-                        {entry.text}
-                      </article>
-                    ))
-                  )}
-                  {assistantChanges.length > 0 && (
-                    <div
-                      className="change-card"
-                      data-testid="review-applied-changes"
-                      aria-label="AIが実際に変更した内容"
-                    >
-                      <strong>AIが変更しました</strong>
-                      {assistantChanges.map((change, index) => (
-                        <div
-                          className="change-line"
-                          key={`${latestAssistantEvent?.revision}-${index}`}
-                        >
-                          <span>{changeLabel(change, remoteSession.draft)}</span>
-                          <b>
-                            {changeValue(change.before)} → {changeValue(change.after)}
-                          </b>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {showRegistrationConfirmation && localRegistrationConfirmation && (
-                    <>
-                      <article className="message user" data-testid="review-registration-request">
-                        <span className="message-caption">あなた</span>
-                        {localRegistrationConfirmation.text}
-                      </article>
-                      <article
-                        className="message assistant"
-                        data-testid="review-registration-confirmation"
-                      >
-                        <span className="message-caption">確認</span>
-                        登録する内容を確認してください。登録ボタンを押すまで保存されません。
-                        <div className="change-card" aria-label="登録内容の確認">
-                          <div className="change-line">
-                            <span>お店</span>
-                            <b>{remoteSession.draft.shopName || "未設定"}</b>
-                          </div>
-                          <div className="change-line">
-                            <span>利用日</span>
-                            <b>{remoteSession.draft.date || "未設定"}</b>
-                          </div>
-                          <div className="change-line">
-                            <span>支払額</span>
-                            <b>{yen(remoteSession.draft.amountYen)}</b>
-                          </div>
-                          {remoteSession.draft.items.map((item) => (
-                            <div className="change-line" key={`confirm-${item.id}`}>
-                              <span>
-                                {item.itemName}
-                                {item.memo ? ` · ${item.memo}` : ""}
-                              </span>
-                              <b>
-                                {yen(item.amountYen)} · {categoryLabel(item.categoryId)}
-                              </b>
-                            </div>
-                          ))}
-                        </div>
-                        <button
-                          className="primary-button"
-                          data-testid="review-confirm-registration"
-                          type="button"
-                          disabled={assistantBusy || !isReady}
-                          onClick={() => void register()}
-                        >
-                          内容を確認して登録する
-                        </button>
-                      </article>
-                    </>
-                  )}
-                  {assistantBusy && (
-                    <div className="message assistant" role="status">
-                      内容を見直しています…
-                    </div>
-                  )}
-                </div>
-              </div>
-              {historyOpen && (
-                <div className="history-drawer" data-testid="review-history">
-                  <h3>下書きの変更履歴</h3>
-                  {remoteSession.recentEvents.length === 0 ? (
-                    <div className="history-event">まだ変更はありません</div>
-                  ) : (
-                    remoteSession.recentEvents.map((event) => (
-                      <div className="history-event" key={`${event.revision}-${event.operationId}`}>
-                        <strong>
-                          revision {event.revision} ·{" "}
-                          {event.source === "assistant"
-                            ? "AI"
-                            : event.source === "user"
-                              ? "手動"
-                              : "確認"}
-                        </strong>
-                        <span>
-                          {new Date(event.createdAt).toLocaleTimeString("ja-JP", {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </span>
-                      </div>
-                    ))
-                  )}
-                </div>
-              )}
-              <form
-                className="chat-footer"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void submitMessage();
-                }}
-              >
-                <div className="chat-input-row">
-                  <textarea
-                    className="chat-input"
-                    data-testid="review-chat-input"
-                    aria-label="AIへのメッセージ"
-                    placeholder="たとえば「洗剤は日用品にして」"
-                    value={message}
-                    rows={1}
-                    onChange={(event) => setMessage(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (
-                        event.key === "Enter" &&
-                        !event.shiftKey &&
-                        !event.nativeEvent.isComposing
-                      ) {
-                        event.preventDefault();
-                        void submitMessage();
-                      }
-                    }}
-                  />
-                  <button
-                    className="primary-button chat-send"
-                    data-testid="review-send"
-                    type="submit"
-                    aria-label="メッセージを送信"
-                    disabled={!message.trim() || assistantBusy || isRegistered}
-                  >
-                    送信
-                  </button>
-                </div>
-                <p className="chat-helper">
-                  入力中の内容は送信されません。送信した内容だけを使います。
-                </p>
-              </form>
-            </>
-          )}
-        </section>
-      </div>
-      {error && (
-        <p className="error-banner" role="alert">
-          {error}
-        </p>
-      )}
-      {isRegistered && (
-        <p className="success-banner" role="status">
-          このレシートはLab内で試作登録されました。家計簿の通常データには保存されません。
-        </p>
-      )}
-      <p className="lab-footnote">この画面の入力・会話・試作登録は専用Labに保存されます</p>
-    </LabShell>
-  );
-}
-
-function LabShell({ children }: { children: ReactNode }) {
-  return (
-    <main className="lab-page">
-      <div className="lab-topbar">
-        <span className="brand-lockup">
-          <span className="brand-mark" aria-hidden="true">
-            鈴
-          </span>{" "}
-          Suzumemo
-        </span>
-        <span className="lab-badge">
-          <span className="status-dot" aria-hidden="true" /> ローカル試作
-        </span>
-      </div>
-      <header className="lab-title-row">
-        <div>
-          <h1>レシートを確認</h1>
-          <p>フォームと会話のどちらで直しても、ひとつの下書きに反映されます。</p>
-        </div>
-        <span className="fixture-pill">架空データのみ</span>
-      </header>
-      {children}
-    </main>
-  );
-}
-
-function ReceiptEditor({
-  draft,
-  question,
-  assistantChanges,
-  disabled,
-  onCommit,
-  onSuggest,
-}: {
-  draft: ReceiptReviewDraft;
-  question: ReceiptReviewQuestion | null;
-  assistantChanges: ReceiptReviewChange[];
-  disabled: boolean;
-  onCommit: (command: ReceiptReviewCommand) => Promise<boolean>;
-  onSuggest: (text: string) => void;
-}) {
-  const validationReady = draft.reviewReasons.length === 0;
-  const assistantHeaderFields = assistantChanges
-    .filter((change) => change.command.type === "set_header")
-    .map((change) => (change.command.type === "set_header" ? change.command.field : ""));
-  const highlightedHeader = question?.field;
-  return (
-    <div className="receipt-body">
-      <div className="field-grid">
-        <EditableField
-          label="お店"
-          value={draft.shopName ?? ""}
-          highlighted={
-            highlightedHeader === "shopName" || assistantHeaderFields.includes("shopName")
-          }
-          disabled={disabled}
-          onCommit={(value) =>
-            onCommit({ type: "set_header", field: "shopName", value: value || undefined })
-          }
-        />
-        <EditableField
-          label="利用日"
-          type="date"
-          value={draft.date ?? ""}
-          highlighted={highlightedHeader === "date" || assistantHeaderFields.includes("date")}
-          disabled={disabled}
-          onCommit={(value) =>
-            onCommit({ type: "set_header", field: "date", value: value || undefined })
-          }
-        />
-      </div>
-
-      <div className="receipt-total">
-        <span>支払額</span>
-        <strong data-testid="review-total">{yen(draft.amountYen)}</strong>
-      </div>
-      <EditableField
-        label="支払額を編集"
-        type="number"
-        inputMode="numeric"
-        inputTestId="review-total-input"
-        value={draft.amountYen === undefined ? "" : String(draft.amountYen)}
-        highlighted={
-          highlightedHeader === "amountYen" || assistantHeaderFields.includes("amountYen")
-        }
-        disabled={disabled}
-        onCommit={(value) => {
-          const amount = value === "" ? undefined : Number(value);
-          return onCommit({ type: "set_header", field: "amountYen", value: amount });
-        }}
-      />
-
-      <div className="section-heading items-heading">
-        <div>
-          <h2>明細</h2>
-          <p className="panel-subtitle">{draft.items.length}点 · 変更した項目はひとつずつ保存</p>
-        </div>
-      </div>
-      <div className="item-list">
-        {draft.items.map((item, index) => {
-          const isQuestionItem = question?.itemId === item.id;
-          const changedItemFields = assistantChanges
-            .filter(
-              (change) => change.command.type === "set_item" && change.command.itemId === item.id,
-            )
-            .map((change) => (change.command.type === "set_item" ? change.command.field : ""));
-          return (
-            <article
-              className={`item-row${isQuestionItem || changedItemFields.length > 0 ? " is-highlighted" : ""}`}
-              key={item.id}
-              data-testid={`review-item-${item.id}`}
-            >
-              <div className="item-heading">
-                <strong>
-                  {isQuestionItem ? "AIが確認中 · " : ""}明細 {index + 1}
-                </strong>
-                {isQuestionItem && <span className="question-chip">確認が必要</span>}
-              </div>
-              <div className="item-fields">
-                <EditableField
-                  label="商品名"
-                  value={item.itemName}
-                  highlighted={changedItemFields.includes("itemName")}
-                  disabled={disabled}
-                  onCommit={(value) =>
-                    onCommit({ type: "set_item", itemId: item.id, field: "itemName", value })
-                  }
-                />
-                <EditableField
-                  label="金額"
-                  type="number"
-                  inputMode="numeric"
-                  value={String(item.amountYen)}
-                  highlighted={changedItemFields.includes("amountYen")}
-                  disabled={disabled}
-                  className="item-amount"
-                  onCommit={(value) => {
-                    const amount = Number(value);
-                    if (Number.isInteger(amount)) {
-                      return onCommit({
-                        type: "set_item",
-                        itemId: item.id,
-                        field: "amountYen",
-                        value: amount,
-                      });
-                    }
-                    return Promise.resolve(false);
-                  }}
-                />
-              </div>
-              <div className="item-field" style={{ marginTop: 8 }}>
-                <label htmlFor={`category-${item.id}`}>カテゴリ</label>
-                <select
-                  id={`category-${item.id}`}
-                  data-testid={`review-category-${item.id}`}
-                  value={item.categoryId ?? ""}
-                  disabled={disabled}
-                  onChange={(event) =>
-                    onCommit({
-                      type: "set_item",
-                      itemId: item.id,
-                      field: "categoryId",
-                      value: event.target.value || undefined,
-                    })
-                  }
-                >
-                  <option value="">カテゴリを選ぶ</option>
-                  {CATEGORIES.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <EditableField
-                label="メモ"
-                value={item.memo ?? ""}
-                inputTestId={`review-memo-${item.id}`}
-                highlighted={changedItemFields.includes("memo")}
-                disabled={disabled}
-                onCommit={(value) =>
-                  onCommit({
-                    type: "set_item",
-                    itemId: item.id,
-                    field: "memo",
-                    value: value || undefined,
-                  })
-                }
-              />
-            </article>
-          );
-        })}
-      </div>
-
-      {question ? (
-        <div className="question-banner" data-testid="review-question">
-          <div className="question-topline">
-            <span className="question-chip">
-              <span className="status-dot" aria-hidden="true" /> ひとつ確認
-            </span>
-            <span>質問 {question.id}</span>
-          </div>
-          <p>{questionPrompt(question, draft)}</p>
-          {question.reason === "ambiguous_category" && (
-            <div className="suggestion-row">
-              {CATEGORIES.map((category) => (
-                <button
-                  className="suggestion-button"
-                  key={category.id}
-                  type="button"
-                  disabled={disabled}
-                  onClick={() =>
-                    onSuggest(`${questionItemName(question, draft)}は${category.label}にして`)
-                  }
-                >
-                  {category.label}にする
-                </button>
-              ))}
-            </div>
-          )}
-          {question.reason === "multiple_categories" && (
-            <div className="suggestion-row">
-              <button
-                className="suggestion-button"
-                data-testid="review-confirm-multiple-categories"
-                type="button"
-                disabled={disabled}
-                onClick={() =>
-                  void onCommit({
-                    type: "set_header",
-                    field: "multiCategoryConfirmed",
-                    value: true,
-                  })
-                }
-              >
-                複数カテゴリで登録する
-              </button>
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className="success-banner" data-testid="review-ready-note">
-          {validationReady
-            ? "確認できる状態です。内容を見てから登録してください。"
-            : "質問の返事を待っています。フォームは続けて編集できます。"}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function EditableField({
-  label,
-  value,
-  onCommit,
-  disabled,
-  type = "text",
-  inputMode,
-  inputTestId,
-  highlighted = false,
-  className = "",
-}: {
-  label: string;
-  value: string;
-  onCommit: (value: string) => Promise<boolean>;
-  disabled: boolean;
-  type?: string;
-  inputMode?: HTMLAttributes<HTMLInputElement>["inputMode"];
-  inputTestId?: string;
-  highlighted?: boolean;
-  className?: string;
-}) {
-  const [currentValue, setCurrentValue] = useState(value);
-  const focused = useRef(false);
-  const dirty = useRef(false);
-  useEffect(() => {
-    if (!focused.current && !dirty.current) setCurrentValue(value);
-  }, [value]);
+  const mergedMessages = [
+    ...messagePage.results.map((entry) => ({
+      id: entry.key,
+      role: entry.role === "user" ? ("user" as const) : ("assistant" as const),
+      text: entry.text,
+    })),
+    ...(showRegistrationConfirmation && localRegistrationConfirmation
+      ? [
+          {
+            id: `local-user-confirm-${localRegistrationConfirmation.revision}`,
+            role: "user" as const,
+            text: localRegistrationConfirmation.text,
+          },
+          {
+            id: `local-assistant-confirm-${localRegistrationConfirmation.revision}`,
+            role: "assistant" as const,
+            text: "登録できる状態やで。下の最終確認で内容を見てから登録ボタンを押してな。",
+          },
+        ]
+      : []),
+  ];
 
   return (
-    <div className={`field${highlighted ? " is-highlighted" : ""} ${className}`}>
-      <label>
-        {label}
-        <input
-          type={type}
-          data-testid={inputTestId}
-          inputMode={inputMode}
-          value={currentValue}
-          disabled={disabled}
-          onFocus={() => {
-            focused.current = true;
-          }}
-          onChange={(event) => {
-            dirty.current = true;
-            setCurrentValue(event.target.value);
-          }}
-          onBlur={() => {
-            focused.current = false;
-            if (currentValue !== value) {
-              void onCommit(currentValue).then((applied) => {
-                if (applied) dirty.current = false;
-              });
-            } else {
-              dirty.current = false;
-            }
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && type !== "date") event.currentTarget.blur();
-          }}
-        />
-      </label>
-    </div>
+    <AssistedReviewDialog
+      draft={remoteSession.draft}
+      question={question}
+      assistantChanges={assistantChanges}
+      recentEvents={remoteSession.recentEvents.map((event) => ({
+        revision: event.revision,
+        operationId: event.operationId,
+        source: event.source,
+        changes: event.changes as ReceiptReviewChange[],
+      }))}
+      messages={mergedMessages}
+      messageInput={message}
+      onMessageInputChange={setMessage}
+      onSendMessage={(text) => void submitMessage(text)}
+      onCommit={commit}
+      onUndo={() => void undo()}
+      onRegister={() => void register()}
+      onCloseToEntry={() => {
+        sessionStorage.removeItem(SESSION_KEY);
+        setSessionId(null);
+        setRegistered(false);
+        setLocalRegistrationConfirmation(null);
+      }}
+      hasAssistantChange={hasAssistantChange}
+      showRegistrationConfirmation={showRegistrationConfirmation}
+      chatMinimized={chatMinimized}
+      onToggleChatMinimized={() => setChatMinimized((value) => !value)}
+      historyOpen={historyOpen}
+      onToggleHistoryOpen={() => setHistoryOpen((value) => !value)}
+      assistantBusy={assistantBusy}
+      isReady={isReady}
+      isRegistered={isRegistered}
+      error={error}
+      imageDataUrl={imageDataUrl}
+    />
   );
 }
 
-function questionPrompt(question: ReceiptReviewQuestion, draft: ReceiptReviewDraft) {
-  if (question.reason === "ambiguous_category")
-    return `${questionItemName(question, draft)}は日用品にしますか？`;
-  if (question.reason === "amount_mismatch") {
-    const itemTotal = draft.items.reduce((total, item) => total + item.amountYen, 0);
-    const difference = (draft.amountYen ?? itemTotal) - itemTotal;
-    return `明細の合計は${yen(itemTotal)}、支払額は${yen(draft.amountYen)}です。${yen(Math.abs(difference))}の差があるため、支払額を確認してください。`;
-  }
-  if (question.reason === "multiple_categories")
-    return "複数のカテゴリに分けて登録してもよいですか？";
-  if (question.reason === "missing_required_field")
-    return "登録に必要な項目が不足しています。下書きを確認してください。";
-  if (question.reason === "low_confidence")
-    return "読み取りに自信がない項目があります。表示されている内容を確認してください。";
-  if (question.reason === "user_confirmation_required")
-    return "この内容で合っているか確認してください。";
-  if (question.reason === "ambiguous_document_type")
-    return "これはレシートとして登録してええかな？";
-  return "この項目を確認してもらえる？";
-}
-
-function questionItemName(question: ReceiptReviewQuestion, draft: ReceiptReviewDraft) {
-  return draft.items.find((item) => item.id === question.itemId)?.itemName ?? "この明細";
-}
-
-function categoryLabel(categoryId?: string) {
-  return CATEGORIES.find((category) => category.id === categoryId)?.label ?? "未設定";
-}
-
-function isRegistrationRequest(message: string) {
-  return /^(登録して|登録お願いします|この内容で登録|登録をお願いします)[。！!]?$/u.test(
-    message.trim(),
+export default function App() {
+  const [resetNonce, setResetNonce] = useState(0);
+  const handleHardReset = () => {
+    clearLabStorage();
+    setResetNonce((value) => value + 1);
+  };
+  return (
+    <LabErrorBoundary onReset={handleHardReset}>
+      <LabAppInner key={resetNonce} onHardReset={handleHardReset} />
+    </LabErrorBoundary>
   );
-}
-
-function changeLabel(change: ReceiptReviewChange, draft: ReceiptReviewDraft) {
-  const { command } = change;
-  if (command.type === "set_header") {
-    const labels: Record<string, string> = {
-      shopName: "お店",
-      date: "利用日",
-      amountYen: "支払額",
-      categoryId: "カテゴリ",
-      documentType: "書類の種類",
-    };
-    return labels[command.field] ?? command.field;
-  }
-  if (command.type === "set_item") {
-    const item = draft.items.find((current) => current.id === command.itemId);
-    const labels: Record<string, string> = {
-      itemName: "商品名",
-      amountYen: "金額",
-      categoryId: "カテゴリ",
-      memo: "メモ",
-      taxRatePercent: "税率",
-    };
-    return `${item?.itemName ?? "明細"} · ${labels[command.field] ?? command.field}`;
-  }
-  if (command.type === "add_item") return `${command.item.itemName} · 明細を追加`;
-  const item = draft.items.find((current) => current.id === command.itemId);
-  return `${item?.itemName ?? "明細"} · 明細を削除`;
-}
-
-function changeValue(value: unknown) {
-  if (value === undefined || value === null || value === "") return "未設定";
-  if (typeof value === "number" && Number.isFinite(value)) return yen(value);
-  if (typeof value === "string")
-    return CATEGORIES.find((category) => category.id === value)?.label ?? value;
-  if (typeof value === "object" && "itemName" in value) return String(value.itemName);
-  return String(value);
-}
-
-function yen(value?: number) {
-  if (value === undefined) return "未入力";
-  return `¥${new Intl.NumberFormat("ja-JP").format(value)}`;
 }

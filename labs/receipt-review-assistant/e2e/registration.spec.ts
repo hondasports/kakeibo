@@ -24,7 +24,7 @@ test("@lab @registration 登録可能な最新下書きだけをLab内で疑似�
   await total.press("Tab");
   await expect(total).toHaveValue("1790");
   await expect(question).toContainText("登録に必要な項目が不足しています。");
-  const shop = page.getByLabel("お店");
+  const shop = page.getByLabel("店名・内容");
   await shop.fill("架空ストア");
   await shop.press("Tab");
   await expect(question).toBeVisible();
@@ -43,7 +43,8 @@ test("@lab @registration 登録可能な最新下書きだけをLab内で疑似�
   await page.getByTestId("review-send").click();
   await expect(history).toContainText("登録して");
   await expect(assistantMessages).toHaveCount(assistantMessageCount + 1);
-  await expect(page.getByTestId("review-chat-panel")).not.toContainText("返事を考えてるで…");
+  await expect(page.getByTestId("review-assistant-thinking")).toHaveCount(0);
+  await expect(page.getByTestId("review-chat-panel")).not.toContainText("返事を考えています…");
   await expect(register).toHaveText("この内容で登録する");
   await expect(
     page.getByText(
@@ -70,6 +71,6 @@ test("@lab @registration 登録可能な最新下書きだけをLab内で疑似�
   await expect(page.getByTestId("review-category-bread-03")).toHaveValue("food");
   await expect(page.getByTestId("review-memo-bread-03")).toHaveValue("朝ごはん用");
   await expect(page.getByTestId("review-total-input")).toHaveValue("1790");
-  await expect(page.getByLabel("お店")).toHaveValue("架空ストア");
+  await expect(page.getByLabel("店名・内容")).toHaveValue("架空ストア");
   await expect(page.getByRole("status")).toContainText("Lab内で試作登録されました");
 });

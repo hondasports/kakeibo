@@ -1,10 +1,10 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { ConvexProvider, ConvexReactClient } from "convex/react";
+import { CssBaseline, ThemeProvider } from "@mui/material";
 import type { ReactNode } from "react";
-import { designTokens } from "../../../src/designTokens";
+import { theme } from "../../../src/theme";
 import App from "./App";
-import "./app.css";
 
 const root = createRoot(document.getElementById("root")!);
 const convexUrl = import.meta.env.VITE_CONVEX_URL as string | undefined;
@@ -12,27 +12,12 @@ const labEnabled = import.meta.env.VITE_RECEIPT_ASSISTANT_LAB_ENABLED === "true"
 const convexClient =
   labEnabled && convexUrl && isLoopbackUrl(convexUrl) ? new ConvexReactClient(convexUrl) : null;
 
-for (const [name, value] of Object.entries({
-  "--lab-brand": designTokens.color.primary.main,
-  "--lab-green": designTokens.color.secondary.main,
-  "--lab-ink": designTokens.color.text.primary,
-  "--lab-muted": designTokens.color.text.secondary,
-  "--lab-paper": designTokens.color.surface.panel,
-  "--lab-canvas": designTokens.color.surface.canvas,
-  "--lab-wash": designTokens.color.surface.sunken,
-  "--lab-border": designTokens.color.border.subtle,
-})) {
-  document.documentElement.style.setProperty(name, value);
-}
-
 function Gate({ children }: { children: ReactNode }) {
   if (!convexClient) {
     return (
-      <main className="lab-page">
-        <section className="panel fixture-screen">
-          <h1>ローカルLabを起動してな</h1>
-          <p>この画面は専用のローカルConvex接続と明示的なLab設定が必要やで。</p>
-        </section>
+      <main style={{ padding: 24, maxWidth: 560, margin: "40px auto" }}>
+        <h1>ローカルLabを起動してください</h1>
+        <p>この画面は専用のローカルConvex接続と明示的なLab設定が必要です。</p>
       </main>
     );
   }
@@ -50,8 +35,11 @@ function isLoopbackUrl(value: string) {
 
 root.render(
   <StrictMode>
-    <Gate>
-      <App />
-    </Gate>
+    <ThemeProvider theme={theme}>
+      <CssBaseline />
+      <Gate>
+        <App />
+      </Gate>
+    </ThemeProvider>
   </StrictMode>,
 );

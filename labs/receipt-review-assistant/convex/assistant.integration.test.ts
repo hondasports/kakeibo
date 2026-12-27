@@ -308,4 +308,55 @@ describe("receipt review Agent integration", () => {
     });
     expect(manual).toMatchObject({ ok: true, revision: 1 });
   });
+
+  test("returns the question text for ask tool calls instead of proposal copy", async () => {
+    vi.stubEnv("RECEIPT_ASSISTANT_LAB_ENABLED", "true");
+    vi.stubEnv("CONVEX_CLOUD_URL", "http://127.0.0.1:3210");
+    vi.stubEnv("RECEIPT_ASSISTANT_LAB_MODEL", "stub");
+
+    const t = app.createTest();
+    const { capability } = await t.mutation(app.api.receiptReview.createLocalCapability, {});
+    const { sessionId } = await t.mutation(app.api.receiptReview.createSession, {
+      capability,
+      fixtureId: "categoryReview",
+    });
+    const res = await t.action(app.api.assistant.sendMessage, {
+      capability,
+      sessionId,
+      requestId: "greeting-ask",
+      expectedRevision: 0,
+      message: "こんにちは",
+    });
+    expect(res).toMatchObject({ accepted: true });
+
+    const messages = await t.query(app.api.assistant.listMessages, {
+      capability,
+      sessionId,
+      paginationOpts: { numItems: 10, cursor: null },
+    });
+    const serialized = JSON.stringify(messages.page);
+    expect(serialized).toContain("洗剤のカテゴリを日用品にしてええ？");
+    expect(serialized).not.toContain("変更案を用意したで");
+  });
+
+  test("accepts explicit user messages while session is ready before registration", async () => {
+    vi.stubEnv("RECEIPT_ASSISTANT_LAB_ENABLED", "true");
+    vi.stubEnv("CONVEX_CLOUD_URL", "http://127.0.0.1:3210");
+    vi.stubEnv("RECEIPT_ASSISTANT_LAB_MODEL", "stub");
+
+    const t = app.createTest();
+    const { capability } = await t.mutation(app.api.receiptReview.createLocalCapability, {});
+    const { sessionId } = await t.mutation(app.api.receiptReview.createSession, {
+      capability,
+      fixtureId: "ready",
+    });
+    const res = await t.action(app.api.assistant.sendMessage, {
+      capability,
+      sessionId,
+      requestId: "ready-user-edit",
+      expectedRevision: 0,
+      message: "牛乳を950円にして",
+    });
+    expect(res).toMatchObject({ accepted: true });
+  });
 });

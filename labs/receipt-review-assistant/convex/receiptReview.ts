@@ -722,7 +722,10 @@ export const reserveGeneration = internalMutation({
         currentRevision: session.revision,
         threadId: session.threadId ?? null,
       };
-    if (session.status === "registered" || session.status === "ready") {
+    if (
+      session.status === "registered" ||
+      (session.status === "ready" && args.kind === "continue")
+    ) {
       return {
         accepted: false,
         duplicate: false,
@@ -846,7 +849,9 @@ export const getTurnContext = internalQuery({
   },
   handler: async (ctx, args) => {
     const { session } = await requireSessionAccess(ctx, args.capability, args.sessionId);
-    const current = session.activeRequestId === args.requestId && session.status === "reviewing";
+    const current =
+      session.activeRequestId === args.requestId &&
+      (session.status === "reviewing" || session.status === "ready");
     const questionDoc = await readQuestion(ctx, session._id);
     const events = await ctx.db
       .query("labReviewEvents")
@@ -887,7 +892,7 @@ export const saveQuestion = internalMutation({
     const current =
       session.activeRequestId === args.requestId &&
       session.revision === args.expectedRevision &&
-      session.status === "reviewing";
+      (session.status === "reviewing" || session.status === "ready");
     if (!current) return { saved: false, currentRevision: session.revision };
     const prior = await readQuestion(ctx, session._id);
     if (args.question === null) {
@@ -927,7 +932,7 @@ export const saveProposal = internalMutation({
     const current =
       session.activeRequestId === args.requestId &&
       session.revision === args.expectedRevision &&
-      session.status === "reviewing";
+      (session.status === "reviewing" || session.status === "ready");
     if (!current)
       return {
         saved: false,
@@ -990,6 +995,7 @@ export const finishGeneration = internalMutation({
     sessionId: v.id("labReviewSessions"),
     requestId: v.string(),
     outcome: v.union(v.literal("completed"), v.literal("failed")),
+    consumedRevision: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const { session } = await requireSessionAccess(ctx, args.capability, args.sessionId);
@@ -1007,9 +1013,13 @@ export const finishGeneration = internalMutation({
       });
     }
     if (session.activeRequestId === args.requestId) {
+      const nextContextRevision =
+        args.consumedRevision !== undefined
+          ? Math.max(session.lastContextRevision, Math.min(args.consumedRevision, session.revision))
+          : session.lastContextRevision;
       await ctx.db.patch(session._id, {
         activeRequestId: undefined,
-        lastContextRevision: session.revision,
+        lastContextRevision: nextContextRevision,
         updatedAt: Date.now(),
       });
     }

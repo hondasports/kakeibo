@@ -95,6 +95,7 @@ export type ReceiptReviewChange = {
   command: ReceiptReviewCommand;
   before: unknown;
   after: unknown;
+  beforeConfidence?: number;
   beforeIndex?: number;
   afterIndex?: number;
 };
@@ -384,21 +385,26 @@ export function applyReceiptReviewBatch(
       const before = next[command.field];
       if (!sameValue(before, command.value)) {
         (next as unknown as Record<string, unknown>)[command.field] = command.value;
-        changes.push({ command, before, after: command.value });
-        if (source !== "system") {
-          const confidenceField =
-            command.field === "shopName" ||
+        const confidenceField =
+          source !== "system" &&
+          (command.field === "shopName" ||
             command.field === "paymentPlace" ||
             command.field === "payeeName" ||
             command.field === "paymentPurpose" ||
             command.field === "date" ||
             command.field === "amountYen" ||
             command.field === "categoryId" ||
-            command.field === "documentType"
-              ? command.field
-              : undefined;
-          if (confidenceField) next.confidence[confidenceField] = 1;
-        }
+            command.field === "documentType")
+            ? command.field
+            : undefined;
+        const beforeConfidence = confidenceField ? next.confidence[confidenceField] : undefined;
+        changes.push({
+          command,
+          before,
+          after: command.value,
+          ...(confidenceField ? { beforeConfidence } : {}),
+        });
+        if (confidenceField) next.confidence[confidenceField] = 1;
       }
     } else if (command.type === "set_item") {
       if (!isValidStableId(command.itemId) || !valueAllowedForItem(command.field, command.value))
@@ -447,6 +453,15 @@ export function applyReceiptReviewBatch(
     }
   }
   if (changes.length === 0) return { ok: false, error: "no_changes" };
+  const itemCategoryOrStructureChanged = changes.some(
+    (change) =>
+      change.command.type === "add_item" ||
+      change.command.type === "remove_item" ||
+      (change.command.type === "set_item" && change.command.field === "categoryId"),
+  );
+  if (itemCategoryOrStructureChanged && !touchedHeaders.has("multiCategoryConfirmed")) {
+    next.multiCategoryConfirmed = false;
+  }
   next.revision += 1;
   if (source !== "system" && next.warnings.length === 0) {
     next.reviewReasons = next.reviewReasons.filter((reason) => reason !== "low_confidence");
@@ -523,6 +538,23 @@ export function undoReceiptReviewChange(
     if (command.type === "set_header") {
       if (!sameValue(next[command.field], after)) return { ok: false, error: "stale_change" };
       (next as unknown as Record<string, unknown>)[command.field] = before;
+      if (
+        "beforeConfidence" in change &&
+        (command.field === "shopName" ||
+          command.field === "paymentPlace" ||
+          command.field === "payeeName" ||
+          command.field === "paymentPurpose" ||
+          command.field === "date" ||
+          command.field === "amountYen" ||
+          command.field === "categoryId" ||
+          command.field === "documentType")
+      ) {
+        if (change.beforeConfidence === undefined) {
+          delete next.confidence[command.field];
+        } else {
+          next.confidence[command.field] = change.beforeConfidence;
+        }
+      }
       inverse.push({ command: { ...command, value: before }, before: after, after: before });
     } else if (command.type === "set_item") {
       const matches = next.items.filter((item) => item.id === command.itemId);

@@ -40,8 +40,34 @@ function fixedStubGenerate(options: StubGenerateOptions) {
   const fullPrompt = promptText(options.prompt);
   const latest = options.prompt.at(-1);
   if (latest?.role === "tool") {
+    const parts = Array.isArray(latest.content) ? latest.content : [];
+    const lastPart = parts.at(-1) as
+      | {
+          toolName?: string;
+          output?: { value?: Record<string, unknown> };
+          result?: Record<string, unknown>;
+        }
+      | undefined;
+    const toolName = lastPart?.toolName;
+    const payload = (lastPart?.output?.value ?? lastPart?.result ?? {}) as Record<string, unknown>;
+    let text = "変更案を用意したで。画面で内容を確認してな。";
+    if (toolName === "ask") {
+      text =
+        typeof payload.text === "string" && payload.text.trim()
+          ? payload.text
+          : "どの明細をどう直したいか、もう少し教えてな。";
+    } else if (toolName === "requestConfirmation") {
+      text = payload.requested
+        ? "登録できる状態やで。内容を確認してから下の登録ボタンを押してな。"
+        : "まだ確認が必要な項目が残ってるで。画面の案内を確認してな。";
+    } else if (
+      (toolName === "proposeChanges" || toolName === "undoChanges") &&
+      payload.saved === false
+    ) {
+      text = "その変更案は今の状態と合わへんかったわ。画面で最新の内容を確認してな。";
+    }
     return Promise.resolve({
-      content: [{ type: "text" as const, text: "変更案を用意したで。画面で内容を確認してな。" }],
+      content: [{ type: "text" as const, text }],
       finishReason: { unified: "stop" as const, raw: "stop" },
       usage: STUB_USAGE,
       warnings: [],
