@@ -459,8 +459,17 @@ export function applyReceiptReviewBatch(
       change.command.type === "remove_item" ||
       (change.command.type === "set_item" && change.command.field === "categoryId"),
   );
-  if (itemCategoryOrStructureChanged && !touchedHeaders.has("multiCategoryConfirmed")) {
+  if (
+    itemCategoryOrStructureChanged &&
+    !touchedHeaders.has("multiCategoryConfirmed") &&
+    next.multiCategoryConfirmed === true
+  ) {
     next.multiCategoryConfirmed = false;
+    changes.push({
+      command: { type: "set_header", field: "multiCategoryConfirmed", value: false },
+      before: true,
+      after: false,
+    });
   }
   next.revision += 1;
   if (source !== "system" && next.warnings.length === 0) {

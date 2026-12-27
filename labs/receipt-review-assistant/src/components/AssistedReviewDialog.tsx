@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   Box,
@@ -36,6 +36,7 @@ import { ReceiptImagePreview } from "./ReceiptImagePreview";
 import { CATEGORIES, DOCUMENT_TYPE_LABELS, categoryLabel, reasonLabel, yen } from "./labHelpers";
 
 type EditableTextFieldProps = {
+  fieldKey: string;
   label: string;
   value: string;
   type?: string;
@@ -47,11 +48,14 @@ type EditableTextFieldProps = {
   error?: boolean;
   helperText?: string;
   largeHeading?: boolean;
+  validate?: (value: string) => string | undefined;
+  onValidationChange?: (fieldKey: string, invalid: boolean) => void;
   onCommit: (value: string) => Promise<boolean>;
 };
 
-/** Keeps local draft value while typing/IME composing, and commits on blur only if edited (fixes f5/f18). */
+/** Keeps local draft value while typing/IME composing, and clears dirty only after commit succeeds (f5/f14/f15). */
 function EditableTextField({
+  fieldKey,
   label,
   value,
   type = "text",
@@ -63,18 +67,32 @@ function EditableTextField({
   error = false,
   helperText,
   largeHeading = false,
+  validate,
+  onValidationChange,
   onCommit,
 }: EditableTextFieldProps) {
   const [currentValue, setCurrentValue] = useState(value);
+  const [validationError, setValidationError] = useState<string | undefined>(undefined);
+  const latestValueRef = useRef(currentValue);
   const focused = useRef(false);
   const dirty = useRef(false);
   const composing = useRef(false);
 
+  latestValueRef.current = currentValue;
+
   useEffect(() => {
     if (!focused.current && !dirty.current) {
       setCurrentValue(value);
+      setValidationError(undefined);
+      onValidationChange?.(fieldKey, false);
     }
-  }, [value]);
+  }, [fieldKey, onValidationChange, value]);
+
+  useEffect(() => {
+    return () => {
+      onValidationChange?.(fieldKey, false);
+    };
+  }, [fieldKey, onValidationChange]);
 
   const handleBlur = () => {
     focused.current = false;
@@ -83,12 +101,18 @@ function EditableTextField({
       setCurrentValue(value);
       return;
     }
-    dirty.current = false;
-    if (currentValue === value) return;
-    void onCommit(currentValue).then((ok) => {
-      if (!ok) {
-        // Keep user input visible when conflict/error occurs.
-        dirty.current = true;
+    const committedValue = latestValueRef.current;
+    const nextError = validate?.(committedValue);
+    setValidationError(nextError);
+    onValidationChange?.(fieldKey, Boolean(nextError));
+    if (nextError) return;
+    if (committedValue === value) {
+      dirty.current = false;
+      return;
+    }
+    void onCommit(committedValue).then((ok) => {
+      if (ok && latestValueRef.current === committedValue) {
+        dirty.current = false;
       }
     });
   };
@@ -102,8 +126,8 @@ function EditableTextField({
       type={type}
       value={currentValue}
       disabled={disabled}
-      error={error}
-      helperText={helperText}
+      error={error || Boolean(validationError)}
+      helperText={validationError ?? helperText}
       sx={(theme) => ({
         ...(largeHeading
           ? {
@@ -143,8 +167,12 @@ function EditableTextField({
         composing.current = false;
       }}
       onChange={(event) => {
+        const nextVal = event.target.value;
         dirty.current = true;
-        setCurrentValue(event.target.value);
+        setCurrentValue(nextVal);
+        const nextError = validate?.(nextVal);
+        setValidationError(nextError);
+        onValidationChange?.(fieldKey, Boolean(nextError));
       }}
       onBlur={handleBlur}
     />
@@ -206,6 +234,28 @@ export function AssistedReviewDialog({
   const theme = useTheme();
   const small = useMediaQuery(theme.breakpoints.down("sm"));
   const [documentOpen, setDocumentOpen] = useState(draft.documentType === "unknown");
+  const [invalidFields, setInvalidFields] = useState<Record<string, boolean>>({});
+  const hasInvalidInput = Object.values(invalidFields).some(Boolean);
+
+  const handleValidationChange = useCallback((fieldKey: string, invalid: boolean) => {
+    setInvalidFields((prev) => {
+      if (Boolean(prev[fieldKey]) === invalid) return prev;
+      if (!invalid) {
+        const next = { ...prev };
+        delete next[fieldKey];
+        return next;
+      }
+      return { ...prev, [fieldKey]: true };
+    });
+  }, []);
+
+  const validateIntegerAmount = (val: string) => {
+    if (val === "") return undefined;
+    if (!/^-?\d+$/.test(val.trim())) return "整数（円）で入力してください。";
+    const num = Number(val.trim());
+    if (!Number.isSafeInteger(num)) return "有効な整数（円）で入力してください。";
+    return undefined;
+  };
 
   const itemsSum = draft.items.reduce((sum, item) => sum + item.amountYen, 0);
   const amountDiff = draft.amountYen === undefined ? null : draft.amountYen - itemsSum;
@@ -286,6 +336,7 @@ export function AssistedReviewDialog({
             {/* 基本情報セクション (ReviewDialogBasicsSection 相当) */}
             <Box component="section" aria-label="レシートの基本情報">
               <EditableTextField
+                fieldKey="header:shopName"
                 label="店名・内容"
                 variant="standard"
                 largeHeading
@@ -298,6 +349,7 @@ export function AssistedReviewDialog({
                 helperText={
                   !draft.shopName?.trim() ? "店名または内容を入力してください。" : undefined
                 }
+                onValidationChange={handleValidationChange}
                 onCommit={(val) =>
                   onCommit({
                     type: "set_header",
@@ -309,17 +361,20 @@ export function AssistedReviewDialog({
 
               <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mt: 1.5 }}>
                 <EditableTextField
+                  fieldKey="header:date"
                   label="支出日（レシート記載日）"
                   variant="standard"
                   type="date"
                   value={draft.date ?? ""}
                   highlighted={question?.field === "date" || assistantHeaderFields.includes("date")}
                   disabled={isRegistered}
+                  onValidationChange={handleValidationChange}
                   onCommit={(val) =>
                     onCommit({ type: "set_header", field: "date", value: val || undefined })
                   }
                 />
                 <EditableTextField
+                  fieldKey="header:amountYen"
                   label="合計金額"
                   variant="standard"
                   type="number"
@@ -330,6 +385,8 @@ export function AssistedReviewDialog({
                     question?.field === "amountYen" || assistantHeaderFields.includes("amountYen")
                   }
                   disabled={isRegistered}
+                  validate={validateIntegerAmount}
+                  onValidationChange={handleValidationChange}
                   onCommit={(val) => {
                     const num = val === "" ? undefined : Number(val);
                     if (num !== undefined && !Number.isInteger(num)) return Promise.resolve(false);
@@ -521,10 +578,12 @@ export function AssistedReviewDialog({
 
                         <Stack direction={{ xs: "column", sm: "row" }} spacing={1.25}>
                           <EditableTextField
+                            fieldKey={`item:${item.id}:itemName`}
                             label="商品名"
                             value={item.itemName}
                             highlighted={changedItemFields.includes("itemName")}
                             disabled={isRegistered}
+                            onValidationChange={handleValidationChange}
                             onCommit={(val) =>
                               onCommit({
                                 type: "set_item",
@@ -535,12 +594,17 @@ export function AssistedReviewDialog({
                             }
                           />
                           <EditableTextField
+                            fieldKey={`item:${item.id}:amountYen`}
                             label="金額"
                             type="number"
                             inputMode="numeric"
                             value={String(item.amountYen)}
                             highlighted={changedItemFields.includes("amountYen")}
                             disabled={isRegistered}
+                            validate={(val) =>
+                              val === "" ? "金額を入力してください。" : validateIntegerAmount(val)
+                            }
+                            onValidationChange={handleValidationChange}
                             onCommit={(val) => {
                               const num = Number(val);
                               if (!Number.isInteger(num)) return Promise.resolve(false);
@@ -586,11 +650,13 @@ export function AssistedReviewDialog({
                           </TextField>
 
                           <EditableTextField
+                            fieldKey={`item:${item.id}:memo`}
                             label="メモ"
                             value={item.memo ?? ""}
                             inputTestId={`review-memo-${item.id}`}
                             highlighted={changedItemFields.includes("memo")}
                             disabled={isRegistered}
+                            onValidationChange={handleValidationChange}
                             onCommit={(val) =>
                               onCommit({
                                 type: "set_item",
@@ -739,7 +805,7 @@ export function AssistedReviewDialog({
                       variant="contained"
                       color="success"
                       data-testid="review-confirm-registration"
-                      disabled={assistantBusy || isRegistered}
+                      disabled={assistantBusy || isRegistered || hasInvalidInput}
                       onClick={onRegister}
                     >
                       この内容でLab内に試作登録する
@@ -811,7 +877,7 @@ export function AssistedReviewDialog({
           <Button
             variant="contained"
             data-testid="review-register"
-            disabled={!isReady || assistantBusy || isRegistered}
+            disabled={!isReady || assistantBusy || isRegistered || hasInvalidInput}
             onClick={onRegister}
           >
             {isRegistered ? "試作登録済み" : "この内容で登録する"}

@@ -102,11 +102,22 @@ function LabAppInner({ onHardReset }: { onHardReset: () => void }) {
   const latestLiveRequestId = useRef<string | null>(null);
   const appliedProposalIds = useRef(new Set<string>());
   const latestRevision = useRef(0);
-  const commitQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const commitQueue = useRef<Promise<boolean>>(Promise.resolve(true));
+  const lastCommitOk = useRef(true);
+  const imageReaderRef = useRef<FileReader | null>(null);
   const [conversation, setConversation] = useState<ReturnType<
     typeof createReviewConversationCoordinator
   > | null>(null);
   const assistantBusy = assistantPending || applyingProposal;
+
+  const resetSessionTracking = () => {
+    latestRevision.current = 0;
+    liveRequestRevisions.current.clear();
+    latestLiveRequestId.current = null;
+    appliedProposalIds.current.clear();
+    commitQueue.current = Promise.resolve(true);
+    lastCommitOk.current = true;
+  };
 
   useLayoutEffect(() => {
     sessionRef.current = remoteSession;
@@ -196,13 +207,17 @@ function LabAppInner({ onHardReset }: { onHardReset: () => void }) {
   }, [applyProposal, capability, remoteSession, sessionId]);
 
   const handleImageSelect = (file: File | null) => {
+    imageReaderRef.current?.abort();
+    imageReaderRef.current = null;
     if (!file) {
       setImageDataUrl(null);
       setImageFileName(null);
       return;
     }
     const reader = new FileReader();
+    imageReaderRef.current = reader;
     reader.onload = () => {
+      if (imageReaderRef.current !== reader) return;
       if (typeof reader.result === "string") {
         setImageDataUrl(reader.result);
         setImageFileName(file.name);
@@ -217,6 +232,7 @@ function LabAppInner({ onHardReset }: { onHardReset: () => void }) {
     setError(null);
     setRegistered(false);
     setLocalRegistrationConfirmation(null);
+    resetSessionTracking();
     try {
       const result = await createSession({ capability, fixtureId: selectedFixture });
       sessionStorage.setItem(SESSION_KEY, result.sessionId);
@@ -230,7 +246,7 @@ function LabAppInner({ onHardReset }: { onHardReset: () => void }) {
 
   const commit = (command: ReceiptReviewCommand) => {
     const queuedCommit = commitQueue.current
-      .catch(() => undefined)
+      .catch(() => false)
       .then(async () => {
         const current = sessionRef.current;
         if (
@@ -239,8 +255,10 @@ function LabAppInner({ onHardReset }: { onHardReset: () => void }) {
           !current?.session ||
           registered ||
           current.session.status === "registered"
-        )
+        ) {
+          lastCommitOk.current = false;
           return false;
+        }
         const questionBefore = current.question;
         try {
           const result = await commitManualChange({
@@ -251,6 +269,7 @@ function LabAppInner({ onHardReset }: { onHardReset: () => void }) {
             commands: [command],
           });
           if (!result.ok) {
+            lastCommitOk.current = false;
             setError(
               result.error === "revision_conflict"
                 ? "下書きが更新されたため、最新の内容を確認してもう一度編集してください。入力は画面に残しています。"
@@ -258,6 +277,7 @@ function LabAppInner({ onHardReset }: { onHardReset: () => void }) {
             );
             return false;
           }
+          lastCommitOk.current = true;
           setError(null);
           setLocalRegistrationConfirmation(null);
           if (result.revision !== undefined)
@@ -270,16 +290,14 @@ function LabAppInner({ onHardReset }: { onHardReset: () => void }) {
           });
           return true;
         } catch {
+          lastCommitOk.current = false;
           setError(
             "変更を保存できませんでした。入力内容はそのままです。接続を確認して再度保存してください。",
           );
           return false;
         }
       });
-    commitQueue.current = queuedCommit.then(
-      () => undefined,
-      () => undefined,
-    );
+    commitQueue.current = queuedCommit;
     return queuedCommit;
   };
 
@@ -337,13 +355,19 @@ function LabAppInner({ onHardReset }: { onHardReset: () => void }) {
   };
 
   const register = async () => {
-    if (!capability || !sessionId || !remoteSession?.session || registered || assistantBusy) return;
+    if (!capability || !sessionId || !sessionRef.current?.session || registered || assistantBusy)
+      return;
+    // Wait for any in-flight blur commit so registration uses the saved revision (f12).
+    const commitSucceeded = await commitQueue.current.catch(() => false);
+    if (!commitSucceeded || !lastCommitOk.current) return;
+    const latestSession = sessionRef.current;
+    if (!latestSession?.session) return;
     try {
       const result = await confirmRegistration({
         capability,
         sessionId,
         operationId: crypto.randomUUID(),
-        expectedRevision: remoteSession.draft.revision,
+        expectedRevision: Math.max(latestSession.draft.revision, latestRevision.current),
       });
       if (!result.ok) {
         setError("最新の下書き状態ではまだ試作登録できません。未解決の項目を確認してください。");
@@ -545,6 +569,7 @@ function LabAppInner({ onHardReset }: { onHardReset: () => void }) {
       onRegister={() => void register()}
       onCloseToEntry={() => {
         sessionStorage.removeItem(SESSION_KEY);
+        resetSessionTracking();
         setSessionId(null);
         setRegistered(false);
         setLocalRegistrationConfirmation(null);

@@ -230,14 +230,21 @@ function makeTools(
         "Save a validated structured change proposal for the user's review. Does not apply it.",
       inputSchema: z.object({ changes: z.array(commandSchema).min(1).max(20) }),
       execute: async (_toolCtx, input) => {
+        if (queuedProposalCommands !== null) {
+          return { saved: false, reason: "proposal_already_queued" };
+        }
+        const rawCommands = input.changes as ReceiptReviewCommand[];
+        if (hasOutOfBoundAmount(rawCommands)) {
+          return { saved: false, reason: "amount_out_of_bounds" };
+        }
         const batch = {
           operationId: args.requestId,
           expectedRevision,
-          commands: input.changes as ReceiptReviewCommand[],
+          commands: rawCommands,
         };
         const preview = applyReceiptReviewBatch(currentDraft, batch, "assistant");
         if (!preview.ok) return { saved: false, reason: preview.error };
-        queuedProposalCommands = input.changes as ReceiptReviewCommand[];
+        queuedProposalCommands = rawCommands;
         return { saved: true, queued: true, currentRevision: expectedRevision };
       },
     }),
@@ -246,13 +253,20 @@ function makeTools(
         "Save an inverse proposal for one earlier assistant operation if its values are unchanged.",
       inputSchema: z.object({ operationId: z.string() }),
       execute: async (_toolCtx, input) => {
+        if (queuedProposalCommands !== null) {
+          return { saved: false, reason: "proposal_already_queued" };
+        }
         const prior = args.turn.recentAssistantEvents.find(
           (event) => event.operationId === input.operationId,
         );
         if (!prior) return { saved: false, reason: "operation_not_found" };
         const inverse = undoReceiptReviewChange(currentDraft, prior.changes, expectedRevision);
         if (!inverse.ok) return { saved: false, reason: inverse.error };
-        queuedProposalCommands = inverse.changes.map((change) => change.command);
+        const inverseCommands = inverse.changes.map((change) => change.command);
+        if (hasOutOfBoundAmount(inverseCommands)) {
+          return { saved: false, reason: "amount_out_of_bounds" };
+        }
+        queuedProposalCommands = inverseCommands;
         return { saved: true, queued: true, currentRevision: expectedRevision };
       },
     }),
@@ -286,6 +300,36 @@ function makeTools(
     tools,
     getQueuedProposal: () => queuedProposalCommands,
   };
+}
+
+const MAX_LAB_AMOUNT_YEN = 10_000_000;
+
+function hasOutOfBoundAmount(commands: ReceiptReviewCommand[]): boolean {
+  for (const command of commands) {
+    if (
+      command.type === "set_header" &&
+      command.field === "amountYen" &&
+      typeof command.value === "number" &&
+      Math.abs(command.value) > MAX_LAB_AMOUNT_YEN
+    ) {
+      return true;
+    }
+    if (
+      command.type === "set_item" &&
+      (command.field === "amountYen" ||
+        command.field === "printedAmountYen" ||
+        command.field === "allocatedTaxYen" ||
+        command.field === "normalizedAmountYen") &&
+      typeof command.value === "number" &&
+      Math.abs(command.value) > MAX_LAB_AMOUNT_YEN
+    ) {
+      return true;
+    }
+    if (command.type === "add_item" && Math.abs(command.item.amountYen) > MAX_LAB_AMOUNT_YEN) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function buildSystemContext(
@@ -491,13 +535,21 @@ async function runTurn(
     }
     const proposalCommands = getQueuedProposal();
     if (proposalCommands && proposalCommands.length > 0) {
-      await ctx.runMutation(internal.receiptReview.saveProposal, {
+      const savedProposal = await ctx.runMutation(internal.receiptReview.saveProposal, {
         capability: args.capability,
         sessionId: args.sessionId,
         requestId: args.requestId,
         expectedRevision: turn.revision,
         commands: proposalCommands,
       });
+      if (!savedProposal.saved) {
+        await finish("completed");
+        return {
+          accepted: false,
+          error: "proposal_rejected",
+          currentRevision: savedProposal.currentRevision,
+        };
+      }
     }
     const finished = await finish("completed", turn.revision);
     return { accepted: true, currentRevision: latest.revision, finished: finished.finished };

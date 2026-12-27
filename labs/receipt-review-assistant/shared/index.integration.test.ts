@@ -399,6 +399,17 @@ describe("receipt review shared domain", () => {
     if (!recategorized.ok) return;
     expect(recategorized.draft.multiCategoryConfirmed).toBe(false);
     expect(recategorized.validation.reviewReasons).toContain("multiple_categories");
+
+    // Undoing that category change restores multiCategoryConfirmed back to true (f10).
+    const undoneRecat = undoReceiptReviewChange(
+      recategorized.draft,
+      recategorized.changes,
+      recategorized.draft.revision,
+    );
+    expect(undoneRecat.ok).toBe(true);
+    if (!undoneRecat.ok) return;
+    expect(undoneRecat.draft.multiCategoryConfirmed).toBe(true);
+    expect(undoneRecat.validation.status).toBe("ready");
   });
 
   it("restores prior header confidence when undoing a header edit on lowConfidence fixture", () => {
