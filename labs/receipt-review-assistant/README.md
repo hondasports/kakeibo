@@ -33,7 +33,11 @@ pnpm exec playwright test --config labs/receipt-review-assistant/playwright.conf
 
 停止は `dev` terminal で `Ctrl-C`。起動 script は Lab 専用 Convex の model を毎回 `RECEIPT_ASSISTANT_LAB_MODEL=stub` に設定し、Vite には `VITE_RECEIPT_ASSISTANT_LAB_ENABLED=true` と `VITE_RECEIPT_REVIEW_LAB_MODE=stub`、Lab 専用 Convex URL を渡す。generic `OPENAI_API_KEY` は child process に渡さず、root の `.env.local` や通常環境の設定も参照・変更せえへん。
 
-コードには `RECEIPT_ASSISTANT_LAB_MODEL=openai` と `RECEIPT_ASSISTANT_LAB_OPENAI_API_KEY` を使う任意の OpenAI branch があるが、通常の `dev` runtime は stub を強制する。live API を使った試験は未実施や。費用や予算ガードを確認した専用環境で別途扱う。
+コードには `RECEIPT_ASSISTANT_LAB_MODEL=openai` と `RECEIPT_ASSISTANT_LAB_OPENAI_API_KEY` を使う任意の OpenAI branch（画像解析＋対話）があるが、通常の `dev` runtime は stub を強制し、過去に保存された専用キーも起動時に除去する。実モデルで架空・テスト用レシート画像を読み込んで確認したい場合は、費用や予算ガードを確認した専用キーを明示して `dev:live` で起動する（root の `OPENAI_API_KEY` や `.env.local` は参照せえへん）:
+
+```bash
+RECEIPT_ASSISTANT_LAB_OPENAI_API_KEY=<専用キー> pnpm --dir labs/receipt-review-assistant run dev:live
+```
 
 Playwright config は `LAB_E2E_BASE_URL` に loopback URL だけを許可する。Lab 起動ガードが専用 anonymous local deployment を検証できない場合、cloud /通常 dev へ切り替えず失敗させる。スタブ設定では外部通信を使わず、実モデル用 API key を読み込まない。
 

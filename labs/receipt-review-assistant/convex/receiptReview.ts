@@ -1,6 +1,12 @@
 import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
-import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
+import {
+  internalMutation,
+  internalQuery,
+  mutation,
+  query,
+  type MutationCtx,
+} from "./_generated/server";
 import { components } from "./_generated/api";
 import { createThread } from "@convex-dev/agent";
 import {
@@ -283,6 +289,50 @@ export const createLocalCapability = mutation({
   },
 });
 
+async function insertSessionWithDraft(
+  ctx: MutationCtx,
+  member: { userId: string },
+  group: { _id: Id<"labReviewGroups"> },
+  sourceDraft: ReceiptReviewDraft,
+) {
+  const normalized: ReceiptReviewDraft = {
+    ...sourceDraft,
+    revision: 0,
+    warnings: [...sourceDraft.warnings],
+    reviewReasons: [...sourceDraft.reviewReasons],
+    confidence: { ...sourceDraft.confidence },
+    items: sourceDraft.items.map((item) => ({ ...item })),
+  };
+  const validation = validateReceiptReviewDraft(normalized);
+  normalized.reviewReasons = validation.reviewReasons;
+  const now = Date.now();
+  const status: "ready" | "reviewing" = validation.status === "ready" ? "ready" : "reviewing";
+  const threadId = await createThread(ctx, components.agent, {
+    title: "Receipt review lab session",
+  });
+  const sessionId = await ctx.db.insert("labReviewSessions", {
+    ownerId: member.userId,
+    groupId: group._id,
+    threadId,
+    revision: 0,
+    lastContextRevision: 0,
+    status,
+    draft: normalized,
+    createdAt: now,
+    updatedAt: now,
+  });
+  const initialQuestion = buildReceiptReviewQuestion(normalized);
+  if (status === "reviewing" && initialQuestion) {
+    await ctx.db.insert("labReviewQuestions", {
+      sessionId,
+      question: initialQuestion,
+      revision: 0,
+      updatedAt: now,
+    });
+  }
+  return { sessionId, revision: 0, status };
+}
+
 export const createSession = mutation({
   args: {
     capability: v.string(),
@@ -298,43 +348,61 @@ export const createSession = mutation({
   },
   handler: async (ctx, args) => {
     const { member, group } = await requireLabMember(ctx, args.capability);
-    const fixture = receiptReviewFixtures[args.fixtureId];
-    const normalized: ReceiptReviewDraft = {
-      ...fixture,
-      revision: 0,
-      warnings: [...fixture.warnings],
-      reviewReasons: [...fixture.reviewReasons],
-      confidence: { ...fixture.confidence },
-      items: fixture.items.map((item) => ({ ...item })),
-    };
-    const validation = validateReceiptReviewDraft(normalized);
-    normalized.reviewReasons = validation.reviewReasons;
+    return insertSessionWithDraft(ctx, member, group, receiptReviewFixtures[args.fixtureId]);
+  },
+});
+
+export const reserveImageAnalysis = internalMutation({
+  args: { capability: v.string() },
+  handler: async (ctx, args) => {
+    const { member } = await requireLabMember(ctx, args.capability);
     const now = Date.now();
-    const status = validation.status === "ready" ? "ready" : "reviewing";
-    const threadId = await createThread(ctx, components.agent, {
-      title: "Receipt review lab session",
-    });
-    const sessionId = await ctx.db.insert("labReviewSessions", {
-      ownerId: member.userId,
-      groupId: group._id,
-      threadId,
-      revision: 0,
-      lastContextRevision: 0,
-      status,
-      draft: normalized,
-      createdAt: now,
-      updatedAt: now,
-    });
-    const initialQuestion = buildReceiptReviewQuestion(normalized);
-    if (status === "reviewing" && initialQuestion) {
-      await ctx.db.insert("labReviewQuestions", {
-        sessionId,
-        question: initialQuestion,
-        revision: 0,
-        updatedAt: now,
+    const usage = await ctx.db
+      .query("labReviewUsage")
+      .withIndex("by_member", (q) => q.eq("memberId", member._id))
+      .unique();
+    const windowIsCurrent = Boolean(usage && now - usage.windowStart < REQUEST_WINDOW_MS);
+    const count = usage && windowIsCurrent ? usage.count : 0;
+    if (usage && count >= MAX_REQUESTS_PER_HOUR) {
+      return {
+        accepted: false,
+        reason: "rate_limited" as const,
+        retryAfterMs: Math.max(1, usage.windowStart + REQUEST_WINDOW_MS - now),
+      };
+    }
+    if (usage && now - usage.lastRequestAt < MIN_REQUEST_INTERVAL_MS) {
+      return {
+        accepted: false,
+        reason: "rate_limited" as const,
+        retryAfterMs: MIN_REQUEST_INTERVAL_MS - (now - usage.lastRequestAt),
+      };
+    }
+    if (usage) {
+      await ctx.db.patch(usage._id, {
+        windowStart: windowIsCurrent ? usage.windowStart : now,
+        count: count + 1,
+        lastRequestAt: now,
+      });
+    } else {
+      await ctx.db.insert("labReviewUsage", {
+        memberId: member._id,
+        windowStart: now,
+        count: 1,
+        lastRequestAt: now,
       });
     }
-    return { sessionId, revision: 0, status };
+    return { accepted: true };
+  },
+});
+
+export const createSessionFromDraft = internalMutation({
+  args: {
+    capability: v.string(),
+    draft: v.any(),
+  },
+  handler: async (ctx, args) => {
+    const { member, group } = await requireLabMember(ctx, args.capability);
+    return insertSessionWithDraft(ctx, member, group, args.draft as ReceiptReviewDraft);
   },
 });
 

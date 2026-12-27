@@ -65,7 +65,9 @@ function LabAppInner({ onHardReset }: { onHardReset: () => void }) {
   const [imageDataUrl, setImageDataUrl] = useState<string | null>(null);
   const [imageFileName, setImageFileName] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  const [analyzingImage, setAnalyzingImage] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const labMode = import.meta.env.VITE_RECEIPT_REVIEW_LAB_MODE === "openai" ? "openai" : "stub";
   const [chatMinimized, setChatMinimized] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [message, setMessage] = useState("");
@@ -83,6 +85,7 @@ function LabAppInner({ onHardReset }: { onHardReset: () => void }) {
   const confirmRegistration = useMutation(api.receiptReview.confirmRegistration);
   const sendMessage = useAction(api.assistant.sendMessage);
   const continueReview = useAction(api.assistant.continueReview);
+  const analyzeReceiptImage = useAction(api.assistant.analyzeReceiptImage);
 
   const remoteSession = useQuery(
     api.receiptReview.getSession,
@@ -224,6 +227,37 @@ function LabAppInner({ onHardReset }: { onHardReset: () => void }) {
       }
     };
     reader.readAsDataURL(file);
+  };
+
+  const openFromImage = async () => {
+    if (!capability || !imageDataUrl || analyzingImage || starting) return;
+    setAnalyzingImage(true);
+    setError(null);
+    setRegistered(false);
+    setLocalRegistrationConfirmation(null);
+    resetSessionTracking();
+    try {
+      const result = await analyzeReceiptImage({ capability, imageDataUrl });
+      if (!result.ok) {
+        const messageByCode: Record<string, string> = {
+          invalid_image: "JPEG / PNG / WebP（5MB以下）のレシート画像を選んでください。",
+          rate_limited: "短時間に連続実行されました。少し待ってからもう一度お試しください。",
+          api_key_missing:
+            "OpenAI 実モデル用キー（RECEIPT_ASSISTANT_LAB_OPENAI_API_KEY）が未設定です。dev:live で専用キーを指定して起動してください。",
+          analysis_unavailable: "画像解析モードが無効です。架空レシートから続けて試せます。",
+          analysis_failed:
+            "画像の読み取りに失敗しました。もう一度試すか、架空レシートから続けてください。",
+        };
+        setError(messageByCode[result.error] ?? "画像の読み取りに失敗しました。");
+        return;
+      }
+      sessionStorage.setItem(SESSION_KEY, result.sessionId);
+      setSessionId(result.sessionId);
+    } catch {
+      setError("画像の読み取り中に接続エラーが発生しました。もう一度お試しください。");
+    } finally {
+      setAnalyzingImage(false);
+    }
   };
 
   const openFixture = async () => {
@@ -394,9 +428,21 @@ function LabAppInner({ onHardReset }: { onHardReset: () => void }) {
       >
         <Paper variant="outlined" sx={{ maxWidth: 520, width: "100%", p: 3 }}>
           <Stack spacing={2.5}>
-            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+            <Stack
+              direction="row"
+              spacing={1}
+              useFlexGap
+              sx={{ alignItems: "center", flexWrap: "wrap" }}
+            >
               <Chip size="small" color="primary" label="ローカル試作" />
               <Chip size="small" variant="outlined" label="架空データのみ" />
+              <Chip
+                size="small"
+                color={labMode === "openai" ? "secondary" : "default"}
+                variant="outlined"
+                data-testid="review-lab-mode"
+                label={labMode === "openai" ? "OpenAI 実モデル" : "固定スタブ"}
+              />
             </Stack>
             <Box>
               <Typography variant="h5" gutterBottom sx={{ fontWeight: 700 }}>
@@ -407,11 +453,78 @@ function LabAppInner({ onHardReset }: { onHardReset: () => void }) {
               </Typography>
             </Box>
 
+            <Paper variant="outlined" sx={{ p: 2, bgcolor: "background.default" }}>
+              <Stack spacing={1.5}>
+                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                  レシート画像から読み込む（
+                  {labMode === "openai" ? "OpenAI 画像解析" : "スタブ解析"}）
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {labMode === "openai"
+                    ? "添付した1枚の画像をLab専用のOpenAIアダプターで解析して下書きを作成します（個人情報を除いた架空・テスト用画像を利用してください）。"
+                    : "標準のスタブモードでは外部通信を行わず、添付画像プレビュー付きの固定解析結果で動作確認できます。実画像解析は dev:live で起動してください。"}
+                </Typography>
+                <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+                  <Button
+                    component="label"
+                    variant="outlined"
+                    size="small"
+                    startIcon={<UploadFileIcon fontSize="small" />}
+                    disabled={analyzingImage || starting}
+                  >
+                    {imageFileName ? `画像変更: ${imageFileName}` : "レシート画像を選択"}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      hidden
+                      data-testid="review-image-upload"
+                      onChange={(event) => handleImageSelect(event.target.files?.[0] ?? null)}
+                    />
+                  </Button>
+                  {imageDataUrl && (
+                    <Button
+                      size="small"
+                      color="inherit"
+                      disabled={analyzingImage || starting}
+                      onClick={() => handleImageSelect(null)}
+                    >
+                      クリア
+                    </Button>
+                  )}
+                </Stack>
+                {imageDataUrl && (
+                  <Box
+                    component="img"
+                    src={imageDataUrl}
+                    alt="選択したレシート画像"
+                    sx={{
+                      maxHeight: 160,
+                      width: "100%",
+                      objectFit: "contain",
+                      borderRadius: 1,
+                      border: "1px solid",
+                      borderColor: "divider",
+                      bgcolor: "background.paper",
+                    }}
+                  />
+                )}
+                <Button
+                  variant="contained"
+                  color="secondary"
+                  data-testid="review-analyze-image"
+                  disabled={!capability || !imageDataUrl || analyzingImage || starting}
+                  onClick={() => void openFromImage()}
+                >
+                  {analyzingImage ? "レシート画像を解析中…" : "このレシート画像を読み込んで開始"}
+                </Button>
+              </Stack>
+            </Paper>
+
             <TextField
               select
               size="small"
               fullWidth
-              label="架空レシートのシナリオ"
+              label="架空レシートのシナリオ（固定fixture）"
               value={selectedFixture}
               slotProps={{
                 select: { native: true },
@@ -427,31 +540,11 @@ function LabAppInner({ onHardReset }: { onHardReset: () => void }) {
               ))}
             </TextField>
 
-            <Box>
-              <Button
-                component="label"
-                variant="outlined"
-                size="small"
-                startIcon={<UploadFileIcon fontSize="small" />}
-              >
-                {imageFileName
-                  ? `画像変更: ${imageFileName}`
-                  : "架空レシート画像を添付（任意・ローカル表示のみ）"}
-                <input
-                  type="file"
-                  accept="image/*"
-                  hidden
-                  data-testid="review-image-upload"
-                  onChange={(event) => handleImageSelect(event.target.files?.[0] ?? null)}
-                />
-              </Button>
-            </Box>
-
             <Button
               variant="contained"
               size="large"
               data-testid="review-load-fixture"
-              disabled={!capability || starting}
+              disabled={!capability || starting || analyzingImage}
               onClick={() => void openFixture()}
             >
               {starting ? "下書きダイアログを準備中…" : "架空レシートを開く"}

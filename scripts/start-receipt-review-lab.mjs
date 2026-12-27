@@ -84,9 +84,37 @@ function runConvex(args, env, deploymentEnv, { capture = false } = {}) {
   return capture ? String(result.stdout ?? "").trim() : "";
 }
 
-function applyLabEnvironment(env, deploymentEnv) {
+function applyLabEnvironment(env, deploymentEnv, { liveOpenAi, labOpenAiKey }) {
   runConvex(["env", "set", "RECEIPT_ASSISTANT_LAB_ENABLED", "true"], env, deploymentEnv);
+  if (liveOpenAi) {
+    runConvex(["env", "set", "RECEIPT_ASSISTANT_LAB_MODEL", "openai"], env, deploymentEnv);
+    runConvex(
+      ["env", "set", "RECEIPT_ASSISTANT_LAB_OPENAI_API_KEY", labOpenAiKey],
+      env,
+      deploymentEnv,
+      { capture: true },
+    );
+    return;
+  }
   runConvex(["env", "set", "RECEIPT_ASSISTANT_LAB_MODEL", "stub"], env, deploymentEnv);
+  // Clear any previously set live key so default stub mode never retains credentials.
+  spawnSync(
+    process.execPath,
+    [
+      convexBin,
+      "env",
+      "remove",
+      "RECEIPT_ASSISTANT_LAB_OPENAI_API_KEY",
+      "--env-file",
+      deploymentEnv,
+    ],
+    {
+      cwd: labRoot,
+      env,
+      stdio: "ignore",
+      timeout: 30_000,
+    },
+  );
 }
 
 function stop(child) {
@@ -179,6 +207,16 @@ function parseConvexJson(output) {
 async function main() {
   const probeOnly = process.argv.includes("--probe");
   const verifyPersistence = process.argv.includes("--verify-persistence");
+  const liveOpenAi = process.argv.includes("--live-openai");
+  const labOpenAiKey = liveOpenAi
+    ? (process.env.RECEIPT_ASSISTANT_LAB_OPENAI_API_KEY ?? "").trim()
+    : "";
+  if (liveOpenAi && !labOpenAiKey) {
+    throw new Error(
+      "--live-openai には専用の RECEIPT_ASSISTANT_LAB_OPENAI_API_KEY が必要です（通常の OPENAI_API_KEY や .env.local は参照しません）",
+    );
+  }
+  const labEnvOptions = { liveOpenAi, labOpenAiKey };
   const apiUrl = `http://127.0.0.1:${ports.api}`;
   const siteUrl = `http://127.0.0.1:${ports.site}`;
   const deploymentEnv = resolve(labRoot, ".lab-deployment.env");
@@ -226,7 +264,7 @@ async function main() {
       { capture: true },
     );
     await waitForApi(apiUrl, convex);
-    applyLabEnvironment(convexEnv, deploymentEnv);
+    applyLabEnvironment(convexEnv, deploymentEnv, labEnvOptions);
     await waitForFunctionsReady(convex);
     console.log(`[receipt-review-lab] anonymous Convex functions deployed at ${apiUrl}`);
 
@@ -274,11 +312,12 @@ async function main() {
       return;
     }
 
+    const viteMode = liveOpenAi ? "openai" : "stub";
     const viteEnv = isolatedEnvironment({
       VITE_CONVEX_URL: apiUrl,
       VITE_CONVEX_SITE_URL: siteUrl,
       VITE_RECEIPT_ASSISTANT_LAB_ENABLED: "true",
-      VITE_RECEIPT_REVIEW_LAB_MODE: "stub",
+      VITE_RECEIPT_REVIEW_LAB_MODE: viteMode,
     });
     vite = start(
       process.execPath,
@@ -286,7 +325,9 @@ async function main() {
       repoRoot,
       viteEnv,
     );
-    console.log(`[receipt-review-lab] stub mode at http://127.0.0.1:${ports.vite}`);
+    console.log(
+      `[receipt-review-lab] ${liveOpenAi ? "openai live mode (dedicated key)" : "stub mode"} at http://127.0.0.1:${ports.vite}`,
+    );
 
     const childExit = (name, child) =>
       new Promise((resolvePromise) => {

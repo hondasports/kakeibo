@@ -4,6 +4,7 @@ import agentTest from "@convex-dev/agent/test";
 import * as assistant from "./assistant";
 import * as receiptReview from "./receiptReview";
 import schema from "./schema";
+import { buildDraftFromExtractedReceipt, isValidReceiptImageDataUrl } from "../shared/receiptImage";
 
 const app = defineTestApp({ schema, components: { agent: agentTest } }).defineModules({
   assistant,
@@ -358,5 +359,61 @@ describe("receipt review Agent integration", () => {
       message: "牛乳を950円にして",
     });
     expect(res).toMatchObject({ accepted: true });
+  });
+
+  test("analyzeReceiptImage validates image format, works in stub mode, and never falls back to OPENAI_API_KEY", async () => {
+    vi.stubEnv("RECEIPT_ASSISTANT_LAB_ENABLED", "true");
+    vi.stubEnv("CONVEX_CLOUD_URL", "http://127.0.0.1:3210");
+    vi.stubEnv("RECEIPT_ASSISTANT_LAB_MODEL", "stub");
+
+    const tinyPng =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2dIAAAAASUVORK5CYII=";
+    expect(isValidReceiptImageDataUrl(tinyPng)).toBe(true);
+    expect(isValidReceiptImageDataUrl("data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=")).toBe(false);
+
+    const normalized = buildDraftFromExtractedReceipt({
+      documentType: "receipt",
+      shopName: "テストスーパー",
+      date: "2026-12-27",
+      amountYen: 450,
+      categoryId: null,
+      warnings: [],
+      items: [
+        { itemName: "りんご", amountYen: 500, categoryId: "food" },
+        { itemName: "値引き", amountYen: -50, categoryId: "food" },
+      ],
+    });
+    expect(normalized.items.map((item) => [item.id, item.lineType])).toEqual([
+      ["img-item-1", "item"],
+      ["img-item-2", "discount"],
+    ]);
+
+    const t = app.createTest();
+    const { capability } = await t.mutation(app.api.receiptReview.createLocalCapability, {});
+
+    const bad = await t.action(app.api.assistant.analyzeReceiptImage, {
+      capability,
+      imageDataUrl: "https://example.com/receipt.png",
+    });
+    expect(bad).toEqual({ ok: false, error: "invalid_image" });
+
+    const stubResult = await t.action(app.api.assistant.analyzeReceiptImage, {
+      capability,
+      imageDataUrl: tinyPng,
+    });
+    expect(stubResult).toMatchObject({ ok: true, mode: "stub", revision: 0 });
+
+    // Switch to openai mode with only generic OPENAI_API_KEY set -> must fail closed.
+    vi.stubEnv("RECEIPT_ASSISTANT_LAB_MODEL", "openai");
+    vi.stubEnv("RECEIPT_ASSISTANT_LAB_OPENAI_API_KEY", "");
+    vi.stubEnv("OPENAI_API_KEY", "root-key-must-not-be-used");
+
+    const t2 = app.createTest();
+    const { capability: cap2 } = await t2.mutation(app.api.receiptReview.createLocalCapability, {});
+    const missingKey = await t2.action(app.api.assistant.analyzeReceiptImage, {
+      capability: cap2,
+      imageDataUrl: tinyPng,
+    });
+    expect(missingKey).toEqual({ ok: false, error: "api_key_missing" });
   });
 });
