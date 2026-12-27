@@ -1,0 +1,29 @@
+{
+  "name": "@suzumemo/receipt-review-assistant-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node ../../scripts/start-receipt-review-lab.mjs",
+    "probe": "node ../../scripts/start-receipt-review-lab.mjs --probe",
+    "test": "vitest run --config vitest.config.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ai-sdk/openai": "4.0.145",
+    "@convex-dev/agent": "0.7.14",
+    "ai": "7.1.21",
+    "convex": "1.51.0",
+    "convex-helpers": "0.1.140",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@edge-runtime/vm": "5.0.0",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "convex-test": "0.0.76",
+    "typescript": "7.0.2",
+    "vitest": "5.0.5"
+  },
+  "packageManager": "pnpm@11.1.2"
+}
