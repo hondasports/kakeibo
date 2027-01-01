@@ -1,4 +1,4 @@
-import type { ExpenseSearchReceipt } from "../../../../lib/convex/expenseSearch/searchExpenses";
+import type { ExpenseSearchReceipt } from "../../../../lib/domain/expenseSearch/searchResult";
 import type { IncomeItem, ReceiptItem } from "../../summary-shared/types/types";
 import { designTokens } from "../../../designTokens";
 

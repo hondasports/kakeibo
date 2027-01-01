@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Alert, Button } from "@mui/material";
-import type { ExpenseSearchResult } from "../../../../lib/convex/expenseSearch/searchExpenses";
+import type { ExpenseSearchResult } from "../../../../lib/domain/expenseSearch/searchResult";
 import { designTokens } from "../../../designTokens";
 import { focusVisibleOutlineSx, SuzumemoLoadingState } from "../../ui";
 import type { ExpenseSearchFormValidation } from "../lib/searchParams";

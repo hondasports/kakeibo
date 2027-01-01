@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Alert, Button, Stack, Typography } from "@mui/material";
-import type { ExpenseSearchResult } from "../../../../lib/convex/expenseSearch/searchExpenses";
+import type { ExpenseSearchResult } from "../../../../lib/domain/expenseSearch/searchResult";
 import type { HistoryEntryType } from "../../../../lib/domain/expenseSearch/filter";
 import type { CategoryPreview } from "../../summary-shared/components/ReceiptRow";
 import { IncomeListCard } from "../../summary-shared/components/IncomeListCard";
