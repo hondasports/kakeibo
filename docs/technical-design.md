@@ -79,7 +79,7 @@ src/
   content/                     # Product Update 原稿データ（product-updates.ts）
   generated/                   # 生成物（product-updates.json）
   utils/                       # feature 横断ユーティリティ（例: imageDataUrl）
-  lib/                         # 横断ユーティリティ（例: weekComparison）
+  lib/                         # 横断ユーティリティ（例: generateProductUpdates）
   routing/                     # E2E 専用ルート（e2eRoutes.tsx, e2eFixtures.ts）
   test/                        # テスト共通ユーティリティ
   types/                       # feature 横断の受け渡し型（例: aiExpenseQueue）
