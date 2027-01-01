@@ -281,7 +281,7 @@ convex/
   systemAdminOwnerlessGroupRecovery.ts
   systemAdminGroupDeletion.ts
 
-lib/                           # Convex 外の純粋ヘルパー（api.d.ts 肥大化回避）
+lib/                           # Convex 外の純粋ヘルパー（api.d.ts 肥大化回避）。以下は主要な例で、現行の構成はコードを正とする
   convex/
     aiExpenseDrafts/           # reviewValidation, convex*Repository, convexDraftWorkflowServices, draftUsecaseDeps, handler グルー, persistTaxInterpretation, ...（v.* validator 宣言は convex/aiExpenseDrafts/validators.ts、E2Eフィクスチャは convex/aiExpenseDrafts/e2eDraftFixtures.ts へ移動）
     expenseEntries/            # expenseEntryHandlers, expenseEntryRepository, expenseEntryValidation
@@ -314,8 +314,7 @@ tests/
 配下に置き、feature 内は **type-based**（`components/`、`hooks/`、`pages/`、`types/`、`utils/`）で整理する。
 画面ルートは各 feature の `pages/` に置き、`router.tsx` から import する（import 方針は 5.1 節）。
 横断的な UI は `features/ui/`、週ナビ・日付は `features/week/`、アプリシェル・公開ページは
-`features/app-shell/`、認証ユーティリティは `features/auth/lib/` に置く。バリデーションは
-各 feature の `validation/` に置き、feature 外からは `index.ts` 経由で import する。
+`features/app-shell/`、認証ユーティリティは `features/auth/lib/` に置く。純粋なドメイン検証は `lib/domain/<domain>/`（5.3）に置く。feature 固有の入力検証は、その feature の `validation/`・`hooks/`・`lib/` のいずれかに置き（現状は `expense-entry/validation/` のほか `hooks/`・`lib/` にもある）、feature 外から使うものは `index.ts` 経由で import する。
 
 `theme.ts` と `designTokens.ts` は MUI theme / sx 用の横断定義として `src/` 直下に置く。
 画像リサイズ等、複数 feature から使う純粋関数は `src/utils/` に置く（例: `imageDataUrl.ts`）。
@@ -367,7 +366,7 @@ feature 間の import に循環は無い（`src/featureImportBoundary.test.ts` �
   `accountDeletion*.ts`・`expenseSearch.ts`・`dataExport.ts`・`e2ePurge.ts`・`notificationSettings.ts`・
   `crons.ts`）。`convex/<domain>/` へ移すと `api.<module>.<function>` のパスが変わり
   既存クライアント・`internal.*` 参照と互換しなくなるため、直下の既存モジュールは移動せず維持する。
-- **純粋ヘルパー**（バリデーション、集計、外部 API 呼び出し本体、登録ロジック等）は `lib/convex/<domain>/` に置き、`convex/` から import する。
+- **Convex 側の純粋ヘルパー**（repository・handler・外部 API 呼び出し本体・登録ロジック等）は `lib/convex/<domain>/` に置き、`convex/` から import する。純粋なドメインルール（値の検証・集計の規則等）は 5.3 の `lib/domain/<domain>/` に置く。
   `convex/` 配下の `.ts` は Convex が `api.d.ts` に載せるため、ヘルパーを増やしすぎると型推論が深くなりビルドが失敗しうる。
 - **HTTP** は `convex/http.ts` が router のみを担当し、E2E 用 handler は `convex/e2eHttp/` に分離する。
 
