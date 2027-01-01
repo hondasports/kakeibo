@@ -1119,7 +1119,7 @@ describe("recoverStrandedRequests（Clerk削除済みfailedの自動復旧）", 
 });
 
 describe("finalizeAccountDeletion の前提確認", () => {
-  // scheduleFinalize が登録する再実行を teardown 後に実行しない。
+  // 予約された続きの actionを teardown 後に実行しない。
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

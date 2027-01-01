@@ -75,6 +75,12 @@ export interface AccountDeletionRequestStore extends AccountDeletionRequestReade
     cutoff: number,
     limit: number,
   ): Promise<AccountDeletionRequestRecord[]>;
+  /** 指定した status のまま updatedAt が cutoff より古いリクエストを、古い順に最大 limit 件取得する。 */
+  listIdleSince(
+    status: AccountDeletionRequestStatus,
+    cutoff: number,
+    limit: number,
+  ): Promise<AccountDeletionRequestRecord[]>;
   /** リクエストを物理削除する。 */
   delete(requestId: string): Promise<void>;
 }

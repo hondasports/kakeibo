@@ -16,6 +16,7 @@ type PrepareAccountDeletionDeps = Pick<
   | "groupDeletionJobs"
   | "groupDeletionWorkflow"
   | "invitationCleanup"
+  | "residualIdentifiers"
   | "scheduler"
 >;
 
@@ -51,7 +52,7 @@ async function failPreparationRequest(
   });
 }
 
-/** membershipを削除し、同じメール宛の招待を取り消す。 */
+/** membershipを削除し、同じメール宛の招待を取り消してから削除する。 */
 async function removeMembershipAndRevokeInvitations(
   deps: PrepareAccountDeletionDeps,
   membership: Membership,
@@ -60,6 +61,11 @@ async function removeMembershipAndRevokeInvitations(
   await deps.memberships.delete(membership.id);
   if (user?.email) {
     await deps.invitationCleanup.revokeForEmail(membership.groupId, user.email);
+    await deps.residualIdentifiers.deleteGroupInvitationsForEmail({
+      groupId: membership.groupId,
+      email: user.email,
+      userId: membership.userId,
+    });
   }
 }
 

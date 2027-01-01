@@ -5,6 +5,7 @@
 import type { AccountDeletionRequestStore } from "../../domain/accountDeletion/request";
 import type { AccountDeletionGroupPurgeStore } from "../../domain/accountDeletion/groupPurgeStore";
 import type { AccountDeletionUserDataPurgeStore } from "../../domain/accountDeletion/userDataPurgeStore";
+import type { AccountDeletionResidualIdentifierStore } from "../../domain/accountDeletion/residualIdentifierStore";
 import type { AccountDeletionScheduler } from "../../domain/accountDeletion/scheduler";
 import type { GroupDeletionJobStore } from "../../domain/groupDeletion/groupDeletionJobStore";
 import type { GroupDeletionWorkflowService } from "../../domain/groupDeletion/groupDeletionWorkflow";
@@ -22,6 +23,7 @@ export type AccountDeletionMutationDeps = {
   requests: AccountDeletionRequestStore;
   purges: AccountDeletionGroupPurgeStore;
   userData: AccountDeletionUserDataPurgeStore;
+  residualIdentifiers: AccountDeletionResidualIdentifierStore;
   scheduler: AccountDeletionScheduler;
   memberships: GroupMembershipRepository;
   groups: GroupReadRepository;
