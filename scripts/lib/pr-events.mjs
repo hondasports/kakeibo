@@ -72,7 +72,13 @@ export function listenForPrEvents(url, logError, { spawnListener = spawn, signal
   }
   readLines(child.stdout, notify);
   readLines(child.stderr, (line) => {
-    if (line.trim() === "Listening for events.") notify();
+    const status = line.trim();
+    if (
+      status === "Listening for events." ||
+      status === "Listening for events on a new subscription."
+    ) {
+      notify();
+    }
   });
 
   return {

@@ -1852,6 +1852,19 @@ describe("マージ前のイベント待機", () => {
     expect(child.kill).toHaveBeenCalledOnce();
   });
 
+  it("購読を作り直した接続でも次の通知を待たずに再判定する", async () => {
+    const { child, deps, finish, attach, run } = setup();
+    const result = run();
+    await vi.advanceTimersByTimeAsync(0);
+    attach();
+    await vi.advanceTimersByTimeAsync(0);
+    finish();
+    child.stderr.write("Listening for events on a new subscription.\n");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(deps.log).toHaveBeenCalledOnce();
+    expect(await result).toBe(EXIT_READY);
+  });
+
   it("判定中に届いた通知を次の待機まで保持する", async () => {
     const { child, deps, finish, attach, run } = setup();
     const result = run();
