@@ -9,17 +9,14 @@ import {
 } from "./useSystemAdminReverifiedAction";
 import type { GroupDeletionJobStatus } from "../../../../lib/domain/groupDeletion/groupDeletionJob";
 import { normalizeSystemAdminReason } from "../../../../lib/domain/systemAdmin/reason";
+import { deletionJobStatusLabels } from "../lib/displayLabels";
 import type { AppEnvironment } from "../types";
 
 type StatusFilter = GroupDeletionJobStatus | "";
 
 const statusLabels: Record<StatusFilter, string> = {
   "": "すべて",
-  requested: "受付済み",
-  running: "実行中",
-  retry_wait: "再試行待ち",
-  failed: "失敗",
-  completed: "完了",
+  ...deletionJobStatusLabels,
 };
 
 export function useSystemAdminGroupDeletion() {
