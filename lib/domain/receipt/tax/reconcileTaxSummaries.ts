@@ -1,5 +1,6 @@
 import type { ExtractedTaxSummary, ReceiptTaxInput, ReconciliationResult } from "./types";
 import { equivalentTaxSummaryAmounts } from "./taxAmountBasis";
+import { conflictingTaxSummaryWarning, duplicateTaxSummaryWarning } from "./warnings";
 
 function summaryKey(summary: ExtractedTaxSummary) {
   return [
@@ -44,7 +45,7 @@ export function reconcileTaxSummaries(input: ReceiptTaxInput): ReconciliationRes
     resolvableTaxSummaries: taxSummaries.filter(
       (summary) => !conflictingRates.has(summary.taxRatePercent),
     ),
-    duplicateWarnings: [...duplicateRates].map((rate) => `duplicate_tax_summary:${rate}`),
-    conflictingWarnings: [...conflictingRates].map((rate) => `conflicting_tax_summary:${rate}`),
+    duplicateWarnings: [...duplicateRates].map(duplicateTaxSummaryWarning),
+    conflictingWarnings: [...conflictingRates].map(conflictingTaxSummaryWarning),
   };
 }

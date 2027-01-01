@@ -1,4 +1,4 @@
-import { isTaxInterpretationWarning } from "../receipt/tax/draftTaxMapping";
+import { isTaxInterpretationWarning } from "../receipt/tax/warnings";
 import { AI_EXPENSE_DRAFT_REVIEW_REASONS, type AiExpenseDraftReviewReason } from "./constants";
 
 /** 既存 reviewReasons と新しく計算した reviewReasons を、定義済み順序でマージする */

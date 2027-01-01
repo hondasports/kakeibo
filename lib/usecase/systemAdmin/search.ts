@@ -19,6 +19,7 @@ import type { AppEnvironment } from "../../domain/systemAdmin/environment";
 import type { PaginatedResult, PaginationOpts } from "../../domain/pagination";
 import type { GroupUserRecord } from "../../domain/groups/groupUser";
 import type { GroupRecord } from "../../domain/groups/group";
+import { resolveGroupLifecycleStatus } from "../../domain/groups/lifecycle";
 import type { GroupMemberRecord } from "../../domain/groups/groupMember";
 import type { GroupInvitationRecord } from "../../domain/groups/groupInvitation";
 import type { SystemAdminMutationDeps } from "./deps";
@@ -58,7 +59,7 @@ function mapGroup(group: GroupRecord) {
   return {
     id: group.id,
     name: group.name,
-    status: group.status ?? "active",
+    status: resolveGroupLifecycleStatus(group),
     createdAt: group.createdAt,
     updatedAt: group.updatedAt,
   };

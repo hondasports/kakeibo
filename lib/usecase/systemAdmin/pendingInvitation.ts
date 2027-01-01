@@ -4,6 +4,7 @@
  */
 import { ConvexError } from "convex/values";
 import type { SystemAdminAuditResult } from "../../domain/systemAdmin/auditLog";
+import { isGroupOperable } from "../../domain/groups/lifecycle";
 import type {
   SystemAdminMutationDeps,
   SystemAdminNotificationRecipientDeps,
@@ -35,7 +36,7 @@ async function readPendingInvitation(
   invitationId: string,
 ) {
   const group = await deps.groups.get(groupId);
-  if (!group || group.status !== "active") {
+  if (!group || !isGroupOperable(group)) {
     throw new ConvexError("active状態のgroupだけを指定できます");
   }
   const invitation = await deps.invitations.findById(invitationId);

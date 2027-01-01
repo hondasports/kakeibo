@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import type { Infer } from "convex/values";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { internalMutation, query } from "./_generated/server";
+import { requireSystemAdminTokenIdentifier } from "./lib/systemAdminAuth";
 import {
   groupDeletionCountsValidator,
   groupDeletionSourceValidator,
@@ -49,13 +50,12 @@ export const listGroupDeletionJobs = query({
   },
   returns: listResultValidator,
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new ConvexError("システム管理者権限が必要です");
+    const tokenIdentifier = await requireSystemAdminTokenIdentifier(ctx);
     const envResult = resolveAppEnvironment(process.env.APP_DISPLAY_ENV);
     if (!envResult.success) throw new ConvexError("APP_DISPLAY_ENVが正しく設定されていません");
     const environment = envResult.environment;
     return (await listGroupDeletionJobsUsecase(createSystemAdminQueryDeps(ctx), {
-      tokenIdentifier: identity.tokenIdentifier,
+      tokenIdentifier,
       paginationOpts: args.paginationOpts,
       status: args.status,
       environment,
@@ -67,10 +67,9 @@ export const resumeGroupDeletion = internalMutation({
   args: { jobId: v.id("groupDeletionJobs"), reason: v.string() },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new ConvexError("システム管理者権限が必要です");
+    const tokenIdentifier = await requireSystemAdminTokenIdentifier(ctx);
     return await resumeGroupDeletionForSystemAdmin(createSystemAdminMutationDeps(ctx), {
-      tokenIdentifier: identity.tokenIdentifier,
+      tokenIdentifier,
       jobId: args.jobId,
       reason: args.reason,
     });

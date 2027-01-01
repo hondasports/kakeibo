@@ -154,4 +154,78 @@ describe("system admin group deletion operations", () => {
         }),
     ).rejects.toThrow("理由は1〜500文字で入力してください");
   });
+
+  it.each([
+    ["activeのgroup", "active", "categories"],
+    ["archivedのgroup", "archived", "categories"],
+    ["deletedのgroup", "deleted", "categories"],
+    ["groupが存在せず、削除後のstageでもないjob", undefined, "categories"],
+  ] as const)(
+    "failed jobは、%sだと再開せず、job・監査・予約を変えない",
+    async (_label, groupStatus, stage) => {
+      const t = convexTest(schema, convexTestModules);
+      const { jobId } = await t.run(async (ctx) => {
+        const admin = await ctx.db.insert("users", {
+          userId: "resume-guard-admin",
+          displayName: "管理者",
+          createdAt: 1,
+          updatedAt: 1,
+        });
+        await ctx.db.insert("systemAdmins", {
+          userId: admin,
+          status: "active",
+          createdAt: 1,
+          updatedAt: 1,
+          grantedAt: 1,
+          grantReason: "test",
+        });
+        let targetGroupIdSnapshot = "missing-group";
+        if (groupStatus !== undefined) {
+          targetGroupIdSnapshot = await ctx.db.insert("groups", {
+            name: "再開対象外",
+            status: groupStatus,
+            createdAt: 1,
+            updatedAt: 1,
+          });
+        }
+        const jobId = await ctx.db.insert("groupDeletionJobs", {
+          targetGroupIdSnapshot,
+          targetGroupNameSnapshot: "再開対象外",
+          source: "owner",
+          status: "failed",
+          stage,
+          isActive: false,
+          attemptCount: 6,
+          maxAttempts: 6,
+          deletedCounts: zeroDeletedCounts(),
+          createdAt: 1,
+          updatedAt: 1,
+        });
+        return { jobId };
+      });
+      const snapshot = () =>
+        t.run(async (ctx) => ({
+          jobs: await ctx.db.query("groupDeletionJobs").collect(),
+          groups: await ctx.db.query("groups").collect(),
+          audits: await ctx.db.query("systemAdminAuditLogs").collect(),
+          scheduled: await ctx.db.system.query("_scheduled_functions").collect(),
+        }));
+      const before = await snapshot();
+
+      await expect(
+        t
+          .withIdentity(identity("resume-guard-admin"))
+          .mutation(internal.systemAdminGroupDeletion.resumeGroupDeletion, {
+            jobId,
+            reason: "削除中でないgroupの再開",
+          }),
+      ).rejects.toThrow("deleting状態のグループに対する削除ジョブだけを再開できます");
+
+      const after = await snapshot();
+      expect(after).toEqual(before);
+      expect(after.jobs[0]).toMatchObject({ status: "failed", isActive: false, attemptCount: 6 });
+      expect(after.audits).toEqual([]);
+      expect(after.scheduled).toEqual([]);
+    },
+  );
 });

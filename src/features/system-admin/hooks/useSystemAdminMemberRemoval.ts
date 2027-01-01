@@ -8,6 +8,7 @@ import {
 } from "./useSystemAdminReverifiedAction";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import type { GroupDetail, GroupDetailMember } from "./useSystemAdminGroupDetail";
+import { resolveMemberLabel } from "../lib/memberLabel";
 
 /** システム管理操作によるグループメンバー除外を管理する。 */
 export function useSystemAdminMemberRemoval({
@@ -56,7 +57,7 @@ export function useSystemAdminMemberRemoval({
       }
       setDialogMember(null);
       setSuccess(
-        `「${dialogMember.displayName ?? "ユーザー"}」を「${detail.name}」から外しました（監査ログに記録済み。家計データは変更していません）`,
+        `「${resolveMemberLabel(dialogMember)}」を「${detail.name}」から外しました（監査ログに記録済み。家計データは変更していません）`,
       );
       await load();
     } catch (cause) {

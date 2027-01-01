@@ -10,6 +10,7 @@ import { ConvexError, v } from "convex/values";
 import type { Infer } from "convex/values";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { internalMutation, query } from "./_generated/server";
+import { requireSystemAdminTokenIdentifier } from "./lib/systemAdminAuth";
 import type { Id } from "./_generated/dataModel";
 import {
   getResolveAppEnvironmentErrorMessage,
@@ -125,10 +126,9 @@ export const listSystemAdmins = query({
   },
   returns: listSystemAdminsResultValidator,
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new ConvexError("システム管理者権限が必要です");
+    const tokenIdentifier = await requireSystemAdminTokenIdentifier(ctx);
     return (await listSystemAdminsUsecase(createSystemAdminQueryDeps(ctx), {
-      tokenIdentifier: identity.tokenIdentifier,
+      tokenIdentifier,
       paginationOpts: args.paginationOpts,
       status: args.status,
     })) as Infer<typeof listSystemAdminsResultValidator>;
@@ -148,10 +148,9 @@ export const listSystemAdminAuditLogs = query({
   },
   returns: listAuditLogsResultValidator,
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new ConvexError("システム管理者権限が必要です");
+    const tokenIdentifier = await requireSystemAdminTokenIdentifier(ctx);
     return (await listSystemAdminAuditLogsUsecase(createSystemAdminQueryDeps(ctx), {
-      tokenIdentifier: identity.tokenIdentifier,
+      tokenIdentifier,
       paginationOpts: args.paginationOpts,
       from: args.from,
       to: args.to,
@@ -167,10 +166,9 @@ export const listSystemAdminAuditLogs = query({
 export const grantSystemAdmin = internalMutation({
   args: { targetUserId: v.id("users"), reason: v.string() },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new ConvexError("システム管理者権限が必要です");
+    const tokenIdentifier = await requireSystemAdminTokenIdentifier(ctx);
     return await grantSystemAdminUsecase(createSystemAdminMutationDeps(ctx), {
-      tokenIdentifier: identity.tokenIdentifier,
+      tokenIdentifier,
       targetUserId: args.targetUserId,
       reason: args.reason,
       environment: getAppEnvironment(),
@@ -181,10 +179,9 @@ export const grantSystemAdmin = internalMutation({
 export const revokeSystemAdmin = internalMutation({
   args: { targetUserId: v.id("users"), reason: v.string() },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new ConvexError("システム管理者権限が必要です");
+    const tokenIdentifier = await requireSystemAdminTokenIdentifier(ctx);
     return await revokeSystemAdminUsecase(createSystemAdminMutationDeps(ctx), {
-      tokenIdentifier: identity.tokenIdentifier,
+      tokenIdentifier,
       targetUserId: args.targetUserId,
       reason: args.reason,
       environment: getAppEnvironment(),

@@ -165,4 +165,67 @@ describe("system admin pending invitation revoke", () => {
       reason: "Clerk取消失敗",
     });
   });
+
+  it.each(["archived", "deleting", "deleted"] as const)(
+    "%s のgroupの招待は取消せず、招待・監査・通知を変えない",
+    async (status) => {
+      const t = convexTest(schema, convexTestModules);
+      const fixture = await seed(t);
+      await t.run(async (ctx) => ctx.db.patch(fixture.group, { status }));
+      const snapshot = async () =>
+        await t.run(async (ctx) => ({
+          invitation: await ctx.db.get(fixture.invitation),
+          audit: await ctx.db.query("systemAdminAuditLogs").take(10),
+          notifications: await ctx.db.query("systemAdminNotifications").take(10),
+        }));
+      const before = await snapshot();
+      const admin = t.withIdentity(identity("admin"));
+
+      await expect(
+        admin.mutation(internal.systemAdminPendingInvitation.completePendingInvitation, {
+          groupId: fixture.group,
+          invitationId: fixture.invitation,
+          reason: "操作できないgroup",
+          expectedClerkInvitationId: "clerk-invite-1",
+        }),
+      ).rejects.toThrow("active状態のgroupだけを指定できます");
+      await expect(
+        admin.mutation(internal.systemAdminPendingInvitation.recordRevokeFailure, {
+          groupId: fixture.group,
+          invitationId: fixture.invitation,
+          reason: "操作できないgroup",
+        }),
+      ).rejects.toThrow("active状態のgroupだけを指定できます");
+
+      const after = await snapshot();
+      expect(after).toEqual(before);
+      expect(after.invitation?.status).toBe("pending");
+      expect(after.audit).toEqual([]);
+      expect(after.notifications).toEqual([]);
+    },
+  );
+
+  it("status を持たないgroupをactiveとして扱い、pending招待を取り消す", async () => {
+    const t = convexTest(schema, convexTestModules);
+    const fixture = await seed(t);
+    await t.run(async (ctx) => ctx.db.patch(fixture.group, { status: undefined }));
+    expect((await t.run(async (ctx) => ctx.db.get(fixture.group)))?.status).toBeUndefined();
+
+    await t
+      .withIdentity(identity("admin"))
+      .mutation(internal.systemAdminPendingInvitation.completePendingInvitation, {
+        groupId: fixture.group,
+        invitationId: fixture.invitation,
+        reason: "status未設定のgroup",
+        expectedClerkInvitationId: "clerk-invite-1",
+      });
+
+    const state = await t.run(async (ctx) => ({
+      invitation: await ctx.db.get(fixture.invitation),
+      audit: await ctx.db.query("systemAdminAuditLogs").take(10),
+    }));
+    expect(state.invitation?.status).toBe("revoked");
+    expect(state.audit).toHaveLength(1);
+    expect(state.audit[0]).toMatchObject({ result: "success", reason: "status未設定のgroup" });
+  });
 });

@@ -8,6 +8,7 @@ import {
 } from "./useSystemAdminReverifiedAction";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import type { GroupDetailMember } from "./useSystemAdminGroupDetail";
+import { resolveMemberLabel } from "../lib/memberLabel";
 
 /** owner不在グループの復旧操作を管理する。 */
 export function useSystemAdminOwnerlessRecovery({
@@ -52,7 +53,7 @@ export function useSystemAdminOwnerlessRecovery({
       }
       setRecoveryTarget(null);
       setSuccess(
-        `「${recoveryTarget.displayName ?? "ユーザー"}」をownerへ復旧しました（監査ログに記録済み）`,
+        `「${resolveMemberLabel(recoveryTarget)}」をownerへ復旧しました（監査ログに記録済み）`,
       );
       await load();
     } catch (cause) {
