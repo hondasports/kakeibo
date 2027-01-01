@@ -90,6 +90,7 @@ async function sumCounts(t: T) {
     creators: 0,
     acceptedInvitations: 0,
     relatedInvitations: 0,
+    keptUsableInvitations: 0,
     sentInvitations: 0,
     skippedUncertain: 0,
     unresolvedInvitations: 0,
@@ -100,6 +101,7 @@ async function sumCounts(t: T) {
     total.creators += page.creators;
     total.acceptedInvitations += page.acceptedInvitations;
     total.relatedInvitations += page.relatedInvitations;
+    total.keptUsableInvitations += page.keptUsableInvitations;
     total.sentInvitations += page.sentInvitations;
     total.unresolvedInvitations += page.unresolvedInvitations;
     total.skippedUncertain += page.skippedUncertain;
@@ -132,6 +134,7 @@ describe("departedUserIdentifierMigration", () => {
       creators: 2,
       acceptedInvitations: 1,
       relatedInvitations: 0,
+      keptUsableInvitations: 0,
       sentInvitations: 1,
       skippedUncertain: 2,
       unresolvedInvitations: 0,
@@ -179,6 +182,7 @@ describe("departedUserIdentifierMigration", () => {
       creators: 0,
       acceptedInvitations: 0,
       relatedInvitations: 0,
+      keptUsableInvitations: 0,
       sentInvitations: 0,
       skippedUncertain: 2,
       unresolvedInvitations: 0,
@@ -237,11 +241,17 @@ describe("departedUserIdentifierMigration", () => {
         usable: await invite("accepted@example.test", "pending", now - 1),
         aliveMail: await invite("alive-mail@example.test", "revoked", 1),
         neverRegistered: await invite("never@example.test", "revoked", 1),
+        sharedMail: await (async () => {
+          await invite("shared@example.test", "accepted", 1, DEPARTED);
+          await invite("shared@example.test", "accepted", 2, ALIVE);
+          return await invite("shared@example.test", "revoked", 3);
+        })(),
       };
     });
 
     const before = await sumCounts(t);
     expect(before.relatedInvitations).toBe(2);
+    expect(before.keptUsableInvitations).toBe(1);
     expect(before.unresolvedInvitations).toBe(1);
 
     await runToEnd(t);
@@ -252,12 +262,14 @@ describe("departedUserIdentifierMigration", () => {
       usable: await ctx.db.get(ids.usable),
       aliveMail: await ctx.db.get(ids.aliveMail),
       neverRegistered: await ctx.db.get(ids.neverRegistered),
+      sharedMail: await ctx.db.get(ids.sharedMail),
     }));
     expect(left.revoked).toBeNull();
     expect(left.expired).toBeNull();
     expect(left.usable?.status).toBe("pending");
     expect(left.aliveMail?.status).toBe("revoked");
     expect(left.neverRegistered?.status).toBe("revoked");
+    expect(left.sharedMail?.status).toBe("revoked");
   });
 
   it("退会リクエストが読み取りの上限まであるときは、退会済みと言い切らず変更しない", async () => {

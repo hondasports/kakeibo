@@ -335,6 +335,9 @@ describe("退会完了時の、残るグループの識別子", () => {
       }
     });
     const requestId = await seedDeletionRequest(t);
+    await t.run(
+      async (ctx) => await ctx.db.patch(requestId, { status: "finalization_retry_wait" }),
+    );
     const countLeft = async () =>
       await t.run(
         async (ctx) =>
@@ -353,6 +356,7 @@ describe("退会完了時の、残るグループの識別子", () => {
     }));
     expect(await countLeft()).toBe(35);
     expect(midway.request?.status).toBe("identity_deleted");
+    expect(midway.request?.updatedAt).toBeGreaterThan(REQUESTED_AT);
     expect(midway.user).not.toBeNull();
 
     await runDeletion(t, requestId);
@@ -426,6 +430,13 @@ describe("退会完了時の、残るグループの識別子", () => {
       status: "pending",
       invitedByUserId: MEMBER,
     });
+    const acceptedByOther = await insertInvitation(t, groupId, {
+      email: "leaver.name@gmail.com",
+      token: "alias-accepted-by-other",
+      status: "accepted",
+      invitedByUserId: MEMBER,
+      acceptedByUserId: MEMBER,
+    });
     const requestId = await seedDeletionRequest(t, "leavername@gmail.com");
     await t.run(
       async (ctx) =>
@@ -437,9 +448,11 @@ describe("退会完了時の、残るグループの識別子", () => {
     const state = await t.run(async (ctx) => ({
       aliases: await Promise.all(aliases.map(async (id) => await ctx.db.get(id))),
       other: await ctx.db.get(other),
+      acceptedByOther: await ctx.db.get(acceptedByOther),
     }));
     expect(state.aliases).toEqual([null, null]);
     expect(state.other?.status).toBe("pending");
+    expect(state.acceptedByOther?.acceptedByUserId).toBe(MEMBER);
   });
 
   it("識別子を取り除いた後の回で失敗しても、再試行を予約し、原因が直れば完了する", async () => {
@@ -500,6 +513,13 @@ describe("recoverStrandedRequests（完了処理の途中で止まった退会�
         async (ctx) => await ctx.db.system.query("_scheduled_functions").collect(),
       );
       expect(scheduled).toHaveLength(expected);
+
+      // 再開した行は「進んだ」扱いになり、次の cron で同じ行だけが選ばれ続けない。
+      await t.mutation(internal.accountDeletion.recoverStrandedRequests, {});
+      const rescheduled = await t.run(
+        async (ctx) => await ctx.db.system.query("_scheduled_functions").collect(),
+      );
+      expect(rescheduled).toHaveLength(expected);
     },
   );
 });

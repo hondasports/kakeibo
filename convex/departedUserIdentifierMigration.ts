@@ -6,6 +6,8 @@
  *   - 作成者を持つ家計データ（ACCOUNT_DELETION_CREATOR_TABLES）: createdByUserId を未設定に戻す
  *   - 退会した人が受諾した招待: 削除する（本人のメールアドレスを含むため）
  *   - 上の招待と同じメール宛ての、受諾されなかった招待: もう使えないもの（取り消し済み・期限切れ）を削除する
+ *     まだ使える招待は、新しく招かれた可能性があるので残し、keptUsableInvitations に件数を出す。手がかりの
+ *     受諾済みの招待は同じ実行で消えるため、後で実行し直しても消せない。0件になってから実行するとよい
  *   - 退会した人が送った招待: invitedByUserId を匿名の値にする
  * 監査ログ（managementAuditLogs）は、操作の証跡なので触らない。
  *
@@ -23,7 +25,7 @@
  *      pnpm exec convex run departedUserIdentifierMigration:count '{}'
  *   2. 実行する（続きは自分で予約する。途中で止まっても、最初から実行し直してよい）
  *      pnpm exec convex run departedUserIdentifierMigration:executeBatch '{}'
- *   3. もう一度 1 を行い、skippedUncertain と unresolvedInvitations 以外が全て 0 であることを確かめる
+ *   3. もう一度 1 を行い、skippedUncertain・unresolvedInvitations 以外が全て 0 であることを確かめる
  *
  * ログ・戻り値は件数だけで、識別子やメールアドレスを含めない。
  */
@@ -110,6 +112,7 @@ type Plan = {
   creators: Doc<AccountDeletionCreatorTable>["_id"][];
   acceptedInvitations: Doc<"groupInvitations">["_id"][];
   relatedInvitations: Doc<"groupInvitations">["_id"][];
+  keptUsableInvitations: number;
   sentInvitations: Doc<"groupInvitations">["_id"][];
   skippedUncertain: number;
   unresolvedInvitations: number;
@@ -154,6 +157,7 @@ async function planPage(ctx: ReadCtx, cursor: string | undefined): Promise<Plan>
     creators: [],
     acceptedInvitations: [],
     relatedInvitations: [],
+    keptUsableInvitations: 0,
     sentInvitations: [],
     skippedUncertain: 0,
     unresolvedInvitations: 0,
@@ -168,9 +172,9 @@ async function planPage(ctx: ReadCtx, cursor: string | undefined): Promise<Plan>
       if (invitation.acceptedByUserId !== undefined) continue;
       const owner = await classifyUnacceptedInvitation(ctx, classify, invitation);
       if (owner === "unresolved") plan.unresolvedInvitations += 1;
-      if (owner === "departed" && isUnusableInvitation(invitation, now)) {
-        plan.relatedInvitations.push(invitation._id);
-      }
+      if (owner !== "departed") continue;
+      if (isUnusableInvitation(invitation, now)) plan.relatedInvitations.push(invitation._id);
+      else plan.keptUsableInvitations += 1;
     }
     return { ...plan, continueCursor: nextCursor(phase, page) };
   }
@@ -203,6 +207,7 @@ const resultValidator = v.object({
   creators: v.number(),
   acceptedInvitations: v.number(),
   relatedInvitations: v.number(),
+  keptUsableInvitations: v.number(),
   sentInvitations: v.number(),
   skippedUncertain: v.number(),
   unresolvedInvitations: v.number(),
@@ -214,6 +219,7 @@ function toResult(plan: Plan) {
     creators: plan.creators.length,
     acceptedInvitations: plan.acceptedInvitations.length,
     relatedInvitations: plan.relatedInvitations.length,
+    keptUsableInvitations: plan.keptUsableInvitations,
     sentInvitations: plan.sentInvitations.length,
     skippedUncertain: plan.skippedUncertain,
     unresolvedInvitations: plan.unresolvedInvitations,
@@ -244,7 +250,7 @@ export const executeBatch = internalMutation({
     await applyPlan(ctx, plan);
     const result = toResult(plan);
     console.log(
-      `departedUserIdentifierMigration: creators=${result.creators} acceptedInvitations=${result.acceptedInvitations} relatedInvitations=${result.relatedInvitations} sentInvitations=${result.sentInvitations} skippedUncertain=${result.skippedUncertain} unresolvedInvitations=${result.unresolvedInvitations} done=${result.continueCursor === null}`,
+      `departedUserIdentifierMigration: creators=${result.creators} acceptedInvitations=${result.acceptedInvitations} relatedInvitations=${result.relatedInvitations} keptUsableInvitations=${result.keptUsableInvitations} sentInvitations=${result.sentInvitations} skippedUncertain=${result.skippedUncertain} unresolvedInvitations=${result.unresolvedInvitations} done=${result.continueCursor === null}`,
     );
     if (result.continueCursor !== null) {
       await ctx.scheduler.runAfter(0, internal.departedUserIdentifierMigration.executeBatch, {
