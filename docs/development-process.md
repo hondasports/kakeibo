@@ -112,7 +112,7 @@ repository fileを変更するtaskは、**最初の編集前**にtask worktree r
 
 `preview` worktreeの `.env.local` をローカルE2E用の正本とする。`KAKEIBO_E2E_ENV_CANONICAL` が設定されていればそのpathを正本とし、`.env.local` が local Convex 未選択で正本を参照するときに指定先が無ければ同期は失敗する（既に local Convex を選択済みの場合は正本を参照せず既存の `.env.local` を維持し、`--copy-only` でも成功する。`scripts/sync-e2e-env.mjs`）。
 
-初回bootstrap時、preview側に無ければclone元の `.env.local` からコピーできる。どちらにも無い場合は、devサーバー・ローカルE2Eが要る作業を、環境を復旧するまで進めない（追加・修正したspecを実行できないときの扱いは[Verification](#6-verification)）。
+初回bootstrap時、preview側に無ければclone元の `.env.local` からコピーできる。どちらにも無い場合は、devサーバー・ローカルE2Eが要る作業を、環境を復旧するまで進めない。ただし `pnpm run e2e:isolated` は、必要な値が環境変数に揃っていれば実行できる（[Functional E2E](#functional-e2e)）。追加・修正したspecを実行できないときの扱いは[Verification](#6-verification)。
 
 ```bash
 if [ ! -f ../kakeibo-worktrees/preview/.env.local ]; then
