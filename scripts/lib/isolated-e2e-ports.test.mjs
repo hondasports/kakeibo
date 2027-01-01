@@ -1,6 +1,9 @@
+import { once } from "node:events";
+import { createServer } from "node:net";
 import { describe, expect, it } from "vitest";
 import {
   E2E_PORT_ENV_VARS,
+  assertE2EPortsAvailable,
   e2ePortChecks,
   e2ePortEnv,
   hasCustomE2EPorts,
@@ -55,3 +58,28 @@ describe("isolated E2E ports", () => {
     expect(() => resolveE2EPorts(env)).toThrow("異なるポート");
   });
 });
+
+it.each(["127.0.0.1", "::1", "0.0.0.0", "::"])(
+  "reports all conflicts on %s and accepts released ports",
+  async (host) => {
+    const servers = Array.from({ length: 3 }, () => createServer());
+    let ports;
+    try {
+      for (const server of servers) {
+        server.listen(0, host);
+        await once(server, "listening");
+      }
+      const [vite, convexCloud, convexSite] = servers.map((server) => server.address().port);
+      ports = { vite, convexCloud, convexSite };
+      await expect(assertE2EPortsAvailable(ports)).rejects.toEqual(
+        new Error(
+          `使用中のポート:\n${vite}: Vite dev\n${convexCloud}: Convex local backend (api)\n${convexSite}: Convex local backend (http actions)`,
+        ),
+      );
+      expect(servers.every((server) => server.listening)).toBe(true);
+    } finally {
+      await Promise.all(servers.map((server) => server[Symbol.asyncDispose]()));
+    }
+    await expect(assertE2EPortsAvailable(ports)).resolves.toBeUndefined();
+  },
+);
