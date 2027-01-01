@@ -202,4 +202,40 @@ describe("system admin ownerless group recovery", () => {
       }),
     ).rejects.toThrow("システム管理者権限が必要です");
   });
+
+  it.each(["archived", "deleting", "deleted"] as const)(
+    "%s のgroupではowner不在でも復旧を拒否し、role・監査・通知を変えない",
+    async (status) => {
+      const t = convexTest(schema, convexTestModules);
+      const fixture = await seed(t);
+      await t.run(async (ctx) => ctx.db.patch(fixture.group, { status }));
+      const snapshot = async () =>
+        await t.run(async (ctx) => ({
+          groups: await ctx.db.query("groups").take(10),
+          members: await ctx.db
+            .query("groupMembers")
+            .withIndex("by_group_id", (q) => q.eq("groupId", fixture.group))
+            .take(10),
+          audit: await ctx.db.query("systemAdminAuditLogs").take(10),
+          notifications: await ctx.db.query("systemAdminNotifications").take(10),
+        }));
+      const before = await snapshot();
+
+      await expect(
+        t
+          .withIdentity(identity("admin"))
+          .mutation(internal.systemAdminOwnerlessGroupRecovery.recoverOwnerlessGroup, {
+            groupId: fixture.group,
+            targetUserId: fixture.target,
+            reason: "復旧",
+          }),
+      ).rejects.toThrow("削除中・削除済み・アーカイブ済みグループは復旧できません");
+
+      const after = await snapshot();
+      expect(after).toEqual(before);
+      expect(after.members.map((member) => member.role)).toEqual(["member"]);
+      expect(after.audit).toEqual([]);
+      expect(after.notifications).toEqual([]);
+    },
+  );
 });
