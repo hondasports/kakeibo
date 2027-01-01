@@ -3,6 +3,7 @@
  * 家計データへ触れず、テキストだけを意図へ変換する。
  */
 
+import { LINE_SUMMARY_COMMANDS, lineSummaryAcceptedTexts } from "./commandDefinitions";
 import { lineRichMenuCells } from "./richMenu";
 
 type LineSummaryCommand =
@@ -15,14 +16,14 @@ type LineSummaryCommand =
   | { type: "receipt_guide" }
   | { type: "category_lookup"; name: string };
 
-const WEEK_SUMMARY_COMMANDS = new Set(["今週", "サマリー", "家計簿", "合計", "今週の家計"]);
-const WEEK_EXPENSE_COMMANDS = new Set(["今週の支出", "支出合計", "支出"]);
-const WEEK_INCOME_COMMANDS = new Set(["今週の収入", "収入合計", "収入"]);
-const WEEK_CATEGORY_COMMANDS = new Set(["カテゴリ別", "カテゴリー別", "内訳"]);
-const WEEK_TREND_COMMANDS = new Set(["週別推移", "週次推移", "推移"]);
-const HELP_COMMANDS = new Set(["ヘルプ", "使い方", "help", "?", "？"]);
-const RECEIPT_GUIDE_COMMANDS = new Set(["レシートを送る", "レシート", "画像を送る"]);
-const POSTBACK_HELP_COMMAND_TEXT = "使い方";
+const WEEK_SUMMARY_COMMANDS = new Set(lineSummaryAcceptedTexts("week_summary"));
+const WEEK_EXPENSE_COMMANDS = new Set(lineSummaryAcceptedTexts("week_expense"));
+const WEEK_INCOME_COMMANDS = new Set(lineSummaryAcceptedTexts("week_income"));
+const WEEK_CATEGORY_COMMANDS = new Set(lineSummaryAcceptedTexts("week_categories"));
+const WEEK_TREND_COMMANDS = new Set(lineSummaryAcceptedTexts("week_trend"));
+const HELP_COMMANDS = new Set(lineSummaryAcceptedTexts("help"));
+const RECEIPT_GUIDE_COMMANDS = new Set(lineSummaryAcceptedTexts("receipt_guide"));
+const POSTBACK_HELP_COMMAND_TEXT = LINE_SUMMARY_COMMANDS.help.text;
 const WRITE_REQUEST_PATTERN = /登録|削除|更新|編集/;
 const GREETING_OR_META_HELP_PATTERN = /^(こんにちは|こんばんは|おはよう|何ができる|なにができる)$/;
 const TRAILING_CUE_PATTERN =

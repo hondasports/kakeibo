@@ -3,6 +3,8 @@
  * 家計金額は含めず、既存テキストコマンドとWeb URIだけをallowlistする。
  */
 
+import { LINE_SUMMARY_COMMANDS, type LineSummaryCommandKey } from "./commandDefinitions";
+
 const LINE_QUICK_REPLY_WEB_LABEL = "Webで見る";
 const LINE_QUICK_REPLY_MAX_ITEMS = 13;
 const LINE_QUICK_REPLY_LABEL_MAX_LENGTH = 20;
@@ -28,7 +30,8 @@ export type LineQuickReplyAction =
   | { type: "message"; label: string; text: string }
   | { type: "uri"; label: string; uri: string };
 
-function messageAction(label: string, text: string): LineQuickReplyAction {
+function commandAction(key: LineSummaryCommandKey): LineQuickReplyAction {
+  const { label, text } = LINE_SUMMARY_COMMANDS[key];
   return { type: "message", label, text };
 }
 
@@ -43,12 +46,12 @@ export function buildLineQuickReplyActions(
   if (kind === "unlinked" || kind === "unavailable") return [];
 
   const web = webAction(webUrl);
-  const expense = messageAction("支出", "今週の支出");
-  const income = messageAction("収入", "今週の収入");
-  const categories = messageAction("カテゴリ別", "カテゴリ別");
-  const trend = messageAction("週別推移", "週別推移");
-  const summary = messageAction("今週の家計", "今週");
-  const receipt = messageAction("レシートを送る", "レシートを送る");
+  const expense = commandAction("week_expense");
+  const income = commandAction("week_income");
+  const categories = commandAction("week_categories");
+  const trend = commandAction("week_trend");
+  const summary = commandAction("week_summary");
+  const receipt = commandAction("receipt_guide");
 
   switch (kind) {
     case "week_summary":
