@@ -94,7 +94,8 @@ Clerk Dashboard の JWT template `convex` には `email`（`{{user.primary_email
 | `RESEND_WEBHOOK_SECRET`      | Resend webhook 署名検証用シークレット      | ✅    | ✅             | ✅         | ✅   | ✅         | Convex Dashboard    |
 
 > `RESEND_API_KEY` と `RESEND_WEBHOOK_SECRET` は Convex Action 内（サーバー側）でのみ使用する。フロントエンドには渡さない。
-> `APP_ENV` が `production` 以外の場合、`RESEND_API_KEY` を使っても実メールは送信されず、モック応答（`providerMessageId` に `mock-` 接頭辞）が返る。Local / DEV / PREVIEW / CI では実メールを送らない。
+> `APP_ENV=development` のときだけ、`RESEND_API_KEY` を設定していても実メールは送信されず、モック応答（`providerMessageId` に `mock-` 接頭辞）が返る。Local / DEV / PREVIEW / CI では実メールを送らない。
+> 次のときは mock にせず送信しない。ジョブは再試行せず `failed`（`errorCode=configuration_error`）で終わる。`APP_ENV` が未設定・不正値のとき、または `APP_ENV=production` で `RESEND_API_KEY` か `RESEND_FROM_ADDRESS` が未設定・空（空白のみを含む）・`re_change_me` のとき。
 > `RESEND_FROM_ADDRESS` に設定するドメインは Resend Dashboard で verified domain にする必要がある。
 > `RESEND_WEBHOOK_SECRET` による署名検証は、Resend が送信する `svix-id` / `svix-timestamp` / `svix-signature` ヘッダを対象にする（`webhook-*` もフォールバックとして受理）。
 > メール通知の宛先は `users.email` から解決する。`users.email` はログイン時の `upsertUser` が Clerk JWT の `email` claim から格納するため、JWT template の `email` claim が前提になる（Clerk 節を参照）。
@@ -112,6 +113,7 @@ Clerk Dashboard の JWT template `convex` には `email`（`{{user.primary_email
 > | 対象 | `APP_ENV` 未設定・不正値のとき |
 > | --- | --- |
 > | レシート画像抽出（`RECEIPT_IMAGE_EXTRACTOR_MODE` 未設定の mock フォールバックを含む） | `APP_ENV が未設定、または不正な値です…` で拒否（mode に関わらず mock / real どちらも動かない） |
+> | メール送信（`RESEND_API_KEY` の設定に関わらない） | 送信せず、ジョブは再試行なしの `failed`（`errorCode=configuration_error`）で終わる（mock にならない） |
 > | LINE 連携 mock mode（`LINE_INTEGRATION_MODE=mock`） | 拒否。`real` mode は従来どおり `APP_ENV` に依存しない |
 > | LINE リッチメニュー実 apply（`pnpm run line:rich-menu -- --apply`） | 拒否（`--apply` は `APP_ENV=development` のときだけ。dry-run は影響なし） |
 > | system admin の検索・グループ削除ジョブ一覧・環境ラベル解決 | `APP_DISPLAY_ENVが正しく設定されていません` で拒否（development 表示へフォールバックしない） |
