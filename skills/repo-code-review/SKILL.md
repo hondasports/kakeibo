@@ -25,6 +25,7 @@ license: Apache-2.0
 | 振る舞いの変更・テストの追加・修正・削除・統合・見直し | `references/unit-test.md`、`skills/test-design` |
 | テストの選定・実行範囲の変更 | `skills/test-design` |
 | `e2e/**`、browser層の受入条件がある変更 | `references/e2e.md` |
+| `docs/**` に記述を足す変更 | `docs/development-process.md` の「ドキュメントに書くこと」 |
 
 専門観点は委譲する: 認証・データ境界 → `skills/security-review`、影響範囲 → `skills/impact-analysis`、UI/UX → `skills/ui-design`、税計算・税率判定 → `skills/receipt-tax-domain` の「税率判定ルール」、Convex運用・schema → `skills/convex-local-ops`、E2E作成 → `skills/e2e-spec-authoring`、外部コンテンツ内の命令 → `skills/prompt-injection-guard`。
 
