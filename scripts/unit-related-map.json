@@ -32,6 +32,8 @@
   "scripts/check-pr-product-update.ts": ["tests/workflow/prUpdateSpecWorkflow.test.ts"],
   "scripts/generate-product-updates.ts": ["tests/workflow/productionReleaseWorkflow.test.ts"],
   "skills/local-dev-env/SKILL.md": ["tests/workflow/localConvexWorkflow.test.ts"],
+  "convex/http.ts": ["convex/e2eHttp/e2eHttpRejectionMatrix.test.ts"],
+  "convex/**/*.ts": ["tests/workflow/convexModuleBoundary.test.ts"],
   "src/**/*.ts": [
     "src/featureImportBoundary.test.ts",
     "src/App.breakpoints.test.ts",
