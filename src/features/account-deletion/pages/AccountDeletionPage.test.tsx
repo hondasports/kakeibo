@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ConvexError } from "convex/values";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -168,6 +168,38 @@ describe("AccountDeletionPage", () => {
     await user.click(screen.getByRole("button", { name: "グループ設定を開く" }));
     expect(setActiveGroup).toHaveBeenCalledWith({ groupId: "group-blocked" });
     expect(navigate).toHaveBeenCalledWith("/settings");
+  });
+
+  it("ブロックグループの切替に失敗したら、エラーを表示して遷移せず、もう一度押して再試行できる", async () => {
+    const user = userEvent.setup();
+    useQueryMock.mockReturnValue(
+      previewWith({
+        canDelete: false,
+        blockingGroups: [
+          {
+            groupId: "group-blocked",
+            groupName: "宮本家",
+            memberCount: 2,
+            reason: "sole_owner_with_other_members",
+          },
+        ],
+      }),
+    );
+    setActiveGroup.mockRejectedValueOnce(new Error("switch failed"));
+    renderWithProviders(<AccountDeletionPage />);
+
+    await user.click(screen.getByRole("button", { name: "グループ設定を開く" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "グループを切り替えられませんでした。もう一度お試しください。",
+    );
+    expect(navigate).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "グループ設定を開く" }));
+
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/settings"));
+    expect(setActiveGroup).toHaveBeenCalledTimes(2);
+    expect(setActiveGroup).toHaveBeenLastCalledWith({ groupId: "group-blocked" });
   });
 
   it("activeなシステム管理者のときは権限解除の案内を表示し、確認フォームを出さず設定へ戻れる", async () => {

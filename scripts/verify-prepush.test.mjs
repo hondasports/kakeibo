@@ -338,6 +338,42 @@ describe("runPrepush", () => {
     expect(unitCall).not.toContain("AGENTS.md");
   });
 
+  test.each([
+    {
+      changed: "convex/http.ts",
+      selected: [
+        "convex/e2eHttp/e2eHttpRejectionMatrix.test.ts",
+        "tests/workflow/convexModuleBoundary.test.ts",
+      ],
+    },
+    {
+      changed: "convex/groups/mutations.ts",
+      selected: ["tests/workflow/convexModuleBoundary.test.ts"],
+      notSelected: ["convex/e2eHttp/e2eHttpRejectionMatrix.test.ts"],
+    },
+  ])(
+    "convex変更でファイルを走査するテストが、importで辿れなくてもunit(related)の対象になる: $changed",
+    async ({ changed, selected, notSelected = [] }) => {
+      const calls = [];
+      const code = await runPrepush({
+        argv: [],
+        cwd: repoRoot,
+        changedFilesOverride: [changed],
+        runStep: (cmd, args, cwd, log) => {
+          calls.push(args.join(" "));
+          writeFileSync(log, "x");
+          return 0;
+        },
+        gitOps: gitOpsFor(),
+        out: () => {},
+      });
+      expect(code).toBe(0);
+      const unitCall = calls.find((c) => c.includes("vitest related"));
+      for (const test of selected) expect(unitCall).toContain(test);
+      for (const test of notSelected) expect(unitCall).not.toContain(test);
+    },
+  );
+
   test("mapにあって存在しないテストは対象外にする", async () => {
     const dir = tmpdirFixture();
     mkdirSync(path.join(dir, "scripts"), { recursive: true });
