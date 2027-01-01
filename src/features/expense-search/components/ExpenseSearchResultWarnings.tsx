@@ -1,5 +1,5 @@
 import { Alert, Button } from "@mui/material";
-import type { ExpenseSearchResult } from "../../../../lib/convex/expenseSearch/searchExpenses";
+import type { ExpenseSearchResult } from "../../../../lib/domain/expenseSearch/searchResult";
 import type { HistorySortOrder } from "../../../../lib/domain/expenseSearch/filter";
 import { designTokens } from "../../../designTokens";
 import { focusVisibleOutlineSx } from "../../ui";

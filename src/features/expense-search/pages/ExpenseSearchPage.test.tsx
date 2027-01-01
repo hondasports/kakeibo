@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ExpenseSearchResult } from "../../../../lib/convex/expenseSearch/searchExpenses";
+import type { ExpenseSearchResult } from "../../../../lib/domain/expenseSearch/searchResult";
 import { apiMockWith } from "../../../test/apiMock";
 import { expectFocusVisibleOutline, findEmotionClassName } from "../../../test/cssText";
 import { renderWithDatePickers } from "../../../test/render";

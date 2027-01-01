@@ -9,13 +9,10 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import {
-  getNormalizeReasonErrorMessage,
-  MAX_REASON_LENGTH,
-  normalizeSystemAdminReason,
-} from "../../../../lib/domain/systemAdmin/reason";
+import { MAX_REASON_LENGTH } from "../../../../lib/domain/systemAdmin/reason";
 import type { GroupDetailMember } from "../hooks/useSystemAdminGroupDetail";
 import { SystemAdminEnvironmentNotice } from "./SystemAdminEnvironmentNotice";
+import { useSystemAdminActionReason } from "./useSystemAdminActionReason";
 import { describeMember } from "../lib/memberLabel";
 
 type GroupOwnerlessRecoveryDialogProps = {
@@ -23,12 +20,10 @@ type GroupOwnerlessRecoveryDialogProps = {
   group: { id: string; name: string };
   target: GroupDetailMember | null;
   environment: string;
-  reason: string;
   recovering: boolean;
   error: string;
-  onReasonChange: (reason: string) => void;
   onCancel: () => void;
-  onConfirm: () => void;
+  onConfirm: (reason: string) => void;
 };
 
 export function GroupOwnerlessRecoveryDialog({
@@ -36,19 +31,17 @@ export function GroupOwnerlessRecoveryDialog({
   group,
   target,
   environment,
-  reason,
   recovering,
   error,
-  onReasonChange,
   onCancel,
   onConfirm,
 }: GroupOwnerlessRecoveryDialogProps) {
-  const trimmed = reason.trim();
-  const reasonResult = normalizeSystemAdminReason(reason);
-  const reasonError =
-    reasonResult.success || reason.length === 0
-      ? ""
-      : getNormalizeReasonErrorMessage(reasonResult.error);
+  const { normalizedReason, reason, reasonError, reasonResult, setReason } =
+    useSystemAdminActionReason({
+      open,
+      targetKey: target?.userDocumentId ?? null,
+      suppressEmptyError: true,
+    });
 
   return (
     <Dialog fullWidth maxWidth="sm" onClose={recovering ? undefined : onCancel} open={open}>
@@ -63,12 +56,14 @@ export function GroupOwnerlessRecoveryDialog({
           <Typography color="error">owner 0人を確認し、このmemberをownerへ昇格します。</Typography>
           <TextField
             error={Boolean(reasonError)}
-            helperText={reasonError || `${trimmed.length}/${MAX_REASON_LENGTH}文字（必須）`}
+            helperText={
+              reasonError || `${normalizedReason.length}/${MAX_REASON_LENGTH}文字（必須）`
+            }
             label="復旧理由"
             multiline
             minRows={3}
             name="ownerless-recovery-reason"
-            onChange={(event) => onReasonChange(event.target.value)}
+            onChange={(event) => setReason(event.target.value)}
             value={reason}
           />
           {error ? (
@@ -84,7 +79,9 @@ export function GroupOwnerlessRecoveryDialog({
         </Button>
         <Button
           disabled={recovering || !reasonResult.success || !target?.userDocumentId}
-          onClick={() => void onConfirm()}
+          onClick={() => {
+            if (reasonResult.success) onConfirm(reasonResult.reason);
+          }}
           variant="contained"
         >
           {recovering ? "復旧中…" : "復旧する"}

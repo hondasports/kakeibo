@@ -23,6 +23,7 @@ import {
 import { extractAmountDigits } from "../../../utils/currency";
 import { designTokens } from "../../../designTokens";
 import { focusVisibleOutlineSx } from "../../ui";
+import { ENTRY_TYPE_OPTIONS, SORT_ORDER_OPTIONS } from "../lib/searchFilterLabels";
 import {
   dateFromIso,
   datePresetOptions,
@@ -62,15 +63,11 @@ export function EntryTypeFilterSection({ state, onChange }: SectionProps) {
         }}
         value={state.entryType}
       >
-        <ToggleButton sx={filterControlSx} value="all">
-          すべて
-        </ToggleButton>
-        <ToggleButton sx={filterControlSx} value="expense">
-          支出
-        </ToggleButton>
-        <ToggleButton sx={filterControlSx} value="income">
-          収入
-        </ToggleButton>
+        {ENTRY_TYPE_OPTIONS.map((option) => (
+          <ToggleButton key={option.value} sx={filterControlSx} value={option.value}>
+            {option.label}
+          </ToggleButton>
+        ))}
       </ToggleButtonGroup>
     </Stack>
   );
@@ -95,15 +92,11 @@ export function SortOrderFilterSection({ state, onChange }: SectionProps) {
         orientation={isCompact ? "vertical" : "horizontal"}
         value={state.sortOrder}
       >
-        <ToggleButton sx={filterControlSx} value="dateDesc">
-          日付が新しい順
-        </ToggleButton>
-        <ToggleButton sx={filterControlSx} value="dateAsc">
-          日付が古い順
-        </ToggleButton>
-        <ToggleButton sx={filterControlSx} value="amountDesc">
-          金額が大きい順
-        </ToggleButton>
+        {SORT_ORDER_OPTIONS.map((option) => (
+          <ToggleButton key={option.value} sx={filterControlSx} value={option.value}>
+            {option.label}
+          </ToggleButton>
+        ))}
       </ToggleButtonGroup>
     </Stack>
   );

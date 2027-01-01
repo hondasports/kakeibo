@@ -319,10 +319,9 @@ describe("useSystemAdminGroupDetail の操作の束ね", () => {
     it("対象・グループ・理由を送り、成功メッセージを出して再読込する", async () => {
       const { result } = await renderLoaded();
       act(() => result.current.requestRecovery(target));
-      act(() => result.current.setRecoveryReason("  owner不在のため  "));
 
       await act(async () => {
-        await result.current.executeRecovery();
+        await result.current.executeRecovery("owner不在のため");
       });
 
       expect(recoverOwnerlessMock).toHaveBeenCalledTimes(1);
@@ -340,50 +339,33 @@ describe("useSystemAdminGroupDetail の操作の束ね", () => {
       expect(roleOperateMock).not.toHaveBeenCalled();
     });
 
-    it("理由が空なら何も送らない", async () => {
-      const { result } = await renderLoaded();
-      act(() => result.current.requestRecovery(target));
-      act(() => result.current.setRecoveryReason("   "));
-
-      await act(async () => {
-        await result.current.executeRecovery();
-      });
-
-      expect(recoverOwnerlessMock).not.toHaveBeenCalled();
-      expect(result.current.recoveryTarget).toBe(target);
-    });
-
-    it("strictな再認証ヒントが返ったら成功扱いにせず、入力を残して案内を出す", async () => {
+    it("strictな再認証ヒントが返ったら成功扱いにせず、対象を残して案内を出す", async () => {
       recoverOwnerlessMock.mockResolvedValue(strictReverificationHint);
       const { result } = await renderLoaded();
       act(() => result.current.requestRecovery(target));
-      act(() => result.current.setRecoveryReason("owner不在のため"));
 
       await act(async () => {
-        await result.current.executeRecovery();
+        await result.current.executeRecovery("owner不在のため");
       });
 
       expect(result.current.recoveryError).toBe(SYSTEM_ADMIN_REVERIFICATION_GUIDANCE);
       expect(result.current.success).toBe("");
       expect(result.current.recoveryTarget).toBe(target);
-      expect(result.current.recoveryReason).toBe("owner不在のため");
       expect(getGroupDetailMock).toHaveBeenCalledTimes(1);
     });
 
-    it("失敗時は原因の文言を出し、対象と入力を残す", async () => {
+    it("失敗時は原因の文言を出し、対象を残す", async () => {
       recoverOwnerlessMock.mockRejectedValue(new Error("ownerが存在します"));
       const { result } = await renderLoaded();
       act(() => result.current.requestRecovery(target));
-      act(() => result.current.setRecoveryReason("owner不在のため"));
 
       await act(async () => {
-        await result.current.executeRecovery();
+        await result.current.executeRecovery("owner不在のため");
       });
 
       expect(result.current.recoveryError).toBe("ownerが存在します");
       expect(result.current.success).toBe("");
       expect(result.current.recoveryTarget).toBe(target);
-      expect(result.current.recoveryReason).toBe("owner不在のため");
       expect(getGroupDetailMock).toHaveBeenCalledTimes(1);
     });
   });

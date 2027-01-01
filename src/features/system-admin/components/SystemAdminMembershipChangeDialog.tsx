@@ -1,7 +1,7 @@
 import { Dialog, DialogTitle } from "@mui/material";
 import type { GroupRole } from "../../../../lib/domain/groups/role";
 import type { MembershipOperation } from "../../../../lib/domain/systemAdmin/membershipOperation";
-import { useMembershipChangeReason } from "./useMembershipChangeReason";
+import { useSystemAdminActionReason } from "./useSystemAdminActionReason";
 import {
   MembershipChangeActions,
   MembershipChangeDialogContent,
@@ -65,8 +65,10 @@ export function SystemAdminMembershipChangeDialog({
   newRole,
   sourceUser,
 }: Props) {
-  const contextKey = `${open}:${operation}:${target?.id ?? ""}:${sourceGroup?.id ?? ""}:${targetGroup?.id ?? ""}`;
-  const reasonState = useMembershipChangeReason(contextKey, open);
+  const reasonState = useSystemAdminActionReason({
+    open,
+    targetKey: `${operation}:${target?.id ?? ""}:${sourceGroup?.id ?? ""}:${targetGroup?.id ?? ""}`,
+  });
   const titleId = "system-admin-membership-dialog-title";
   const descriptionId = "system-admin-membership-dialog-description";
   const helperId = "system-admin-membership-reason-helper";

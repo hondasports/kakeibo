@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { ExpenseSearchReceipt } from "../../../../lib/convex/expenseSearch/searchExpenses";
+import type { ExpenseSearchReceipt } from "../../../../lib/domain/expenseSearch/searchResult";
 import { toIncomeItem, toReceiptItem } from "../lib/expenseSearchItems";
 
 /** 検索結果を支出一覧と収入一覧の表示モデルへ分ける。 */

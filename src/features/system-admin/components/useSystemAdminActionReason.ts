@@ -4,15 +4,19 @@ import {
   normalizeSystemAdminReason,
 } from "../../../../lib/domain/systemAdmin/reason";
 
-/** 操作理由入力を対象・開閉ごとに初期化して検証する。 */
+/**
+ * 操作理由入力を対象・開閉ごとに初期化して検証する。
+ * suppressEmptyError は、未入力のあいだだけエラー表示を出さない画面用。
+ * 送信可否は reasonResult で判定するため、未入力でも送信はできない。
+ */
 export function useSystemAdminActionReason({
   open,
-  suppressEmptyError = false,
   targetKey,
+  suppressEmptyError = false,
 }: {
   open: boolean;
-  suppressEmptyError?: boolean;
   targetKey: string | null;
+  suppressEmptyError?: boolean;
 }) {
   const [reason, setReason] = useState("");
   const contextKey = `${open}:${targetKey ?? ""}`;
@@ -23,15 +27,11 @@ export function useSystemAdminActionReason({
   }
 
   const normalizedReason = reason.trim();
-  const isUntouched = suppressEmptyError && reason.length === 0;
-  const reasonError = useMemo(() => {
-    if (isUntouched) return "";
-    const result = normalizeSystemAdminReason(normalizedReason);
-    if (!result.success) {
-      return getNormalizeReasonErrorMessage(result.error);
-    }
-    return "";
-  }, [isUntouched, normalizedReason]);
+  const reasonResult = useMemo(() => normalizeSystemAdminReason(reason), [reason]);
+  const reasonError =
+    reasonResult.success || (suppressEmptyError && reason.length === 0)
+      ? ""
+      : getNormalizeReasonErrorMessage(reasonResult.error);
 
-  return { normalizedReason, reason, reasonError, setReason };
+  return { normalizedReason, reason, reasonError, reasonResult, setReason };
 }

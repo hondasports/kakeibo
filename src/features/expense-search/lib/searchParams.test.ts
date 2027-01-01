@@ -71,6 +71,15 @@ describe("expense search params", () => {
     ).toBe("/search?type=income");
   });
 
+  it("無効な type・sort のURL値は既定（all・dateDesc）に戻す", () => {
+    expect(readExpenseSearchFormState(new URLSearchParams("type=bogus&sort=bogus"))).toEqual(
+      expect.objectContaining({ entryType: "all", sortOrder: "dateDesc" }),
+    );
+    expect(readExpenseSearchFormState(new URLSearchParams("type=all&sort=dateAsc"))).toEqual(
+      expect.objectContaining({ entryType: "all", sortOrder: "dateAsc" }),
+    );
+  });
+
   it("金額の下限が上限より大きい場合はエラーにする", () => {
     expect(
       parseExpenseSearchFormState({

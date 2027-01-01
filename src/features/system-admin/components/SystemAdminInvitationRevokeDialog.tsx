@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   Button,
   CircularProgress,
@@ -10,13 +9,10 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import {
-  getNormalizeReasonErrorMessage,
-  MAX_REASON_LENGTH,
-  normalizeSystemAdminReason,
-} from "../../../../lib/domain/systemAdmin/reason";
+import { MAX_REASON_LENGTH } from "../../../../lib/domain/systemAdmin/reason";
 import { formatDateTimeForDisplay } from "../../../utils/date";
 import { SystemAdminEnvironmentNotice } from "./SystemAdminEnvironmentNotice";
+import { useSystemAdminActionReason } from "./useSystemAdminActionReason";
 
 type Props = {
   open: boolean;
@@ -39,18 +35,8 @@ export function SystemAdminInvitationRevokeDialog({
   onCancel,
   onConfirm,
 }: Props) {
-  const [reason, setReason] = useState("");
-  const contextKey = `${open}:${invitation?.id ?? ""}`;
-  const [prevContextKey, setPrevContextKey] = useState(contextKey);
-  if (prevContextKey !== contextKey) {
-    setPrevContextKey(contextKey);
-    if (open) setReason("");
-  }
-  const normalizedReason = reason.trim();
-  const reasonResult = normalizeSystemAdminReason(reason);
-  const reasonError = reasonResult.success
-    ? ""
-    : getNormalizeReasonErrorMessage(reasonResult.error);
+  const { normalizedReason, reason, reasonError, reasonResult, setReason } =
+    useSystemAdminActionReason({ open, targetKey: invitation?.id ?? null });
 
   return (
     <Dialog fullWidth maxWidth="sm" onClose={confirming ? undefined : onCancel} open={open}>

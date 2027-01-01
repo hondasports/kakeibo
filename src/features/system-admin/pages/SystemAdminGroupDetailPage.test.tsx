@@ -204,6 +204,29 @@ describe("SystemAdminGroupDetailPage の操作の結線", () => {
     expect(actionMocks.roleOperation).not.toHaveBeenCalled();
   });
 
+  it("復旧の理由は、空白だけなら送れず、前後の空白を除いて送り、失敗したら入力を残す", async () => {
+    const user = userEvent.setup();
+    givenDetail({ members: [member("メンバーA", "member")] });
+    actionMocks.recoverOwnerless.mockRejectedValueOnce(new Error("ownerが存在します"));
+    await renderPage();
+
+    await user.click(screen.getByRole("button", { name: "メンバーAをownerへ" }));
+    const dialog = screen.getByRole("dialog");
+    const reason = within(dialog).getByLabelText("復旧理由");
+    const submit = within(dialog).getByRole("button", { name: "復旧する" });
+    await user.type(reason, "   ");
+    expect(submit).toBeDisabled();
+
+    await user.type(reason, "owner不在のため  ");
+    await user.click(submit);
+
+    expect(await within(dialog).findByText("ownerが存在します")).toBeInTheDocument();
+    expect(actionMocks.recoverOwnerless).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: "owner不在のため" }),
+    );
+    expect(reason).toHaveValue("   owner不在のため  ");
+  });
+
   it("ownerがいるときは復旧ボタンを出さない", async () => {
     givenDetail({ members: [member("オーナー", "owner"), member("メンバーA", "member")] });
     await renderPage();

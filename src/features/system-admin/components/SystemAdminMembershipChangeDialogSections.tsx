@@ -15,7 +15,7 @@ import type {
   SystemAdminRoleOperation,
   MembershipDialogGroup,
 } from "./SystemAdminMembershipChangeDialog";
-import type { useMembershipChangeReason } from "./useMembershipChangeReason";
+import type { useSystemAdminActionReason } from "./useSystemAdminActionReason";
 
 type TargetUser = {
   id: string;
@@ -24,7 +24,7 @@ type TargetUser = {
   activeGroupId: string | null;
 } | null;
 
-type ReasonState = ReturnType<typeof useMembershipChangeReason>;
+type ReasonState = ReturnType<typeof useSystemAdminActionReason>;
 
 type MembershipOperationDescriptionProps = {
   currentRole?: GroupRole;

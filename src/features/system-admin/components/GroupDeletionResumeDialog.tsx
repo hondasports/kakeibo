@@ -9,10 +9,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import {
-  MAX_REASON_LENGTH,
-  normalizeSystemAdminReason,
-} from "../../../../lib/domain/systemAdmin/reason";
+import { MAX_REASON_LENGTH } from "../../../../lib/domain/systemAdmin/reason";
 import { SystemAdminEnvironmentNotice } from "./SystemAdminEnvironmentNotice";
 import { useSystemAdminActionReason } from "./useSystemAdminActionReason";
 
@@ -35,11 +32,12 @@ export function GroupDeletionResumeDialog({
   onClose,
   onConfirm,
 }: GroupDeletionResumeDialogProps) {
-  const { normalizedReason, reason, reasonError, setReason } = useSystemAdminActionReason({
-    open,
-    suppressEmptyError: true,
-    targetKey: targetGroupNameSnapshot ?? null,
-  });
+  const { normalizedReason, reason, reasonError, reasonResult, setReason } =
+    useSystemAdminActionReason({
+      open,
+      suppressEmptyError: true,
+      targetKey: targetGroupNameSnapshot ?? null,
+    });
   return (
     <Dialog fullWidth maxWidth="sm" onClose={onClose} open={open}>
       <DialogTitle>削除処理を再開</DialogTitle>
@@ -75,7 +73,7 @@ export function GroupDeletionResumeDialog({
           キャンセル
         </Button>
         <Button
-          disabled={saving || !normalizeSystemAdminReason(normalizedReason).success}
+          disabled={saving || !reasonResult.success}
           onClick={() => void onConfirm(normalizedReason)}
           variant="contained"
         >

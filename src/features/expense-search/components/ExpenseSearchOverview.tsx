@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Box, Button, Collapse, Stack, Typography } from "@mui/material";
-import type { ExpenseSearchResult } from "../../../../lib/convex/expenseSearch/searchExpenses";
+import type { ExpenseSearchResult } from "../../../../lib/domain/expenseSearch/searchResult";
 import { formatYen } from "../../../../lib/domain/common/currency";
 import { designTokens } from "../../../designTokens";
 import { focusVisibleOutlineSx } from "../../ui";

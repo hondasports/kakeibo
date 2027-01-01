@@ -1,4 +1,4 @@
-import type { ExpenseSearchResult } from "../../../../lib/convex/expenseSearch/searchExpenses";
+import type { ExpenseSearchResult } from "../../../../lib/domain/expenseSearch/searchResult";
 import type { ReceiptItem } from "../../summary-shared/types/types";
 import type { ExpenseSearchFormState } from "../lib/searchParams";
 import type { useExpenseSearchBulkOperations } from "../hooks/useExpenseSearchBulkOperations";

@@ -6,7 +6,6 @@ import { requireGroupMembership } from "../../../convex/groups/membership";
 import { buildCategoryInfoMap } from "../receipts/summaryLib/categoryAggregation";
 import {
   ExpenseSearchDomainError,
-  type ExpenseSearchReceipt,
   type ExpenseSearchResult,
 } from "../../domain/expenseSearch/searchResult";
 import type { HistoryEntryType, HistorySortOrder } from "../../domain/expenseSearch/filter";
@@ -15,8 +14,6 @@ import {
   type ExpenseSearchStore,
 } from "../../usecase/expenseSearch/searchExpenses";
 import { loadHistoryEntriesForSearch } from "./loadSpendingEntries";
-
-export type { ExpenseSearchReceipt, ExpenseSearchResult };
 
 type ExpenseSearchArgs = {
   entryType?: HistoryEntryType;
