@@ -1,6 +1,9 @@
 import { Resend } from "resend";
-import type { EmailProvider } from "../../email/model";
+import { APP_ENV_INVALID_MESSAGE, parseKnownAppEnv } from "../../domain/common/appEnv";
+import { EmailProviderError, type EmailProvider } from "../../email/model";
 import { createResendEmailProvider } from "../../email/providers/resendEmailProvider";
+
+const RESEND_PLACEHOLDER_VALUE = "re_change_me";
 
 function mockEmailProvider(): EmailProvider {
   return {
@@ -13,24 +16,44 @@ function mockEmailProvider(): EmailProvider {
   };
 }
 
+// 例外にするとジョブのactionごと落ちて processing のまま残るため、失敗の結果として返す。
+function misconfiguredEmailProvider(message: string): EmailProvider {
+  return {
+    async send() {
+      return {
+        ok: false,
+        error: new EmailProviderError("configuration_error", message, false, "resend"),
+      };
+    },
+  };
+}
+
+function usableResendValue(value: string | undefined): string | undefined {
+  if (value === undefined || value.trim() === "" || value === RESEND_PLACEHOLDER_VALUE) {
+    return undefined;
+  }
+  return value;
+}
+
 export function getEmailProvider(): EmailProvider {
-  const appEnv = process.env.APP_ENV ?? "development";
-  if (appEnv !== "production") {
+  const appEnv = parseKnownAppEnv(process.env.APP_ENV);
+  if (appEnv === undefined) {
+    return misconfiguredEmailProvider(APP_ENV_INVALID_MESSAGE);
+  }
+  if (appEnv === "development") {
     return mockEmailProvider();
   }
 
-  const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.RESEND_FROM_ADDRESS;
-
-  const shouldMock =
-    apiKey === undefined ||
-    apiKey === "re_change_me" ||
-    apiKey === "" ||
-    from === undefined ||
-    from === "";
-
-  if (shouldMock) {
-    return mockEmailProvider();
+  const apiKey = usableResendValue(process.env.RESEND_API_KEY);
+  const from = usableResendValue(process.env.RESEND_FROM_ADDRESS);
+  if (apiKey === undefined || from === undefined) {
+    const missing = [
+      ...(apiKey === undefined ? ["RESEND_API_KEY"] : []),
+      ...(from === undefined ? ["RESEND_FROM_ADDRESS"] : []),
+    ];
+    return misconfiguredEmailProvider(
+      `${missing.join(" / ")} が未設定、または placeholder です。Convex の環境変数を設定してください`,
+    );
   }
 
   const resend = new Resend(apiKey);

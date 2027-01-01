@@ -518,7 +518,7 @@ feature 間の import に循環は無い（`src/featureImportBoundary.test.ts` �
 
 `systemAdmin`（管理コンソール系）も同じハイブリッド方針で 4 層へ移行済み。
 
-- **既存純粋関数の維持**: `environment`（`APP_DISPLAY_ENV` による表示用環境ラベル解決。fail-closed 系の実行モード `APP_ENV` の allow-list 判定は `lib/domain/common/appEnv.ts` へ分離し、`lib/convex/email/emailProvider.ts` のように `process.env.APP_ENV` を直接参照して未設定時 `"development"` 扱いとする経路と区別する）・`groupDeletion`
+- **既存純粋関数の維持**: `environment`（`APP_DISPLAY_ENV` による表示用環境ラベル解決。fail-closed 系の実行モード `APP_ENV` の allow-list 判定は `lib/domain/common/appEnv.ts` へ分離し、`lib/convex/email/emailProvider.ts` も同じ判定を使い、`development` のときだけ mock にする。未設定・不正値は送信せず `configuration_error` で失敗させる）・`groupDeletion`
   （エラーカテゴリ sanitize）・`membershipOperation`（操作 shape 検証）・
   `reason`（理由正規化）は既に `lib/domain/systemAdmin/` に存在するためそのまま
   利用し、検索クエリ正規化・SHA-256 ハッシュ・ページ件数検証を `searchQuery`、
