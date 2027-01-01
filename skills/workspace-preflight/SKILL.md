@@ -24,6 +24,8 @@ scriptは「task identity == branch」や「差分が他task由来ではない�
 
 FAILしたまま編集しない。既存差分をreset / stash / deleteして場所を空けず、別worktreeへ分離する。
 
+作成前に、同じIssueのopen PR（本文とhead branch）、ローカル・リモートのbranch、登録済みworktree（`git worktree list --porcelain`）を照合する。対応が一意なら既存のPR・branch・worktreeを再利用し、不足分だけ作る。担当が稼働中なら終了を待つ。候補が複数ある場合や持ち主が不明な場合は差分を保全し、担当と対象を確認できるまで作成・編集しない。再利用時も編集前のPASSが必要。
+
 1. 最新の `origin/preview` からtask branchとworktreeを作る（branch prefixはruntime固有の約束で固定しない）。置き場所は `docs/development-process.md` の「Worktree」の配置（`../kakeibo-worktrees/<name>`）にする。`/private/tmp` 等の一時領域に作らない。OSの掃除で消えると未pushのcommitやignoredファイルを失い、`git worktree list` に壊れた登録（prunable）が残るため。
 
    相対pathはclone元（`git worktree list` の先頭）のrootを基準にする。別のtask worktreeから実行すると `kakeibo-worktrees/kakeibo-worktrees/<name>` のように意図しない場所に作られる。

@@ -7,6 +7,7 @@
  *   node scripts/check-merge-ready.mjs --pr <番号> [--handled <ファイル>] [--require-codex-review]
  *     [--wait] [--interval-seconds <秒>] [--timeout-minutes <分>] [--after-merge] [--json] [--repo <owner/name>]
  *
+ * - 先頭行に判定対象のPR番号、base名、HEADとbaseのSHA（head、baseSha）を出す。
  * - 判定ごとに `[ok|pending|blocked|skipped] <名前>: <理由>` を出し、最後の行に全体の結果
  *   `RESULT: READY|PENDING|BLOCKED` を出す。`--json` は同じ内容のJSONを標準出力に1つだけ出す。
  * - `--handled` は scripts/collect-pr-findings.mjs と同じ照合。渡さないと READY にならない。
@@ -674,6 +675,7 @@ export async function evaluateMergeReady(options, deps = {}) {
     pr: pr.number,
     head: pr.headRefOid,
     base,
+    baseSha: pr.baseRefOid,
     // GraphQLで取れたときは今までと同じ出力にするため、RESTのときだけ載せる
     ...(reader.source === "rest"
       ? { api: "rest", repo: `${repository.owner}/${repository.name}` }
@@ -689,7 +691,7 @@ const EXIT_CODES = { READY: EXIT_READY, BLOCKED: EXIT_BLOCKED, PENDING: EXIT_PEN
 
 function formatReport(report) {
   const lines = [
-    `MERGE_READY: PR #${report.pr} base=${report.base} head=${report.head}${report.api === "rest" ? " api=rest（threadの解決状態は ccr/review_threads でだけ取れる）" : ""}`,
+    `MERGE_READY: PR #${report.pr} base=${report.base} head=${report.head} baseSha=${report.baseSha}${report.api === "rest" ? " api=rest（threadの解決状態は ccr/review_threads でだけ取れる）" : ""}`,
   ];
   for (const j of report.judgments) lines.push(`[${j.result}] ${j.name}: ${j.reason}`);
   lines.push(`RESULT: ${report.result}`);
