@@ -1,17 +1,19 @@
 /**
  * 退会完了処理（internalMutation）。
- * purge 関連→ユーザー紐付きデータ（ACCOUNT_DELETION_USER_PURGE_TABLES の順。LINE通知→LINE連携の順）→完了メール→
+ * purge 関連→ユーザー紐付きデータ（ACCOUNT_DELETION_USER_PURGE_TABLES の順。LINE通知→LINE連携の順）→
+ * 残るグループの識別子（作成者・招待）→完了メール→
  * ユーザー削除→リクエスト completed 化の順で進め、残存があれば自身を再スケジュールする。
  */
 import { ConvexError } from "convex/values";
 import { isAccountDeletionFinalizableStatus } from "../../domain/accountDeletion/status";
+import { ACCOUNT_DELETION_CREATOR_TABLES } from "../../domain/accountDeletion/residualIdentifierStore";
 import { ACCOUNT_DELETION_USER_PURGE_TABLES } from "../../domain/accountDeletion/userDataPurgeStore";
 import { ACCOUNT_DELETION_WORKFLOW_BATCH_SIZE } from "./constants";
 import type { AccountDeletionMutationDeps } from "./deps";
 
 type FinalizeAccountDeletionDeps = Pick<
   AccountDeletionMutationDeps,
-  "requests" | "purges" | "userData" | "users" | "emailQueue" | "scheduler"
+  "requests" | "purges" | "userData" | "residualIdentifiers" | "users" | "emailQueue" | "scheduler"
 >;
 
 /** purge関連レコードを1批削除する。1批処理したらtrue。 */
@@ -57,6 +59,37 @@ async function purgeUserScopedDataBatch(
   return false;
 }
 
+/** 残るグループのデータから、本人の識別子を1批取り除く。1批処理したらtrue。 */
+async function removeResidualIdentifiersBatch(
+  deps: Pick<FinalizeAccountDeletionDeps, "residualIdentifiers" | "scheduler">,
+  args: { requestId: string; userId: string; email: string | undefined; requestedAt: number },
+): Promise<boolean> {
+  const store = deps.residualIdentifiers;
+  const limit = ACCOUNT_DELETION_WORKFLOW_BATCH_SIZE;
+  const { email, userId } = args;
+  const steps = [
+    ...ACCOUNT_DELETION_CREATOR_TABLES.map(
+      (table) => () => store.clearCreator(table, userId, limit),
+    ),
+    () => store.deleteAcceptedInvitations(userId, limit),
+    () =>
+      email
+        ? store.deleteInvitationsForEmail(
+            { email, userId, issuedAtOrBefore: args.requestedAt },
+            limit,
+          )
+        : Promise.resolve(0),
+    () => store.anonymizeSentInvitations(userId, limit),
+  ];
+  for (const step of steps) {
+    if ((await step()) > 0) {
+      await deps.scheduler.scheduleFinalize(args.requestId);
+      return true;
+    }
+  }
+  return false;
+}
+
 /** 退会完了メールをenqueueする。 */
 async function enqueueCompletionEmail(
   deps: Pick<FinalizeAccountDeletionDeps, "emailQueue">,
@@ -90,6 +123,15 @@ export async function finalizeAccountDeletion(
   if (await purgeCompletedRelationsBatch(deps, args.requestId)) return;
   if (await purgeUserScopedDataBatch(deps, args.requestId, request.userId)) return;
 
+  const user = await deps.users.findByUserId(request.userId);
+  const residualArgs = {
+    requestId: args.requestId,
+    userId: request.userId,
+    email: user?.email ?? request.recipientEmailSnapshot,
+    requestedAt: request.createdAt,
+  };
+  if (await removeResidualIdentifiersBatch(deps, residualArgs)) return;
+
   if (request.recipientEmailSnapshot)
     await enqueueCompletionEmail(
       deps,
@@ -101,7 +143,6 @@ export async function finalizeAccountDeletion(
       args.requestId,
     );
 
-  const user = await deps.users.findByUserId(request.userId);
   if (user) await deps.users.deleteById(user.docId);
   await deps.requests.patch(args.requestId, {
     status: "completed",

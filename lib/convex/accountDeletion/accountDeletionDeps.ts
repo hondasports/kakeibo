@@ -11,6 +11,7 @@ import {
   createAccountDeletionGroupPurgeStore,
   createAccountDeletionUserDataPurgeStore,
 } from "./convexAccountDeletionPurgeStore";
+import { createAccountDeletionResidualIdentifierStore } from "./convexResidualIdentifierStore";
 import { createAccountDeletionScheduler } from "./convexAccountDeletionScheduler";
 import { createGroupDeletionJobStore } from "../groupDeletion/convexGroupDeletionJobStore";
 import { createGroupDeletionWorkflowService } from "../groupDeletion/convexGroupDeletionWorkflow";
@@ -29,6 +30,7 @@ export function createAccountDeletionMutationDeps(ctx: MutationCtx) {
     requests: createAccountDeletionRequestStore(ctx),
     purges: createAccountDeletionGroupPurgeStore(ctx),
     userData: createAccountDeletionUserDataPurgeStore(ctx),
+    residualIdentifiers: createAccountDeletionResidualIdentifierStore(ctx),
     scheduler: createAccountDeletionScheduler(ctx),
     memberships: createGroupMembershipRepository(ctx),
     groups: createGroupReadRepository(ctx),
