@@ -21,7 +21,9 @@ license: Apache-2.0
 5. `pnpm exec playwright test e2e/<spec>.spec.ts --project=chromium`
 6. E2E終了後はwatcherを `Ctrl+C` で停止する
 
-CIと同じ匿名使い捨てbackendで走らせる場合（CIで失敗したspecの再現を含む）は、自分が起動したwatcherを止めて `pnpm run e2e:isolated -- e2e/<spec>.spec.ts` を使う。別の作業と並行させてよい条件と別ポートの指定は `docs/development-process.md` のFunctional E2Eに従う。`CONVEX_AGENT_MODE=anonymous` のlocal deploymentが起動し、現在のworktreeの `convex/**` をpushしてからspecが走る。終了時にbackendと `.env.local` は元に戻る。ただしローカルでは状態が `.convex/local/default/` に残り、前回のDBデータやcredentialが残る場合がある。このディレクトリは通常の `pnpm run dev` のlocal deploymentの状態も持っているので、消すと通常のlocal DBとcredentialも失われる。完全にクリーンな状態で試すときは、先に別の場所へ退避してから消し、終わったら戻す。
+CIと同じ匿名使い捨てbackendで走らせる場合（CIで失敗したspecの再現を含む）は、自分が起動したwatcherを止めて `pnpm run e2e:isolated -- e2e/<spec>.spec.ts` を使う。別の作業と並行させてよい条件と別ポートの指定は `docs/development-process.md` のFunctional E2Eに従う。`CONVEX_AGENT_MODE=anonymous` のlocal deploymentが起動し、現在のworktreeの `convex/**` をpushしてからspecが走る。正常終了時はbackendを停止し、`.env.local` を実行前の状態に戻す。ただしローカルでは状態が `.convex/local/default/` に残り、前回のDBデータやcredentialが残る場合がある。このディレクトリは通常の `pnpm run dev` のlocal deploymentの状態も持っているので、消すと通常のlocal DBとcredentialも失われる。完全にクリーンな状態で試すときは、先に別の場所へ退避してから消し、終わったら戻す。
+
+異常終了後、`.env.local.e2e-isolated.bak` だけが残っていれば、次回の実行でそのまま退避ファイルとして使い、終了処理で復元する。`.env.local` もある場合は両方を変更せずに起動を中止する。同じworktreeで実行中の処理がある場合は終了を待つ。両方が残っていれば、ローカルで内容を確認し、原本以外を安全な場所に退避して原本を `.env.local` に戻す。原本を判断できない場合はどちらも変更しない。
 
 ## 注意
 
