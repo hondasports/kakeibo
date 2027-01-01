@@ -6,6 +6,7 @@
  * 使い方:
  *   node scripts/run-worker.mjs --dir <handoffディレクトリの絶対path> -- <起動コマンド> [引数...]
  *
+ * - 完了済みの報告が残る場合や前の委譲先が稼働中の場合は、記録を変更せず起動を拒否する。
  * - stdinを閉じて起動する（追加入力を待って止まらないように）。
  * - 標準出力・標準エラーをそのまま表示し、<dir>/log にも追記する。
  * - 子プロセスのPIDを <dir>/pid、終了コードを <dir>/exit に書く。起動時に前回の exit は消す。
@@ -13,7 +14,7 @@
  * - macOSでは子プロセスが終わるまでスリープを抑止する（caffeinate -i -w <PID>）。蓋を閉じたスリープは防げない。
  * - 子プロセスが終わるまで戻らない。背景実行するか、端末のタブの中で起動する。
  *
- * 終了コード: 子プロセスの終了コード（シグナルで終わったら128+番号、起動できなければ127）。引数エラーは2。
+ * 終了コード: 子プロセスの終了コード（シグナルで終わったら128+番号、起動できなければ127）。引数エラー・起動拒否は2。
  */
 
 import { spawn } from "node:child_process";
@@ -31,6 +32,8 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { hasFinalLine, isProcessAlive, readPidFile } from "./wait-handoff-report.mjs";
 
 export function parseArguments(argv) {
   const separator = argv.indexOf("--");
@@ -121,6 +124,17 @@ export function runWorker(
   const identity = directoryIdentity(dir);
   if (identity === null)
     throw new Error(`--dir がディレクトリではない（リンクは使わない）: ${dir}`);
+  const report = path.join(dir, "report.md");
+  if (hasFinalLine(readRegular(report))) {
+    throw new Error(
+      "前回の委譲先の終了を確認し、report.md を report-round<N>.md に退避してください",
+    );
+  }
+  const pid = readPidFile(report);
+  if (pid !== null && readRegular(path.join(dir, "exit")) === null && isProcessAlive(pid)) {
+    throw new Error(`前回の委譲先が稼働中です（pid=${pid}）。終了を待ってください`);
+  }
+
   const warn = (message) => process.stderr.write(`run-worker: ${message}\n`);
   // 記録の直前に、handoffディレクトリが起動時と同じものかを確かめる（委譲先がリンクへ差し替えた場所に書かない）。
   // 確かめてから書くまでの間の差し替えは、Nodeのfsでは防ぎきれない。

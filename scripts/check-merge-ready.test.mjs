@@ -837,6 +837,18 @@ describe("判定中のHEAD変更", () => {
     expect(report.result).toBe("BLOCKED");
   });
 
+  it.each([true, false])("判定時のbase SHAを出力する (json=%s)", async (json) => {
+    const lines = [];
+    const world = makeWorld();
+    world.prViews = [world.pr, { ...world.pr, baseRefOid: "f".repeat(40) }];
+    await runCheckMergeReady(options({ json }), {
+      ...createDeps(world),
+      log: (l) => lines.push(l),
+    });
+    if (json) expect(JSON.parse(lines[0]).baseSha).toBe(BASE_SHA);
+    else expect(lines[0]).toContain(`baseSha=${BASE_SHA}`);
+  });
+
   it("出力の1行目と--jsonに判定したHEADの完全なSHAを含める", async () => {
     const lines = [];
     await runCheckMergeReady(options(), { ...createDeps(makeWorld()), log: (l) => lines.push(l) });

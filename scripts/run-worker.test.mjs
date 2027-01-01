@@ -1,8 +1,10 @@
+import { spawnSync } from "node:child_process";
 import {
   existsSync,
   lstatSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -35,6 +37,73 @@ describe("runWorker", () => {
   afterEach(() => {
     if (dir) rmSync(dir, { recursive: true, force: true });
     vi.restoreAllMocks();
+  });
+
+  function launch() {
+    return spawnSync(
+      process.execPath,
+      [
+        "scripts/run-worker.mjs",
+        "--dir",
+        dir,
+        "--",
+        process.execPath,
+        "-e",
+        "require('node:fs').writeFileSync(process.argv[1], 'started')",
+        path.join(dir, "started"),
+      ],
+      { encoding: "utf8" },
+    );
+  }
+
+  it.each(["STATUS: DONE", "STATUS: BLOCKED", "VERDICT: CLEAN", "VERDICT: NEEDS_FIX"])(
+    "preserves records until the caller archives a report ending in %s",
+    (line) => {
+      dir = mkdtempSync(path.join(os.tmpdir(), "run-worker-"));
+      const records = {
+        pid: "123\n",
+        exit: "7\n",
+        log: "previous\n",
+        "report.md": `round: 0\r\n${line}\r\n\n`,
+      };
+      for (const [name, value] of Object.entries(records))
+        writeFileSync(path.join(dir, name), value);
+      const result = launch();
+      expect(result.status).toBe(2);
+      expect(result.stderr).toContain("report-round<N>.md");
+      expect(existsSync(path.join(dir, "started"))).toBe(false);
+      for (const [name, value] of Object.entries(records)) {
+        expect(readFileSync(path.join(dir, name), "utf8")).toBe(value);
+      }
+      renameSync(path.join(dir, "report.md"), path.join(dir, "report-round0.md"));
+      expect(launch().status).toBe(0);
+      expect(existsSync(path.join(dir, "started"))).toBe(true);
+    },
+  );
+
+  it("rejects a live pid without exit and allows reuse once exit exists", () => {
+    dir = mkdtempSync(path.join(os.tmpdir(), "run-worker-"));
+    writeFileSync(path.join(dir, "pid"), String(process.pid));
+    writeFileSync(path.join(dir, "log"), "previous");
+    const result = launch();
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain(String(process.pid));
+    expect(existsSync(path.join(dir, "started"))).toBe(false);
+    expect(readFileSync(path.join(dir, "pid"), "utf8")).toBe(String(process.pid));
+    expect(readFileSync(path.join(dir, "log"), "utf8")).toBe("previous");
+    expect(existsSync(path.join(dir, "exit"))).toBe(false);
+    writeFileSync(path.join(dir, "exit"), "0\n");
+    expect(launch().status).toBe(0);
+  });
+
+  it("allows a dead pid without exit and an unfinished report", () => {
+    dir = mkdtempSync(path.join(os.tmpdir(), "run-worker-"));
+    const previous = spawnSync(process.execPath, ["-e", "0"]);
+    expect(previous.status).toBe(0);
+    writeFileSync(path.join(dir, "pid"), String(previous.pid));
+    writeFileSync(path.join(dir, "report.md"), "round: 0\nSTATUS: DONE\nworking");
+    expect(launch().status).toBe(0);
+    expect(existsSync(path.join(dir, "started"))).toBe(true);
   });
 
   it("closes stdin, records pid, log and exit code, and returns the child's exit code", async () => {
