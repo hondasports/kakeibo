@@ -7,7 +7,7 @@
  *   node scripts/check-merge-ready.mjs --pr <番号> [--handled <ファイル>] [--require-codex-review]
  *     [--wait] [--interval-seconds <秒>] [--timeout-minutes <分>] [--after-merge] [--json] [--repo <owner/name>]
  *
- * - 先頭行に判定対象のPR番号、base名、HEADとbaseのSHA（head、baseSha）を出す。
+ * - 先頭行に判定対象のPR番号、base名、HEAD（head）、PRのbase（baseSha）、マージ前はbase先端（baseTipSha）を出す。
  * - 判定ごとに `[ok|pending|blocked|skipped] <名前>: <理由>` を出し、最後の行に全体の結果
  *   `RESULT: READY|PENDING|BLOCKED` を出す。`--json` は同じ内容のJSONを標準出力に1つだけ出す。
  * - `--handled` は scripts/collect-pr-findings.mjs と同じ照合。渡さないと READY にならない。
@@ -439,21 +439,22 @@ export function summarize(judgments) {
 
 // ---------------------------------------------------------------- 取得と判定の組み立て
 
-function fetchRequiredContexts(gh, { owner, name }, base) {
+function fetchBranch(gh, { owner, name }, base) {
+  const response = gh(["api", `repos/${owner}/${name}/branches/${base}`]);
+  if (response.status === 0) return JSON.parse(response.stdout);
+  if (/404|not found|not protected/i.test(response.stderr)) return null;
+  throw new Error(`branch protectionを取得できません: ${response.stderr.trim()}`);
+}
+
+function fetchRequiredContexts(gh, { owner, name }, base, branch) {
   const contexts = new Set();
   const rules = ghJson(gh, ["api", `repos/${owner}/${name}/rules/branches/${base}`]);
   for (const rule of rules) {
     if (rule.type !== "required_status_checks") continue;
     for (const entry of rule.parameters?.required_status_checks ?? []) contexts.add(entry.context);
   }
-  const protection = gh(["api", `repos/${owner}/${name}/branches/${base}`]);
-  if (protection.status === 0) {
-    const parsed = JSON.parse(protection.stdout);
-    for (const context of parsed.protection?.required_status_checks?.contexts ?? []) {
-      contexts.add(context);
-    }
-  } else if (!/404|not found|not protected/i.test(protection.stderr)) {
-    throw new Error(`branch protectionを取得できません: ${protection.stderr.trim()}`);
+  for (const context of branch?.protection?.required_status_checks?.contexts ?? []) {
+    contexts.add(context);
   }
   return [...contexts];
 }
@@ -600,6 +601,8 @@ export async function evaluateMergeReady(options, deps = {}) {
   const { repoArg } = reader;
   const pr = reader.viewPullRequest(PR_FIELDS);
   const base = pr.baseRefName;
+  let baseTipSha;
+  let baseWarning;
   const judgments = [];
 
   if (options.afterMerge) {
@@ -629,7 +632,8 @@ export async function evaluateMergeReady(options, deps = {}) {
   } else {
     judgments.push(judgePullRequestState(pr), judgeMergeable(pr));
 
-    const required = fetchRequiredContexts(gh, repository, base);
+    const branch = fetchBranch(gh, repository, base);
+    const required = fetchRequiredContexts(gh, repository, base, branch);
     const checks = reader.checks(pr);
     judgments.push(judgeRequiredChecks(required, checks), judgeAllChecks(checks));
 
@@ -659,12 +663,19 @@ export async function evaluateMergeReady(options, deps = {}) {
         ? judgeCodexReview(collected.comments, pr.headRefOid)
         : judgment("codex-review", "skipped", "--require-codex-review が未指定"),
     );
-  }
 
-  if (!options.afterMerge) {
     // 判定中にHEADやbaseが動いたら、古いHEADの結果でREADYにしない
     const latest = reader.viewPullRequest("headRefOid,baseRefOid");
-    if (latest.headRefOid !== pr.headRefOid || latest.baseRefOid !== pr.baseRefOid) {
+    const initialTip = branch?.commit?.sha;
+    baseTipSha = initialTip ? (fetchBranch(gh, repository, base)?.commit?.sha ?? null) : null;
+    if (baseTipSha && pr.baseRefOid && baseTipSha !== pr.baseRefOid) {
+      baseWarning = "検証後にbaseが進んだため、影響する検証を取り直す";
+    }
+    if (
+      latest.headRefOid !== pr.headRefOid ||
+      latest.baseRefOid !== pr.baseRefOid ||
+      (initialTip && initialTip !== baseTipSha)
+    ) {
       judgments.push(
         judgment("head-changed", "pending", "判定中にHEADまたはbaseが変わった。取り直す"),
       );
@@ -676,6 +687,8 @@ export async function evaluateMergeReady(options, deps = {}) {
     head: pr.headRefOid,
     base,
     baseSha: pr.baseRefOid,
+    ...(!options.afterMerge && { baseTipSha }),
+    ...(baseWarning && { baseWarning }),
     // GraphQLで取れたときは今までと同じ出力にするため、RESTのときだけ載せる
     ...(reader.source === "rest"
       ? { api: "rest", repo: `${repository.owner}/${repository.name}` }
@@ -690,9 +703,11 @@ export async function evaluateMergeReady(options, deps = {}) {
 const EXIT_CODES = { READY: EXIT_READY, BLOCKED: EXIT_BLOCKED, PENDING: EXIT_PENDING };
 
 function formatReport(report) {
+  const tip = "baseTipSha" in report ? ` baseTipSha=${report.baseTipSha ?? "unknown"}` : "";
   const lines = [
-    `MERGE_READY: PR #${report.pr} base=${report.base} head=${report.head} baseSha=${report.baseSha}${report.api === "rest" ? " api=rest（threadの解決状態は ccr/review_threads でだけ取れる）" : ""}`,
+    `MERGE_READY: PR #${report.pr} base=${report.base} head=${report.head} baseSha=${report.baseSha}${tip}${report.api === "rest" ? " api=rest（threadの解決状態は ccr/review_threads でだけ取れる）" : ""}`,
   ];
+  if (report.baseWarning) lines.push(`WARNING: ${report.baseWarning}`);
   for (const j of report.judgments) lines.push(`[${j.result}] ${j.name}: ${j.reason}`);
   lines.push(`RESULT: ${report.result}`);
   return lines.join("\n");

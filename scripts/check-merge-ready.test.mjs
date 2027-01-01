@@ -78,7 +78,8 @@ function makeWorld(over = {}) {
       mergeCommit: null,
     },
     rulesContexts: ["Lint", "Test"],
-    protectionContexts: null, // null は404（branch protection未設定）
+    protectionContexts: [],
+    baseTips: [BASE_SHA],
     checks: [check("Lint", "pass"), check("Test", "pass"), check("CodeRabbit", "skipping")],
     noChecksReported: false,
     workflowRuns: {
@@ -254,6 +255,7 @@ function createGh(world) {
       if (endpoint.includes("/branches/")) {
         if (world.protectionContexts === null) return fail("gh: Branch not protected (HTTP 404)");
         return ok({
+          commit: { sha: world.baseTips.length > 1 ? world.baseTips.shift() : world.baseTips[0] },
           protection: { required_status_checks: { contexts: world.protectionContexts } },
         });
       }
@@ -515,6 +517,7 @@ describe("required-checks", () => {
   it("branch protectionが404でも落ちずrulesetだけで判定する", async () => {
     const world = makeWorld({ protectionContexts: null });
     const report = await evaluateMergeReady(options(), createDeps(world));
+    expect(report.baseTipSha).toBeNull();
     expect(judgmentOf(report, "required-checks").result).toBe("ok");
   });
 
@@ -823,9 +826,45 @@ describe("判定中のHEAD変更", () => {
     expect(judgmentOf(report, "head-changed").result).toBe("pending");
   });
 
+  it.each([true, false])("検証後のbase更新を通知してREADYを保つ (json=%s)", async (json) => {
+    const tip = "e".repeat(40);
+    const lines = [];
+    const code = await runCheckMergeReady(options({ json }), {
+      ...createDeps(makeWorld({ baseTips: [tip] })),
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(0);
+    if (json) {
+      expect(JSON.parse(lines[0])).toMatchObject({
+        baseSha: BASE_SHA,
+        baseTipSha: tip,
+        baseWarning: expect.stringContaining("影響する検証を取り直す"),
+      });
+    } else {
+      expect(lines[0]).toContain(`baseSha=${BASE_SHA} baseTipSha=${tip}`);
+      expect(lines.join("\n")).toContain("影響する検証を取り直す");
+    }
+  });
+
+  it.each([true, false])(
+    "PRのbaseが同じでも先端が動けばPENDING (REST=%s)",
+    async (graphqlUnavailable) => {
+      const world = makeWorld({ graphqlUnavailable, baseTips: [BASE_SHA, "e".repeat(40)] });
+      const report = await evaluateMergeReady(options(), createDeps(world));
+      expect(report.result).toBe("PENDING");
+      expect(judgmentOf(report, "head-changed").result).toBe("pending");
+    },
+  );
+
   it("変わらなければ判定を増やさない", async () => {
     const world = makeWorld();
-    const report = await evaluateMergeReady(options(), createDeps(world));
+    const deps = createDeps(world);
+    const report = await evaluateMergeReady(options(), deps);
+    expect(deps.gh.calls.filter((args) => args[1] === "repos/o/r/branches/preview")).toHaveLength(
+      2,
+    );
+    expect(report.baseTipSha).toBe(BASE_SHA);
+    expect(report.baseWarning).toBeUndefined();
     expect(report.judgments.some((j) => j.name === "head-changed")).toBe(false);
     expect(report.result).toBe("READY");
   });
