@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
+import {
+  HISTORY_ENTRY_TYPES,
+  HISTORY_SORT_ORDERS,
+} from "../../../../lib/domain/expenseSearch/filter";
 import { EMPTY_EXPENSE_SEARCH_FORM } from "./searchParams";
 import {
   describeSearchFilters,
+  ENTRY_TYPE_OPTIONS,
+  SORT_ORDER_OPTIONS,
   hasSearchCondition,
   summarizeSearchQuery,
 } from "./searchFilterLabels";
@@ -75,5 +81,28 @@ describe("summarizeSearchQuery", () => {
     expect(
       summarizeSearchQuery("categoryId=old", new Map([["old", "旧カテゴリ（無効化済み）"]])),
     ).toBe("カテゴリ: 旧カテゴリ（無効化済み）");
+  });
+});
+
+describe("選択肢の定義", () => {
+  it("種別と並び順の選択肢は domain の値を順序どおりに網羅し、文言を変えない", () => {
+    expect(ENTRY_TYPE_OPTIONS.map((option) => option.value)).toEqual([...HISTORY_ENTRY_TYPES]);
+    expect(ENTRY_TYPE_OPTIONS.map((option) => option.label)).toEqual(["すべて", "支出", "収入"]);
+    expect(SORT_ORDER_OPTIONS.map((option) => option.value)).toEqual([...HISTORY_SORT_ORDERS]);
+    expect(SORT_ORDER_OPTIONS.map((option) => option.label)).toEqual([
+      "日付が新しい順",
+      "日付が古い順",
+      "金額が大きい順",
+    ]);
+  });
+
+  it("適用中チップの種別ラベルは選択肢と同じ文言を使う", () => {
+    for (const option of ENTRY_TYPE_OPTIONS.filter((item) => item.value !== "all")) {
+      const [chip] = describeSearchFilters({
+        ...EMPTY_EXPENSE_SEARCH_FORM,
+        entryType: option.value,
+      });
+      expect(chip?.label).toBe(option.label);
+    }
   });
 });
