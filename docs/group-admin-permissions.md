@@ -6,8 +6,6 @@
 親 Issue: [#209 グループ/メンバー管理MVPを整備する](https://github.com/hondasports/kakeibo/issues/209)
 境界整理 Issue: [#212](https://github.com/hondasports/kakeibo/issues/212)
 
-後続 Issue（#213 以降）は、このドキュメントを前提に実装する。
-
 ## 1. 目的
 
 - Phase1 で作る管理操作と Phase2 へ送る操作を明確にする
@@ -263,50 +261,3 @@ group admin から他ユーザーの Clerk アカウントを削除する機能�
 | オーナー権限譲渡 | `convex/groups/members.ts` `transferGroupOwnership` | あり | 譲渡先は member のみ。昇格→降格順（#222, #225） |
 | グループ管理 UI | `src/features/group-admin/components/GroupSettingsPanel.tsx` | UI のみ | Phase1 で画面構成整理（#214） |
 | グループ運用手順 | `docs/technical-design.md` 6.3 | — | 本ドキュメントを正本とする |
-
-## 10. 後続 Issue への参照
-
-| 順序 | Issue | 本ドキュメントの参照セクション |
-| --- | --- | --- |
-| 1 | #212（本 Issue） | 全体 |
-| 2 | #213 管理操作共通ガード | `docs/group-admin-guards.md` |
-| 3 | #214 画面構成 | 4.2, 5, `docs/group-admin-ui-layout.md` |
-| 4 | #215 グループ名変更 | 4.2, 5 |
-| 5 | #216 メンバー一覧 | 4.2, 5 |
-| 6 | #217 メンバー解除 | 7.1, 8.1 |
-| 7 | #218 pending 一覧 | 4.2, 5 |
-| 8 | #219 pending 取り消し | 4.2, 5, 7.2 |
-| 9 | #220 権限テスト/E2E | 4.2, 7.2 |
-| — | #221–#227 Phase2 | 6, 8.2 |
-
-## 11. 完了条件（#212）
-
-- [x] Phase1/Phase2 の境界が明確になっている（セクション 3, 5, 6）
-- [x] owner/member の権限差が整理されている（セクション 4）
-- [x] Phase1 で実装しない危険操作が明記されている（セクション 6）
-- [x] 後続 Issue がこの方針を参照できる（セクション 10）
-
-## 12. 受け入れ確認（#209）
-
-親 Issue [#209](https://github.com/hondasports/kakeibo/issues/209) の受け入れ条件。
-子 Issue #212–#220 の完了後、以下で Phase1 MVP の受け入れを確認する。
-
-| 受け入れ条件 | 確認方法 | 状態 |
-| --- | --- | --- |
-| owner はグループ管理画面でグループ情報・メンバー・pending 招待を確認できる | `GroupSettingsPanel` UI + `e2e/group-access.spec.ts` | [x] |
-| owner は Phase1 対象の管理操作を実行できる | `convex/groups/members.ts` mutations + E2E smoke | [x] |
-| member は管理操作を実行できない | UI 非表示 + `GroupSettingsPanel.dangerZone.test.tsx`・`GroupSettingsPanel.nameEdit.test.tsx` | [x] |
-| member が直接 mutation を呼んでも拒否される | `convex/groups/groups.test.ts` Phase1 owner-only permissions | [x] |
-| グループからのメンバー解除と Clerk ユーザー削除が混同されていない | §7.1 + `removeMemberHandler` unit test | [x] |
-| pending 招待の表示・取り消しができる | `GroupPendingInvitationList` + E2E | [x] |
-| 危険操作には確認導線がある | `ConfirmDangerousActionDialog` + E2E | [x] |
-| Phase2 対象機能は M21 の Issue として分離されている | §6 + 危険な操作セクション（#222 譲渡 UI、#224 削除 UI） | [x] |
-
-検証コマンド（push 前）:
-
-```bash
-pnpm test --run
-pnpm run lint && pnpm run format:check && pnpm run build
-# Clerk 資格情報がある環境のみ
-pnpm exec playwright test e2e/group-access.spec.ts --grep @group-access
-```
