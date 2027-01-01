@@ -4,12 +4,6 @@ import {
   EMAIL_SUPPRESSION_REASONS,
   EMAIL_WEBHOOK_EVENT_TYPES,
 } from "../../lib/domain/email/model";
-export {
-  TRANSACTIONAL_EMAIL_TYPES,
-  TRANSACTIONAL_EMAIL_JOB_STATUSES,
-  EMAIL_SUPPRESSION_REASONS,
-  EMAIL_WEBHOOK_EVENT_TYPES,
-} from "../../lib/domain/email/model";
 import { v } from "convex/values";
 
 export const transactionalEmailTypeValidator = v.union(

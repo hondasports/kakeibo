@@ -736,7 +736,7 @@ OpenAI 応答 envelope の取り出し・mock 結果は `lib/convex/receiptImage
   呼出時に読む環境スナップショットと、`getMockResult`/`callOpenAIReceiptExtractor` の合成。
 - **プレゼンテーション**: `convex/receiptImageExtraction/extraction.ts` は
   `requireAuthenticatedUserId`・互換export（`extractReceiptFieldsFromImage`・
-  `extractReceiptFieldsHandler`・型/関数再export）のみ。ドメインエラーだけを
+  `extractReceiptFieldsHandler`）のみ。ドメインエラーだけを
   ConvexError へ変換し、判定順序と全エラー文言は不変とする。
 
 `aiExpenseDrafts` のレビュー明細置換（`replaceDraftItemsForReview`）は、infra に混在

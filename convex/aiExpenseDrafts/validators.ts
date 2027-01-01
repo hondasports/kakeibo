@@ -42,19 +42,6 @@ export const receiptItemLineTypeValidator = v.union(
   ...RECEIPT_ITEM_LINE_TYPES.map((lineType) => v.literal(lineType)),
 );
 
-export {
-  AI_EXPENSE_DRAFT_CONFIDENCE_THRESHOLD,
-  AI_EXPENSE_DRAFT_DOCUMENT_TYPES,
-  AI_EXPENSE_DRAFT_REVIEW_REASONS,
-  AI_EXPENSE_DRAFT_SOURCE_TYPES,
-  AI_EXPENSE_DRAFT_STATUSES,
-  type AiExpenseDraftConfidence,
-  type AiExpenseDraftDocumentType,
-  type AiExpenseDraftReviewReason,
-  type AiExpenseDraftSourceType,
-  type AiExpenseDraftStatus,
-} from "../../lib/domain/aiExpenseDrafts/constants";
-
 export const aiExpenseDraftStatusValidator = v.union(
   ...AI_EXPENSE_DRAFT_STATUSES.map((value) => v.literal(value)),
 );
