@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useMutation } from "convex/react";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import type { CategoryPreview } from "../../summary-shared/components/ReceiptRow";
+import { useRecordDelete } from "../../summary-shared/hooks/useRecordDelete";
 import type { ReceiptItem } from "../../summary-shared/types/types";
 import type { useWeeklyBulkSelection } from "./useWeeklyBulkSelection";
 
@@ -11,9 +12,6 @@ type BulkSelection = ReturnType<typeof useWeeklyBulkSelection>;
 /** 週次明細操作のdialog・保存・feedback状態を保持する。 */
 function useWeeklyRecordActionState() {
   const [editingReceipt, setEditingReceipt] = useState<ReceiptItem | null>(null);
-  const [deletingReceipt, setDeletingReceipt] = useState<ReceiptItem | null>(null);
-  const [deleteSaving, setDeleteSaving] = useState(false);
-  const [deleteError, setDeleteError] = useState("");
   const [saveMessage, setSaveMessage] = useState("");
   const [bulkCategoryOpen, setBulkCategoryOpen] = useState(false);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
@@ -23,18 +21,12 @@ function useWeeklyRecordActionState() {
     bulkCategoryOpen,
     bulkDeleteOpen,
     bulkSaving,
-    deleteError,
-    deleteSaving,
-    deletingReceipt,
     editingReceipt,
     previewCategory,
     saveMessage,
     setBulkCategoryOpen,
     setBulkDeleteOpen,
     setBulkSaving,
-    setDeleteError,
-    setDeleteSaving,
-    setDeletingReceipt,
     setEditingReceipt,
     setPreviewCategory,
     setSaveMessage,
@@ -44,8 +36,6 @@ function useWeeklyRecordActionState() {
 /** 週次明細操作に使うConvex mutationを束ねる。 */
 function useWeeklyRecordMutations() {
   return {
-    deleteExpenseEntry: useMutation(api.expenseEntries.mutations.deleteExpenseEntry),
-    deleteReceipt: useMutation(api.receipts.crud.deleteReceipt),
     bulkUpdateSpendingCategories: useMutation(
       api.expenseEntries.mutations.bulkUpdateSpendingCategories,
     ),
@@ -54,48 +44,6 @@ function useWeeklyRecordMutations() {
 }
 
 type WeeklyRecordMutations = ReturnType<typeof useWeeklyRecordMutations>;
-
-/** 選択中の支出entryまたはレシートを削除するhandlerを作る。 */
-function createConfirmDelete({
-  mutations,
-  setDeleteError,
-  setDeleteSaving,
-  setDeletingReceipt,
-  setSaveMessage,
-  deletingReceipt,
-}: {
-  mutations: Pick<WeeklyRecordMutations, "deleteExpenseEntry" | "deleteReceipt">;
-  setDeleteError: (error: string) => void;
-  setDeleteSaving: (saving: boolean) => void;
-  setDeletingReceipt: (receipt: ReceiptItem | null) => void;
-  setSaveMessage: (message: string) => void;
-  deletingReceipt: ReceiptItem | null;
-}) {
-  return async () => {
-    if (!deletingReceipt) {
-      return;
-    }
-    setDeleteSaving(true);
-    setDeleteError("");
-    try {
-      if (deletingReceipt.recordType === "expenseEntry") {
-        await mutations.deleteExpenseEntry({
-          expenseEntryId: deletingReceipt._id as Id<"expenseEntries">,
-        });
-      } else {
-        await mutations.deleteReceipt({
-          receiptId: deletingReceipt._id as Id<"receipts">,
-        });
-      }
-      setDeletingReceipt(null);
-      setSaveMessage("記録を削除しました。");
-    } catch {
-      setDeleteError("削除に失敗しました。時間をおいて再度お試しください。");
-    } finally {
-      setDeleteSaving(false);
-    }
-  };
-}
 
 /** 選択明細のカテゴリを一括変更するhandlerを作る。 */
 function createBulkChangeCategory({
@@ -175,20 +123,14 @@ function createBulkDelete({
 export function useWeeklyRecordActions({ bulkSelection }: { bulkSelection: BulkSelection }) {
   const state = useWeeklyRecordActionState();
   const mutations = useWeeklyRecordMutations();
-  const handleConfirmDelete = createConfirmDelete({
-    mutations,
-    setDeleteError: state.setDeleteError,
-    setDeleteSaving: state.setDeleteSaving,
-    setDeletingReceipt: state.setDeletingReceipt,
-    setSaveMessage: state.setSaveMessage,
-    deletingReceipt: state.deletingReceipt,
-  });
+  const recordDelete = useRecordDelete({ setSaveMessage: state.setSaveMessage });
+  const { setDeleteError } = recordDelete;
   const handleBulkChangeCategory = createBulkChangeCategory({
     bulkSelection,
     mutations,
     setBulkCategoryOpen: state.setBulkCategoryOpen,
     setBulkSaving: state.setBulkSaving,
-    setDeleteError: state.setDeleteError,
+    setDeleteError,
     setPreviewCategory: state.setPreviewCategory,
     setSaveMessage: state.setSaveMessage,
   });
@@ -197,18 +139,18 @@ export function useWeeklyRecordActions({ bulkSelection }: { bulkSelection: BulkS
     mutations,
     setBulkDeleteOpen: state.setBulkDeleteOpen,
     setBulkSaving: state.setBulkSaving,
-    setDeleteError: state.setDeleteError,
+    setDeleteError,
     setSaveMessage: state.setSaveMessage,
   });
 
   return {
     editingReceipt: state.editingReceipt,
     setEditingReceipt: state.setEditingReceipt,
-    deletingReceipt: state.deletingReceipt,
-    setDeletingReceipt: state.setDeletingReceipt,
-    deleteSaving: state.deleteSaving,
-    deleteError: state.deleteError,
-    setDeleteError: state.setDeleteError,
+    deletingReceipt: recordDelete.deletingReceipt,
+    setDeletingReceipt: recordDelete.setDeletingReceipt,
+    deleteSaving: recordDelete.deleteSaving,
+    deleteError: recordDelete.deleteError,
+    setDeleteError,
     saveMessage: state.saveMessage,
     setSaveMessage: state.setSaveMessage,
     bulkCategoryOpen: state.bulkCategoryOpen,
@@ -218,7 +160,7 @@ export function useWeeklyRecordActions({ bulkSelection }: { bulkSelection: BulkS
     bulkSaving: state.bulkSaving,
     previewCategory: state.previewCategory,
     setPreviewCategory: state.setPreviewCategory,
-    handleConfirmDelete,
+    handleConfirmDelete: recordDelete.confirmDelete,
     handleBulkChangeCategory,
     handleBulkDelete,
   };
