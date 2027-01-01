@@ -107,7 +107,7 @@ ID で受け取った対象が active group に属するかの確認など、操
 `requireSystemAdminActor` による active admin 確認を入口で実行する。`systemAdmins` の
 active record だけを許可し、クライアント引数、Clerk metadata、メールアドレスを権限根拠にしない。
 
-システム管理者の認可と管理 API は `convex/systemAdmins.ts`、`/admin` UI と `SystemAdminRouteGuard` は
+システム管理者の認可は `lib/usecase/systemAdmin/actor.ts`、管理 API は `convex/systemAdmin*.ts`、`/admin` UI と `SystemAdminRouteGuard` は
 `src/features/system-admin` にある。設計の正本は `docs/system-admin-authorization.md` を参照する。
 
 この認可は家計データのグループ認可を置き換えない。
@@ -150,7 +150,7 @@ Clerkの招待ticketで登録したあと `/group/setup` へ進む。招待ペ�
 
 - `upsertUser` に失敗すると、専用の画面（`AccountInitializationFailureScreen`）で家計簿本体を止める
 - 「もう一度試す」で再実行できる。再実行中は家計簿本体を表示し、再実行も失敗すると失敗画面へ戻る
-- タイマー等による自動の再試行は無い。再サインイン等で Convex 認証が確立し直したときは再実行する
+- タイマー等による自動の再試行は無い。失敗した後に、再サインイン等で Convex 認証が確立し直したときは再実行する
 - 所属グループ解決後のデフォルトカテゴリ seed（`seedDefaultCategories`）の失敗は、記録だけで家計簿の利用は止めない
 
 ## 環境変数

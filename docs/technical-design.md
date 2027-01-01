@@ -281,7 +281,7 @@ Convex関数を実装する時点で、未認証の場合に拒否されるこ�
 - 招待の有効期限は作成（`createdAt`）から7日間で、案内メールの「有効期限は7日間です」と一致させる。ちょうど7日の境界は期限切れとする。期限切れの判定は受諾・preview のたびに行い、pending のまま期限を過ぎた招待は `expired` へ遷移させる遅延更新とする（期限管理のバッチ処理は持たない）。遅延更新は専用の `settleGroupInvitationExpiry` mutation が担い、action は本体の preview/accept を呼ぶ前にこれを呼んで状態を確定させる。本体の mutation で patch してから例外を返すと rollback で確定が取り消され招待が pending のまま残り続けるため、この分離が必要である。期限切れ招待の受諾・preview は「招待の有効期限が切れています。招待者に再送を依頼してください」を返す。
 - `setActiveGroup` は、ログイン中ユーザーが所属しているグループだけを active にできる。
 - `removeMember` はユーザー本人の `users` レコードや Clerk アカウントは削除しない。
-- `requestGroupDeletion` はjob作成、`groups.status = deleting`、依頼者の`activeGroupId`解除を同一transactionで行い、bounded workerへ委譲する。Clerk アカウントや`users`レコードは削除しない（#224）。
+- `requestGroupDeletion` はjob作成、`groups.status = deleting`、依頼者の`activeGroupId`解除を同一transactionで行い、bounded workerへ委譲する。Clerk アカウントや`users`レコードは削除しない。
 - owner削除のworkerは`recipientSnapshot → startedEnqueue → purge registry → finalSweep → completedEnqueue → recipientCleanup`の順で進める。`finalSweep`でpurge registryの対象データが残っていれば、最初に残っているpurge stageへ戻して再実行する。通知はbusiness keyでdedupeし、全recipientのenqueue/skipとcleanup完了後だけjobを`completed`にする。
 - deleting groupは通常のmembership解決と招待受諾から除外し、background処理も結果保存transactionでgroup lifecycleを再確認する。
 - `transferGroupOwnership` と `requestGroupDeletion` は owner のみが UI と mutation から実行できる。
@@ -295,7 +295,6 @@ active admin 確認を入口または公開actionの事前認可で実行し、a
 fail closed にする。
 
 システム管理者は管理情報だけを扱い、家計データのグループ認可を迂回できない。
-現行コードでは `systemAdmins` テーブル、関連 API、`/admin` UI は実装済みである。
 設計の正本は `docs/system-admin-authorization.md` を参照する。
 
 ## 7. 画面とルーティング

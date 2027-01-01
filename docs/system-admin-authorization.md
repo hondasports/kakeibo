@@ -52,7 +52,7 @@ MVP のシステム管理者ロールは `admin` だけとする。`support` な
 
 テーブル定義とindexは `convex/schema.ts`、action の値集合は `SYSTEM_ADMIN_AUDIT_ACTIONS`（`lib/domain/systemAdmin/auditLog.ts`）が正本。
 
-検索・閲覧も、最小metadata（検索種別、検索語hash、結果件数）を添えて監査ログに記録する。
+検索は検索種別・検索語hash・結果件数を、ユーザー・グループの詳細の閲覧は対象IDと結果件数を、監査ログに記録する。
 監査ログにはJWT、秘密情報、検索語の平文、金額、店名、メモ、レシート画像、AI解析結果などを保存しない。
 
 ### 3.3 `systemAdminNotifications`
