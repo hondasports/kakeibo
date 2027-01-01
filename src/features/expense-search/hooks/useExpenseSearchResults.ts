@@ -2,7 +2,7 @@ import { useState } from "react";
 import type {
   ExpenseSearchReceipt,
   ExpenseSearchResult,
-} from "../../../../lib/convex/expenseSearch/searchExpenses";
+} from "../../../../lib/domain/expenseSearch/searchResult";
 import type { ExpenseSearchFormState } from "../lib/searchParams";
 import { mergeSearchPage } from "../lib/expenseSearchItems";
 import { useExpenseSearchQuery } from "./useExpenseSearchQuery";

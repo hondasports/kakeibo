@@ -45,6 +45,14 @@ async function addAdmin(
   );
 }
 
+async function snapshotAdminState(t: ReturnType<typeof convexTest>) {
+  return t.run(async (ctx) => ({
+    admins: await ctx.db.query("systemAdmins").collect(),
+    audits: await ctx.db.query("systemAdminAuditLogs").collect(),
+    notifications: await ctx.db.query("systemAdminNotifications").collect(),
+  }));
+}
+
 describe("system admin authorization lifecycle", () => {
   // 環境ラベル未設定は fail-closed のため、表示用ラベルを明示して検証する
   beforeEach(() => {
@@ -276,88 +284,141 @@ describe("system admin authorization lifecycle", () => {
     expect(actorTarget.page[0]).toMatchObject({ action: "system_admin_revoked" });
   });
 
-  it("自己操作・最後のadmin剥奪・理由不備・存在しない対象を拒否する", async () => {
+  it("自分自身への付与を拒否し、管理者・監査・通知を変えない", async () => {
     const t = convexTest(schema, convexTestModules);
-    const users = await seedUsers(t, ["owner", "other"]);
+    const users = await seedUsers(t, ["owner"]);
     await addAdmin(t, users.owner);
-    const owner = t.withIdentity(identity("owner"));
+    const before = await snapshotAdminState(t);
 
     await expect(
-      owner.mutation(internal.systemAdmins.grantSystemAdmin, {
+      t.withIdentity(identity("owner")).mutation(internal.systemAdmins.grantSystemAdmin, {
         targetUserId: users.owner,
         reason: "自己付与",
       }),
-    ).rejects.toThrow();
-    await expect(
-      owner.mutation(internal.systemAdmins.revokeSystemAdmin, {
-        targetUserId: users.owner,
-        reason: "自己剥奪",
-      }),
-    ).rejects.toThrow();
-    await expect(
-      owner.mutation(internal.systemAdmins.grantSystemAdmin, {
-        targetUserId: users.other,
-        reason: " ",
-      }),
-    ).rejects.toThrow();
-    await expect(
-      owner.mutation(internal.systemAdmins.grantSystemAdmin, {
-        targetUserId: users.other,
-        reason: "x".repeat(501),
-      }),
-    ).rejects.toThrow();
-    await expect(
-      owner.mutation(internal.systemAdmins.revokeSystemAdmin, {
-        targetUserId: users.other,
-        reason: "対象外",
-      }),
-    ).rejects.toThrow();
-    await expect(
-      owner.mutation(internal.systemAdmins.grantSystemAdmin, {
-        targetUserId: "missing" as Id<"users">,
-        reason: "対象外",
-      }),
-    ).rejects.toThrow();
+    ).rejects.toThrow("自分自身は操作できません");
+
+    expect(await snapshotAdminState(t)).toEqual(before);
   });
 
-  it("最後のadminは剥奪できず、recoverはactive admin不在時だけ使える", async () => {
+  it("管理者が2人いても自分自身は剥奪できず、管理者・監査・通知を変えない", async () => {
     const t = convexTest(schema, convexTestModules);
     const users = await seedUsers(t, ["owner", "other"]);
     await addAdmin(t, users.owner);
+    await addAdmin(t, users.other);
+    const before = await snapshotAdminState(t);
+
+    await expect(
+      t.withIdentity(identity("owner")).mutation(internal.systemAdmins.revokeSystemAdmin, {
+        targetUserId: users.owner,
+        reason: "自己剥奪",
+      }),
+    ).rejects.toThrow("自分自身は操作できません");
+
+    const after = await snapshotAdminState(t);
+    expect(after).toEqual(before);
+    expect(after.admins.map((admin) => admin.status)).toEqual(["active", "active"]);
+  });
+
+  it("管理者が1人だけのときも自分自身の剥奪を拒否する", async () => {
+    const t = convexTest(schema, convexTestModules);
+    const users = await seedUsers(t, ["owner"]);
+    await addAdmin(t, users.owner);
+    const before = await snapshotAdminState(t);
+
+    await expect(
+      t.withIdentity(identity("owner")).mutation(internal.systemAdmins.revokeSystemAdmin, {
+        targetUserId: users.owner,
+        reason: "自己剥奪",
+      }),
+    ).rejects.toThrow("自分自身は操作できません");
+
+    expect(await snapshotAdminState(t)).toEqual(before);
+  });
+
+  it.each([
+    ["空白だけ", " "],
+    ["501文字", "x".repeat(501)],
+  ])("付与の理由が%sなら拒否し、管理者・監査・通知を変えない", async (_label, reason) => {
+    const t = convexTest(schema, convexTestModules);
+    const users = await seedUsers(t, ["owner", "other"]);
+    await addAdmin(t, users.owner);
+    const before = await snapshotAdminState(t);
+
+    await expect(
+      t.withIdentity(identity("owner")).mutation(internal.systemAdmins.grantSystemAdmin, {
+        targetUserId: users.other,
+        reason,
+      }),
+    ).rejects.toThrow("理由は1〜500文字で入力してください");
+
+    expect(await snapshotAdminState(t)).toEqual(before);
+  });
+
+  it("active管理者ではない対象の剥奪と、存在しない利用者への付与を拒否する", async () => {
+    const t = convexTest(schema, convexTestModules);
+    const users = await seedUsers(t, ["owner", "other", "deleted"]);
+    await addAdmin(t, users.owner);
+    await t.run(async (ctx) => ctx.db.delete(users.deleted));
+    const before = await snapshotAdminState(t);
     const owner = t.withIdentity(identity("owner"));
+
     await expect(
       owner.mutation(internal.systemAdmins.revokeSystemAdmin, {
         targetUserId: users.other,
         reason: "対象外",
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow("対象はactive管理者ではありません");
+    await expect(
+      owner.mutation(internal.systemAdmins.grantSystemAdmin, {
+        targetUserId: users.deleted,
+        reason: "対象外",
+      }),
+    ).rejects.toThrow("対象ユーザーが存在しません");
 
-    await t.run(async (ctx) => {
-      const admin = await ctx.db
-        .query("systemAdmins")
-        .withIndex("by_user_id", (q) => q.eq("userId", users.owner))
-        .unique();
-      if (admin)
-        await ctx.db.patch(admin._id, {
-          status: "revoked",
-          revokedAt: 2,
-          revokedByUserId: users.owner,
-          revokeReason: "復旧テスト",
-        });
+    expect(await snapshotAdminState(t)).toEqual(before);
+  });
+
+  it("active管理者が存在する間はrecoverを拒否し、管理者・監査・通知を変えない", async () => {
+    const t = convexTest(schema, convexTestModules);
+    const users = await seedUsers(t, ["owner", "other"]);
+    await addAdmin(t, users.owner);
+    const before = await snapshotAdminState(t);
+
+    await expect(
+      t.mutation(internal.systemAdmins.recoverSystemAdmin, {
+        targetUserId: users.other,
+        reason: "緊急復旧",
+        expectedEnvironment: "development",
+      }),
+    ).rejects.toThrow("active管理者が存在するため復旧できません");
+
+    const after = await snapshotAdminState(t);
+    expect(after).toEqual(before);
+    expect(after.admins.map((admin) => admin.userId)).toEqual([users.owner]);
+  });
+
+  it("active管理者が不在ならrecoverで復旧し、監査と通知を残す", async () => {
+    const t = convexTest(schema, convexTestModules);
+    const users = await seedUsers(t, ["owner", "other"]);
+    await addAdmin(t, users.owner, "revoked");
+
+    await expect(
+      t.mutation(internal.systemAdmins.recoverSystemAdmin, {
+        targetUserId: users.other,
+        reason: "緊急復旧",
+        expectedEnvironment: "development",
+      }),
+    ).resolves.toMatchObject({ status: "active" });
+
+    const state = await snapshotAdminState(t);
+    expect(state.admins.find((admin) => admin.userId === users.other)?.status).toBe("active");
+    expect(state.audits).toHaveLength(1);
+    expect(state.audits[0]).toMatchObject({
+      action: "system_admin_recovered",
+      targetUserId: users.other,
+      reason: "緊急復旧",
     });
-    const original = process.env.APP_DISPLAY_ENV;
-    process.env.APP_DISPLAY_ENV = "development";
-    try {
-      await expect(
-        t.mutation(internal.systemAdmins.recoverSystemAdmin, {
-          targetUserId: users.other,
-          reason: "緊急復旧",
-          expectedEnvironment: "development",
-        }),
-      ).resolves.toMatchObject({ status: "active" });
-    } finally {
-      process.env.APP_DISPLAY_ENV = original;
-    }
+    expect(state.notifications.length).toBeGreaterThan(0);
   });
 
   it("bootstrap/recoverは環境ラベル不一致を変更前に拒否する", async () => {

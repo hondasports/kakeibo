@@ -4,7 +4,7 @@
  * `.env.local.e2e-isolated.bak` へ逃がし、終了時に元の状態へ戻す。
  */
 
-import { copyFileSync, existsSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { constants, copyFileSync, existsSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { parseEnvFile } from "../sync-e2e-env.mjs";
@@ -17,18 +17,24 @@ export const envBackupPath = resolve(repoRoot, ".env.local.e2e-isolated.bak");
  * 既存の `.env.local` をバックアップとして退避する。
  * anonymous deploymentは `.env.local` を書き換えるため、ユーザーの
  * 通常開発用の接続先を終了時に復元できるようにする。
- * 前回異常終了で `.bak` が残っていた場合は先に復元する。
+ * 前回の `.bak` だけが残っていれば再利用し、両方ある場合は原本を判断しない。
  */
 export function backupEnvLocal({ envPath = envLocalPath, backupPath = envBackupPath } = {}) {
-  if (existsSync(backupPath) && !existsSync(envPath)) {
-    renameSync(backupPath, envPath);
+  if (!existsSync(envPath)) return existsSync(backupPath);
+
+  try {
+    copyFileSync(envPath, backupPath, constants.COPYFILE_EXCL);
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+    throw new Error(
+      ".env.local と .env.local.e2e-isolated.bak が両方あります。" +
+        "同じworktreeで実行中の処理がないことを確認し、ローカルで両方の内容を確認してください。" +
+        ".bak が原本なら .env.local を安全な場所に退避し、.bak を .env.local に戻してください。" +
+        ".env.local が原本なら .bak を安全な場所に退避してください。",
+    );
   }
-  if (existsSync(envPath)) {
-    copyFileSync(envPath, backupPath);
-    rmSync(envPath);
-    return true;
-  }
-  return false;
+  rmSync(envPath);
+  return true;
 }
 
 export function restoreEnvLocal({ envPath = envLocalPath, backupPath = envBackupPath } = {}) {

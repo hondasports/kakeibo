@@ -16,8 +16,6 @@ export type LineWebhookEventFields = {
   delivery: LineWebhookDelivery;
   userId?: string;
   messageId?: string;
-  messageText?: string;
-  postbackData?: string;
   eventTimestamp?: number;
   createdAt: number;
 };

@@ -12,9 +12,9 @@ import {
   formatTaxRateLabel,
   formatYenLabel,
   getAmountBasisLabel,
-  getReviewReasonLabel,
   getTaxResolutionSourceLabel,
 } from "./receiptTaxLabels";
+import { getReviewReasonDetailLabel } from "./reviewReasonLabels";
 
 type ReceiptItemTaxViewModel = {
   itemName: string;
@@ -118,7 +118,7 @@ export function toReceiptItemTaxViewModel(item: ReviewItemValues): ReceiptItemTa
     resolutionReasonLabel:
       context.status === "resolved" ? getTaxResolutionSourceLabel(context.source) : undefined,
     reviewReasonLabels:
-      context.status === "unresolved" ? context.reasons.map(getReviewReasonLabel) : [],
+      context.status === "unresolved" ? context.reasons.map(getReviewReasonDetailLabel) : [],
     markerLabels: item.markers ?? (item.taxMarker ? [item.taxMarker] : []),
     showAmountBasisSelect: context.status === "unresolved" && context.amountBasis === "unknown",
   };

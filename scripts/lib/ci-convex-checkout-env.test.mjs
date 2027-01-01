@@ -37,16 +37,42 @@ describe("backup/restore .env.local", () => {
     }
   });
 
-  it("recovers a leftover backup from a crashed run before backing up again", () => {
+  it("refuses a second run without changing either file or exposing values", () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "ci-convex-"));
+    try {
+      const envPath = path.join(dir, ".env.local");
+      const backupPath = path.join(dir, ".env.local.e2e-isolated.bak");
+      writeFileSync(envPath, "MARK=original-marker\n");
+      backupEnvLocal({ envPath, backupPath });
+      writeFileSync(envPath, "MARK=active-marker\n");
+
+      let message;
+      try {
+        backupEnvLocal({ envPath, backupPath });
+      } catch (error) {
+        message = error.message;
+      }
+      expect(message).toMatch(/\.env\.local\.e2e-isolated\.bak.*確認.*退避.*戻/);
+      expect(message).not.toMatch(/original-marker|active-marker/);
+      expect(readFileSync(envPath, "utf8")).toBe("MARK=active-marker\n");
+      expect(readFileSync(backupPath, "utf8")).toBe("MARK=original-marker\n");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("restores a leftover backup after the next run", () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), "ci-convex-"));
     try {
       const envPath = path.join(dir, ".env.local");
       const backupPath = path.join(dir, ".env.local.e2e-isolated.bak");
       writeFileSync(backupPath, "CRASH_RECOVERY=1\n");
-      backupEnvLocal({ envPath, backupPath });
-      // 残っていた .bak が .env.local へ戻り、そのまま再度バックアップに移る
+      expect(backupEnvLocal({ envPath, backupPath })).toBe(true);
       expect(existsSync(envPath)).toBe(false);
       expect(readFileSync(backupPath, "utf8")).toBe("CRASH_RECOVERY=1\n");
+      writeFileSync(envPath, LOCAL_ENV_CONTENT);
+      expect(restoreEnvLocal({ envPath, backupPath })).toBe(true);
+      expect(readFileSync(envPath, "utf8")).toBe("CRASH_RECOVERY=1\n");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -5,6 +5,7 @@ import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
+import { zeroDeletedCounts } from "../lib/domain/groupDeletion/counts";
 import { convexTestModules } from "./test.setup";
 import {
   STRANDED_RECOVERY_BATCH_SIZE,
@@ -1115,4 +1116,146 @@ describe("recoverStrandedRequests（Clerk削除済みfailedの自動復旧）", 
     expect(request?.status).toBe("identity_deleted");
     expect(request?.identityDeletedAt).toBeDefined();
   });
+});
+
+describe("finalizeAccountDeletion の前提確認", () => {
+  // scheduleFinalize が登録する再実行を teardown 後に実行しない。
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const userId = "https://clerk.example.test|finalize-guard";
+
+  const notFinalizableStatuses = [
+    "requested",
+    "preparing_groups",
+    "purging_groups",
+    "deleting_identity",
+    "retry_wait",
+    "failed",
+  ] as const;
+
+  async function seedRequest(
+    t: ReturnType<typeof convexTest>,
+    status: "identity_deleted" | (typeof notFinalizableStatuses)[number],
+  ) {
+    return await t.run(async (ctx) => {
+      const userDbId = await ctx.db.insert("users", {
+        userId,
+        displayName: "退会前提テスト",
+        createdAt: 1,
+        updatedAt: 1,
+      });
+      const requestId = await ctx.db.insert("accountDeletionRequests", {
+        userId,
+        clerkUserId: "clerk-finalize-guard",
+        status,
+        leftGroupCount: 0,
+        deletedGroupCount: 0,
+        attemptCount: 0,
+        maxAttempts: 6,
+        createdAt: 1,
+        updatedAt: 1,
+        recipientEmailSnapshot: "finalize-guard@example.test",
+      });
+      await ctx.db.insert("lineWebhookEvents", {
+        webhookEventId: "finalize-guard-event",
+        eventType: "text",
+        delivery: "linked",
+        userId,
+        messageText: "退会前提テスト",
+        createdAt: 1,
+      });
+      return { requestId, userDbId };
+    });
+  }
+
+  const snapshot = (t: ReturnType<typeof convexTest>) =>
+    t.run(async (ctx) => ({
+      requests: await ctx.db.query("accountDeletionRequests").collect(),
+      users: await ctx.db.query("users").collect(),
+      lineEvents: await ctx.db.query("lineWebhookEvents").collect(),
+      purges: await ctx.db.query("accountDeletionGroupPurges").collect(),
+      emails: await ctx.db.query("transactionalEmailJobs").collect(),
+      scheduled: await ctx.db.system.query("_scheduled_functions").collect(),
+    }));
+
+  it.each(notFinalizableStatuses)(
+    "%s の退会要求は最終化を拒否し、利用者・データ・要求・メールを変えない",
+    async (status) => {
+      const t = convexTest(schema, convexTestModules);
+      const { requestId } = await seedRequest(t, status);
+      const before = await snapshot(t);
+
+      await expect(
+        t.mutation(internal.accountDeletion.finalizeAccountDeletion, { requestId }),
+      ).rejects.toThrow("Account deletion is not ready to finalize");
+
+      const after = await snapshot(t);
+      expect(after).toEqual(before);
+      expect(after.users).toHaveLength(1);
+      expect(after.lineEvents).toHaveLength(1);
+      expect(after.requests[0]?.status).toBe(status);
+      expect(after.emails).toEqual([]);
+      expect(after.scheduled).toEqual([]);
+    },
+  );
+
+  it.each(["pending", "running", "failed"] as const)(
+    "グループ削除の purge が %s のまま残る退会要求は最終化せず、利用者・データ・purge を変えない",
+    async (purgeStatus) => {
+      const t = convexTest(schema, convexTestModules);
+      const { requestId } = await seedRequest(t, "identity_deleted");
+      const purgeId = await t.run(async (ctx) => {
+        const groupId = await ctx.db.insert("groups", {
+          name: "削除が残るグループ",
+          status: "deleting",
+          createdAt: 1,
+          updatedAt: 1,
+        });
+        const groupDeletionJobId = await ctx.db.insert("groupDeletionJobs", {
+          targetGroupIdSnapshot: groupId,
+          targetGroupNameSnapshot: "削除が残るグループ",
+          source: "account_deletion",
+          status: "requested",
+          stage: "categories",
+          isActive: true,
+          attemptCount: 0,
+          maxAttempts: 6,
+          deletedCounts: zeroDeletedCounts(),
+          createdAt: 1,
+          updatedAt: 1,
+        });
+        return await ctx.db.insert("accountDeletionGroupPurges", {
+          requestId,
+          groupDeletionJobId,
+          targetGroupIdSnapshot: groupId,
+          targetGroupNameSnapshot: "削除が残るグループ",
+          status: purgeStatus,
+          createdAt: 1,
+          updatedAt: 1,
+        });
+      });
+      const before = await snapshot(t);
+
+      await expect(
+        t.mutation(internal.accountDeletion.finalizeAccountDeletion, { requestId }),
+      ).rejects.toThrow("Account deletion purge is not completed");
+
+      const after = await snapshot(t);
+      expect(after).toEqual(before);
+      expect(after.purges).toHaveLength(1);
+      expect(after.users).toHaveLength(1);
+      expect(after.lineEvents).toHaveLength(1);
+      expect(after.requests[0]?.status).toBe("identity_deleted");
+      expect(after.emails).toEqual([]);
+
+      // 同じ入力で purge だけを completed にすると先へ進む（拒否の理由が purge の状態だけであることの対照）。
+      await t.run(async (ctx) => ctx.db.patch(purgeId, { status: "completed" }));
+      await t.mutation(internal.accountDeletion.finalizeAccountDeletion, { requestId });
+      const resumed = await snapshot(t);
+      expect(resumed.purges).toEqual([]);
+      expect(resumed.users).toHaveLength(1);
+      expect(resumed.scheduled).toHaveLength(1);
+    },
+  );
 });

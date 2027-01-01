@@ -519,4 +519,57 @@ describe("system admin membership operations", () => {
         }),
     ).rejects.toThrow("システム管理者権限が必要です");
   });
+
+  it("status を持たないgroupをactiveとして扱い、所属を追加する", async () => {
+    const t = convexTest(schema, convexTestModules);
+    const fixture = await seedFixture(t);
+    await t.run(async (ctx) => ctx.db.patch(fixture.groupB, { status: undefined }));
+    expect((await t.run(async (ctx) => ctx.db.get(fixture.groupB)))?.status).toBeUndefined();
+
+    await t
+      .withIdentity(identity("admin"))
+      .mutation(internal.systemAdminMembership.systemAdminMembershipOperation, {
+        targetUserId: fixture.target,
+        operation: "add",
+        targetGroupId: fixture.groupB,
+        reason: "status未設定のgroup",
+      });
+
+    const members = await t.run(async (ctx) =>
+      ctx.db
+        .query("groupMembers")
+        .withIndex("by_group_id", (q) => q.eq("groupId", fixture.groupB))
+        .take(10),
+    );
+    expect(members.map((member) => member.userId)).toEqual(["target"]);
+  });
+
+  it.each(["deleting", "deleted", "archived"] as const)(
+    "%s のgroupへの所属追加を拒否し、所属・監査・通知を変えない",
+    async (status) => {
+      const t = convexTest(schema, convexTestModules);
+      const fixture = await seedFixture(t);
+      await t.run(async (ctx) => ctx.db.patch(fixture.groupB, { status }));
+      const snapshot = () =>
+        t.run(async (ctx) => ({
+          members: await ctx.db.query("groupMembers").collect(),
+          audits: await ctx.db.query("systemAdminAuditLogs").collect(),
+          notifications: await ctx.db.query("systemAdminNotifications").collect(),
+        }));
+      const before = await snapshot();
+
+      await expect(
+        t
+          .withIdentity(identity("admin"))
+          .mutation(internal.systemAdminMembership.systemAdminMembershipOperation, {
+            targetUserId: fixture.target,
+            operation: "add",
+            targetGroupId: fixture.groupB,
+            reason: "操作できないgroup",
+          }),
+      ).rejects.toThrow("active状態のグループだけを指定できます");
+
+      expect(await snapshot()).toEqual(before);
+    },
+  );
 });

@@ -5,6 +5,7 @@ import {
   getDateRangeError,
   getIsoDateError,
   getShopQueryError,
+  HISTORY_ENTRY_TYPES,
   HISTORY_SORT_ORDERS,
   parseExpenseSearchFilters,
   type HistoryEntryType,
@@ -47,8 +48,11 @@ function parseOptionalInteger(value: string): number | undefined {
 
 export function readExpenseSearchFormState(searchParams: URLSearchParams): ExpenseSearchFormState {
   const entryType = searchParams.get("type");
-  const normalizedEntryType: HistoryEntryType =
-    entryType === "expense" || entryType === "income" || entryType === "all" ? entryType : "all";
+  const normalizedEntryType: HistoryEntryType = (HISTORY_ENTRY_TYPES as readonly string[]).includes(
+    entryType ?? "",
+  )
+    ? (entryType as HistoryEntryType)
+    : "all";
   const sortOrderParam = searchParams.get("sort");
   return {
     entryType: normalizedEntryType,

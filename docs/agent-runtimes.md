@@ -11,6 +11,7 @@ Agentの実行環境（Agent CLI・端末操作ツール）の名前・コマン
 ## 共通
 
 - 委譲先は、初回も再開も `node scripts/run-worker.mjs --dir <handoffディレクトリ> -- <起動コマンド>` で包んで起動する。stdinを閉じ（閉じないと追加入力を待って止まることがある）、出力を `<dir>/log` に追記し、子プロセスのPIDを `<dir>/pid`、終了コードを `<dir>/exit` に書く。macOSでは子プロセスの終了までスリープを抑止する（`caffeinate -i -w <PID>`）。`run-worker.mjs` 自体は子プロセスが終わるまで戻らないので、背景実行するか、端末のタブの中で起動する。
+- 起動を拒否された場合（完了済みの報告が残っている、または `exit` がなく前回のPIDが生存中）は記録が更新されない。前回の終了と `skills/agent-handoff` の退避手順を確認し、旧記録で今回の報告を判定しない。
 - 報告は、起動した `run-worker.mjs` が標準エラーに出す `RUN_WORKER pid=<PID>` を確かめてから、`node scripts/wait-handoff-report.mjs --report <dir>/report.md --round <N> --pid <PID>` で待つ。背景で起動した直後は前回の `pid`・`exit` が残っていることがあるので、今回のPIDを渡して前回の記録と取り違えない（`pid` ファイルと違うPIDなら、前回の `exit`・`log` は出さない）。委譲先が報告を書かずに終わったときや、起動できなかったとき（`pid` が無く `exit` だけがある）は `WORKER_EXITED`（終了コード3）で知らせる。`run-worker.mjs` は、handoffディレクトリが起動時と違うもの（リンクへの差し替え等）になっていたら記録を書かず、`pid` が後の起動に替わっていたら `exit` を書かない。`log` を書けなくなったら `log-error` に理由を残す。
 - 許可待ちを画面から判定するときは、`wait-handoff-report.mjs` の `--surface` にcmuxのterminalのid（`term_…` 等）を渡し、その実行環境の許可待ちの文言（下の各節）を `--approval-pattern` に渡す。画面は `cmux terminal <terminalのid> screen read` で読む。
 - 編集前preflightのhookを置いているのはClaude Codeだけ（下の節）。Codex CLI・Devin CLIでは、編集前に `node scripts/check-task-worktree.mjs --require-clean` を自分で実行する。
@@ -33,6 +34,7 @@ Agentの実行環境（Agent CLI・端末操作ツール）の名前・コマン
   - RESTにはreview threadの解決状態が無い。403の本文が `ccr/review_threads` を案内しているときだけ、RESTに切り替えたあとで `GET /repos/{owner}/{repo}/pulls/{n}/ccr/review_threads` を1回呼び、解決状態（`resolved`・`outdated`）を埋める。`pulls/{n}/comments` のthreadとは、返信元コメントの `id` が `comment_ids` に含まれる要素で対応づける。`ccr/review_threads` にだけある未解決の要素（`pulls/{n}/comments` の取得の後に追加されたthread）は、`ccr:<comment_idsの先頭>` のidの未解決threadとして足す（解決済みは足さない）。埋めたときは `collect-pr-findings` の出力に `threadStateSource: "ccr"` が付く。案内は、403を受けた `gh repo view`・`gh pr view`・`gh pr checks`・`gh api graphql` のどれの本文からでも拾い、`check-merge-ready --wait` の周回をまたいで引き継ぐ。実行環境の名前では分岐しない。
   - 案内が無い、`ccr/review_threads` が失敗する（404等）、応答の形が違う、対応する要素が無い、のどれかなら、そのthreadの解決状態は不明のまま。inline commentがあるPRでは `check-merge-ready` が `READY` にならない。threadの状態はGitHubで確かめる。`--api rest` で強制しても、案内を見ていなければ呼ばない。
   - `ccr/review_threads` はローカル（`api.github.com`）では404になる。`ccr/comments/{comment_id}/resolve` は使わない。
+  - `scripts/promote-preview.mjs` は、どの環境でもREST（`gh api repos/...`）だけで動く。
   - `scripts/cleanup-worktrees.mjs` はRESTに切り替わらず、`KEEP: 未確認` を返す。
 - **クラウドセッションでのローカルE2E**: `.env.local` が無くても `pnpm run e2e:isolated -- <spec>` を実行できる。
   - `scripts/start-ci-convex.mjs` は `.env.local` を読まず、`process.env` から値を取って匿名のlocal Convex backendを自分で起動する。仕組みの正本は同スクリプト冒頭コメントと `docs/environment-variables.md` の「Local開発環境」節の直前の段落。

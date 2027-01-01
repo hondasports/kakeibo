@@ -123,6 +123,86 @@ describe("parseLineWebhookPayload", () => {
     ]);
   });
 
+  describe("空白だけのtext", () => {
+    const textEvent = (webhookEventId: string, text: unknown, extra = {}) => ({
+      type: "message",
+      webhookEventId,
+      source,
+      replyToken: `reply-${webhookEventId}`,
+      message: { type: "text", id: `message-${webhookEventId}`, text, ...extra },
+    });
+
+    it.each([
+      ["空文字列", ""],
+      ["半角空白", "   "],
+      ["全角空白", "\u3000\u3000"],
+      ["改行とタブ", "\n\r\n\t"],
+    ])("%sだけのtextはそのイベントだけを無視し、正常なイベントは返す", (_label, text) => {
+      expect(
+        parseLineWebhookPayload({
+          events: [
+            textEvent("event-blank", text),
+            textEvent("event-normal", "今週の支出"),
+            { type: "follow", webhookEventId: "event-follow", source },
+          ],
+        }),
+      ).toEqual([
+        {
+          webhookEventId: "event-normal",
+          eventType: "text",
+          lineUserId: "line-user-private",
+          replyToken: "reply-event-normal",
+          messageId: "message-event-normal",
+          messageText: "今週の支出",
+        },
+        {
+          webhookEventId: "event-follow",
+          eventType: "follow",
+          lineUserId: "line-user-private",
+        },
+      ]);
+    });
+
+    it("空白だけでも、必須IDの欠落・型の不一致・長すぎる値は全体を拒否する", () => {
+      const blankWith = (event: Record<string, unknown>) => ({
+        events: [event, textEvent("event-normal", "今週の支出")],
+      });
+      const blank = textEvent("event-blank", " ");
+      const cases: Record<string, unknown>[] = [
+        { ...blank, webhookEventId: undefined },
+        { ...blank, message: { type: "text", text: " " } },
+        { ...blank, message: { type: "text", id: "", text: " " } },
+        { ...blank, message: { type: "text", id: "a".repeat(257), text: " " } },
+        { ...blank, replyToken: 1 },
+        { ...blank, source: { type: "user" } },
+        { ...blank, message: { type: "text", id: "message-blank", text: " ".repeat(10_001) } },
+      ];
+      for (const event of cases) {
+        expect(() => parseLineWebhookPayload(blankWith(event))).toThrow(LineWebhookPayloadError);
+      }
+    });
+
+    it("textが文字列でない・キーがない・長すぎるときは、空白だけのイベントが混在していても全体を拒否する", () => {
+      const blank = textEvent("event-blank", " ");
+      const invalidTexts: unknown[] = [undefined, null, 1, ["a"], {}, "a".repeat(10_001)];
+      for (const text of invalidTexts) {
+        expect(() =>
+          parseLineWebhookPayload({ events: [blank, textEvent("event-invalid", text)] }),
+        ).toThrow(LineWebhookPayloadError);
+      }
+    });
+
+    it("無視するイベントも21件以上の上限に数える", () => {
+      const events = Array.from({ length: MAX_EVENTS_PER_REQUEST + 1 }, (_, index) =>
+        textEvent(`event-${index}`, " "),
+      );
+      expect(() => parseLineWebhookPayload({ events })).toThrow(LineWebhookPayloadError);
+      expect(parseLineWebhookPayload({ events: events.slice(0, MAX_EVENTS_PER_REQUEST) })).toEqual(
+        [],
+      );
+    });
+  });
+
   it.each([
     ["eventsがない", {}],
     ["event idがない", { events: [{ type: "follow", source }] }],

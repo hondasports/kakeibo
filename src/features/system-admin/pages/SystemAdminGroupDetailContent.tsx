@@ -8,6 +8,7 @@ import { SystemAdminMembershipChangeDialog } from "../components/SystemAdminMemb
 import { useSystemAdminGroupDetail } from "../hooks/useSystemAdminGroupDetail";
 import { displayLabel, groupStatusLabels } from "../lib/displayLabels";
 import { SystemAdminBackLink, SystemAdminPageFrame } from "./SystemAdminPageFrame";
+import { resolveMemberLabel } from "../lib/memberLabel";
 
 type GroupDetailState = ReturnType<typeof useSystemAdminGroupDetail>;
 type GroupDetail = NonNullable<GroupDetailState["detail"]>;
@@ -50,7 +51,7 @@ function GroupDetailStatusAlerts({
                   size="small"
                   variant="contained"
                 >
-                  {member.displayName ?? "ユーザー"}をownerへ
+                  {resolveMemberLabel(member)}をownerへ
                 </Button>
               ))}
           </Stack>
@@ -82,7 +83,7 @@ function GroupDetailDialogs({ detail, state }: { detail: GroupDetail; state: Gro
   const removeTarget = state.dialogMember
     ? {
         id: state.dialogMember.userDocumentId ?? "",
-        displayName: state.dialogMember.displayName ?? "ユーザー",
+        displayName: resolveMemberLabel(state.dialogMember),
         email: state.dialogMember.email,
         activeGroupId: null,
       }
@@ -90,7 +91,7 @@ function GroupDetailDialogs({ detail, state }: { detail: GroupDetail; state: Gro
   const roleDialogTarget = state.roleTarget
     ? {
         id: state.roleTarget.userDocumentId ?? "",
-        displayName: state.roleTarget.displayName ?? "ユーザー",
+        displayName: resolveMemberLabel(state.roleTarget),
         email: state.roleTarget.email,
         activeGroupId: null,
       }
@@ -98,7 +99,7 @@ function GroupDetailDialogs({ detail, state }: { detail: GroupDetail; state: Gro
   const roleSourceUser = state.roleSource
     ? {
         id: state.roleSource.userDocumentId ?? "",
-        displayName: state.roleSource.displayName ?? "ユーザー",
+        displayName: resolveMemberLabel(state.roleSource),
         email: state.roleSource.email,
       }
     : undefined;
@@ -149,10 +150,8 @@ function GroupDetailDialogs({ detail, state }: { detail: GroupDetail; state: Gro
         error={state.recoveryError}
         group={sourceGroup}
         onCancel={state.cancelRecovery}
-        onConfirm={state.executeRecovery}
-        onReasonChange={state.setRecoveryReason}
+        onConfirm={(reason) => void state.executeRecovery(reason)}
         open={state.recoveryTarget !== null}
-        reason={state.recoveryReason}
         recovering={state.recovering}
         target={state.recoveryTarget}
       />

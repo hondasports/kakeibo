@@ -15,6 +15,13 @@ export type ReviewBlockerCode =
   | "basis-conflict"
   | "missing-tax-summary";
 
+/** 金額確認・税率別集計の両方と、案内バナーが同じ文言で示す blocker の理由。 */
+export const REVIEW_BLOCKER_REASONS = {
+  missingItems: "比較対象の明細がありません",
+  missingAmount: "明細金額が未確定です",
+  basisConflict: "商品の税込／税抜設定が、レシートの税内訳と一致していません",
+} as const;
+
 /** 逆算由来の対象額だけに許容する±1円の一致を、直接印字の完全一致と区別する。 */
 export type ReviewMatchKind = "exact" | "approx";
 

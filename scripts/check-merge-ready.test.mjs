@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   EXIT_BLOCKED,
@@ -78,7 +80,8 @@ function makeWorld(over = {}) {
       mergeCommit: null,
     },
     rulesContexts: ["Lint", "Test"],
-    protectionContexts: null, // null は404（branch protection未設定）
+    protectionContexts: [],
+    baseTips: [BASE_SHA],
     checks: [check("Lint", "pass"), check("Test", "pass"), check("CodeRabbit", "skipping")],
     noChecksReported: false,
     workflowRuns: {
@@ -254,6 +257,7 @@ function createGh(world) {
       if (endpoint.includes("/branches/")) {
         if (world.protectionContexts === null) return fail("gh: Branch not protected (HTTP 404)");
         return ok({
+          commit: { sha: world.baseTips.length > 1 ? world.baseTips.shift() : world.baseTips[0] },
           protection: { required_status_checks: { contexts: world.protectionContexts } },
         });
       }
@@ -313,6 +317,9 @@ function createDeps(world, over = {}) {
   const clock = createClock();
   return {
     gh: createGh(world),
+    spawnListener: () => {
+      throw new Error("unavailable");
+    },
     // GraphQLが使えない世界では、本物の gh api graphql の経路（403を返すstub）を通す
     ...(world.graphqlUnavailable ? {} : { execGraphql: createGraphql(world) }),
     readRemotes: () => [{ name: "origin", url: "https://github.com/o/r.git" }],
@@ -515,6 +522,7 @@ describe("required-checks", () => {
   it("branch protectionが404でも落ちずrulesetだけで判定する", async () => {
     const world = makeWorld({ protectionContexts: null });
     const report = await evaluateMergeReady(options(), createDeps(world));
+    expect(report.baseTipSha).toBeNull();
     expect(judgmentOf(report, "required-checks").result).toBe("ok");
   });
 
@@ -823,9 +831,45 @@ describe("判定中のHEAD変更", () => {
     expect(judgmentOf(report, "head-changed").result).toBe("pending");
   });
 
+  it.each([true, false])("検証後のbase更新を通知してREADYを保つ (json=%s)", async (json) => {
+    const tip = "e".repeat(40);
+    const lines = [];
+    const code = await runCheckMergeReady(options({ json }), {
+      ...createDeps(makeWorld({ baseTips: [tip] })),
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(0);
+    if (json) {
+      expect(JSON.parse(lines[0])).toMatchObject({
+        baseSha: BASE_SHA,
+        baseTipSha: tip,
+        baseWarning: expect.stringContaining("影響する検証を取り直す"),
+      });
+    } else {
+      expect(lines[0]).toContain(`baseSha=${BASE_SHA} baseTipSha=${tip}`);
+      expect(lines.join("\n")).toContain("影響する検証を取り直す");
+    }
+  });
+
+  it.each([true, false])(
+    "PRのbaseが同じでも先端が動けばPENDING (REST=%s)",
+    async (graphqlUnavailable) => {
+      const world = makeWorld({ graphqlUnavailable, baseTips: [BASE_SHA, "e".repeat(40)] });
+      const report = await evaluateMergeReady(options(), createDeps(world));
+      expect(report.result).toBe("PENDING");
+      expect(judgmentOf(report, "head-changed").result).toBe("pending");
+    },
+  );
+
   it("変わらなければ判定を増やさない", async () => {
     const world = makeWorld();
-    const report = await evaluateMergeReady(options(), createDeps(world));
+    const deps = createDeps(world);
+    const report = await evaluateMergeReady(options(), deps);
+    expect(deps.gh.calls.filter((args) => args[1] === "repos/o/r/branches/preview")).toHaveLength(
+      2,
+    );
+    expect(report.baseTipSha).toBe(BASE_SHA);
+    expect(report.baseWarning).toBeUndefined();
     expect(report.judgments.some((j) => j.name === "head-changed")).toBe(false);
     expect(report.result).toBe("READY");
   });
@@ -835,6 +879,18 @@ describe("判定中のHEAD変更", () => {
     world.prViews = [world.pr, { ...world.pr, headRefOid: NEW_HEAD }];
     const report = await evaluateMergeReady(options(), createDeps(world));
     expect(report.result).toBe("BLOCKED");
+  });
+
+  it.each([true, false])("判定時のbase SHAを出力する (json=%s)", async (json) => {
+    const lines = [];
+    const world = makeWorld();
+    world.prViews = [world.pr, { ...world.pr, baseRefOid: "f".repeat(40) }];
+    await runCheckMergeReady(options({ json }), {
+      ...createDeps(world),
+      log: (l) => lines.push(l),
+    });
+    if (json) expect(JSON.parse(lines[0]).baseSha).toBe(BASE_SHA);
+    else expect(lines[0]).toContain(`baseSha=${BASE_SHA}`);
   });
 
   it("出力の1行目と--jsonに判定したHEADの完全なSHAを含める", async () => {
@@ -1728,5 +1784,177 @@ describe("toChecksFromRest（gh pr checks と同じ規則）", () => {
       { name: "deploy", state: "ERROR", bucket: "fail", workflow: "" },
       { name: "slow", state: "PENDING", bucket: "pending", workflow: "" },
     ]);
+  });
+});
+
+describe("マージ前のイベント待機", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function setup(over = {}) {
+    const world = makeWorld({ checks: [check("Lint", "pass")] });
+    const child = Object.assign(new EventEmitter(), {
+      stdout: new PassThrough(),
+      stderr: new PassThrough(),
+      kill: vi.fn(),
+    });
+    const signals = Object.assign(new EventEmitter(), { exit: vi.fn() });
+    const deps = createDeps(world, {
+      now: Date.now,
+      sleep: undefined,
+      log: vi.fn(),
+      logError: vi.fn(),
+      signals,
+      spawnListener: vi.fn(() => child),
+    });
+    const finish = (bucket = "pass") => {
+      world.checks = [check("Lint", "pass"), check("Test", bucket)];
+    };
+    const attach = () =>
+      child.stderr.write(
+        "Listening for events.\nChanges made before this point are not reported; read the current state now.\n",
+      );
+    const run = () =>
+      runCheckMergeReady(options({ wait: true, json: true, timeoutMinutes: 3, ...over }), deps);
+    return { child, deps, finish, attach, run, signals };
+  }
+
+  it("接続・再接続と通知で即時に再判定し、通知内容より最新のcheckを優先する", async () => {
+    const { child, deps, finish, attach, run } = setup();
+    const result = run();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(deps.spawnListener).toHaveBeenCalledWith(
+      "gh",
+      expect.arrayContaining([
+        "event",
+        "listen",
+        "--follow",
+        "--resource",
+        "https://github.com/o/r/pull/7",
+        "--event",
+      ]),
+      expect.anything(),
+    );
+    attach();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(deps.logError).toHaveBeenCalledTimes(2);
+    attach();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(deps.logError).toHaveBeenCalledTimes(3);
+    finish("fail");
+    child.stdout.write('{"data":{"conclusion":"success"}}\n');
+    expect(await result).toBe(EXIT_BLOCKED);
+    expect(JSON.parse(deps.log.mock.calls[0][0]).result).toBe("BLOCKED");
+    expect(child.kill).toHaveBeenCalledOnce();
+  });
+
+  it("購読を作り直した接続でも次の通知を待たずに再判定する", async () => {
+    const { child, deps, finish, attach, run } = setup();
+    const result = run();
+    await vi.advanceTimersByTimeAsync(0);
+    attach();
+    await vi.advanceTimersByTimeAsync(0);
+    finish();
+    child.stderr.write("Listening for events on a new subscription.\n");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(deps.log).toHaveBeenCalledOnce();
+    expect(await result).toBe(EXIT_READY);
+  });
+
+  it("判定中に届いた通知を次の待機まで保持する", async () => {
+    const { child, deps, finish, attach, run } = setup();
+    const result = run();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(deps.spawnListener).toHaveBeenCalledOnce();
+    deps.logError.mockImplementationOnce(() => {
+      finish();
+      child.stdout.write("{}\n");
+    });
+    attach();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(deps.log).toHaveBeenCalledOnce();
+    expect(await result).toBe(EXIT_READY);
+    expect(child.kill).toHaveBeenCalledOnce();
+  });
+
+  it("無通知なら120秒で再判定し、期限では再判定せず終了する", async () => {
+    const { child, deps, attach, run } = setup();
+    const result = run();
+    await vi.advanceTimersByTimeAsync(0);
+    attach();
+    await vi.advanceTimersByTimeAsync(119999);
+    expect(deps.logError).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(deps.logError).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(await result).toBe(EXIT_PENDING);
+    expect(child.kill).toHaveBeenCalledOnce();
+  });
+
+  it.each(["error", "close"])("%s 後は理由を一度だけ出して指定間隔で待つ", async (kind) => {
+    const { child, deps, attach, finish, run } = setup({ intervalSeconds: 7 });
+    const result = run();
+    await vi.advanceTimersByTimeAsync(0);
+    if (kind === "error") child.emit("error", Object.assign(new Error(), { code: "ENOENT" }));
+    else {
+      attach();
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    child.emit("close", 8);
+    await vi.advanceTimersByTimeAsync(7000);
+    finish();
+    await vi.advanceTimersByTimeAsync(6999);
+    expect(deps.log).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await result).toBe(EXIT_READY);
+    expect(deps.spawnListener).toHaveBeenCalledOnce();
+    expect(deps.logError.mock.calls.filter(([line]) => line.includes("gh event listen"))).toEqual([
+      [expect.stringContaining(kind === "error" ? "ENOENT" : "8")],
+    ]);
+  });
+
+  it("再取得直前に待ち受けが終了しても待機を延長しない", async () => {
+    const { child, deps, attach, finish, run } = setup();
+    const result = run();
+    await vi.advanceTimersByTimeAsync(0);
+    attach();
+    await vi.advanceTimersByTimeAsync(119000);
+    child.emit("close", 1);
+    finish();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(deps.log).toHaveBeenCalledOnce();
+    expect(await result).toBe(EXIT_READY);
+  });
+
+  it("再判定が例外でも停止する", async () => {
+    const { child, deps, attach, run } = setup();
+    deps.readHandled = vi
+      .fn()
+      .mockReturnValueOnce(new Map())
+      .mockImplementation(() => {
+        throw new Error("read failed");
+      });
+    const result = run();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(deps.spawnListener).toHaveBeenCalledOnce();
+    attach();
+    await expect(result).rejects.toThrow("read failed");
+    expect(child.kill).toHaveBeenCalledOnce();
+  });
+
+  it.each(["SIGINT", "SIGTERM"])("%s で子を停止する", async (signal) => {
+    const { child, signals, run } = setup();
+    const result = run();
+    await vi.advanceTimersByTimeAsync(0);
+    signals.emit(signal);
+    expect(child.kill).toHaveBeenCalledOnce();
+    expect(signals.exit).toHaveBeenCalledWith(signal === "SIGINT" ? 130 : 143);
+    await vi.advanceTimersByTimeAsync(180000);
+    await result;
+    expect(signals.listenerCount(signal)).toBe(0);
   });
 });

@@ -1,6 +1,6 @@
 import { Chip, Stack } from "@mui/material";
 import type { AiExpenseQueueStatus } from "../../../types/aiExpenseQueue";
-import { getReviewReasonLabel } from "./labels";
+import { getReviewReasonBriefLabel } from "./labels";
 
 export function ReviewReasonChips({
   reasons,
@@ -21,7 +21,7 @@ export function ReviewReasonChips({
         <Chip
           color={color}
           key={`${reason}-${index}`}
-          label={getReviewReasonLabel(reason)}
+          label={getReviewReasonBriefLabel(reason)}
           size="small"
           variant="outlined"
         />

@@ -1,3 +1,11 @@
+import type { GroupDeletionJobStatus } from "../../../../lib/domain/groupDeletion/groupDeletionJob";
+import {
+  formatGroupRoleLabel,
+  type GroupMembershipStatus,
+  type GroupRole,
+} from "../../../../lib/domain/groups/role";
+import type { SystemAdminStatus } from "../../../../lib/domain/systemAdmin/systemAdminStore";
+
 /**
  * /admin 画面で使う内部値の日本語表示ラベル。
  * Chip・フィルタ・詳細画面で同じ訳語を使うための正本。
@@ -10,34 +18,34 @@ export const groupStatusLabels: Record<string, string> = {
   archived: "アーカイブ済み",
 };
 
-export const systemAdminStatusLabels: Record<string, string> = {
+export const systemAdminStatusLabels = {
   active: "有効",
   revoked: "剥奪済み",
-};
+} satisfies Record<SystemAdminStatus, string>;
 
 export const auditResultLabels: Record<string, string> = {
   success: "成功",
   denied: "拒否",
 };
 
-export const groupRoleLabels: Record<string, string> = {
-  owner: "オーナー",
-  member: "メンバー",
-};
+/** role の文言はドメインの formatGroupRoleLabel が正本。 */
+export const groupRoleLabels = {
+  owner: formatGroupRoleLabel("owner"),
+  member: formatGroupRoleLabel("member"),
+} satisfies Record<GroupRole, string>;
 
-export const membershipStatusLabels: Record<string, string> = {
+export const membershipStatusLabels = {
   none: "なし",
-  member: "メンバー",
-  owner: "オーナー",
-};
+  ...groupRoleLabels,
+} satisfies Record<GroupMembershipStatus, string>;
 
-export const deletionJobStatusLabels: Record<string, string> = {
+export const deletionJobStatusLabels = {
   requested: "受付済み",
   running: "実行中",
   retry_wait: "再試行待ち",
   failed: "失敗",
   completed: "完了",
-};
+} satisfies Record<GroupDeletionJobStatus, string>;
 
 export const invitationStatusLabels: Record<string, string> = {
   pending: "保留中",

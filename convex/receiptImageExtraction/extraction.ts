@@ -9,20 +9,6 @@ import type {
 import { extractReceiptFields as extractReceiptFieldsUsecase } from "../../lib/usecase/receiptImageExtraction";
 import { toConvexEndpointError } from "../lib/errors";
 
-export type {
-  ExtractionConfidence,
-  ExtractReceiptFieldsResult,
-  ExtractReceiptItemResult,
-} from "../../lib/convex/receiptImageExtraction/types";
-
-export {
-  validateImageDataUrl,
-  validateExtractedDate,
-} from "../../lib/convex/receiptImageExtraction/validators";
-export { parseOpenAIResponse } from "../../lib/convex/receiptImageExtraction/parseExtraction";
-export { getMockResult } from "../../lib/convex/receiptImageExtraction/mock";
-export { getExtractorMode } from "../../lib/convex/receiptImageExtraction/mode";
-
 export async function extractReceiptFieldsFromImage(
   args: ExtractReceiptFieldsArgs,
 ): Promise<ExtractReceiptFieldsResult> {

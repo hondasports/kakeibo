@@ -1,16 +1,18 @@
 #!/usr/bin/env node
 /**
  * PRをマージしてよいかを最新HEADで判定し、その状態になるまで待つ（判定条件の正本はこのファイル）。
- * 外部commandは `gh` だけ。読み取りのみで、GitHubへ書き込まない。
+ * マージ前の待機では gh event listen が購読を作成または再利用する。PRは変更しない。
  *
  * 使い方:
  *   node scripts/check-merge-ready.mjs --pr <番号> [--handled <ファイル>] [--require-codex-review]
  *     [--wait] [--interval-seconds <秒>] [--timeout-minutes <分>] [--after-merge] [--json] [--repo <owner/name>]
  *
+ * - 先頭行に判定対象のPR番号、base名、HEAD（head）、PRのbase（baseSha）、マージ前はbase先端（baseTipSha）を出す。
  * - 判定ごとに `[ok|pending|blocked|skipped] <名前>: <理由>` を出し、最後の行に全体の結果
  *   `RESULT: READY|PENDING|BLOCKED` を出す。`--json` は同じ内容のJSONを標準出力に1つだけ出す。
  * - `--handled` は scripts/collect-pr-findings.mjs と同じ照合。渡さないと READY にならない。
- * - `--wait` は PENDING の間、間隔（既定30秒）をあけて判定を繰り返す。期限（既定60分）で打ち切る。
+ * - `--wait` は PENDING の間、通知または120秒ごとに再判定する。
+ *   通知が使えない場合とマージ後は指定間隔（既定30秒）で待つ。期限（既定60分）で打ち切る。
  *   途中経過は標準エラーへ出す。
  * - `--after-merge` はマージ後の確認。マージ済みであることと、マージ先の新しいSHAに対する
  *   baseのデプロイworkflowの結果だけを判定する。
@@ -30,6 +32,7 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { listenForPrEvents } from "./lib/pr-events.mjs";
 import {
   API_MODES,
   GraphqlUnavailableError,
@@ -438,21 +441,22 @@ export function summarize(judgments) {
 
 // ---------------------------------------------------------------- 取得と判定の組み立て
 
-function fetchRequiredContexts(gh, { owner, name }, base) {
+function fetchBranch(gh, { owner, name }, base) {
+  const response = gh(["api", `repos/${owner}/${name}/branches/${base}`]);
+  if (response.status === 0) return JSON.parse(response.stdout);
+  if (/404|not found|not protected/i.test(response.stderr)) return null;
+  throw new Error(`branch protectionを取得できません: ${response.stderr.trim()}`);
+}
+
+function fetchRequiredContexts(gh, { owner, name }, base, branch) {
   const contexts = new Set();
   const rules = ghJson(gh, ["api", `repos/${owner}/${name}/rules/branches/${base}`]);
   for (const rule of rules) {
     if (rule.type !== "required_status_checks") continue;
     for (const entry of rule.parameters?.required_status_checks ?? []) contexts.add(entry.context);
   }
-  const protection = gh(["api", `repos/${owner}/${name}/branches/${base}`]);
-  if (protection.status === 0) {
-    const parsed = JSON.parse(protection.stdout);
-    for (const context of parsed.protection?.required_status_checks?.contexts ?? []) {
-      contexts.add(context);
-    }
-  } else if (!/404|not found|not protected/i.test(protection.stderr)) {
-    throw new Error(`branch protectionを取得できません: ${protection.stderr.trim()}`);
+  for (const context of branch?.protection?.required_status_checks?.contexts ?? []) {
+    contexts.add(context);
   }
   return [...contexts];
 }
@@ -569,6 +573,10 @@ function createGithubReader({ gh, execGraphql, repository, prArg, api, readHead,
 
 /** PRを判定して { pr, head, base, result, judgments } を返す（RESTで取ったときは api: "rest" も）。 */
 export async function evaluateMergeReady(options, deps = {}) {
+  return (await evaluateTarget(options, deps)).report;
+}
+
+async function evaluateTarget(options, deps) {
   const gh = deps.gh ?? defaultGh;
   const execGraphql = deps.execGraphql ?? defaultExecGraphql(gh);
   const readHandled = deps.readHandled ?? readHandledFile;
@@ -599,6 +607,8 @@ export async function evaluateMergeReady(options, deps = {}) {
   const { repoArg } = reader;
   const pr = reader.viewPullRequest(PR_FIELDS);
   const base = pr.baseRefName;
+  let baseTipSha;
+  let baseWarning;
   const judgments = [];
 
   if (options.afterMerge) {
@@ -628,7 +638,8 @@ export async function evaluateMergeReady(options, deps = {}) {
   } else {
     judgments.push(judgePullRequestState(pr), judgeMergeable(pr));
 
-    const required = fetchRequiredContexts(gh, repository, base);
+    const branch = fetchBranch(gh, repository, base);
+    const required = fetchRequiredContexts(gh, repository, base, branch);
     const checks = reader.checks(pr);
     judgments.push(judgeRequiredChecks(required, checks), judgeAllChecks(checks));
 
@@ -658,29 +669,39 @@ export async function evaluateMergeReady(options, deps = {}) {
         ? judgeCodexReview(collected.comments, pr.headRefOid)
         : judgment("codex-review", "skipped", "--require-codex-review が未指定"),
     );
-  }
 
-  if (!options.afterMerge) {
     // 判定中にHEADやbaseが動いたら、古いHEADの結果でREADYにしない
     const latest = reader.viewPullRequest("headRefOid,baseRefOid");
-    if (latest.headRefOid !== pr.headRefOid || latest.baseRefOid !== pr.baseRefOid) {
+    const initialTip = branch?.commit?.sha;
+    baseTipSha = initialTip ? (fetchBranch(gh, repository, base)?.commit?.sha ?? null) : null;
+    if (baseTipSha && pr.baseRefOid && baseTipSha !== pr.baseRefOid) {
+      baseWarning = "検証後にbaseが進んだため、影響する検証を取り直す";
+    }
+    if (
+      latest.headRefOid !== pr.headRefOid ||
+      latest.baseRefOid !== pr.baseRefOid ||
+      (initialTip && initialTip !== baseTipSha)
+    ) {
       judgments.push(
         judgment("head-changed", "pending", "判定中にHEADまたはbaseが変わった。取り直す"),
       );
     }
   }
 
-  return {
+  const repo = `${repository.owner}/${repository.name}`;
+  const report = {
     pr: pr.number,
     head: pr.headRefOid,
     base,
+    baseSha: pr.baseRefOid,
+    ...(!options.afterMerge && { baseTipSha }),
+    ...(baseWarning && { baseWarning }),
     // GraphQLで取れたときは今までと同じ出力にするため、RESTのときだけ載せる
-    ...(reader.source === "rest"
-      ? { api: "rest", repo: `${repository.owner}/${repository.name}` }
-      : {}),
+    ...(reader.source === "rest" ? { api: "rest", repo } : {}),
     result: summarize(judgments),
     judgments,
   };
+  return { report, repo };
 }
 
 // ---------------------------------------------------------------- 出力・待機
@@ -688,9 +709,11 @@ export async function evaluateMergeReady(options, deps = {}) {
 const EXIT_CODES = { READY: EXIT_READY, BLOCKED: EXIT_BLOCKED, PENDING: EXIT_PENDING };
 
 function formatReport(report) {
+  const tip = "baseTipSha" in report ? ` baseTipSha=${report.baseTipSha ?? "unknown"}` : "";
   const lines = [
-    `MERGE_READY: PR #${report.pr} base=${report.base} head=${report.head}${report.api === "rest" ? " api=rest（threadの解決状態は ccr/review_threads でだけ取れる）" : ""}`,
+    `MERGE_READY: PR #${report.pr} base=${report.base} head=${report.head} baseSha=${report.baseSha}${tip}${report.api === "rest" ? " api=rest（threadの解決状態は ccr/review_threads でだけ取れる）" : ""}`,
   ];
+  if (report.baseWarning) lines.push(`WARNING: ${report.baseWarning}`);
   for (const j of report.judgments) lines.push(`[${j.result}] ${j.name}: ${j.reason}`);
   lines.push(`RESULT: ${report.result}`);
   return lines.join("\n");
@@ -713,20 +736,45 @@ export async function runCheckMergeReady(options, deps = {}) {
   // 周回をまたいで、GraphQLの403で受けた案内を引き継ぐ（2周目以降はGraphQLを試さないため）
   const evaluationDeps = { ...deps, graphqlState: deps.graphqlState ?? createGraphqlState() };
   let current = options;
-  let report = await evaluateMergeReady(current, evaluationDeps);
-  while (options.wait && report.result === "PENDING") {
-    const remaining = deadline - now();
-    if (remaining <= 0) break;
-    logError(pendingSummary(report));
-    await sleep(Math.min(options.intervalSeconds * 1000, remaining));
-    // 待機で期限を過ぎたら、期限後の判定を結果にしない
-    if (now() >= deadline) break;
-    // 一度RESTに切り替えたら、残りの周回でGraphQLを試し直さない。判定対象（リポジトリとPR番号）も
-    // 最初に決めたものに固定する（RESTで決め直すと、gh の選択と違うリポジトリを見うるため）
-    if (report.api === "rest") {
-      current = { ...current, api: "rest", repo: report.repo, pr: String(report.pr) };
+  let { report, repo } = await evaluateTarget(current, evaluationDeps);
+  let listener;
+  try {
+    while (options.wait && report.result === "PENDING") {
+      const started = now();
+      if (started >= deadline) break;
+      logError(pendingSummary(report));
+      if (!options.afterMerge && listener === undefined) {
+        listener = listenForPrEvents(
+          `https://github.com/${repo}/pull/${report.pr}`,
+          logError,
+          deps,
+        );
+      }
+      const nextRead = Math.min(deadline, started + 120_000);
+      if (listener && !(await listener.wait(Math.max(0, nextRead - now())))) {
+        // 途中終了しても、既に待った時間に確認間隔を上乗せしない。
+        listener = null;
+        const retryAt = Math.min(nextRead, started + options.intervalSeconds * 1000);
+        const delay = retryAt - now();
+        if (delay > 0) await sleep(delay);
+      } else if (!listener) {
+        await sleep(Math.min(options.intervalSeconds * 1000, deadline - started));
+      }
+      // 待機で期限を過ぎたら、期限後の判定を結果にしない
+      if (now() >= deadline) break;
+      // 購読と判定の対象を揃え、RESTへの切り替えも引き継ぐ。
+      if (listener || report.api === "rest") {
+        current = {
+          ...current,
+          repo: report.repo ?? repo,
+          pr: String(report.pr),
+          api: report.api ?? current.api,
+        };
+      }
+      report = await evaluateMergeReady(current, evaluationDeps);
     }
-    report = await evaluateMergeReady(current, evaluationDeps);
+  } finally {
+    listener?.stop();
   }
   log(
     options.json

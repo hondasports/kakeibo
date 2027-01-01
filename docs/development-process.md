@@ -270,11 +270,11 @@ CIで失敗したE2Eをローカルで再現するときは `pnpm run e2e:isolat
 pnpm run e2e:isolated -- e2e/settings.spec.ts
 ```
 
-E2Eの実行には事前条件がある（`e2e:isolated` の起動時にも検査される）。
+E2Eの実行には次の事前条件がある。
 
 - Convex local backendのバイナリが取得済み、またはダウンロードできるネットワークがあること（macOS/Linuxのバイナリキャッシュは `~/.cache/convex/binaries/` 配下。制限された環境では先に `node scripts/start-ci-convex.mjs --probe` で取得しておく）
-- 使用するVite・Convex API・HTTP actionsのポートが空いていること（既定は `5173` / `3210` / `3211`）。別作業が使用中の場合は、そのサーバーを停止しない（並行の条件は下記）
-- `.env.local` に `VITE_CLERK_PUBLISHABLE_KEY` / `CLERK_SECRET_KEY` / `E2E_CLERK_USER_EMAIL` があること（`docs/environment-variables.md` 参照）
+- 使用するVite・Convex API・HTTP actionsのポートが空いていること（既定は `5173` / `3210` / `3211`）。ローカル・CIとも起動時に1回だけ、`.env.local` の退避とbackend起動の前にIPv4・IPv6のループバックで空きを検査する。ポートは予約しない。競合時は使用中の番号と用途をすべて表示して終了する。別作業が使用中の場合は、そのサーバーを停止しない（並行の条件は下記）
+- `.env.local` に `VITE_CLERK_PUBLISHABLE_KEY` / `CLERK_SECRET_KEY` / `E2E_CLERK_USER_EMAIL` / `E2E_CLERK_USER_ID` があること（`docs/environment-variables.md` 参照）
 - PlaywrightのChromiumがインストール済みであること（`pnpm exec playwright install chromium`）
 
 同じworktreeのwatcher・E2Eとは並行させない（`.env.local` の退避・復元が重なる）。同じClerkテストユーザーを使うE2Eも並行させない。別のworktreeのサーバーを維持する場合は、Vite・Convex API・HTTP actionsに空いている別々のポートを指定できる。事前検査、匿名backend、Playwrightの起動先は同じ設定を使い、既存サーバーを再利用しない。
@@ -486,4 +486,4 @@ Hotfixも原則Pull Requestを経由する。
 - **Delivery**: 検証済みの変更を許可されたbranch / PRへ公開する工程。
 - **Checker chain**: 必須条件（セルフレビュー必須項目、policy・ユーザー指定のCIと承認）と補助観点（利用可能なボット指摘）に分けた確認系列。自己評価は独立レビューの代替にならない。
 - **収束（convergence）**: open findingが0件（全件に根拠あり）になった状態。受入条件を満たせない指摘の先送りは収束に数えない。
-- **再開情報**: 区切り・待機時に作業報告へ書き、別のAgent・セッションが読める場所にも残す再開用の最小情報（目的と完了地点・branch/HEAD・未コミット作業・未解決findingと根拠・棄却した指摘とその理由・ユーザーがchatで下した判断・レビュー対応の周回数と同じ原因での失敗回数・検証証跡・次の1手・待ちの解除条件（外部待ち・ユーザー操作待ち））。残す場所は `skills/delivery-loop` の「報告」。
+- **再開情報**: 区切り・待機時に作業報告へ書き、別のAgent・セッションが読める場所にも残す再開用の最小情報（対象Issue・目的と完了地点・branch/HEAD・base（branchと記録時の先端SHA `baseTipSha`。PRに記録された `baseSha` とは区別する）・未コミット作業・未解決findingと根拠・棄却した指摘とその理由・ユーザーがchatで下した判断・レビュー対応の周回数と同じ原因での失敗回数・検証証跡・次の1手・停止理由・解除条件・解除主体）。ユーザーが停止を指示した場合は、CIや待機の完了通知では再開せず、ユーザーの再開指示を待つ。再開時は記録したHEAD・baseを現在と照合する（「6. Verification」参照）。残す場所は `skills/delivery-loop` の「報告」。

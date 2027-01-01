@@ -1,7 +1,7 @@
 import { api } from "../../../../convex/_generated/api";
 import { useMemo } from "react";
 import { useQueries } from "convex/react";
-import type { ExpenseSearchResult } from "../../../../lib/convex/expenseSearch/searchExpenses";
+import type { ExpenseSearchResult } from "../../../../lib/domain/expenseSearch/searchResult";
 import {
   parseExpenseSearchFormState,
   toExpenseSearchQueryArgs,

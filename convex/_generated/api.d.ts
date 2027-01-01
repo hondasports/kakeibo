@@ -18,7 +18,6 @@ import type * as aiExpenseDrafts_testHelpers from "../aiExpenseDrafts/testHelper
 import type * as aiExpenseDrafts_validators from "../aiExpenseDrafts/validators.js";
 import type * as categories_internal from "../categories/internal.js";
 import type * as categories_mutations from "../categories/mutations.js";
-import type * as categories_normalize from "../categories/normalize.js";
 import type * as categories_queries from "../categories/queries.js";
 import type * as categories_testHelpers from "../categories/testHelpers.js";
 import type * as crons from "../crons.js";
@@ -147,7 +146,6 @@ declare const fullApi: ApiFromModules<{
   "aiExpenseDrafts/validators": typeof aiExpenseDrafts_validators;
   "categories/internal": typeof categories_internal;
   "categories/mutations": typeof categories_mutations;
-  "categories/normalize": typeof categories_normalize;
   "categories/queries": typeof categories_queries;
   "categories/testHelpers": typeof categories_testHelpers;
   crons: typeof crons;

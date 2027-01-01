@@ -79,7 +79,7 @@ src/
   content/                     # Product Update 原稿データ（product-updates.ts）
   generated/                   # 生成物（product-updates.json）
   utils/                       # feature 横断ユーティリティ（例: imageDataUrl）
-  lib/                         # 横断ユーティリティ（例: weekComparison）
+  lib/                         # 横断ユーティリティ（例: generateProductUpdates）
   routing/                     # E2E 専用ルート（e2eRoutes.tsx, e2eFixtures.ts）
   test/                        # テスト共通ユーティリティ
   types/                       # feature 横断の受け渡し型（例: aiExpenseQueue）
@@ -281,7 +281,7 @@ convex/
   systemAdminOwnerlessGroupRecovery.ts
   systemAdminGroupDeletion.ts
 
-lib/                           # Convex 外の純粋ヘルパー（api.d.ts 肥大化回避）
+lib/                           # Convex 外の純粋ヘルパー（api.d.ts 肥大化回避）。以下は主要な例で、現行の構成はコードを正とする
   convex/
     aiExpenseDrafts/           # reviewValidation, convex*Repository, convexDraftWorkflowServices, draftUsecaseDeps, handler グルー, persistTaxInterpretation, ...（v.* validator 宣言は convex/aiExpenseDrafts/validators.ts、E2Eフィクスチャは convex/aiExpenseDrafts/e2eDraftFixtures.ts へ移動）
     expenseEntries/            # expenseEntryHandlers, expenseEntryRepository, expenseEntryValidation
@@ -314,8 +314,7 @@ tests/
 配下に置き、feature 内は **type-based**（`components/`、`hooks/`、`pages/`、`types/`、`utils/`）で整理する。
 画面ルートは各 feature の `pages/` に置き、`router.tsx` から import する（import 方針は 5.1 節）。
 横断的な UI は `features/ui/`、週ナビ・日付は `features/week/`、アプリシェル・公開ページは
-`features/app-shell/`、認証ユーティリティは `features/auth/lib/` に置く。バリデーションは
-各 feature の `validation/` に置き、feature 外からは `index.ts` 経由で import する。
+`features/app-shell/`、認証ユーティリティは `features/auth/lib/` に置く。純粋なドメイン検証は `lib/domain/<domain>/`（5.3）に置く。feature 固有の入力検証は、その feature の `validation/`・`hooks/`・`lib/` のいずれかに置き（現状は `expense-entry/validation/` のほか `hooks/`・`lib/` にもある）、feature 外から使うものは `index.ts` 経由で import する。
 
 `theme.ts` と `designTokens.ts` は MUI theme / sx 用の横断定義として `src/` 直下に置く。
 画像リサイズ等、複数 feature から使う純粋関数は `src/utils/` に置く（例: `imageDataUrl.ts`）。
@@ -367,7 +366,7 @@ feature 間の import に循環は無い（`src/featureImportBoundary.test.ts` �
   `accountDeletion*.ts`・`expenseSearch.ts`・`dataExport.ts`・`e2ePurge.ts`・`notificationSettings.ts`・
   `crons.ts`）。`convex/<domain>/` へ移すと `api.<module>.<function>` のパスが変わり
   既存クライアント・`internal.*` 参照と互換しなくなるため、直下の既存モジュールは移動せず維持する。
-- **純粋ヘルパー**（バリデーション、集計、外部 API 呼び出し本体、登録ロジック等）は `lib/convex/<domain>/` に置き、`convex/` から import する。
+- **Convex 側の純粋ヘルパー**（repository・handler・外部 API 呼び出し本体・登録ロジック等）は `lib/convex/<domain>/` に置き、`convex/` から import する。純粋なドメインルール（値の検証・集計の規則等）は 5.3 の `lib/domain/<domain>/` に置く。
   `convex/` 配下の `.ts` は Convex が `api.d.ts` に載せるため、ヘルパーを増やしすぎると型推論が深くなりビルドが失敗しうる。
 - **HTTP** は `convex/http.ts` が router のみを担当し、E2E 用 handler は `convex/e2eHttp/` に分離する。
 
@@ -519,7 +518,7 @@ feature 間の import に循環は無い（`src/featureImportBoundary.test.ts` �
 
 `systemAdmin`（管理コンソール系）も同じハイブリッド方針で 4 層へ移行済み。
 
-- **既存純粋関数の維持**: `environment`（`APP_DISPLAY_ENV` による表示用環境ラベル解決。fail-closed 系の実行モード `APP_ENV` の allow-list 判定は `lib/domain/common/appEnv.ts` へ分離し、`lib/convex/email/emailProvider.ts` のように `process.env.APP_ENV` を直接参照して未設定時 `"development"` 扱いとする経路と区別する）・`groupDeletion`
+- **既存純粋関数の維持**: `environment`（`APP_DISPLAY_ENV` による表示用環境ラベル解決。fail-closed 系の実行モード `APP_ENV` の allow-list 判定は `lib/domain/common/appEnv.ts` へ分離し、`lib/convex/email/emailProvider.ts` も同じ判定を使い、`development` のときだけ mock にする。未設定・不正値は送信せず `configuration_error` で失敗させる）・`groupDeletion`
   （エラーカテゴリ sanitize）・`membershipOperation`（操作 shape 検証）・
   `reason`（理由正規化）は既に `lib/domain/systemAdmin/` に存在するためそのまま
   利用し、検索クエリ正規化・SHA-256 ハッシュ・ページ件数検証を `searchQuery`、
@@ -736,7 +735,7 @@ OpenAI 応答 envelope の取り出し・mock 結果は `lib/convex/receiptImage
   呼出時に読む環境スナップショットと、`getMockResult`/`callOpenAIReceiptExtractor` の合成。
 - **プレゼンテーション**: `convex/receiptImageExtraction/extraction.ts` は
   `requireAuthenticatedUserId`・互換export（`extractReceiptFieldsFromImage`・
-  `extractReceiptFieldsHandler`・型/関数再export）のみ。ドメインエラーだけを
+  `extractReceiptFieldsHandler`）のみ。ドメインエラーだけを
   ConvexError へ変換し、判定順序と全エラー文言は不変とする。
 
 `aiExpenseDrafts` のレビュー明細置換（`replaceDraftItemsForReview`）は、infra に混在
@@ -2004,7 +2003,7 @@ LINE連携はClerkのWeb認証を置き換えず、Clerkの`identity.tokenIdenti
 
 Convex HTTP Actionの`/webhooks/line`で、JSON変換前のraw bodyと`x-line-signature`をHMAC-SHA256で検証する。署名不一致、署名欠落、payload不正は処理せず、検証済みイベントだけを内部mutationでclaimする。
 
-`webhookEventId`を冪等キーとして保存し、再送イベントは返信・後続処理を重複させない。text、image、postback、follow、unfollowを型付きイベントとして分類し、activeな連携のtextイベントは読み取り専用サマリーdispatcherへ、imageイベントは画像intake dispatcherへ渡す。未連携ユーザーへは家計データを返さず、必要な案内返信だけをLINE clientへ渡す。画像本体はWebhook行にも下書きにも保存しない。
+`webhookEventId`を冪等キーとして保存し、再送イベントは返信・後続処理を重複させない。text、image、postback、follow、unfollowを型付きイベントとして分類し、activeな連携のtextイベントは読み取り専用サマリーdispatcherへ、imageイベントは画像intake dispatcherへ渡す。未連携ユーザーへは家計データを返さず、必要な案内返信だけをLINE clientへ渡す。text本文とpostback dataはWebhook行に保存せず、返信ジョブへの引数としてだけ渡す。画像本体はWebhook行にも下書きにも保存しない。
 
 payload全文、署名、reply token、LINE userId、家計データをログや監査記録へ保存しない。テストコードと CI ジョブ内の疑似Webhookは mock client を使い、実 LINE API に依存しない。共有する DEV / Preview Convex で人間が `LINE_INTEGRATION_MODE=real` を入れた場合、CI はその値を維持するため、その deployment からは実 LINE API を呼びうる。
 

@@ -4,6 +4,7 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
 import { convexTestModules } from "./test.setup";
 import { createClerkTestIdentity as identity } from "./testUtils/common";
@@ -77,6 +78,17 @@ async function seed(t: ReturnType<typeof convexTest>, ownerCount = 1) {
     });
     return { admin, owner, target, secondOwner, group };
   });
+}
+
+async function snapshotGroupState(t: ReturnType<typeof convexTest>, groupId: Id<"groups">) {
+  return t.run(async (ctx) => ({
+    members: await ctx.db
+      .query("groupMembers")
+      .withIndex("by_group_id", (q) => q.eq("groupId", groupId))
+      .take(20),
+    audits: await ctx.db.query("systemAdminAuditLogs").take(20),
+    notifications: await ctx.db.query("systemAdminNotifications").take(20),
+  }));
 }
 
 describe("system admin role operations", () => {
@@ -317,4 +329,132 @@ describe("system admin role operations", () => {
     }));
     expect(after).toEqual(before);
   });
+
+  it.each([
+    ["memberである", "plain-member", true],
+    ["そのgroupに所属していない", "plain-outsider", false],
+  ])(
+    "owner付替えの付替え元が%sなら拒否し、所属・監査・通知を変えない",
+    async (_label, sourceUserId, joined) => {
+      const t = convexTest(schema, convexTestModules);
+      const f = await seed(t, 2);
+      const source = await t.run(async (ctx) => {
+        const user = await ctx.db.insert("users", {
+          userId: sourceUserId,
+          displayName: "付替え元候補",
+          createdAt: 1,
+          updatedAt: 1,
+        });
+        if (joined)
+          await ctx.db.insert("groupMembers", {
+            groupId: f.group,
+            userId: sourceUserId,
+            role: "member",
+            createdAt: 1,
+            updatedAt: 1,
+          });
+        return user;
+      });
+      const before = await snapshotGroupState(t, f.group);
+
+      await expect(
+        t
+          .withIdentity(identity("admin"))
+          .mutation(internal.systemAdminRoleOperations.systemAdminRoleOperation, {
+            operation: "transfer_owner",
+            groupId: f.group,
+            sourceOwnerUserId: source,
+            targetUserId: f.target,
+            reason: "ownerでない付替え元",
+          }),
+      ).rejects.toThrow("付替え元はownerではありません");
+
+      const after = await snapshotGroupState(t, f.group);
+      expect(after).toEqual(before);
+      expect(after.members.find((m) => m.userId === "target")?.role).toBe("member");
+      expect(after.members.filter((m) => m.role === "owner")).toHaveLength(2);
+      expect(after.audits).toEqual([]);
+      expect(after.notifications).toEqual([]);
+    },
+  );
+
+  it("owner付替えの付替え先がすでにownerなら拒否し、owner数・監査・通知を変えない", async () => {
+    const t = convexTest(schema, convexTestModules);
+    const f = await seed(t, 2);
+    const before = await snapshotGroupState(t, f.group);
+
+    await expect(
+      t
+        .withIdentity(identity("admin"))
+        .mutation(internal.systemAdminRoleOperations.systemAdminRoleOperation, {
+          operation: "transfer_owner",
+          groupId: f.group,
+          sourceOwnerUserId: f.owner,
+          targetUserId: f.secondOwner!,
+          reason: "ownerへの付替え",
+        }),
+    ).rejects.toThrow("付替え先はmemberである必要があります");
+
+    const after = await snapshotGroupState(t, f.group);
+    expect(after).toEqual(before);
+    expect(after.members.filter((m) => m.role === "owner")).toHaveLength(2);
+    expect(after.audits).toEqual([]);
+    expect(after.notifications).toEqual([]);
+  });
+
+  it.each([
+    ["change_role", "deleting"],
+    ["change_role", "deleted"],
+    ["transfer_owner", "archived"],
+  ] as const)("%s は %s のgroupを拒否し、所属・監査・通知を変えない", async (operation, status) => {
+    const t = convexTest(schema, convexTestModules);
+    const f = await seed(t, 2);
+    await t.run(async (ctx) => ctx.db.patch(f.group, { status }));
+    const before = await snapshotGroupState(t, f.group);
+    const args =
+      operation === "change_role"
+        ? { operation, newRole: "owner" as const }
+        : { operation, sourceOwnerUserId: f.owner };
+
+    await expect(
+      t
+        .withIdentity(identity("admin"))
+        .mutation(internal.systemAdminRoleOperations.systemAdminRoleOperation, {
+          ...args,
+          groupId: f.group,
+          targetUserId: f.target,
+          reason: "操作できないgroup",
+        }),
+    ).rejects.toThrow("active状態のグループだけを指定できます");
+
+    expect(await snapshotGroupState(t, f.group)).toEqual(before);
+  });
+
+  it.each(["change_role", "transfer_owner"] as const)(
+    "%s は status を持たないgroupをactiveとして扱い実行する",
+    async (operation) => {
+      const t = convexTest(schema, convexTestModules);
+      const f = await seed(t, 2);
+      await t.run(async (ctx) => ctx.db.patch(f.group, { status: undefined }));
+      expect((await t.run(async (ctx) => ctx.db.get(f.group)))?.status).toBeUndefined();
+      const args =
+        operation === "change_role"
+          ? { operation, newRole: "owner" as const }
+          : { operation, sourceOwnerUserId: f.owner };
+
+      await t
+        .withIdentity(identity("admin"))
+        .mutation(internal.systemAdminRoleOperations.systemAdminRoleOperation, {
+          ...args,
+          groupId: f.group,
+          targetUserId: f.target,
+          reason: "status未設定のgroup",
+        });
+
+      const after = await snapshotGroupState(t, f.group);
+      expect(after.members.find((m) => m.userId === "target")?.role).toBe("owner");
+      expect(after.audits).toHaveLength(1);
+      expect(after.audits[0]).toMatchObject({ result: "success", reason: "status未設定のgroup" });
+    },
+  );
 });

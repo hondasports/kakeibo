@@ -1,6 +1,7 @@
 import { Box } from "@mui/material";
 import { AnimatedCounter, SummaryStat, SummaryStatGrid } from "../../ui";
-import { calcPrevWeekRatio, formatPrevWeekRatioWithArrow } from "../../../lib/weekComparison";
+import { calcPrevWeekRatio } from "../../../../lib/domain/week/comparison";
+import { formatPrevWeekRatioWithArrow } from "../lib/prevWeekRatio";
 
 type DashboardSummaryRowProps = {
   count: number;

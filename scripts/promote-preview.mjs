@@ -3,6 +3,8 @@
  * preview → main の昇格PRを準備する。既存の昇格PRの確認、取り込む範囲の集計、PR本文の雛形の出力、
  * `--create` のときだけPR作成までを行う。マージはしない（マージはユーザーが行う）。
  * 手順の意味は skills/preview-promotion の「B. 昇格PR」。判定条件の正本はこのscript。
+ * GitHubへはREST（`gh api repos/...`）だけで問い合わせる。`gh pr` は内部でGraphQLを使い、
+ * GraphQLを使えない実行環境では動かないため。
  *
  * 使い方:
  *   node scripts/promote-preview.mjs
@@ -20,6 +22,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { parseRemoteRepository } from "./collect-pr-findings.mjs";
 
 const TITLE_PREFIX = "release: ";
 const BLANK = "（記入）";
@@ -39,20 +43,9 @@ export function isUserVisibleChange(file) {
   return !NOT_USER_VISIBLE.some((matches) => matches(file));
 }
 
-/** 各subjectの最後の `(#123)` からPR番号を拾う（重複は除く）。 */
-export function extractPullNumbers(subjects) {
-  const numbers = [];
-  for (const subject of subjects) {
-    const found = [...subject.matchAll(/\(#(\d+)\)/g)];
-    const last = found.at(-1)?.[1];
-    if (last && !numbers.includes(last)) numbers.push(last);
-  }
-  return numbers;
-}
-
-/** `(#123)` を持たないsubject（PRとして取り込まれていないcommit）。 */
-export function subjectsWithoutNumber(subjects) {
-  return subjects.filter((subject) => !/\(#\d+\)/.test(subject));
+/** subjectの最後の `(#123)` の番号。無ければnull。PRでなくIssueの番号のこともある。 */
+export function pullNumberFromSubject(subject) {
+  return [...subject.matchAll(/\(#(\d+)\)/g)].at(-1)?.[1] ?? null;
 }
 
 export function classifyChanges(files) {
@@ -154,12 +147,55 @@ export const runGh = (args) =>
     maxBuffer: 64 * 1024 * 1024,
   });
 
-function fetchPullTitle(gh, number) {
+/**
+ * originのリポジトリ（`owner`・`owner/name`）。取り込む範囲をoriginのbranchから数えるので、
+ * PRも同じリポジトリで探し、作る。
+ */
+function originRepository(git) {
+  const parsed = parseRemoteRepository(git(["remote", "get-url", "origin"]));
+  if (!parsed) throw new Error("originのURLから owner/name を読めない");
+  return { owner: parsed.owner, fullName: `${parsed.owner}/${parsed.name}` };
+}
+
+function restJson(gh, args) {
+  return JSON.parse(gh(["api", ...args]));
+}
+
+/** 取得できなければnull（番号がPRでない404を含む）。 */
+function tryRestJson(gh, pathname) {
   try {
-    return JSON.parse(gh(["pr", "view", number, "--json", "title"])).title ?? null;
+    return restJson(gh, [pathname]);
   } catch {
     return null;
   }
+}
+
+/**
+ * commitを `preview` に取り込んだPR。件名の番号はIssueのことがあるので、commitから引いたPRを
+ * 優先し、引けないときだけ件名の番号を使う。どちらも無ければnull。
+ */
+function resolvePull(gh, repository, { sha, subject }) {
+  const merged = (tryRestJson(gh, `repos/${repository}/commits/${sha}/pulls`) ?? []).filter(
+    (pull) => pull.merged_at && pull.base.ref === "preview",
+  );
+  const pull = merged.find((candidate) => candidate.merge_commit_sha === sha) ?? merged[0];
+  if (pull) return { number: String(pull.number), title: pull.title };
+
+  const number = pullNumberFromSubject(subject);
+  if (number === null) return null;
+  return { number, title: tryRestJson(gh, `repos/${repository}/pulls/${number}`)?.title ?? null };
+}
+
+/** 取り込むPR（重複は除く）と、PRに結びつかないcommitのsubjectに分ける。 */
+function collectPulls(gh, repository, commits) {
+  const pulls = new Map();
+  const others = [];
+  for (const commit of commits) {
+    const pull = resolvePull(gh, repository, commit);
+    if (pull === null) others.push(commit.subject);
+    else if (!pulls.has(pull.number)) pulls.set(pull.number, pull);
+  }
+  return { pulls: [...pulls.values()], others };
 }
 
 function result(status, lines, exitCode = 0) {
@@ -173,25 +209,15 @@ export function runPromotePreview({
   title,
   bodyFile,
 } = {}) {
-  const existing = JSON.parse(
-    gh([
-      "pr",
-      "list",
-      "--base",
-      "main",
-      "--head",
-      "preview",
-      "--state",
-      "open",
-      "--json",
-      "number,url",
-    ]),
-  );
+  const repository = originRepository(git);
+  const existing = restJson(gh, [
+    `repos/${repository.fullName}/pulls?state=open&base=main&head=${repository.owner}:preview`,
+  ]);
   if (existing.length > 0) {
     return result(
       "EXISTING",
       existing.map(
-        (pull) => `既存の昇格PR: #${pull.number} ${pull.url}（新しく作らず、これを続ける）`,
+        (pull) => `既存の昇格PR: #${pull.number} ${pull.html_url}（新しく作らず、これを続ける）`,
       ),
     );
   }
@@ -222,14 +248,14 @@ export function runPromotePreview({
   const files = git(["diff", "--name-only", "--no-renames", "-z", "origin/main...origin/preview"])
     .split("\0")
     .filter(Boolean);
-  const subjects = git(["log", "--first-parent", "--format=%s", "origin/main..origin/preview"])
+  const commits = git(["log", "--first-parent", "--format=%H %s", "origin/main..origin/preview"])
     .split("\n")
-    .filter(Boolean);
-  const pulls = extractPullNumbers(subjects).map((number) => ({
-    number,
-    title: fetchPullTitle(gh, number),
-  }));
-  const others = subjectsWithoutNumber(subjects);
+    .filter(Boolean)
+    .map((line) => {
+      const separator = line.indexOf(" ");
+      return { sha: line.slice(0, separator), subject: line.slice(separator + 1) };
+    });
+  const { pulls, others } = collectPulls(gh, repository.fullName, commits);
   const body = buildBody({
     baseSha,
     headSha,
@@ -266,19 +292,20 @@ export function runPromotePreview({
   if (readFileSync(bodyFile, "utf8").includes(BLANK)) {
     throw new Error(`本文に雛形の${BLANK}が残っている。埋めてから作る: ${bodyFile}`);
   }
-  const url = gh([
-    "pr",
-    "create",
-    "--base",
-    "main",
-    "--head",
-    "preview",
-    "--title",
-    title,
-    "--body-file",
-    bodyFile,
-  ]).trim();
-  lines.push("", `昇格PRを作った: ${url}（マージはユーザーが行う）`);
+  const created = restJson(gh, [
+    "--method",
+    "POST",
+    `repos/${repository.fullName}/pulls`,
+    "-f",
+    `title=${title}`,
+    "-f",
+    "head=preview",
+    "-f",
+    "base=main",
+    "-F",
+    `body=@${bodyFile}`,
+  ]);
+  lines.push("", `昇格PRを作った: ${created.html_url}（マージはユーザーが行う）`);
   return result("CREATED", lines);
 }
 

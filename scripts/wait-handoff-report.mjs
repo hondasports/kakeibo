@@ -24,11 +24,13 @@ import { fileURLToPath } from "node:url";
 const FINAL_LINE = /^(?:STATUS: (?:DONE|BLOCKED)|VERDICT: (?:CLEAN|NEEDS_FIX))$/;
 const LOG_TAIL_LINES = 20;
 
-/** The report is complete when its first line names the round and its last line is final. */
-export function isReportReady(text, round) {
+export function hasFinalLine(text) {
   const lines = String(text).replaceAll("\r", "").split("\n");
-  const nonEmpty = lines.filter((line) => line.trim() !== "");
-  return lines[0] === `round: ${round}` && FINAL_LINE.test(nonEmpty.at(-1) ?? "");
+  return FINAL_LINE.test(lines.findLast((line) => line.trim() !== "") ?? "");
+}
+
+export function isReportReady(text, round) {
+  return String(text).replaceAll("\r", "").startsWith(`round: ${round}\n`) && hasFinalLine(text);
 }
 
 export function isWaitingApproval(screen, approvalPattern) {
@@ -54,7 +56,7 @@ function readOptional(file) {
   }
 }
 
-function readPidFile(report) {
+export function readPidFile(report) {
   const text = readOptional(path.join(path.dirname(report), "pid"));
   if (text === null) return null;
   const pid = Number(text.trim());

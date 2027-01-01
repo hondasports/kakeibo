@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ExpenseSearchResult } from "../../../../lib/convex/expenseSearch/searchExpenses";
+import type { ExpenseSearchResult } from "../../../../lib/domain/expenseSearch/searchResult";
 import { apiMockWith } from "../../../test/apiMock";
 import { expectFocusVisibleOutline, findEmotionClassName } from "../../../test/cssText";
 import { renderWithDatePickers } from "../../../test/render";
@@ -23,6 +23,8 @@ vi.mock("../../../../convex/_generated/api", () => ({
   api: apiMockWith({
     "users.queries.getUserProfile": "get-user-profile",
     "categories.queries.listForSettings": "categories-list-for-settings",
+    "expenseEntries.mutations.deleteExpenseEntry": "delete-expense-entry",
+    "receipts.crud.deleteReceipt": "delete-receipt",
     "savedExpenseSearches.mutations.recordRecentExpenseSearch": "record-recent",
     "savedExpenseSearches.queries.listSavedExpenseSearches": "list-saved",
   }),
@@ -1546,6 +1548,142 @@ describe("ExpenseSearchPage", () => {
       expect(screen.getByText("/search?min=9000")).toBeInTheDocument();
       // refreshResults で検索リクエストが振り直される
       expect(requestedKeys()).toContain("historySearch:1");
+    });
+  });
+
+  describe("1件の削除", () => {
+    const deleteExpenseEntryMock = vi.fn();
+    const deleteReceiptMock = vi.fn();
+    const requestedKeys: string[] = [];
+
+    beforeEach(() => {
+      deleteExpenseEntryMock.mockReset().mockResolvedValue(undefined);
+      deleteReceiptMock.mockReset().mockResolvedValue(undefined);
+      requestedKeys.length = 0;
+      useMutationMock.mockImplementation((endpoint: unknown) => {
+        if (endpoint === "delete-expense-entry") return deleteExpenseEntryMock;
+        if (endpoint === "delete-receipt") return deleteReceiptMock;
+        return vi.fn();
+      });
+      useQueriesMock.mockImplementation((queries: Record<string, { args: unknown }>) => {
+        const [key, query] = Object.entries(queries)[0] ?? [];
+        if (!key || !query) return {};
+        requestedKeys.push(key);
+        return { [key]: useQueryMock("history-search", query.args) };
+      });
+      useQueryMock.mockImplementation((_api: unknown, args: unknown) => {
+        if (_api === "get-user-profile") return { weeklyStartDay: 3 };
+        if (_api === "categories-list-for-settings" || args === undefined) return [];
+        return {
+          ...emptySearchResult,
+          page: [
+            {
+              _id: "expense-1",
+              date: "2026-08-02",
+              type: "expense" as const,
+              shopName: "新形式の店",
+              amountYen: 900,
+              recordType: "expenseEntry" as const,
+            },
+            {
+              _id: "receipt-1",
+              date: "2026-08-03",
+              type: "expense" as const,
+              shopName: "旧形式の店",
+              amountYen: 400,
+              recordType: "receipt" as const,
+            },
+          ],
+          totalCount: 2,
+          expenseCount: 2,
+          totalExpenseYen: 1300,
+        };
+      });
+    });
+
+    async function openDeleteDialog(user: ReturnType<typeof userEvent.setup>, label: string) {
+      renderWithDatePickers(
+        <MemoryRouter initialEntries={["/search"]}>
+          <ExpenseSearchPage />
+        </MemoryRouter>,
+      );
+      const expenseTable = screen.getByRole("table", { name: "支出の検索結果" });
+      await user.click(
+        within(expenseTable).getByRole("button", { name: `${label}のその他の操作` }),
+      );
+      await user.click(screen.getByRole("menuitem", { name: `${label}を削除` }));
+    }
+
+    it("expenseEntryはexpenseEntryId・receiptはreceiptIdで削除し、成功で閉じて取り直す", async () => {
+      const user = userEvent.setup();
+      await openDeleteDialog(user, "新形式の店（2026/8/2）");
+      const keysBefore = new Set(requestedKeys);
+      await user.click(screen.getByRole("button", { name: "削除する" }));
+
+      expect(await screen.findByText("記録を削除しました。")).toBeInTheDocument();
+      expect(deleteExpenseEntryMock).toHaveBeenCalledTimes(1);
+      expect(deleteExpenseEntryMock).toHaveBeenCalledWith({ expenseEntryId: "expense-1" });
+      expect(deleteReceiptMock).not.toHaveBeenCalled();
+      await waitFor(() => {
+        expect(screen.queryByText("この記録を削除しますか？")).not.toBeInTheDocument();
+      });
+      expect(requestedKeys.some((key) => !keysBefore.has(key))).toBe(true);
+
+      const expenseTable = screen.getByRole("table", { name: "支出の検索結果" });
+      await user.click(
+        within(expenseTable).getByRole("button", { name: "旧形式の店（2026/8/3）のその他の操作" }),
+      );
+      await user.click(screen.getByRole("menuitem", { name: "旧形式の店（2026/8/3）を削除" }));
+      await user.click(screen.getByRole("button", { name: "削除する" }));
+
+      await waitFor(() => expect(deleteReceiptMock).toHaveBeenCalledTimes(1));
+      expect(deleteReceiptMock).toHaveBeenCalledWith({ receiptId: "receipt-1" });
+      expect(deleteExpenseEntryMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("削除の実行中は操作ボタンを無効にし、完了で戻す", async () => {
+      const user = userEvent.setup();
+      let resolveDelete: () => void = () => {};
+      deleteExpenseEntryMock.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          resolveDelete = resolve;
+        }),
+      );
+      await openDeleteDialog(user, "新形式の店（2026/8/2）");
+      await user.click(screen.getByRole("button", { name: "削除する" }));
+
+      expect(screen.getByRole("button", { name: "削除する" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "キャンセル" })).toBeDisabled();
+
+      resolveDelete();
+      expect(await screen.findByText("記録を削除しました。")).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.queryByText("この記録を削除しますか？")).not.toBeInTheDocument();
+      });
+    });
+
+    it("削除に失敗したらdialogを開いたまま理由を出し、取り直さず、キャンセルで理由も消える", async () => {
+      const user = userEvent.setup();
+      deleteExpenseEntryMock.mockRejectedValueOnce(new Error("delete failed"));
+      await openDeleteDialog(user, "新形式の店（2026/8/2）");
+      const keysBefore = [...requestedKeys];
+      await user.click(screen.getByRole("button", { name: "削除する" }));
+
+      expect(
+        await screen.findByText("削除に失敗しました。時間をおいて再度お試しください。"),
+      ).toBeInTheDocument();
+      expect(screen.getByText("この記録を削除しますか？")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "削除する" })).toBeEnabled();
+      expect(screen.queryByText("記録を削除しました。")).not.toBeInTheDocument();
+      expect(new Set(requestedKeys)).toEqual(new Set(keysBefore));
+
+      await user.click(screen.getByRole("button", { name: "キャンセル" }));
+      await waitFor(() => {
+        expect(screen.queryByText("この記録を削除しますか？")).not.toBeInTheDocument();
+      });
+      expect(
+        screen.queryByText("削除に失敗しました。時間をおいて再度お試しください。"),
+      ).not.toBeInTheDocument();
     });
   });
 });

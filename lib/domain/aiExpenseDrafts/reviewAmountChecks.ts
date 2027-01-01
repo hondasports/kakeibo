@@ -4,6 +4,7 @@ import { isVerifiedTaxSummaryStatus } from "../receipt/tax/taxSummaryConsistency
 import { buildTaxContextFromReviewItem } from "./receiptItemTaxViewModel";
 import type { ReviewBlockerCode, ReviewCheckStatus } from "./reviewCheckUtils";
 import {
+  REVIEW_BLOCKER_REASONS,
   effectiveTaxRateOf,
   findBasisConflicts,
   itemComparableYen,
@@ -86,7 +87,7 @@ function findPrecomparisonFailure(
       status: "uncomparable",
       variant,
       paidTotalYen,
-      reason: "比較対象の明細がありません",
+      reason: REVIEW_BLOCKER_REASONS.missingItems,
       blockerCode: "missing-items",
       focusTarget: "items",
     };
@@ -96,7 +97,7 @@ function findPrecomparisonFailure(
       status: "uncomparable",
       variant,
       paidTotalYen,
-      reason: "明細金額が未確定です",
+      reason: REVIEW_BLOCKER_REASONS.missingAmount,
       blockerCode: "missing-amount",
       affectedItemIds: [missingAmount.id],
       focusTarget: missingAmount.id,
@@ -108,7 +109,7 @@ function findPrecomparisonFailure(
       status: "uncomparable",
       variant,
       paidTotalYen,
-      reason: "商品の税込／税抜設定が、レシートの税内訳と一致していません",
+      reason: REVIEW_BLOCKER_REASONS.basisConflict,
       blockerCode: "basis-conflict",
       affectedItemIds: basisConflicts.map((item) => item.id),
       focusTarget: basisConflicts[0].id,

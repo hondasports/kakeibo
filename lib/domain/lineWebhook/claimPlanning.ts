@@ -25,8 +25,6 @@ export function buildLinkedWebhookEventFields(
     delivery: "linked",
     userId,
     ...(event.messageId === undefined ? {} : { messageId: event.messageId }),
-    ...(event.messageText === undefined ? {} : { messageText: event.messageText }),
-    ...(event.postbackData === undefined ? {} : { postbackData: event.postbackData }),
     ...(event.eventTimestamp === undefined ? {} : { eventTimestamp: event.eventTimestamp }),
     createdAt: now,
   };

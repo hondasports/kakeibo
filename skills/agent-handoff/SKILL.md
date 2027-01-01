@@ -17,7 +17,7 @@ task worktreeの `.tmp/handoff-<Issue番号またはtask名>-<担当>/`（gitign
 | `request.md` | 依頼側の初回依頼 |
 | `review-round<N>.md` | 依頼側のN回目の差し戻し |
 | `report.md` | 委譲先の最新報告。1行目は `round: <N>`（初回は0）。最終行は通常 `STATUS: DONE`、レビューは `skills/repo-code-review` のVERDICT、途中停止は常に `STATUS: BLOCKED`。停止時は `AGENTS.md` の「開発ループ」の停止理由と再開条件を本文へ |
-| `report-round<N>.md` | 差し戻し前に依頼側が前回報告を移す先 |
+| `report-round<N>.md` | 同じroundの再試行を含め、再起動前に依頼側が前回の終了を確認し、完了済みの報告を移す先。同じroundの2回目以降は `report-round<N>-attempt<M>.md`（Mは2以上で未使用の最小の試行番号）とし、既存の報告は上書きしない |
 
 ## 依頼ファイル（request.md）
 

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { fireEvent, render, screen, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -11,17 +10,14 @@ import { GroupDeletionResumeDialog } from "./GroupDeletionResumeDialog";
 import { GroupOwnerlessRecoveryDialog } from "./GroupOwnerlessRecoveryDialog";
 import type { Id } from "../../../../convex/_generated/dataModel";
 
-function Controlled({ kind }: { kind: "deletion" | "recovery" }) {
-  const [reason, setReason] = useState("");
+function ReasonDialog({ kind }: { kind: "deletion" | "recovery" }) {
   return kind === "deletion" ? (
     <GroupDeletionResumeDialog
       environment="preview"
       open
       targetGroupNameSnapshot="group"
-      reason={reason}
       saving={false}
       error=""
-      onReasonChange={setReason}
       onClose={vi.fn()}
       onConfirm={vi.fn()}
     />
@@ -37,10 +33,8 @@ function Controlled({ kind }: { kind: "deletion" | "recovery" }) {
         email: null,
         role: "member",
       }}
-      reason={reason}
       recovering={false}
       error=""
-      onReasonChange={setReason}
       onCancel={vi.fn()}
       onConfirm={vi.fn()}
     />
@@ -76,7 +70,7 @@ describe("管理操作の理由の境界", () => {
             onConfirm={vi.fn()}
           />,
         );
-      else render(<Controlled kind={kind} />);
+      else render(<ReasonDialog kind={kind} />);
       const input = screen.getByRole("textbox");
       const button = screen.getByRole("button", {
         name:

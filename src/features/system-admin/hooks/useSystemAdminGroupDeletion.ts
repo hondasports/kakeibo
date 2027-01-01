@@ -9,24 +9,20 @@ import {
 } from "./useSystemAdminReverifiedAction";
 import type { GroupDeletionJobStatus } from "../../../../lib/domain/groupDeletion/groupDeletionJob";
 import { normalizeSystemAdminReason } from "../../../../lib/domain/systemAdmin/reason";
+import { deletionJobStatusLabels } from "../lib/displayLabels";
 import type { AppEnvironment } from "../types";
 
 type StatusFilter = GroupDeletionJobStatus | "";
 
 const statusLabels: Record<StatusFilter, string> = {
   "": "すべて",
-  requested: "受付済み",
-  running: "実行中",
-  retry_wait: "再試行待ち",
-  failed: "失敗",
-  completed: "完了",
+  ...deletionJobStatusLabels,
 };
 
 export function useSystemAdminGroupDeletion() {
   const [status, setStatus] = useState<StatusFilter>("failed");
   const [cursor, setCursor] = useState<string | null>(null);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
-  const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -42,11 +38,10 @@ export function useSystemAdminGroupDeletion() {
 
   const closeDialog = () => {
     setSelectedJobId(null);
-    setReason("");
     setError("");
   };
 
-  const submit = async () => {
+  const submit = async (reason: string) => {
     const reasonResult = normalizeSystemAdminReason(reason);
     if (!selected || !reasonResult.success) return;
     setSaving(true);
@@ -84,8 +79,6 @@ export function useSystemAdminGroupDeletion() {
     setSelectedJobId,
     selected,
     environment,
-    reason,
-    setReason,
     saving,
     error,
     success,

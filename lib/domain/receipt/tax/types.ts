@@ -79,7 +79,7 @@ const LEGACY_TAX_SUMMARY_CONSISTENCY_STATUSES = [
   "conflicting",
 ] as const;
 
-/** Legacy values remain readable until the observation contract migration in #667. */
+/** 保存済みの下書きに残りうる旧値のため読み取りを維持する。保存済みデータに旧値が0件と確認できるまで外さない。 */
 export const TAX_SUMMARY_CONSISTENCY_STATUSES = [
   ...TAX_SUMMARY_DECISION_STATUSES,
   ...LEGACY_TAX_SUMMARY_CONSISTENCY_STATUSES,

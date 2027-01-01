@@ -16,6 +16,7 @@ import {
   SystemAdminLedgerRowHeading,
   SystemAdminSection,
 } from "../pages/SystemAdminPageFrame";
+import { SYSTEM_ADMIN_STATUSES } from "../../../../lib/domain/systemAdmin/systemAdminStore";
 import type { SystemAdminListItem } from "../types";
 import type { useSystemAdminManagement, StatusFilter } from "../hooks/useSystemAdminManagement";
 import { formatDateTimeForDisplay } from "../../../utils/date";
@@ -49,8 +50,11 @@ function AdminStatusFilterSelect({
         value={statusFilter}
         onChange={(event) => onStatusFilterChange(event.target.value as StatusFilter)}
       >
-        <MenuItem value="active">有効</MenuItem>
-        <MenuItem value="revoked">剥奪済み</MenuItem>
+        {SYSTEM_ADMIN_STATUSES.map((value) => (
+          <MenuItem key={value} value={value}>
+            {systemAdminStatusLabels[value]}
+          </MenuItem>
+        ))}
       </Select>
     </FormControl>
   );
@@ -72,7 +76,9 @@ function AdminListState({
         </Typography>
       ) : null}
       {list && list.page.length === 0 ? (
-        <SystemAdminEmptyState message={`${statusLabel[statusFilter]} の管理者はいません。`} />
+        <SystemAdminEmptyState
+          message={`${systemAdminStatusLabels[statusFilter]} の管理者はいません。`}
+        />
       ) : null}
     </>
   );
@@ -240,8 +246,6 @@ export function SystemAdminManagementAdminList({
     </SystemAdminSection>
   );
 }
-
-const statusLabel: Record<StatusFilter, string> = { active: "有効", revoked: "剥奪済み" };
 
 function BoxText({ item }: { item: SystemAdminListItem }) {
   return (

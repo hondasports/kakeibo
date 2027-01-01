@@ -5,8 +5,18 @@ export type GroupWithLifecycleStatus = {
   status?: GroupLifecycleStatus;
 };
 
+/** `status` を持たないグループは active として扱う。 */
+export function resolveGroupLifecycleStatus(group: GroupWithLifecycleStatus): GroupLifecycleStatus {
+  return group.status ?? "active";
+}
+
+/** 操作の対象にできるグループか（削除中・削除済み・archived は対象にできない）。 */
+export function isGroupOperable(group: GroupWithLifecycleStatus): boolean {
+  return resolveGroupLifecycleStatus(group) === "active";
+}
+
 export function isGroupDeleted(group: GroupWithLifecycleStatus): boolean {
-  return group.status === "deleting" || group.status === "deleted" || group.status === "archived";
+  return !isGroupOperable(group);
 }
 
 type GroupNotDeletedResult = { success: true } | { success: false; error: "group_deleted" };
