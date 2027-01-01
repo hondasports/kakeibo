@@ -274,7 +274,7 @@ E2Eの実行には次の事前条件がある。
 
 - Convex local backendのバイナリが取得済み、またはダウンロードできるネットワークがあること（macOS/Linuxのバイナリキャッシュは `~/.cache/convex/binaries/` 配下。制限された環境では先に `node scripts/start-ci-convex.mjs --probe` で取得しておく）
 - 使用するVite・Convex API・HTTP actionsのポートが空いていること（既定は `5173` / `3210` / `3211`）。ローカル・CIとも起動時に1回だけ、`.env.local` の退避とbackend起動の前にIPv4・IPv6のループバックで空きを検査する。ポートは予約しない。競合時は使用中の番号と用途をすべて表示して終了する。別作業が使用中の場合は、そのサーバーを停止しない（並行の条件は下記）
-- `.env.local` に `VITE_CLERK_PUBLISHABLE_KEY` / `CLERK_SECRET_KEY` / `E2E_CLERK_USER_EMAIL` があること（`docs/environment-variables.md` 参照）
+- `.env.local` に `VITE_CLERK_PUBLISHABLE_KEY` / `CLERK_SECRET_KEY` / `E2E_CLERK_USER_EMAIL` / `E2E_CLERK_USER_ID` があること（`docs/environment-variables.md` 参照）
 - PlaywrightのChromiumがインストール済みであること（`pnpm exec playwright install chromium`）
 
 同じworktreeのwatcher・E2Eとは並行させない（`.env.local` の退避・復元が重なる）。同じClerkテストユーザーを使うE2Eも並行させない。別のworktreeのサーバーを維持する場合は、Vite・Convex API・HTTP actionsに空いている別々のポートを指定できる。事前検査、匿名backend、Playwrightの起動先は同じ設定を使い、既存サーバーを再利用しない。
