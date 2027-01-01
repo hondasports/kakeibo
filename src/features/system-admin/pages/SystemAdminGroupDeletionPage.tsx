@@ -12,8 +12,6 @@ export function SystemAdminGroupDeletionPage() {
     list,
     selected,
     environment,
-    reason,
-    setReason,
     saving,
     error,
     success,
@@ -70,12 +68,10 @@ export function SystemAdminGroupDeletionPage() {
         environment={environment}
         error={error}
         open={selected !== undefined && selected !== null}
-        reason={reason}
         saving={saving}
         targetGroupNameSnapshot={selected?.targetGroupNameSnapshot}
         onClose={closeDialog}
         onConfirm={submit}
-        onReasonChange={setReason}
       />
     </SystemAdminPageFrame>
   );

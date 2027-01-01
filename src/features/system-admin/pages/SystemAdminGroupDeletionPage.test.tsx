@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -71,6 +71,34 @@ describe("SystemAdminGroupDeletionPage", () => {
       reason: "原因を確認したため",
       sessionToken: "test-session-token",
     });
+  });
+
+  it("キャンセルして開き直すと、前に入力した理由は残らない", async () => {
+    const user = userEvent.setup();
+    render(<SystemAdminGroupDeletionPage />);
+    await user.click(screen.getByRole("button", { name: "削除ジョブを再開" }));
+    await user.type(screen.getByRole("textbox", { name: "再開理由" }), "原因を確認したため");
+    await user.click(screen.getByRole("button", { name: "キャンセル" }));
+    await waitFor(() => expect(screen.queryByText("削除処理を再開")).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "削除ジョブを再開" }));
+
+    expect(screen.getByRole("textbox", { name: "再開理由" })).toHaveValue("");
+    expect(screen.getByRole("button", { name: "再開する" })).toBeDisabled();
+    expect(resumeMock).not.toHaveBeenCalled();
+  });
+
+  it("再開に失敗しても理由を残して開いたままにする", async () => {
+    const user = userEvent.setup();
+    resumeMock.mockRejectedValueOnce(new Error("resume failed"));
+    render(<SystemAdminGroupDeletionPage />);
+    await user.click(screen.getByRole("button", { name: "削除ジョブを再開" }));
+    await user.type(screen.getByRole("textbox", { name: "再開理由" }), "原因を確認したため");
+    await user.click(screen.getByRole("button", { name: "再開する" }));
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "再開理由" })).toHaveValue("原因を確認したため");
+    expect(screen.getByRole("button", { name: "再開する" })).toBeEnabled();
   });
 
   it("requestedステータスで絞り込める", async () => {

@@ -18,10 +18,8 @@ function Controlled({ kind }: { kind: "deletion" | "recovery" }) {
       environment="preview"
       open
       targetGroupNameSnapshot="group"
-      reason={reason}
       saving={false}
       error=""
-      onReasonChange={setReason}
       onClose={vi.fn()}
       onConfirm={vi.fn()}
     />
