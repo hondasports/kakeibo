@@ -1,12 +1,10 @@
 # グループ管理操作の共通ガードと危険操作パターン
 
-このドキュメントは、管理機能 Phase1/Phase2 の mutation・UI 実装で共通利用する
+このドキュメントは、管理機能の mutation・UI 実装で共通利用する
 権限ガードと危険操作の確認パターンを定義する。
 
 境界とロール定義の正本は `docs/group-admin-permissions.md`。
 本ドキュメントは **実装時のチェックリスト** を提供する。
-
-関連 Issue: [#213](https://github.com/hondasports/kakeibo/issues/213)
 
 ## 1. Convex 側の共通部品
 
@@ -87,44 +85,44 @@ Clerk API は、2 の検証を行う mutation（招待なら予約、取り消�
 | 確認ダイアログ | `src/features/group-admin/components/ConfirmDangerousActionDialog.tsx` | 不可逆・誤操作リスクのある管理操作前の確認 |
 | エラー取得 | `src/features/auth/lib/convexError.ts` | mutation / action 失敗メッセージの表示 |
 
-### 2.1 確認ダイアログが必須な操作（Phase1）
+### 2.1 確認ダイアログが必須な操作
 
-| 操作 | Issue | 確認文言の要点 |
-| --- | --- | --- |
-| メンバーのグループ解除 | #217 | Clerk アカウントは削除されないこと |
-| pending 招待取り消し | #219 | 招待が無効になること |
-| オーナー権限譲渡 | #222 | 譲渡先・譲渡後の自分の role・管理操作不可になること |
-| グループ削除 | #224 | 物理削除・復旧不可・Clerk/ユーザーは削除されないこと |
+| 操作 | 確認文言の要点 |
+| --- | --- |
+| メンバーのグループ解除 | Clerk アカウントは削除されないこと |
+| pending 招待取り消し | 招待が無効になること |
+| オーナー権限譲渡 | 譲渡先・譲渡後の自分の role・管理操作不可になること |
+| グループ削除 | 物理削除・復旧不可・Clerk/ユーザーは削除されないこと |
 
-軽微な変更（グループ名変更 #215）は確認ダイアログ任意。
+軽微な変更（グループ名変更）は確認ダイアログ任意。
 
 ### 2.2 UI 実装チェックリスト
 
 セクション構成と owner/member の表示差分は `docs/group-admin-ui-layout.md` を正本とする。
 
-- [x] `member` には管理ボタン・導線を表示しない
-- [x] 危険操作は `ConfirmDangerousActionDialog` で確認してから mutation を呼ぶ
-- [x] 確認中はキャンセル・確定ボタンを無効化する
-- [x] 失敗時は `getConvexErrorMessage` でサーバーメッセージを表示する
-- [x] 「ユーザー削除」など Clerk 削除と混同する文言を使わない
+- `member` には管理ボタン・導線を表示しない
+- 危険操作は `ConfirmDangerousActionDialog` で確認してから mutation を呼ぶ
+- 確認中はキャンセル・確定ボタンを無効化する
+- 失敗時は `getConvexErrorMessage` でサーバーメッセージを表示する
+- 「ユーザー削除」など Clerk 削除と混同する文言を使わない
 
 ## 3. 自分自身への操作
 
 | 操作 | 方針 |
 | --- | --- |
 | 自分をグループから外す | 禁止（`validateNotSelfOperator`） |
-| 自分のロール変更 | **禁止**（`validateNotSelfOperator`）。オーナー譲渡は `transferGroupOwnership`（#222） |
+| 自分のロール変更 | **禁止**（`validateNotSelfOperator`）。オーナー譲渡は `transferGroupOwnership` |
 | 自分へのオーナー譲渡 | **禁止**（`validateNotSelfOperator`） |
 
-## 4. 最後の owner 保護（Phase1/Phase2 共通）
+## 4. 最後の owner 保護
 
-| ルール | Phase1 実装 | Phase2 実装 |
-| --- | --- | --- |
-| owner ロールの解除禁止 | `validateRemovableGroupMemberRole` | 継続 |
-| 最後の owner の降格禁止 | — | `by_group_id_and_role` + `.take(2)` を使う `assertAnotherGroupOwnerRemains`（#223, #472） |
-| オーナー譲渡時の同時更新 | — | `transferGroupOwnership`（#222）。譲渡先を `owner` にしてから譲渡元を `member` に降格 |
+| ルール | 実装 |
+| --- | --- |
+| owner ロールの解除禁止 | `validateRemovableGroupMemberRole` |
+| 最後の owner の降格禁止 | `by_group_id_and_role` + `.take(2)` を使う `assertAnotherGroupOwnerRemains` |
+| オーナー譲渡時の同時更新 | `transferGroupOwnership`。譲渡先を `owner` にしてから譲渡元を `member` に降格 |
 
-## 5. 後続 Issue 実装チェックリスト
+## 5. 実装チェックリスト
 
 新しい管理 mutation / UI を追加するときは、以下をすべて確認する。
 
@@ -145,13 +143,3 @@ Clerk API は、2 の検証を行う mutation（招待なら予約、取り消�
 - [ ] 危険操作に確認ダイアログがある
 - [ ] 失敗時に `getConvexErrorMessage` で表示している
 - [ ] 「グループから外す」と「ユーザー削除」を混同する文言がない
-
-## 6. 参照実装
-
-| 機能 | Convex | UI |
-| --- | --- | --- |
-| メンバー解除 | `removeMember` + `requireGroupOwner` + usecase の検証 | `GroupSettingsPanel` + 確認ダイアログ |
-| ロール変更 | `changeMemberRole` + `requireGroupOwner` + usecase の検証 | `GroupMemberList` + 確認ダイアログ |
-| オーナー権限譲渡 | `transferGroupOwnership` + `requireGroupOwner` + usecase の検証 | `GroupSettingsPanel` 危険な操作 + 確認ダイアログ |
-| グループ削除 | `requestGroupDeletion` + `requireGroupOwner` + 物理削除ジョブ | `GroupDangerZone` 危険な操作 + 確認ダイアログ |
-| メンバー招待 | `inviteMember` action + `requireInvitationGroup` + 予約・確定 mutation での再検証 | `GroupSettingsPanel` 招待フォーム |

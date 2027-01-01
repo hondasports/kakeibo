@@ -1,17 +1,9 @@
 # システム管理者の認可・付与・剥奪設計
 
-> **重要: 本ドキュメントは認可モデルの正本です。Issue #474で`systemAdmins`、
-> `requireSystemAdminActor`、専用監査・通知キューのConvex基盤を実装済みです。管理 UI（`/admin`）と
-> 検索・詳細API、ユーザー・グループ管理操作も後続Issueで実装済みです。**
+> **重要: 本ドキュメントは認可モデルの正本です。**
 
 このドキュメントは、Suzumemo 全体を運用するシステム管理者の認可モデル、初期登録、
 付与・剥奪、監査、家計データとの境界を定義する正本である。
-
-- 親 Issue: [#282 システム管理者機能を実装する（MVP親Issue）](https://github.com/hondasports/kakeibo/issues/282)
-- 設計 Issue: [#288 システム管理者の認可モデルと付与・剥奪手順を設計する](https://github.com/hondasports/kakeibo/issues/288)
-- 前提方針: [#227 システム管理者機能のMVP境界と管理権限を定義する](https://github.com/hondasports/kakeibo/issues/227)
-
-後続 Issue #289〜#292 は、このドキュメントを前提に実装済みである。
 
 ## 1. 目的とスコープ
 
@@ -20,10 +12,6 @@
 - 管理情報の運用権限と、家計データの利用権限を分離する
 - 誤昇格、自己操作、最後の管理者喪失、環境間の権限混在を防ぐ
 - 付与・剥奪を追跡可能な監査証跡として残す
-
-schema、Convex function、管理 UI、E2Eの責務はIssueごとに分割する。#474ではschema、共通認可、
-付与・剥奪・bootstrap/recover、専用監査と通知キューを実装し、管理UI・検索・詳細・E2Eは
-#289〜#292で実装した。
 
 ## 2. 用語と権限モデル
 
@@ -46,22 +34,7 @@ MVP のシステム管理者ロールは `admin` だけとする。`support` な
 
 ### 3.1 `systemAdmins`
 
-```ts
-systemAdmins: defineTable({
-  userId: v.id("users"),
-  status: v.union(v.literal("active"), v.literal("revoked")),
-  createdAt: v.number(),
-  updatedAt: v.number(),
-  grantedAt: v.number(),
-  grantedByUserId: v.optional(v.id("users")),
-  grantReason: v.string(),
-  revokedAt: v.optional(v.number()),
-  revokedByUserId: v.optional(v.id("users")),
-  revokeReason: v.optional(v.string()),
-})
-  .index("by_user_id", ["userId"])
-  .index("by_status", ["status"])
-```
+テーブル定義とindexは `convex/schema.ts` が正本。
 
 設計上の不変条件:
 
@@ -77,113 +50,14 @@ systemAdmins: defineTable({
 グループ向けの既存 `managementAuditLogs` は `groupId` を必須とし、グループ owner の閲覧境界に
 属するため、システム管理者監査には流用しない。専用の `systemAdminAuditLogs` を使用する。
 
-```ts
-systemAdminAuditLogs: defineTable({
-  // action の値集合は SYSTEM_ADMIN_AUDIT_ACTIONS（lib/domain/systemAdmin/auditLog.ts）が正本
-  action: systemAdminAuditActionValidator,
-  actorType: v.union(v.literal("system"), v.literal("system_admin")),
-  actorUserId: v.optional(v.id("users")),
-  targetKind: v.union(
-    v.literal("system_admin"),
-    v.literal("user"),
-    v.literal("group"),
-    v.literal("invitation"),
-    v.literal("notification_setting"),
-  ),
-  targetUserId: v.optional(v.id("users")),
-  targetDisplayNameSnapshot: v.optional(v.string()),
-  sourceUserId: v.optional(v.id("users")),
-  sourceUserDisplayNameSnapshot: v.optional(v.string()),
-  targetId: v.optional(v.string()),
-  reason: v.optional(v.string()),
-  queryType: v.optional(v.string()),
-  queryHash: v.optional(v.string()),
-  resultCount: v.optional(v.number()),
-  previousStatus: v.optional(v.union(v.literal("active"), v.literal("revoked"))),
-  newStatus: v.optional(v.union(v.literal("active"), v.literal("revoked"))),
-  sourceGroupId: v.optional(v.id("groups")),
-  sourceGroupNameSnapshot: v.optional(v.string()),
-  targetGroupId: v.optional(v.id("groups")),
-  targetGroupNameSnapshot: v.optional(v.string()),
-  beforeMembershipStatus: v.optional(
-    v.union(...GROUP_MEMBERSHIP_STATUSES.map((value) => v.literal(value))),
-  ),
-  afterMembershipStatus: v.optional(
-    v.union(...GROUP_MEMBERSHIP_STATUSES.map((value) => v.literal(value))),
-  ),
-  beforeActiveGroupId: v.optional(v.id("groups")),
-  afterActiveGroupId: v.optional(v.id("groups")),
-  beforeOwnerCount: v.optional(v.number()),
-  afterOwnerCount: v.optional(v.number()),
-  beforeNotificationEnabled: v.optional(v.boolean()),
-  afterNotificationEnabled: v.optional(v.boolean()),
-  result: v.optional(v.union(v.literal("success"), v.literal("denied"))),
-  createdAt: v.number(),
-})
-  .index("by_source_group_id_and_target_user_id_and_action_and_result", [
-    "sourceGroupId",
-    "targetUserId",
-    "action",
-    "result",
-  ])
-  .index("by_created_at", ["createdAt"])
-  .index("by_action_and_created_at", ["action", "createdAt"])
-  .index("by_actor_user_id_and_created_at", ["actorUserId", "createdAt"])
-  .index("by_target_user_id_and_created_at", ["targetUserId", "createdAt"])
-  .index("by_action_and_actor_user_id_and_created_at", ["action", "actorUserId", "createdAt"])
-  .index("by_action_and_target_user_id_and_created_at", ["action", "targetUserId", "createdAt"])
-  .index("by_actor_user_id_and_target_user_id_and_created_at", [
-    "actorUserId",
-    "targetUserId",
-    "createdAt",
-  ])
-  .index("by_action_and_actor_user_id_and_target_user_id_and_created_at", [
-    "action",
-    "actorUserId",
-    "targetUserId",
-    "createdAt",
-  ])
-  .index("by_target_kind_and_target_id_and_created_at", ["targetKind", "targetId", "createdAt"])
-  .index("by_source_group_id_and_created_at", ["sourceGroupId", "createdAt"])
-  .index("by_target_group_id_and_created_at", ["targetGroupId", "createdAt"])
-```
+テーブル定義とindexは `convex/schema.ts`、action の値集合は `SYSTEM_ADMIN_AUDIT_ACTIONS`（`lib/domain/systemAdmin/auditLog.ts`）が正本。
 
-schema の正本は `convex/schema.ts`。上の validator は値集合を展開して書いている（実装は `systemAdminAuditActorTypeValidator` 等の共有 validator を使う）。
-
-検索・閲覧のactionと最小metadata（検索種別、検索語hash、結果件数）は#289で追加済み。
+検索・閲覧も、最小metadata（検索種別、検索語hash、結果件数）を添えて監査ログに記録する。
 監査ログにはJWT、秘密情報、検索語の平文、金額、店名、メモ、レシート画像、AI解析結果などを保存しない。
 
 ### 3.3 `systemAdminNotifications`
 
-システム管理者向けの操作通知レコードを保存する（現行実装は `systemAdminNotifications` へのレコード挿入のみで、このテーブルからのトランザクションメール enqueue は行っていない）。
-
-```ts
-systemAdminNotifications: defineTable({
-  action: v.union(
-    v.literal("system_admin_granted"),
-    v.literal("system_admin_revoked"),
-    v.literal("system_admin_recovered"),
-    v.literal("system_admin_bootstrapped"),
-    v.literal("system_admin_membership_changed"),
-    v.literal("system_admin_ownerless_group_recovered"),
-    v.literal("system_admin_group_invitation_revoked"),
-  ),
-  recipientUserId: v.optional(v.id("users")),
-  recipientEmail: v.optional(v.string()),
-  targetUserId: v.optional(v.id("users")),
-  targetEmailSnapshot: v.optional(v.string()),
-  dedupeKey: v.string(),
-  payloadJson: v.string(),
-  createdAt: v.number(),
-})
-  .index("by_dedupe_key", ["dedupeKey"])
-  .index("by_recipient_and_created_at", ["recipientUserId", "createdAt"])
-  .index("by_recipient_and_target_user_id_and_created_at", [
-    "recipientUserId",
-    "targetUserId",
-    "createdAt",
-  ])
-```
+システム管理者向けの操作通知レコードを保存する（`systemAdminNotifications` へのレコード挿入のみで、このテーブルからのトランザクションメール enqueue は行わない）。テーブル定義とindexは `convex/schema.ts` が正本。
 
 ## 4. 共通認可関数
 
@@ -355,7 +229,7 @@ Convex のトランザクション競合時の再試行後にも不変条件を�
 
 ## 11. テスト方針
 
-### Convex test（#289 / #292）
+### Convex test
 
 - active record がある認証ユーザーだけを許可する
 - 未認証、usersなし、管理者レコードなし、revoked、重複レコードを拒否する
@@ -365,7 +239,7 @@ Convex のトランザクション競合時の再試行後にも不変条件を�
 - 管理 query の返却値と監査ログに家計データが含まれない
 - 既存の家計 API は system admin であっても通常のグループ認可を要求する
 
-### Component / E2E（#290 / #292）
+### Component / E2E
 
 - member / owner / revoked admin に `/admin` の情報を表示しない
 - active admin が管理画面へ入り、環境を識別できる

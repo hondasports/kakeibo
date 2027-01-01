@@ -254,7 +254,7 @@ Convex関数を実装する時点で、未認証の場合に拒否されるこ�
 
 ### 6.3 グループ運用手順
 
-管理機能 Phase1/Phase2 の境界、`owner` / `member` の権限差、危険操作の扱いは
+`owner` / `member` の権限差、危険操作の扱いは
 `docs/group-admin-permissions.md` を正本とする。本節は運用フローの概要のみ記載する。
 
 グループ所属の正本は `groupMembers` テーブルとする。Clerk invitation は
