@@ -15,6 +15,7 @@ import {
   clampReceiptAnalysisCleanupLimit,
   MAX_RECEIPT_ANALYSIS_ACTIVE_JOBS,
   MAX_RECEIPT_ANALYSIS_BATCH_FILES,
+  RECEIPT_ANALYSIS_BATCH_FILE_LIMIT_ERROR,
   MAX_RECEIPT_ANALYSIS_FILE_NAME_BYTES,
   RECEIPT_ANALYSIS_GROUP_SCOPE_ERROR,
   RECEIPT_ANALYSIS_STALE_JOB_ERROR,
@@ -64,9 +65,7 @@ function validateBatchFileNames(fileNames: string[]): void {
   if (fileNames.length === 0)
     throw new ReceiptAnalysisJobDomainError("At least one image file is required");
   if (fileNames.length > MAX_RECEIPT_ANALYSIS_BATCH_FILES)
-    throw new ReceiptAnalysisJobDomainError(
-      `一度に解析できるのは${MAX_RECEIPT_ANALYSIS_BATCH_FILES}枚までです`,
-    );
+    throw new ReceiptAnalysisJobDomainError(RECEIPT_ANALYSIS_BATCH_FILE_LIMIT_ERROR);
   const encoder = new TextEncoder();
   if (
     fileNames.some(
