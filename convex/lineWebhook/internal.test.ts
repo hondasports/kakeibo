@@ -22,7 +22,7 @@ describe("LINE webhook event claim", () => {
     vi.useRealTimers();
   });
 
-  it("active linkのあるイベントだけをkakeibo userへ解決し、allowlistを保存する", async () => {
+  it("active linkのあるイベントだけをkakeibo userへ解決し、allowlistを保存して本文は保存しない", async () => {
     const t = convexTest(schema, convexTestModules);
     await t.run(async (ctx) => {
       await ctx.db.insert("lineAccountLinks", {
@@ -54,6 +54,7 @@ describe("LINE webhook event claim", () => {
         expect.objectContaining({
           name: expect.stringMatching(/lineWebhook\/actions(?:\.js)?:sendSummaryReply$/),
           state: { kind: "pending" },
+          args: [expect.objectContaining({ messageText: "今週の支出" })],
         }),
       ]),
     );
@@ -64,8 +65,10 @@ describe("LINE webhook event claim", () => {
       delivery: "linked",
       userId: "kakeibo-user",
       messageId: "message-private",
-      messageText: "今週の支出",
     });
+    expect(events[0]?.messageText).toBeUndefined();
+    expect(events[0]?.postbackData).toBeUndefined();
+    expect(JSON.stringify(events)).not.toContain("今週の支出");
     expect(JSON.stringify(events)).not.toContain("line-user-linked");
     expect(JSON.stringify(events)).not.toContain("reply-token-private");
   });
@@ -327,6 +330,23 @@ describe("LINE webhook event claim", () => {
       duplicateCount: 1,
       scheduledSummaryCount: 0,
     });
+
+    const { events, scheduled } = await t.run(async (ctx) => ({
+      events: await ctx.db.query("lineWebhookEvents").collect(),
+      scheduled: await ctx.db.system.query("_scheduled_functions").collect(),
+    }));
+    expect(events.length).toBeGreaterThan(0);
+    for (const event of events) {
+      expect(event.messageText).toBeUndefined();
+      expect(event.postbackData).toBeUndefined();
+    }
+    expect(scheduled).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          args: [expect.objectContaining({ messageText: "今週", linkId: expect.any(String) })],
+        }),
+      ]),
+    );
   });
 
   it("未連携postbackは案内だけを予約し家計サマリーは予約しない", async () => {

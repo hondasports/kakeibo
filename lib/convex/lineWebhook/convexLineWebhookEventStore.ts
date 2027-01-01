@@ -18,8 +18,6 @@ function toRecord(doc: Doc<"lineWebhookEvents">): LineWebhookEventRecord {
     delivery: doc.delivery,
     ...(doc.userId === undefined ? {} : { userId: doc.userId }),
     ...(doc.messageId === undefined ? {} : { messageId: doc.messageId }),
-    ...(doc.messageText === undefined ? {} : { messageText: doc.messageText }),
-    ...(doc.postbackData === undefined ? {} : { postbackData: doc.postbackData }),
     ...(doc.eventTimestamp === undefined ? {} : { eventTimestamp: doc.eventTimestamp }),
     createdAt: doc.createdAt,
   };

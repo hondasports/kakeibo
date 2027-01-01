@@ -160,6 +160,8 @@ export default defineSchema({
     delivery: lineWebhookDeliveryValidator,
     userId: v.optional(v.string()),
     messageId: v.optional(v.string()),
+    // messageText・postbackDataは新しく保存しない。既存の行が30日のcleanupで消えたことを確かめてから外す
+    // （先に外すとschema検証が残存行で失敗する）。
     messageText: v.optional(v.string()),
     postbackData: v.optional(v.string()),
     eventTimestamp: v.optional(v.number()),
