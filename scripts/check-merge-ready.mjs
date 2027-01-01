@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * PRをマージしてよいかを最新HEADで判定し、その状態になるまで待つ（判定条件の正本はこのファイル）。
- * 外部commandは `gh` だけ。読み取りのみで、GitHubへ書き込まない。
+ * マージ前の待機では gh event listen が購読を作成または再利用する。PRは変更しない。
  *
  * 使い方:
  *   node scripts/check-merge-ready.mjs --pr <番号> [--handled <ファイル>] [--require-codex-review]
@@ -11,7 +11,8 @@
  * - 判定ごとに `[ok|pending|blocked|skipped] <名前>: <理由>` を出し、最後の行に全体の結果
  *   `RESULT: READY|PENDING|BLOCKED` を出す。`--json` は同じ内容のJSONを標準出力に1つだけ出す。
  * - `--handled` は scripts/collect-pr-findings.mjs と同じ照合。渡さないと READY にならない。
- * - `--wait` は PENDING の間、間隔（既定30秒）をあけて判定を繰り返す。期限（既定60分）で打ち切る。
+ * - `--wait` は PENDING の間、通知または120秒ごとに再判定する。
+ *   通知が使えない場合とマージ後は指定間隔（既定30秒）で待つ。期限（既定60分）で打ち切る。
  *   途中経過は標準エラーへ出す。
  * - `--after-merge` はマージ後の確認。マージ済みであることと、マージ先の新しいSHAに対する
  *   baseのデプロイworkflowの結果だけを判定する。
@@ -31,6 +32,7 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { listenForPrEvents } from "./lib/pr-events.mjs";
 import {
   API_MODES,
   GraphqlUnavailableError,
@@ -571,6 +573,10 @@ function createGithubReader({ gh, execGraphql, repository, prArg, api, readHead,
 
 /** PRを判定して { pr, head, base, result, judgments } を返す（RESTで取ったときは api: "rest" も）。 */
 export async function evaluateMergeReady(options, deps = {}) {
+  return (await evaluateTarget(options, deps)).report;
+}
+
+async function evaluateTarget(options, deps) {
   const gh = deps.gh ?? defaultGh;
   const execGraphql = deps.execGraphql ?? defaultExecGraphql(gh);
   const readHandled = deps.readHandled ?? readHandledFile;
@@ -682,7 +688,8 @@ export async function evaluateMergeReady(options, deps = {}) {
     }
   }
 
-  return {
+  const repo = `${repository.owner}/${repository.name}`;
+  const report = {
     pr: pr.number,
     head: pr.headRefOid,
     base,
@@ -690,12 +697,11 @@ export async function evaluateMergeReady(options, deps = {}) {
     ...(!options.afterMerge && { baseTipSha }),
     ...(baseWarning && { baseWarning }),
     // GraphQLで取れたときは今までと同じ出力にするため、RESTのときだけ載せる
-    ...(reader.source === "rest"
-      ? { api: "rest", repo: `${repository.owner}/${repository.name}` }
-      : {}),
+    ...(reader.source === "rest" ? { api: "rest", repo } : {}),
     result: summarize(judgments),
     judgments,
   };
+  return { report, repo };
 }
 
 // ---------------------------------------------------------------- 出力・待機
@@ -730,20 +736,45 @@ export async function runCheckMergeReady(options, deps = {}) {
   // 周回をまたいで、GraphQLの403で受けた案内を引き継ぐ（2周目以降はGraphQLを試さないため）
   const evaluationDeps = { ...deps, graphqlState: deps.graphqlState ?? createGraphqlState() };
   let current = options;
-  let report = await evaluateMergeReady(current, evaluationDeps);
-  while (options.wait && report.result === "PENDING") {
-    const remaining = deadline - now();
-    if (remaining <= 0) break;
-    logError(pendingSummary(report));
-    await sleep(Math.min(options.intervalSeconds * 1000, remaining));
-    // 待機で期限を過ぎたら、期限後の判定を結果にしない
-    if (now() >= deadline) break;
-    // 一度RESTに切り替えたら、残りの周回でGraphQLを試し直さない。判定対象（リポジトリとPR番号）も
-    // 最初に決めたものに固定する（RESTで決め直すと、gh の選択と違うリポジトリを見うるため）
-    if (report.api === "rest") {
-      current = { ...current, api: "rest", repo: report.repo, pr: String(report.pr) };
+  let { report, repo } = await evaluateTarget(current, evaluationDeps);
+  let listener;
+  try {
+    while (options.wait && report.result === "PENDING") {
+      const started = now();
+      if (started >= deadline) break;
+      logError(pendingSummary(report));
+      if (!options.afterMerge && listener === undefined) {
+        listener = listenForPrEvents(
+          `https://github.com/${repo}/pull/${report.pr}`,
+          logError,
+          deps,
+        );
+      }
+      const nextRead = Math.min(deadline, started + 120_000);
+      if (listener && !(await listener.wait(Math.max(0, nextRead - now())))) {
+        // 途中終了しても、既に待った時間に確認間隔を上乗せしない。
+        listener = null;
+        const retryAt = Math.min(nextRead, started + options.intervalSeconds * 1000);
+        const delay = retryAt - now();
+        if (delay > 0) await sleep(delay);
+      } else if (!listener) {
+        await sleep(Math.min(options.intervalSeconds * 1000, deadline - started));
+      }
+      // 待機で期限を過ぎたら、期限後の判定を結果にしない
+      if (now() >= deadline) break;
+      // 購読と判定の対象を揃え、RESTへの切り替えも引き継ぐ。
+      if (listener || report.api === "rest") {
+        current = {
+          ...current,
+          repo: report.repo ?? repo,
+          pr: String(report.pr),
+          api: report.api ?? current.api,
+        };
+      }
+      report = await evaluateMergeReady(current, evaluationDeps);
     }
-    report = await evaluateMergeReady(current, evaluationDeps);
+  } finally {
+    listener?.stop();
   }
   log(
     options.json
