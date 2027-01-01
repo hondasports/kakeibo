@@ -631,4 +631,61 @@ describe("AiExpenseQueuePanel（アップロード）", () => {
       names.map((_, i) => `job-order-${i + 1}`),
     );
   });
+
+  it("上限超過のエラーは、次に1枚を選ぶと消えて同意済みの登録が進む", async () => {
+    const user = userEvent.setup();
+    useQueryMock.mockImplementation((reference: string, _args: unknown) => {
+      if (reference === "receiptAnalysisJobs.queries.listActiveJobs") return [];
+      if (reference === "users.queries.getReceiptImageConsent") {
+        return { hasAcceptedExternalApiConsent: true, acceptedAt: 1234567890 };
+      }
+      return [];
+    });
+    renderWithProviders(<AiExpenseQueuePanel />);
+    const input = screen.getByLabelText("読み取り用画像を追加") as HTMLInputElement;
+    const elevenNames = Array.from({ length: 11 }, (_, i) => `over-${i + 1}.png`);
+
+    await user.upload(
+      input,
+      elevenNames.map((name) => new File(["receipt"], name, { type: "image/png" })),
+    );
+    expect(await screen.findByText("一度に解析できるのは10枚までです")).toBeInTheDocument();
+
+    createBatchMock.mockResolvedValueOnce({
+      batch: { _id: "batch-recover" },
+      jobs: [{ _id: "job-recover" }],
+    });
+    await user.upload(input, new File(["receipt"], "one.png", { type: "image/png" }));
+
+    await waitFor(() => {
+      expect(createBatchMock).toHaveBeenCalledWith({ fileNames: ["one.png"] });
+    });
+    expect(analyzeImageJobMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("一度に解析できるのは10枚までです")).not.toBeInTheDocument();
+  });
+
+  it("上限超過のエラーは、未同意で次に1枚を選んでも消えて同意ダイアログを出す", async () => {
+    const user = userEvent.setup();
+    useQueryMock.mockImplementation((reference: string, _args: unknown) => {
+      if (reference === "receiptAnalysisJobs.queries.listActiveJobs") return [];
+      if (reference === "users.queries.getReceiptImageConsent") {
+        return { hasAcceptedExternalApiConsent: false, acceptedAt: null };
+      }
+      return [];
+    });
+    renderWithProviders(<AiExpenseQueuePanel />);
+    const input = screen.getByLabelText("読み取り用画像を追加") as HTMLInputElement;
+    const elevenNames = Array.from({ length: 11 }, (_, i) => `over-${i + 1}.png`);
+
+    await user.upload(
+      input,
+      elevenNames.map((name) => new File(["receipt"], name, { type: "image/png" })),
+    );
+    expect(await screen.findByText("一度に解析できるのは10枚までです")).toBeInTheDocument();
+
+    await user.upload(input, new File(["receipt"], "one.png", { type: "image/png" }));
+
+    expect(await screen.findByRole("dialog", { name: "画像を読み取る" })).toBeInTheDocument();
+    expect(screen.queryByText("一度に解析できるのは10枚までです")).not.toBeInTheDocument();
+  });
 });

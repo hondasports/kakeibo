@@ -124,6 +124,8 @@ async function handleSelectedFiles({
   if (files.length === 0) {
     return;
   }
+  // 前回の選択で出したエラーは、新しい選択の判定の前に消す。
+  setUploadError("");
 
   try {
     // 件数の判定はデコードより前に行い、上限超過では画像を1枚も読まない。
