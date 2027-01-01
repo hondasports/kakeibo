@@ -116,6 +116,7 @@ Clerk Dashboard の JWT template `convex` には `email`（`{{user.primary_email
 > | LINE リッチメニュー実 apply（`pnpm run line:rich-menu -- --apply`） | 拒否（`--apply` は `APP_ENV=development` のときだけ。dry-run は影響なし） |
 > | system admin の検索・グループ削除ジョブ一覧・環境ラベル解決 | `APP_DISPLAY_ENVが正しく設定されていません` で拒否（development 表示へフォールバックしない） |
 > | E2E 用 HTTP / purge | 従来どおり `development` 以外は 503 / no-op |
+> | 退会処理（Clerk ユーザー削除） | Clerk 削除も完了扱いもせず再試行へ倒す（`production` は Clerk を削除してから進み、`development` は削除を飛ばして進む） |
 >
 > **system admin の環境ラベルについて**: `APP_ENV` は実行モード（`development` / `production`）の意味に限定し、表示用の環境名は `APP_DISPLAY_ENV`（`development` / `preview` / `production`）から解決する。PREVIEW / RC は実行モード上 `APP_ENV=development` で動くが、管理画面・通知では `APP_DISPLAY_ENV=preview` により preview と区別して表示する。bootstrap等の `expectedEnvironment` は操作対象との一致確認用で、`systemAdmins` テーブルに `environment` 列はない。管理者の環境分離はConvex deploymentのデータ境界で行う（`docs/system-admin-authorization.md`）。`APP_DISPLAY_ENV` 未設定・未知値は `development` へフォールバックせず、不明な環境として拒否する。`APP_ENV=preview` はどの機能でも不正値であり、設定する運用は想定しない。
 >
