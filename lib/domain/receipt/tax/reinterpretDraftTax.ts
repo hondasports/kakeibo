@@ -6,6 +6,7 @@ import {
 } from "./draftTaxMapping";
 import { interpretReceiptTax } from "./interpretReceiptTax";
 import { resolveAmountBasis } from "./resolveAmountBasis";
+import { isBareUnresolvedItemWarning, unresolvedTaxRateWarning } from "./warnings";
 import type {
   AmountBasis,
   ExtractedReceiptItem,
@@ -210,7 +211,7 @@ function applyTaxOverrides(input: ReinterpretDraftTaxInput, needsRateConfirmatio
     const extracted = draftItemToExtractedReceiptItem(item);
     // 前回の判定理由は再計算する。OCR由来の一般的な注意は保持する。
     extracted.warnings = extracted.warnings.filter(
-      (warning) => warning !== "unresolved_tax_rate" && warning !== "unresolved_amount_basis",
+      (warning) => !isBareUnresolvedItemWarning(warning),
     );
     if (needsRateConfirmation[index]) {
       return {
@@ -301,7 +302,7 @@ function restoreIdentityChangedItems(
           amountBasis: item.amountBasis,
           reasons: [ITEM_IDENTITY_CHANGED, "unresolved_tax_rate"],
         },
-        warnings: [...new Set([...item.warnings, "unresolved_tax_rate"])],
+        warnings: [...new Set([...item.warnings, unresolvedTaxRateWarning()])],
       };
     }
     return item;

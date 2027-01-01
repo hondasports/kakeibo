@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../test/render";
 import type { ReviewItemValues } from "../../../../lib/domain/aiExpenseDrafts/reviewTypes";
+import { interpretReceiptTax } from "../../../../lib/domain/receipt/tax/interpretReceiptTax";
 import { ReviewItemCard } from "./ReviewItemCard";
 
 const categories = [
@@ -265,9 +266,34 @@ describe("ReviewItemCard", () => {
     expect(screen.getByRole("combobox", { name: "おにぎりの税率" })).toBeInTheDocument();
   });
 
-  it("警告があれば表示する", () => {
+  it("未知の警告キーは汎用の文言で表示する", () => {
     renderCard({ item: makeItem({ warnings: ["amount_mismatch"] }) });
     expect(screen.getByText("金額を確認してください。")).toBeInTheDocument();
+  });
+
+  it("税解釈が生成した未確定の警告は具体的な文言で表示する", () => {
+    const { warnings } = interpretReceiptTax({
+      amountYen: 100,
+      receiptTotalSource: "explicit_label",
+      receiptTotalConfidence: 0.99,
+      items: [
+        {
+          itemName: "おにぎり",
+          printedAmountYen: 100,
+          taxRatePercent: null,
+          amountBasis: "unknown",
+          markers: [],
+          warnings: [],
+        },
+      ],
+      taxSummaries: [],
+    });
+    renderCard({ item: makeItem({ warnings }) });
+
+    expect(
+      screen.getByText("税率が未確定の明細があります。 / 税込・税抜が未確定の明細があります。"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("金額を確認してください。")).not.toBeInTheDocument();
   });
 
   it("非展開時は税詳細を非表示にする", () => {
