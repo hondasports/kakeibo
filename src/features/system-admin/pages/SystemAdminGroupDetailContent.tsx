@@ -149,10 +149,8 @@ function GroupDetailDialogs({ detail, state }: { detail: GroupDetail; state: Gro
         error={state.recoveryError}
         group={sourceGroup}
         onCancel={state.cancelRecovery}
-        onConfirm={state.executeRecovery}
-        onReasonChange={state.setRecoveryReason}
+        onConfirm={(reason) => void state.executeRecovery(reason)}
         open={state.recoveryTarget !== null}
-        reason={state.recoveryReason}
         recovering={state.recovering}
         target={state.recoveryTarget}
       />

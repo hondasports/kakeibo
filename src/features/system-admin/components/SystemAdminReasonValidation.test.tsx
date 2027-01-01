@@ -37,10 +37,8 @@ function Controlled({ kind }: { kind: "deletion" | "recovery" }) {
         email: null,
         role: "member",
       }}
-      reason={reason}
       recovering={false}
       error=""
-      onReasonChange={setReason}
       onCancel={vi.fn()}
       onConfirm={vi.fn()}
     />
