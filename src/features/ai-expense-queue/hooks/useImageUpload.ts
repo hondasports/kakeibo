@@ -2,6 +2,10 @@ import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { useRef, useState, type ChangeEvent, type Dispatch, type SetStateAction } from "react";
 import { useAction, useMutation, useQuery } from "convex/react";
+import {
+  MAX_RECEIPT_ANALYSIS_BATCH_FILES,
+  RECEIPT_ANALYSIS_BATCH_FILE_LIMIT_ERROR,
+} from "../../../../lib/domain/receiptAnalysisJobs/rules";
 import { getImageFileErrorMessage, resizeImageFileToDataUrl } from "../../../utils/imageDataUrl";
 import type { AiExpenseUploadBatch } from "../types/types";
 
@@ -77,9 +81,12 @@ async function processImageFiles({
   setAutoReviewJobId: Dispatch<SetStateAction<string | null>>;
   setUploadError: Dispatch<SetStateAction<string>>;
 }) {
-  let fileDataUrls: string[];
+  const fileDataUrls: string[] = [];
   try {
-    fileDataUrls = await Promise.all(files.map(resizeImageFileToDataUrl));
+    // 並列にデコードすると選択枚数ぶんの画像が同時にメモリへ載るため、1枚ずつ順に読む。
+    for (const file of files) {
+      fileDataUrls.push(await resizeImageFileToDataUrl(file));
+    }
   } catch (err) {
     setUploadError(getImageFileErrorMessage(err));
     return false;
@@ -117,8 +124,15 @@ async function handleSelectedFiles({
   if (files.length === 0) {
     return;
   }
+  // 前回の選択で出したエラーは、新しい選択の判定の前に消す。
+  setUploadError("");
 
   try {
+    // 件数の判定はデコードより前に行い、上限超過では画像を1枚も読まない。
+    if (files.length > MAX_RECEIPT_ANALYSIS_BATCH_FILES) {
+      setUploadError(RECEIPT_ANALYSIS_BATCH_FILE_LIMIT_ERROR);
+      return;
+    }
     if (!hasAcceptedConsent) {
       setPendingConsentFiles(files);
       return;

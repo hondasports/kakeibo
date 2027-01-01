@@ -22,7 +22,7 @@ describe("resolveUniqueActiveUserId", () => {
 });
 
 describe("buildLinkedWebhookEventFields", () => {
-  it("任意項目は存在する場合だけ含める", () => {
+  it("messageIdとeventTimestampは存在する場合だけ含め、本文とpostbackは含めない", () => {
     const fields = buildLinkedWebhookEventFields(
       {
         webhookEventId: "ev1",
@@ -31,6 +31,7 @@ describe("buildLinkedWebhookEventFields", () => {
         replyToken: "rt",
         messageId: "m1",
         messageText: "こんにちは",
+        postbackData: "week_summary",
         eventTimestamp: 123,
       },
       "u1",
@@ -42,7 +43,6 @@ describe("buildLinkedWebhookEventFields", () => {
       delivery: "linked",
       userId: "u1",
       messageId: "m1",
-      messageText: "こんにちは",
       eventTimestamp: 123,
       createdAt: 999,
     });

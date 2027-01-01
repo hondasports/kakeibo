@@ -1,5 +1,12 @@
 import type { ExtractedTaxSummary, InterpretedReceiptItem } from "./types";
 import { matchTaxSummaryItems } from "./taxAmountBasis";
+import {
+  NORMALIZED_AMOUNT_MISMATCH_WARNING,
+  missingTaxItemsWarning,
+  taxableAmountMismatchWarning,
+  unresolvedAmountBasisWarning,
+  unresolvedTaxRateWarning,
+} from "./warnings";
 
 export function validateConsistency(args: {
   amountYen: number;
@@ -9,8 +16,8 @@ export function validateConsistency(args: {
   const warnings: string[] = [];
   args.items.forEach((item, index) => {
     if (item.taxContext.status === "unresolved") {
-      if (item.taxRatePercent === null) warnings.push(`unresolved_tax_rate:items[${index}]`);
-      if (item.amountBasis === "unknown") warnings.push(`unresolved_amount_basis:items[${index}]`);
+      if (item.taxRatePercent === null) warnings.push(unresolvedTaxRateWarning(index));
+      if (item.amountBasis === "unknown") warnings.push(unresolvedAmountBasisWarning(index));
     }
   });
   for (const summary of args.taxSummaries) {
@@ -20,13 +27,13 @@ export function validateConsistency(args: {
         item.taxContext.status === "resolved" && item.taxRatePercent === summary.taxRatePercent,
     );
     if (sameRate.length === 0) {
-      warnings.push(`missing_tax_items:${summary.taxRatePercent}`);
+      warnings.push(missingTaxItemsWarning(summary.taxRatePercent));
     } else if (!matchTaxSummaryItems(summary, sameRate)) {
-      warnings.push(`taxable_amount_mismatch:${summary.taxRatePercent}`);
+      warnings.push(taxableAmountMismatchWarning(summary.taxRatePercent));
     }
   }
   if (args.items.reduce((sum, item) => sum + item.normalizedAmountYen, 0) !== args.amountYen) {
-    warnings.push("normalized_amount_mismatch");
+    warnings.push(NORMALIZED_AMOUNT_MISMATCH_WARNING);
   }
   return warnings;
 }

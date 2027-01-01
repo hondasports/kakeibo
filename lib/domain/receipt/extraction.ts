@@ -16,6 +16,10 @@ import type {
   ExtractReceiptItemResult,
 } from "../receiptImageExtraction/extractionResult";
 import type { ReceiptMarkerDefinition } from "./tax/types";
+import {
+  NEGATIVE_AMOUNT_LINE_TYPE_UNCERTAIN_WARNING,
+  NEGATIVE_AMOUNT_ON_PRODUCT_LINE_WARNING,
+} from "./tax/warnings";
 import { RECEIPT_LINE_ROLES, type ReceiptRawObservationLine } from "./observations";
 import {
   parseTaxRatePercent,
@@ -365,9 +369,11 @@ function parseReceiptItem(value: unknown, index: number): ExtractReceiptItemResu
         ? (item.warnings as string[]).filter((warning) => typeof warning === "string")
         : []),
       ...(printedAmountYen < 0 && lineType === "unknown"
-        ? ["negative_amount_line_type_uncertain"]
+        ? [NEGATIVE_AMOUNT_LINE_TYPE_UNCERTAIN_WARNING]
         : []),
-      ...(printedAmountYen < 0 && lineType === "item" ? ["negative_amount_on_product_line"] : []),
+      ...(printedAmountYen < 0 && lineType === "item"
+        ? [NEGATIVE_AMOUNT_ON_PRODUCT_LINE_WARNING]
+        : []),
     ],
   };
 }
