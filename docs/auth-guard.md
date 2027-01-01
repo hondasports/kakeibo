@@ -178,7 +178,8 @@ ClerkProvider
 2. `useAuth().isSignedIn` が `false` → サインイン画面（`SignedOutScreen`）
 3. `useConvexAuth().isLoading` が `true` → ローディング表示
 4. `useConvexAuth().isAuthenticated` が `false` → 接続エラー表示
-5. すべて通過 → `RouterProvider`（家計簿本体）
+5. `useInitializeUser` の `initializationError` が `true` → アカウント初期化失敗画面（`AccountInitializationFailureScreen`）。「もう一度試す」で upsert を再実行し、成功するまで家計簿本体へ進まない
+6. すべて通過 → `RouterProvider`（家計簿本体）
 
 公開パスの定義は `src/features/app-shell/lib/publicPaths.ts` を参照する。
 
@@ -197,11 +198,20 @@ Clerkの招待ticketで登録したあと `/group/setup` へ進む。招待ペ�
 
 ### useInitializeUser フック（`src/features/auth/hooks/useInitializeUser.ts`）
 
-`AuthenticatedApp` 内で呼び出す。Convex 認証確立後に 1 回だけ `upsertUser` を呼び出し、
-users テーブルにレコードを作成・更新します。
+`AuthenticatedApp` 内で呼び出す。次の2つの処理を持ち、失敗時の扱いが異なる。
 
-- Convex 認証が確立された直後に 1 度だけ実行される（`useRef` で重複実行防止）
-- エラーは `console.error` に記録し、UI をブロックしない
+**ユーザー upsert（アカウント初期化）**
+
+- Convex 認証が確立された直後（`isAuthenticated` が `true`）に `upsertUser` を呼び、users テーブルにレコードを作成・更新する。成功するまで `useRef` で重複実行を防ぐ。
+- 失敗すると `initializationError` が立ち、`App.tsx` はアカウント初期化失敗画面を表示して家計簿本体（`RouterProvider`）へ進ませない。失敗は `console.error` にも記録する。
+- 「もう一度試す」は `retryInitialization` を呼び、`retryTick` を増やして effect を再実行する。実行中または成功済みのときは何もしない。
+- 失敗後の自動再試行はない。effect の依存配列は `[isAuthenticated, upsertUser, retryTick]` で、再実行の契機は「もう一度試す」と、`isAuthenticated` が `false` から `true` に変わったとき（再サインインや Convex 認証の再確立）の2つだけ。
+
+**カテゴリ seed（デフォルトカテゴリ）**
+
+- 所属グループ（`getMyGroup`）が解決した後に、グループごとに1回 `seedDefaultCategories` を呼ぶ（`seededGroupIds` で `group._id` ごとに重複を防ぐ）。upsert の成否とは独立しており、upsert が失敗していても group が解決していれば実行される。
+- seed の失敗は `console.error` に記録し、そのグループを未 seed に戻す。初期化失敗画面は出さず、アプリの利用も止めない。
+- 再試行は、依存配列 `[group, isAuthenticated, seedDefaultCategories]` の値が変わって effect が再評価されたときに行う（`group` の参照が更新されたときや `isAuthenticated` が変わったとき）。タイマーによる定期再試行や、ボタンによる再試行はない。
 
 ## 環境変数
 
