@@ -112,7 +112,7 @@ repository fileを変更するtaskは、**最初の編集前**にtask worktree r
 
 `preview` worktreeの `.env.local` をローカルE2E用の正本とする。`KAKEIBO_E2E_ENV_CANONICAL` が設定されていればそのpathを正本とし、`.env.local` が local Convex 未選択で正本を参照するときに指定先が無ければ同期は失敗する（既に local Convex を選択済みの場合は正本を参照せず既存の `.env.local` を維持し、`--copy-only` でも成功する。`scripts/sync-e2e-env.mjs`）。
 
-初回bootstrap時、preview側に無ければclone元の `.env.local` からコピーできる。どちらにも無い場合は、devサーバー・ローカルE2Eが要る作業を、環境を復旧するまで進めない（追加・修正したspecを実行できないときの扱いは[Verification](#6-verification)）。
+初回bootstrap時、preview側に無ければclone元の `.env.local` からコピーできる。どちらにも無い場合は、devサーバー・ローカルE2Eが要る作業を、環境を復旧するまで進めない。ただし `pnpm run e2e:isolated` は、必要な値が環境変数に揃っていれば実行できる（[Functional E2E](#functional-e2e)）。追加・修正したspecを実行できないときの扱いは[Verification](#6-verification)。
 
 ```bash
 if [ ! -f ../kakeibo-worktrees/preview/.env.local ]; then
@@ -274,7 +274,7 @@ E2Eの実行には次の事前条件がある。
 
 - Convex local backendのバイナリが取得済み、またはダウンロードできるネットワークがあること（macOS/Linuxのバイナリキャッシュは `~/.cache/convex/binaries/` 配下。制限された環境では先に `node scripts/start-ci-convex.mjs --probe` で取得しておく）
 - 使用するVite・Convex API・HTTP actionsのポートが空いていること（既定は `5173` / `3210` / `3211`）。ローカル・CIとも起動時に1回だけ、`.env.local` の退避とbackend起動の前にIPv4・IPv6のループバックで空きを検査する。ポートは予約しない。競合時は使用中の番号と用途をすべて表示して終了する。別作業が使用中の場合は、そのサーバーを停止しない（並行の条件は下記）
-- `.env.local` に `VITE_CLERK_PUBLISHABLE_KEY` / `CLERK_SECRET_KEY` / `E2E_CLERK_USER_EMAIL` / `E2E_CLERK_USER_ID` があること（`docs/environment-variables.md` 参照）
+- 環境変数または `.env.local` に `VITE_CLERK_PUBLISHABLE_KEY` / `CLERK_SECRET_KEY` / `E2E_CLERK_USER_EMAIL` / `E2E_CLERK_USER_ID` があること（`docs/environment-variables.md` 参照）
 - PlaywrightのChromiumがインストール済みであること（`pnpm exec playwright install chromium`）
 
 同じworktreeのwatcher・E2Eとは並行させない（`.env.local` の退避・復元が重なる）。同じClerkテストユーザーを使うE2Eも並行させない。別のworktreeのサーバーを維持する場合は、Vite・Convex API・HTTP actionsに空いている別々のポートを指定できる。事前検査、匿名backend、Playwrightの起動先は同じ設定を使い、既存サーバーを再利用しない。
