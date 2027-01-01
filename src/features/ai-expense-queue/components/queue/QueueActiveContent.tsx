@@ -11,7 +11,8 @@ import {
 } from "@mui/material";
 import DeleteIcon from "@mui/icons-material/Delete";
 import type { QueueContentProps } from "./queueContentTypes";
-import { getActiveQueueItemCount, getQueueContentSummary } from "../../utils/queueContent";
+import { getQueueContentSummary } from "../../../../../lib/domain/aiExpenseDrafts/queue";
+import { getActiveQueueItemCount } from "../../utils/queueContent";
 import { QueueStatusHeader } from "./QueueStatusHeader";
 import { QueueReadyRegisterPanel } from "./QueueReadyRegisterPanel";
 import { QueueActiveSections } from "./QueueActiveSections";
