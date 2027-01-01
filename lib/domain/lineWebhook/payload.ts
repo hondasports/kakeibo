@@ -113,8 +113,14 @@ function parseTextMessageEvent({
   lineUserId: string;
   messageId: string;
   replyToken: string | undefined;
-}): LineWebhookEventInput {
-  const messageText = readRequiredString(event.message.text, MAX_MESSAGE_TEXT_LENGTH);
+}): LineWebhookEventInput | null {
+  const text = event.message.text;
+  // 空白だけの本文は、型・長さの検証を通したうえで、スタンプと同じくイベント単位で無視する。
+  // 型不一致や長すぎる値まで無視すると、壊れたpayloadを受理する範囲が広がる。
+  if (typeof text === "string" && text.length <= MAX_MESSAGE_TEXT_LENGTH && text.trim() === "") {
+    return null;
+  }
+  const messageText = readRequiredString(text, MAX_MESSAGE_TEXT_LENGTH);
   return {
     webhookEventId: base.webhookEventId,
     eventType: "text",

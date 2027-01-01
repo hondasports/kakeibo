@@ -204,6 +204,58 @@ describe("LINE webhook HTTP handler", () => {
     );
   });
 
+  it("空白だけのtextは無視して200を返し、同じリクエストの正常なイベントだけをclaimへ渡す", async () => {
+    const textEvent = (webhookEventId: string, text: string) => ({
+      type: "message",
+      webhookEventId,
+      source: { type: "user", userId: "line-user-private" },
+      replyToken: `reply-${webhookEventId}`,
+      message: { type: "text", id: `message-${webhookEventId}`, text },
+    });
+    const rawBody = JSON.stringify({
+      events: [
+        textEvent("event-blank", " \u3000\n"),
+        textEvent("event-empty", ""),
+        textEvent("event-normal", "今週の支出"),
+      ],
+    });
+    const ctx = createActionCtx();
+    const handler = createLineWebhookHandler(vi.fn().mockResolvedValue(true));
+
+    const response = (await asAny(handler)(ctx, createRequest(rawBody))) as MockResponse;
+
+    expect(response.status).toBe(200);
+    expect(ctx.runMutation).toHaveBeenCalledTimes(1);
+    expect(ctx.runMutation).toHaveBeenCalledWith(expect.anything(), {
+      events: [
+        expect.objectContaining({
+          webhookEventId: "event-normal",
+          eventType: "text",
+          messageText: "今週の支出",
+        }),
+      ],
+    });
+  });
+
+  it("textが文字列でないイベントは、空白だけのイベントが混在していても全体を400で拒否する", async () => {
+    const event = (webhookEventId: string, text: unknown) => ({
+      type: "message",
+      webhookEventId,
+      source: { type: "user", userId: "line-user-private" },
+      message: { type: "text", id: `message-${webhookEventId}`, text },
+    });
+    const rawBody = JSON.stringify({
+      events: [event("event-blank", " "), event("event-invalid", 1)],
+    });
+    const ctx = createActionCtx();
+    const handler = createLineWebhookHandler(vi.fn().mockResolvedValue(true));
+
+    const response = (await asAny(handler)(ctx, createRequest(rawBody))) as MockResponse;
+
+    expect(response.status).toBe(400);
+    expect(ctx.runMutation).not.toHaveBeenCalled();
+  });
+
   it("image fixtureを正規化してclaimへ渡す", async () => {
     const rawBody = JSON.stringify({
       events: [

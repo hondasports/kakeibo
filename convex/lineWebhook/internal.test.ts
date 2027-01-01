@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "../_generated/api";
 import schema from "../schema";
 import { convexTestModules } from "../test.setup";
+import { createLineWebhookHandler } from "./webhook";
 
 const linkedEvent = {
   webhookEventId: "event-linked",
@@ -471,5 +472,63 @@ describe("LINE webhook event claim", () => {
     expect(JSON.stringify({ events: state.events, jobs: state.jobs })).not.toContain("line-user-");
     expect(JSON.stringify({ events: state.events, jobs: state.jobs })).not.toContain("reply-token");
     expect(JSON.stringify({ events: state.events, jobs: state.jobs })).not.toContain("data:image");
+  });
+
+  it("webhook経由で空白だけのtextを無視し、同じリクエストの正常なイベントだけを保存する", async () => {
+    const t = convexTest(schema, convexTestModules);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("lineAccountLinks", {
+        userId: "kakeibo-user",
+        lineUserId: "line-user-linked",
+        status: "active",
+        linkedAt: 1,
+        createdAt: 1,
+        updatedAt: 1,
+      });
+    });
+    const textEvent = (webhookEventId: string, text: string) => ({
+      type: "message",
+      webhookEventId,
+      source: { type: "user", userId: "line-user-linked" },
+      replyToken: `reply-${webhookEventId}`,
+      message: { type: "text", id: `message-${webhookEventId}`, text },
+    });
+    const ctx = {
+      runMutation: (_reference: unknown, args: { events: unknown[] }) =>
+        t.mutation(internal.lineWebhook.internal.claimEvents, args as never),
+    };
+    const previousSecret = process.env.LINE_MESSAGING_CHANNEL_SECRET;
+    process.env.LINE_MESSAGING_CHANNEL_SECRET = "channel-secret";
+    try {
+      const handler = createLineWebhookHandler(async () => true) as unknown as (
+        ctx: unknown,
+        req: Request,
+      ) => Promise<Response>;
+      const response = await handler(
+        ctx,
+        new Request("https://example.test/line/webhook", {
+          method: "POST",
+          headers: { "x-line-signature": "signature" },
+          body: JSON.stringify({
+            events: [
+              textEvent("event-blank", " \u3000\n"),
+              textEvent("event-empty", ""),
+              textEvent("event-normal", "今週の支出"),
+            ],
+          }),
+        }),
+      );
+      expect(response.status).toBe(200);
+    } finally {
+      if (previousSecret === undefined) delete process.env.LINE_MESSAGING_CHANNEL_SECRET;
+      else process.env.LINE_MESSAGING_CHANNEL_SECRET = previousSecret;
+    }
+
+    const { events, scheduled } = await t.run(async (ctx) => ({
+      events: await ctx.db.query("lineWebhookEvents").collect(),
+      scheduled: await ctx.db.system.query("_scheduled_functions").collect(),
+    }));
+    expect(events.map((event) => event.webhookEventId)).toEqual(["event-normal"]);
+    expect(scheduled).toHaveLength(1);
   });
 });
