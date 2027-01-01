@@ -7,6 +7,7 @@ import { resolveTaxContext } from "./resolveTaxContext";
 import { resolveReceiptTotal } from "./resolveReceiptTotal";
 import type { ExtractedTaxSummary, ReceiptTaxInput, ReceiptTaxInterpretation } from "./types";
 import { validateConsistency } from "./validateConsistency";
+import { AMBIGUOUS_RECEIPT_TOTAL_WARNING } from "./warnings";
 
 type TaxSummaryReconciliation = ReturnType<typeof reconcileTaxSummaries>;
 
@@ -75,7 +76,7 @@ function buildReceiptTaxWarnings(args: {
     ...new Set([
       ...reconciliation.duplicateWarnings,
       ...reconciliation.conflictingWarnings,
-      ...(receiptTotalResolution.status === "ambiguous" ? ["ambiguous_receipt_total"] : []),
+      ...(receiptTotalResolution.status === "ambiguous" ? [AMBIGUOUS_RECEIPT_TOTAL_WARNING] : []),
       ...validationWarnings,
     ]),
   ];
