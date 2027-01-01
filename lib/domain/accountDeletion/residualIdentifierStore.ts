@@ -28,13 +28,22 @@ export interface AccountDeletionResidualIdentifierStore {
   deleteAcceptedInvitations(userId: string, limit: number): Promise<number>;
   /**
    * 本人のメール宛ての招待を削除し、未送信の招待メールを止める。
-   * issuedAtOrBefore より後の招待は、退会後に改めて招かれたものなので残す。
+   * issuedAtOrBefore（アカウントを削除した時刻）より後の招待は、改めて招かれたものなので残す。
    * 同じメールを使う別のアカウントが受諾した招待も残す。
    */
   deleteInvitationsForEmail(
     args: { email: string; userId: string; issuedAtOrBefore: number },
     limit: number,
   ): Promise<number>;
+  /**
+   * 離脱するグループの、本人宛ての招待を全て削除する。Gmail の別表記も同じ宛先として扱う。
+   * 別表記は index で引けないため、グループが分かる離脱の時点で行う。
+   */
+  deleteGroupInvitationsForEmail(args: {
+    groupId: string;
+    email: string;
+    userId: string;
+  }): Promise<void>;
   /** 本人が送った招待の送信者を匿名の値にする。 */
   anonymizeSentInvitations(userId: string, limit: number): Promise<number>;
 }

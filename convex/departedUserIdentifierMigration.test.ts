@@ -86,13 +86,22 @@ async function seed(t: T) {
 
 /** continueCursor が null になるまで読み取り専用の関数を繰り返し、件数を足す。 */
 async function sumCounts(t: T) {
-  const total = { creators: 0, acceptedInvitations: 0, sentInvitations: 0, skippedUncertain: 0 };
+  const total = {
+    creators: 0,
+    acceptedInvitations: 0,
+    relatedInvitations: 0,
+    sentInvitations: 0,
+    skippedUncertain: 0,
+    unresolvedInvitations: 0,
+  };
   let cursor: string | undefined;
   for (let i = 0; i < 50; i += 1) {
     const page = await t.query(internal.departedUserIdentifierMigration.count, { cursor });
     total.creators += page.creators;
     total.acceptedInvitations += page.acceptedInvitations;
+    total.relatedInvitations += page.relatedInvitations;
     total.sentInvitations += page.sentInvitations;
+    total.unresolvedInvitations += page.unresolvedInvitations;
     total.skippedUncertain += page.skippedUncertain;
     if (page.continueCursor === null) return total;
     cursor = page.continueCursor;
@@ -122,8 +131,10 @@ describe("departedUserIdentifierMigration", () => {
     expect(await sumCounts(t)).toEqual({
       creators: 2,
       acceptedInvitations: 1,
+      relatedInvitations: 0,
       sentInvitations: 1,
       skippedUncertain: 2,
+      unresolvedInvitations: 0,
     });
     const entry = await t.run(async (ctx) => await ctx.db.get(ids.departed));
     expect(entry?.createdByUserId).toBe(DEPARTED);
@@ -167,8 +178,10 @@ describe("departedUserIdentifierMigration", () => {
     expect(await sumCounts(t)).toEqual({
       creators: 0,
       acceptedInvitations: 0,
+      relatedInvitations: 0,
       sentInvitations: 0,
       skippedUncertain: 2,
+      unresolvedInvitations: 0,
     });
     await runToEnd(t);
     expect(await t.run(async (ctx) => await ctx.db.get(ids.sent))).toEqual(sent);
@@ -186,6 +199,89 @@ describe("departedUserIdentifierMigration", () => {
     expect((await sumCounts(t)).creators).toBe(122);
     await runToEnd(t);
     expect((await sumCounts(t)).creators).toBe(0);
+  });
+
+  it("退会した人が受諾したのと同じメール宛ての招待は、もう使えないものだけを消す", async () => {
+    const now = 100 * 24 * 60 * 60 * 1000;
+    vi.setSystemTime(now);
+    const t = convexTest(schema, convexTestModules);
+    await seed(t);
+    const ids = await t.run(async (ctx) => {
+      const groupId = await ctx.db.insert("groups", { name: "別", status: "active", ...stamps });
+      await ctx.db.insert("users", {
+        userId: "user|same-mail",
+        displayName: "同じメールの在籍者",
+        email: "alive-mail@example.test",
+        ...stamps,
+      });
+      const invite = async (
+        email: string,
+        status: "pending" | "revoked" | "accepted",
+        createdAt: number,
+        acceptedByUserId?: string,
+      ) =>
+        await ctx.db.insert("groupInvitations", {
+          groupId,
+          email,
+          token: `${email}-${status}-${createdAt}`,
+          status,
+          invitedByUserId: ALIVE,
+          acceptedByUserId,
+          createdAt,
+          updatedAt: createdAt,
+        });
+      await invite("alive-mail@example.test", "accepted", 1, DEPARTED);
+      return {
+        revoked: await invite("accepted@example.test", "revoked", 1),
+        expired: await invite("accepted@example.test", "pending", 2),
+        usable: await invite("accepted@example.test", "pending", now - 1),
+        aliveMail: await invite("alive-mail@example.test", "revoked", 1),
+        neverRegistered: await invite("never@example.test", "revoked", 1),
+      };
+    });
+
+    const before = await sumCounts(t);
+    expect(before.relatedInvitations).toBe(2);
+    expect(before.unresolvedInvitations).toBe(1);
+
+    await runToEnd(t);
+
+    const left = await t.run(async (ctx) => ({
+      revoked: await ctx.db.get(ids.revoked),
+      expired: await ctx.db.get(ids.expired),
+      usable: await ctx.db.get(ids.usable),
+      aliveMail: await ctx.db.get(ids.aliveMail),
+      neverRegistered: await ctx.db.get(ids.neverRegistered),
+    }));
+    expect(left.revoked).toBeNull();
+    expect(left.expired).toBeNull();
+    expect(left.usable?.status).toBe("pending");
+    expect(left.aliveMail?.status).toBe("revoked");
+    expect(left.neverRegistered?.status).toBe("revoked");
+  });
+
+  it("退会リクエストが読み取りの上限まであるときは、退会済みと言い切らず変更しない", async () => {
+    const t = convexTest(schema, convexTestModules);
+    const ids = await seed(t);
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 50; i += 1) {
+        await ctx.db.insert("accountDeletionRequests", {
+          userId: DEPARTED,
+          clerkUserId: "clerk-departed",
+          status: "completed",
+          leftGroupCount: 0,
+          deletedGroupCount: 0,
+          attemptCount: 0,
+          maxAttempts: 6,
+          ...stamps,
+        });
+      }
+    });
+
+    await runToEnd(t);
+
+    const entry = await t.run(async (ctx) => await ctx.db.get(ids.departed));
+    expect(entry?.createdByUserId).toBe(DEPARTED);
   });
 
   it("不正な cursor は拒否する", async () => {

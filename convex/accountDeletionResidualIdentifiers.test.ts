@@ -15,6 +15,8 @@ const LEAVER = "https://clerk.example.test|leaver";
 const LEAVER_EMAIL = "leaver@example.test";
 const MEMBER = "https://clerk.example.test|member";
 const REQUESTED_AT = 1_000;
+/** Clerk のアカウントを削除した時刻。これより後の招待は、新しいアカウント宛てとして残す。 */
+const IDENTITY_DELETED_AT = 5_000;
 
 const stamps = { createdAt: 1, updatedAt: 1 };
 
@@ -116,12 +118,12 @@ function withoutCreator(rows: Awaited<ReturnType<typeof readRows>>) {
   );
 }
 
-async function seedDeletionRequest(t: T) {
+async function seedDeletionRequest(t: T, userEmail: string | undefined = LEAVER_EMAIL) {
   return await t.run(async (ctx) => {
     await ctx.db.insert("users", {
       userId: LEAVER,
       displayName: "退会する人",
-      email: LEAVER_EMAIL,
+      email: userEmail,
       ...stamps,
     });
     return await ctx.db.insert("accountDeletionRequests", {
@@ -134,7 +136,7 @@ async function seedDeletionRequest(t: T) {
       maxAttempts: 6,
       createdAt: REQUESTED_AT,
       updatedAt: REQUESTED_AT,
-      identityDeletedAt: REQUESTED_AT,
+      identityDeletedAt: IDENTITY_DELETED_AT,
       recipientEmailSnapshot: LEAVER_EMAIL,
     });
   });
@@ -158,18 +160,25 @@ async function insertInvitation(
   );
 }
 
-async function finalizeUntilDone(t: T, requestId: Id<"accountDeletionRequests">, maxRuns = 60) {
-  for (let run = 1; run <= maxRuns; run += 1) {
-    await t.mutation(internal.accountDeletion.finalizeAccountDeletion, { requestId });
-    const request = await t.run(async (ctx) => await ctx.db.get(requestId));
-    if (request?.status === "completed") return run;
-  }
-  throw new Error("finalize did not complete");
+/** 本番と同じ入口を1回だけ起動し、以降は自己再予約だけで進める。 */
+async function runDeletion(t: T, requestId: Id<"accountDeletionRequests">) {
+  await t.action(internal.accountDeletionActions.processAccountDeletion, { requestId });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  const request = await t.run(async (ctx) => await ctx.db.get(requestId));
+  expect(request?.status).toBe("completed");
 }
 
 describe("退会完了時の、残るグループの識別子", () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
+  beforeEach(() => {
+    vi.useFakeTimers();
+    // 完了メールの送信ジョブまで、外部へ送らずに進める。
+    vi.stubEnv("APP_ENV", "development");
+    vi.stubEnv("APP_BASE_URL", "http://localhost:5173");
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
 
   it("脱退済みを含む全グループで本人の作成者だけを消し、他の項目と他メンバーの作成者は変えない", async () => {
     const t = convexTest(schema, convexTestModules);
@@ -192,7 +201,7 @@ describe("退会完了時の、残るグループの識別子", () => {
     );
     const requestId = await seedDeletionRequest(t);
 
-    await finalizeUntilDone(t, requestId);
+    await runDeletion(t, requestId);
 
     const after = await readRows(t, mine);
     for (const row of Object.values(after)) expect(row).not.toHaveProperty("createdByUserId");
@@ -258,7 +267,7 @@ describe("退会完了時の、残るグループの識別子", () => {
     const unrelatedBefore = await t.run(async (ctx) => await ctx.db.get(unrelated));
     const requestId = await seedDeletionRequest(t);
 
-    await finalizeUntilDone(t, requestId);
+    await runDeletion(t, requestId);
 
     const state = await t.run(async (ctx) => ({
       accepted: await ctx.db.get(accepted),
@@ -279,7 +288,7 @@ describe("退会完了時の、残るグループの識別子", () => {
     expect(state.job?.status).toBe("suppressed");
   });
 
-  it("退会を始めた後に届いた招待と、同じメールで別の人が受諾した招待は残す", async () => {
+  it("アカウントを削除した後に届いた招待と、同じメールで別の人が受諾した招待は残す", async () => {
     const t = convexTest(schema, convexTestModules);
     const groupId = await seedGroup(t, "共有", [MEMBER]);
     const reinvited = await insertInvitation(t, groupId, {
@@ -287,7 +296,7 @@ describe("退会完了時の、残るグループの識別子", () => {
       token: "reinvited",
       status: "pending",
       invitedByUserId: MEMBER,
-      createdAt: REQUESTED_AT + 1,
+      createdAt: IDENTITY_DELETED_AT + 1,
     });
     const acceptedByOther = await insertInvitation(t, groupId, {
       email: LEAVER_EMAIL,
@@ -298,7 +307,7 @@ describe("退会完了時の、残るグループの識別子", () => {
     });
     const requestId = await seedDeletionRequest(t);
 
-    await finalizeUntilDone(t, requestId);
+    await runDeletion(t, requestId);
 
     const state = await t.run(async (ctx) => [
       await ctx.db.get(reinvited),
@@ -346,11 +355,151 @@ describe("退会完了時の、残るグループの識別子", () => {
     expect(midway.request?.status).toBe("identity_deleted");
     expect(midway.user).not.toBeNull();
 
-    await finalizeUntilDone(t, requestId);
+    await runDeletion(t, requestId);
 
     expect(await countLeft()).toBe(0);
     expect(
       await t.run(async (ctx) => (await ctx.db.query("expenseEntries").collect()).length),
     ).toBe(60);
   });
+
+  it("申請からアカウントの削除までの間に作られた、本人宛ての招待も消す", async () => {
+    const t = convexTest(schema, convexTestModules);
+    const groupId = await seedGroup(t, "共有", [MEMBER]);
+    const during = await insertInvitation(t, groupId, {
+      email: LEAVER_EMAIL,
+      token: "during-deletion",
+      status: "pending",
+      invitedByUserId: MEMBER,
+      createdAt: IDENTITY_DELETED_AT - 1,
+    });
+    const requestId = await seedDeletionRequest(t);
+
+    await runDeletion(t, requestId);
+
+    expect(await t.run(async (ctx) => await ctx.db.get(during))).toBeNull();
+  });
+
+  it("プロフィールにメールが無くても、退会の申請時に控えたメール宛ての招待を消す", async () => {
+    const t = convexTest(schema, convexTestModules);
+    const groupId = await seedGroup(t, "共有", [MEMBER]);
+    const invitation = await insertInvitation(t, groupId, {
+      email: LEAVER_EMAIL,
+      token: "snapshot-email",
+      status: "revoked",
+      invitedByUserId: MEMBER,
+    });
+    const requestId = await seedDeletionRequest(t, "");
+    await t.run(async (ctx) => {
+      const user = await ctx.db
+        .query("users")
+        .withIndex("by_token_identifier", (q) => q.eq("userId", LEAVER))
+        .unique();
+      await ctx.db.patch(user!._id, { email: undefined });
+    });
+
+    await runDeletion(t, requestId);
+
+    expect(await t.run(async (ctx) => await ctx.db.get(invitation))).toBeNull();
+  });
+
+  it("離脱するグループでは、Gmailの別表記宛ての招待も消し、別の宛先の招待は残す", async () => {
+    const t = convexTest(schema, convexTestModules);
+    const groupId = await seedGroup(t, "共有", [MEMBER, LEAVER]);
+    const aliases = [
+      await insertInvitation(t, groupId, {
+        email: "leaver.name@gmail.com",
+        token: "alias-pending",
+        status: "pending",
+        invitedByUserId: MEMBER,
+      }),
+      await insertInvitation(t, groupId, {
+        email: "leavername+home@gmail.com",
+        token: "alias-revoked",
+        status: "revoked",
+        invitedByUserId: MEMBER,
+      }),
+    ];
+    const other = await insertInvitation(t, groupId, {
+      email: "another@gmail.com",
+      token: "another",
+      status: "pending",
+      invitedByUserId: MEMBER,
+    });
+    const requestId = await seedDeletionRequest(t, "leavername@gmail.com");
+    await t.run(
+      async (ctx) =>
+        await ctx.db.patch(requestId, { status: "requested", identityDeletedAt: undefined }),
+    );
+
+    await t.mutation(internal.accountDeletion.prepareAccountDeletionBatch, { requestId });
+
+    const state = await t.run(async (ctx) => ({
+      aliases: await Promise.all(aliases.map(async (id) => await ctx.db.get(id))),
+      other: await ctx.db.get(other),
+    }));
+    expect(state.aliases).toEqual([null, null]);
+    expect(state.other?.status).toBe("pending");
+  });
+
+  it("識別子を取り除いた後の回で失敗しても、再試行を予約し、原因が直れば完了する", async () => {
+    const t = convexTest(schema, convexTestModules);
+    const groupId = await seedGroup(t, "共有", [MEMBER]);
+    const rows = await seedCreatedRows(t, groupId, LEAVER);
+    const requestId = await seedDeletionRequest(t);
+
+    // 1回目は成功させ、自己再予約された2回目以降を、本人の行の重複で失敗させる。
+    await t.action(internal.accountDeletionActions.processAccountDeletion, { requestId });
+    const duplicateId = await t.run(
+      async (ctx) =>
+        await ctx.db.insert("users", { userId: LEAVER, displayName: "重複", ...stamps }),
+    );
+    for (let i = 0; i < 20; i += 1) {
+      vi.advanceTimersByTime(1);
+      await t.finishInProgressScheduledFunctions();
+    }
+    const failed = await t.run(async (ctx) => await ctx.db.get(requestId));
+    expect(failed?.status).toBe("finalization_retry_wait");
+    expect(failed?.nextRetryAt).toBeDefined();
+    expect((await readRows(t, rows)).entry).not.toHaveProperty("createdByUserId");
+
+    await t.run(async (ctx) => await ctx.db.delete(duplicateId));
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    const done = await t.run(async (ctx) => await ctx.db.get(requestId));
+    expect(done?.status).toBe("completed");
+  });
+});
+
+describe("recoverStrandedRequests（完了処理の途中で止まった退会）", () => {
+  const NOW = 100 * 24 * 60 * 60 * 1000;
+  const HOUR = 60 * 60 * 1000;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ["identity_deleted", HOUR + 1, 1],
+    ["identity_deleted", HOUR - 1, 0],
+    ["finalization_retry_wait", 7 * HOUR + 1, 1],
+    ["finalization_retry_wait", 7 * HOUR - 1, 0],
+  ] as const)(
+    "%s のまま %i ms 進んでいないとき、再開の予約は %i 件",
+    async (status, idleMs, expected) => {
+      const t = convexTest(schema, convexTestModules);
+      const requestId = await seedDeletionRequest(t);
+      await t.run(
+        async (ctx) => await ctx.db.patch(requestId, { status, updatedAt: NOW - idleMs }),
+      );
+
+      await t.mutation(internal.accountDeletion.recoverStrandedRequests, {});
+
+      const scheduled = await t.run(
+        async (ctx) => await ctx.db.system.query("_scheduled_functions").collect(),
+      );
+      expect(scheduled).toHaveLength(expected);
+    },
+  );
 });

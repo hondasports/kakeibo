@@ -25,6 +25,7 @@ crons.interval(
 );
 
 // Clerk 削除済みで failed の退会リクエストを再駆動（identityDeletedAt から 14 日まで・1 回 10 件）。
+// 完了処理の途中で止まった退会リクエストの続きも予約する。
 crons.interval(
   "recover stranded account deletion requests",
   { hours: 6 },

@@ -7,8 +7,6 @@ export interface AccountDeletionScheduler {
   schedulePrepareBatch(requestId: string): Promise<void>;
   /** メイン処理（processAccountDeletion action）を delayMs 後にスケジュールする。 */
   scheduleProcess(requestId: string, delayMs?: number): Promise<void>;
-  /** 完了処理（finalizeAccountDeletion）をスケジュールする。 */
-  scheduleFinalize(requestId: string): Promise<void>;
   /** 失敗 purge のリセット（resetFailedAccountDeletionPurges）をスケジュールする。 */
   scheduleResetFailedPurges(requestId: string): Promise<void>;
   /** 完了済みリクエスト掃除（cleanupCompletedRequests）をスケジュールする。 */

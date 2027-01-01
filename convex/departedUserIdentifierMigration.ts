@@ -5,11 +5,12 @@
  * なる前に退会した人の分を、同じ結果にそろえる。
  *   - 作成者を持つ家計データ（ACCOUNT_DELETION_CREATOR_TABLES）: createdByUserId を未設定に戻す
  *   - 退会した人が受諾した招待: 削除する（本人のメールアドレスを含むため）
+ *   - 上の招待と同じメール宛ての、受諾されなかった招待: もう使えないもの（取り消し済み・期限切れ）を削除する
  *   - 退会した人が送った招待: invitedByUserId を匿名の値にする
  * 監査ログ（managementAuditLogs）は、操作の証跡なので触らない。
  *
- * 対象にできないもの: 退会した人宛てで、受諾されなかった招待。本人の users 行が無く、
- * 招待のメールアドレスが退会した人のものかを確かめられない。
+ * 対象にできないもの: 退会した人宛てで受諾されず、同じメールで受諾した招待も残っていないもの。本人の users 行が
+ * 無いため、招待されただけで登録していない人と区別できない。該当しうる件数を unresolvedInvitations に出す。
  *
  * 【取り除いた識別子は元に戻せない】
  * 退会が完了した記録は日次の掃除で消えるため、「退会した」ことを直接は確かめられない。users に行が無く、
@@ -22,7 +23,7 @@
  *      pnpm exec convex run departedUserIdentifierMigration:count '{}'
  *   2. 実行する（続きは自分で予約する。途中で止まっても、最初から実行し直してよい）
  *      pnpm exec convex run departedUserIdentifierMigration:executeBatch '{}'
- *   3. もう一度 1 を行い、skippedUncertain 以外が全て 0 であることを確かめる
+ *   3. もう一度 1 を行い、skippedUncertain と unresolvedInvitations 以外が全て 0 であることを確かめる
  *
  * ログ・戻り値は件数だけで、識別子やメールアドレスを含めない。
  */
@@ -31,6 +32,7 @@ import { internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { isGroupInvitationExpired } from "../lib/domain/groups/groupInvitation";
 import {
   ACCOUNT_DELETION_CREATOR_TABLES,
   DELETED_USER_PLACEHOLDER_ID,
@@ -40,7 +42,15 @@ import {
 const PAGE_SIZE = 50;
 const DELETION_REQUEST_SCAN_LIMIT = 50;
 
-const PHASES = [...ACCOUNT_DELETION_CREATOR_TABLES, "groupInvitations"] as const;
+/**
+ * relatedInvitations は、受諾済みの招待を手がかりに同じメール宛ての招待を探すので、
+ * その手がかりを消す groupInvitations より先に行う。
+ */
+const PHASES = [
+  ...ACCOUNT_DELETION_CREATOR_TABLES,
+  "relatedInvitations",
+  "groupInvitations",
+] as const;
 type Phase = (typeof PHASES)[number];
 type ReadCtx = Pick<QueryCtx, "db">;
 
@@ -99,10 +109,42 @@ function createUserClassifier(ctx: ReadCtx) {
 type Plan = {
   creators: Doc<AccountDeletionCreatorTable>["_id"][];
   acceptedInvitations: Doc<"groupInvitations">["_id"][];
+  relatedInvitations: Doc<"groupInvitations">["_id"][];
   sentInvitations: Doc<"groupInvitations">["_id"][];
   skippedUncertain: number;
+  unresolvedInvitations: number;
   continueCursor: string | null;
 };
+
+type InvitationOwner = "departed" | "unresolved" | "other";
+
+/** 受諾されなかった招待が、退会した人宛てかを、同じメールの users 行と受諾済みの招待から調べる。 */
+async function classifyUnacceptedInvitation(
+  ctx: ReadCtx,
+  classify: ReturnType<typeof createUserClassifier>,
+  invitation: Doc<"groupInvitations">,
+): Promise<InvitationOwner> {
+  const user = await ctx.db
+    .query("users")
+    .withIndex("by_email", (q) => q.eq("email", invitation.email))
+    .first();
+  if (user !== null) return "other";
+  const sameEmail = ctx.db
+    .query("groupInvitations")
+    .withIndex("by_email", (q) => q.eq("email", invitation.email));
+  let acceptedByDeparted = false;
+  for await (const candidate of sameEmail) {
+    if (candidate.acceptedByUserId === undefined) continue;
+    if ((await classify(candidate.acceptedByUserId)) !== "departed") return "other";
+    acceptedByDeparted = true;
+  }
+  return acceptedByDeparted ? "departed" : "unresolved";
+}
+
+/** 取り消し済みか期限切れで、もう受諾できない招待か。使える招待は、新しく招かれた可能性があるので残す。 */
+function isUnusableInvitation(invitation: Doc<"groupInvitations">, now: number) {
+  return invitation.status !== "pending" || isGroupInvitationExpired(invitation, now);
+}
 
 /** 1ページ分の、取り除く対象を求める。count と executeBatch が同じ判定を使う。 */
 async function planPage(ctx: ReadCtx, cursor: string | undefined): Promise<Plan> {
@@ -111,11 +153,27 @@ async function planPage(ctx: ReadCtx, cursor: string | undefined): Promise<Plan>
   const plan: Plan = {
     creators: [],
     acceptedInvitations: [],
+    relatedInvitations: [],
     sentInvitations: [],
     skippedUncertain: 0,
+    unresolvedInvitations: 0,
     continueCursor: null,
   };
   const options = { cursor: inner, numItems: PAGE_SIZE };
+
+  if (phase === "relatedInvitations") {
+    const now = Date.now();
+    const page = await ctx.db.query("groupInvitations").paginate(options);
+    for (const invitation of page.page) {
+      if (invitation.acceptedByUserId !== undefined) continue;
+      const owner = await classifyUnacceptedInvitation(ctx, classify, invitation);
+      if (owner === "unresolved") plan.unresolvedInvitations += 1;
+      if (owner === "departed" && isUnusableInvitation(invitation, now)) {
+        plan.relatedInvitations.push(invitation._id);
+      }
+    }
+    return { ...plan, continueCursor: nextCursor(phase, page) };
+  }
 
   if (phase !== "groupInvitations") {
     const page = await ctx.db.query(phase).paginate(options);
@@ -144,8 +202,10 @@ async function planPage(ctx: ReadCtx, cursor: string | undefined): Promise<Plan>
 const resultValidator = v.object({
   creators: v.number(),
   acceptedInvitations: v.number(),
+  relatedInvitations: v.number(),
   sentInvitations: v.number(),
   skippedUncertain: v.number(),
+  unresolvedInvitations: v.number(),
   continueCursor: v.union(v.string(), v.null()),
 });
 
@@ -153,8 +213,10 @@ function toResult(plan: Plan) {
   return {
     creators: plan.creators.length,
     acceptedInvitations: plan.acceptedInvitations.length,
+    relatedInvitations: plan.relatedInvitations.length,
     sentInvitations: plan.sentInvitations.length,
     skippedUncertain: plan.skippedUncertain,
+    unresolvedInvitations: plan.unresolvedInvitations,
     continueCursor: plan.continueCursor,
   };
 }
@@ -167,6 +229,7 @@ export const count = internalQuery({
 
 async function applyPlan(ctx: MutationCtx, plan: Plan) {
   for (const id of plan.creators) await ctx.db.patch(id, { createdByUserId: undefined });
+  for (const id of plan.relatedInvitations) await ctx.db.delete(id);
   for (const id of plan.acceptedInvitations) await ctx.db.delete(id);
   for (const id of plan.sentInvitations) {
     await ctx.db.patch(id, { invitedByUserId: DELETED_USER_PLACEHOLDER_ID });
@@ -181,7 +244,7 @@ export const executeBatch = internalMutation({
     await applyPlan(ctx, plan);
     const result = toResult(plan);
     console.log(
-      `departedUserIdentifierMigration: creators=${result.creators} acceptedInvitations=${result.acceptedInvitations} sentInvitations=${result.sentInvitations} skippedUncertain=${result.skippedUncertain} done=${result.continueCursor === null}`,
+      `departedUserIdentifierMigration: creators=${result.creators} acceptedInvitations=${result.acceptedInvitations} relatedInvitations=${result.relatedInvitations} sentInvitations=${result.sentInvitations} skippedUncertain=${result.skippedUncertain} unresolvedInvitations=${result.unresolvedInvitations} done=${result.continueCursor === null}`,
     );
     if (result.continueCursor !== null) {
       await ctx.scheduler.runAfter(0, internal.departedUserIdentifierMigration.executeBatch, {

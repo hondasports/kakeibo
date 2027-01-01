@@ -2,7 +2,7 @@
  * 退会完了処理（internalMutation）。
  * purge 関連→ユーザー紐付きデータ（ACCOUNT_DELETION_USER_PURGE_TABLES の順。LINE通知→LINE連携の順）→
  * 残るグループの識別子（作成者・招待）→完了メール→
- * ユーザー削除→リクエスト completed 化の順で進め、残存があれば自身を再スケジュールする。
+ * ユーザー削除→リクエスト completed 化の順で進め、残存があれば続きを予約する。
  */
 import { ConvexError } from "convex/values";
 import { isAccountDeletionFinalizableStatus } from "../../domain/accountDeletion/status";
@@ -11,6 +11,23 @@ import { ACCOUNT_DELETION_USER_PURGE_TABLES } from "../../domain/accountDeletion
 import { ACCOUNT_DELETION_WORKFLOW_BATCH_SIZE } from "./constants";
 import type { AccountDeletionMutationDeps } from "./deps";
 
+/**
+ * 1批処理した後の続きを予約する。mutation を直接予約すると、続きの失敗を誰も捕まえず、本人がログインも
+ * 再試行もできないまま止まる。失敗を再試行へ回す processAccountDeletion を通す。
+ */
+async function scheduleContinuation(
+  deps: Pick<AccountDeletionMutationDeps, "requests" | "scheduler">,
+  requestId: string,
+) {
+  // updatedAt は「最後に進んだ時刻」。止まった退会の復旧（recoverStrandedAccountDeletions）が使う。
+  await deps.requests.patch(requestId, {
+    status: "identity_deleted",
+    nextRetryAt: undefined,
+    updatedAt: Date.now(),
+  });
+  await deps.scheduler.scheduleProcess(requestId);
+}
+
 type FinalizeAccountDeletionDeps = Pick<
   AccountDeletionMutationDeps,
   "requests" | "purges" | "userData" | "residualIdentifiers" | "users" | "emailQueue" | "scheduler"
@@ -18,7 +35,7 @@ type FinalizeAccountDeletionDeps = Pick<
 
 /** purge関連レコードを1批削除する。1批処理したらtrue。 */
 async function purgeCompletedRelationsBatch(
-  deps: Pick<FinalizeAccountDeletionDeps, "purges" | "scheduler">,
+  deps: Pick<FinalizeAccountDeletionDeps, "requests" | "purges" | "scheduler">,
   requestId: string,
 ): Promise<boolean> {
   const purgeRelations = await deps.purges.takeByRequest(
@@ -32,13 +49,13 @@ async function purgeCompletedRelationsBatch(
   for (const relation of purgeRelations) {
     await deps.purges.delete(relation.id);
   }
-  await deps.scheduler.scheduleFinalize(requestId);
+  await scheduleContinuation(deps, requestId);
   return true;
 }
 
 /** ユーザー紐付きデータを1批削除する。1批処理したらtrue。 */
 async function purgeUserScopedDataBatch(
-  deps: Pick<FinalizeAccountDeletionDeps, "userData" | "scheduler">,
+  deps: Pick<FinalizeAccountDeletionDeps, "requests" | "userData" | "scheduler">,
   requestId: string,
   userId: string,
 ): Promise<boolean> {
@@ -52,7 +69,7 @@ async function purgeUserScopedDataBatch(
       for (const id of ids) {
         await deps.userData.deleteDocument(id);
       }
-      await deps.scheduler.scheduleFinalize(requestId);
+      await scheduleContinuation(deps, requestId);
       return true;
     }
   }
@@ -61,8 +78,8 @@ async function purgeUserScopedDataBatch(
 
 /** 残るグループのデータから、本人の識別子を1批取り除く。1批処理したらtrue。 */
 async function removeResidualIdentifiersBatch(
-  deps: Pick<FinalizeAccountDeletionDeps, "residualIdentifiers" | "scheduler">,
-  args: { requestId: string; userId: string; email: string | undefined; requestedAt: number },
+  deps: Pick<FinalizeAccountDeletionDeps, "requests" | "residualIdentifiers" | "scheduler">,
+  args: { requestId: string; userId: string; email: string | undefined; identityDeletedAt: number },
 ): Promise<boolean> {
   const store = deps.residualIdentifiers;
   const limit = ACCOUNT_DELETION_WORKFLOW_BATCH_SIZE;
@@ -75,7 +92,7 @@ async function removeResidualIdentifiersBatch(
     () =>
       email
         ? store.deleteInvitationsForEmail(
-            { email, userId, issuedAtOrBefore: args.requestedAt },
+            { email, userId, issuedAtOrBefore: args.identityDeletedAt },
             limit,
           )
         : Promise.resolve(0),
@@ -83,7 +100,7 @@ async function removeResidualIdentifiersBatch(
   ];
   for (const step of steps) {
     if ((await step()) > 0) {
-      await deps.scheduler.scheduleFinalize(args.requestId);
+      await scheduleContinuation(deps, args.requestId);
       return true;
     }
   }
@@ -128,7 +145,7 @@ export async function finalizeAccountDeletion(
     requestId: args.requestId,
     userId: request.userId,
     email: user?.email ?? request.recipientEmailSnapshot,
-    requestedAt: request.createdAt,
+    identityDeletedAt: request.identityDeletedAt ?? request.createdAt,
   };
   if (await removeResidualIdentifiersBatch(deps, residualArgs)) return;
 
