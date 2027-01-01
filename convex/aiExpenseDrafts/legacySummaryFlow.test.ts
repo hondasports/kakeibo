@@ -19,10 +19,8 @@ import {
   applyReviewItemsTaxPreview,
   buildReviewTaxEvidence,
 } from "../../lib/domain/aiExpenseDrafts/reviewItemsTaxPreview";
-import {
-  getPrimaryReviewReason,
-  getReviewReasonLabel,
-} from "../../lib/domain/aiExpenseDrafts/reviewFeedback";
+import { getPrimaryReviewReason } from "../../lib/domain/aiExpenseDrafts/reviewFeedback";
+import { getReviewReasonBriefLabel } from "../../lib/domain/aiExpenseDrafts/reviewReasonLabels";
 
 const identity = {
   tokenIdentifier: "legacy-flow-user",
@@ -81,7 +79,7 @@ describe("旧形式税内訳の保存・登録", () => {
     const reasons = mapDraftToQueueItem(mapConvexDraftToAiExpenseDraft(draft)!, {}).reviewReasons;
     const expectedPrimaryLabel =
       receiptCase === "unproven1003" ? "内容確認が必要" : "金額・税内訳の確認が必要";
-    expect(getReviewReasonLabel(getPrimaryReviewReason(reasons)!)).toBe(expectedPrimaryLabel);
+    expect(getReviewReasonBriefLabel(getPrimaryReviewReason(reasons)!)).toBe(expectedPrimaryLabel);
   });
   it("一覧の保存理由とフォームの解決状態を保ち、保存・再表示・登録で1782円になる", async () => {
     const t = convexTest(schema, convexTestModules);
@@ -138,7 +136,9 @@ describe("旧形式税内訳の保存・登録", () => {
     );
     const queue = mapDraftToQueueItem(mapConvexDraftToAiExpenseDraft(initial.draft)!, {});
     expect(queue.reviewReasons).toContain("amount_mismatch");
-    expect(queue.reviewReasons.map(getReviewReasonLabel)).toContain("金額・税内訳の確認が必要");
+    expect(queue.reviewReasons.map(getReviewReasonBriefLabel)).toContain(
+      "金額・税内訳の確認が必要",
+    );
     const form = mapDraftToReviewForm(initial.draft);
     const categoryState = initializeReviewCategoryState(
       mapDraftItemsToReviewItems(initial.items),
