@@ -563,8 +563,7 @@ export default defineSchema({
     .index("by_created_by_user_id", ["createdByUserId"])
     .index("by_group_id_and_week_start_date", ["groupId", "weekStartDate"])
     .index("by_group_id_and_created_by_user_id", ["groupId", "createdByUserId"])
-    .index("by_group_id_and_date", ["groupId", "date"])
-    .index("by_group_id_and_shop_name", ["groupId", "shopName"]),
+    .index("by_group_id_and_date", ["groupId", "date"]),
 
   weekSessions: defineTable({
     groupId: v.id("groups"),
