@@ -45,7 +45,7 @@ import {
   ensureConvexNodeRuntime,
   envWithConvexNodeRuntime,
 } from "./ensure-convex-node-runtime.mjs";
-import { resolveE2EPorts } from "./lib/isolated-e2e-ports.ts";
+import { assertE2EPortsAvailable, resolveE2EPorts } from "./lib/isolated-e2e-ports.ts";
 import {
   appendGithubEnv,
   applyConvexEnv,
@@ -104,11 +104,12 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   const timeoutMs = args.timeoutSec * 1000;
   const env = backendEnv();
+  const ports = resolveE2EPorts(env);
+  await assertE2EPortsAvailable(ports);
   // local backend の node executor は v20/22/24 の `node` を要求するため、
   // ツールチェーンが Node 26+ のときは executor 用ランタイムを backend 側だけに見せる
   const convexNodeRuntime = await ensureConvexNodeRuntime({ log });
   const backendSpawnEnv = envWithConvexNodeRuntime(env, convexNodeRuntime);
-  const ports = resolveE2EPorts(env);
   const localConfig = createLocalDeploymentConfig();
   let backend;
   let envPrepared = false;
