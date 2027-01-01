@@ -238,4 +238,30 @@ describe("system admin ownerless group recovery", () => {
       expect(after.notifications).toEqual([]);
     },
   );
+
+  it("status を持たないgroupをactiveとして扱い、owner不在の復旧を実行する", async () => {
+    const t = convexTest(schema, convexTestModules);
+    const fixture = await seed(t);
+    await t.run(async (ctx) => ctx.db.patch(fixture.group, { status: undefined }));
+    expect((await t.run(async (ctx) => ctx.db.get(fixture.group)))?.status).toBeUndefined();
+
+    await t
+      .withIdentity(identity("admin"))
+      .mutation(internal.systemAdminOwnerlessGroupRecovery.recoverOwnerlessGroup, {
+        groupId: fixture.group,
+        targetUserId: fixture.target,
+        reason: "status未設定のgroup",
+      });
+
+    const state = await t.run(async (ctx) => ({
+      members: await ctx.db
+        .query("groupMembers")
+        .withIndex("by_group_id", (q) => q.eq("groupId", fixture.group))
+        .take(10),
+      audit: await ctx.db.query("systemAdminAuditLogs").take(10),
+    }));
+    expect(state.members.map((member) => member.role)).toEqual(["owner"]);
+    expect(state.audit).toHaveLength(1);
+    expect(state.audit[0]).toMatchObject({ result: "success", reason: "status未設定のgroup" });
+  });
 });

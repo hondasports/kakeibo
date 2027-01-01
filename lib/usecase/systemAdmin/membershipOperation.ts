@@ -11,6 +11,7 @@ import {
 import type { SystemAdminAuditAction } from "../../domain/systemAdmin/auditLog";
 import { parseAppEnvironmentLabel } from "../../domain/systemAdmin/environment";
 import type { GroupMembershipStatus } from "../../domain/groups/role";
+import { isGroupOperable } from "../../domain/groups/lifecycle";
 import { resolveUserDisplayLabel } from "../../domain/users/displayName";
 import { assertAccountDeletionNotInProgress } from "../accountDeletion/classification";
 import type { SystemAdminGroupOperationDeps } from "./deps";
@@ -31,7 +32,7 @@ type MembershipOperationArgs = {
 
 async function requireActiveGroup(deps: Pick<Deps, "groups">, groupId: string) {
   const group = await deps.groups.get(groupId);
-  if (!group || (group.status !== undefined && group.status !== "active")) {
+  if (!group || !isGroupOperable(group)) {
     throw new ConvexError("active状態のグループだけを指定できます");
   }
   return group;

@@ -8,6 +8,7 @@ import { assertAccountDeletionNotInProgress } from "../accountDeletion/classific
 import { requireNormalizedReason } from "./reason";
 import { MAX_GROUP_OWNERS } from "../../domain/groups/role";
 import { MAX_ACTIVE_SYSTEM_ADMINS } from "../../domain/systemAdmin/systemAdminStore";
+import { isGroupOperable } from "../../domain/groups/lifecycle";
 
 type Deps = Pick<
   SystemAdminMutationDeps,
@@ -58,7 +59,7 @@ export async function recoverOwnerlessGroup(
   const reason = requireNormalizedReason(args.reason);
   const group = await deps.groups.get(args.groupId);
   if (!group) throw new ConvexError("対象グループが存在しません");
-  if (group.status !== "active") {
+  if (!isGroupOperable(group)) {
     throw new ConvexError("削除中・削除済み・アーカイブ済みグループは復旧できません");
   }
   const owners = await deps.memberships.listByGroupAndRole(

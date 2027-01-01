@@ -204,4 +204,28 @@ describe("system admin pending invitation revoke", () => {
       expect(after.notifications).toEqual([]);
     },
   );
+
+  it("status を持たないgroupをactiveとして扱い、pending招待を取り消す", async () => {
+    const t = convexTest(schema, convexTestModules);
+    const fixture = await seed(t);
+    await t.run(async (ctx) => ctx.db.patch(fixture.group, { status: undefined }));
+    expect((await t.run(async (ctx) => ctx.db.get(fixture.group)))?.status).toBeUndefined();
+
+    await t
+      .withIdentity(identity("admin"))
+      .mutation(internal.systemAdminPendingInvitation.completePendingInvitation, {
+        groupId: fixture.group,
+        invitationId: fixture.invitation,
+        reason: "status未設定のgroup",
+        expectedClerkInvitationId: "clerk-invite-1",
+      });
+
+    const state = await t.run(async (ctx) => ({
+      invitation: await ctx.db.get(fixture.invitation),
+      audit: await ctx.db.query("systemAdminAuditLogs").take(10),
+    }));
+    expect(state.invitation?.status).toBe("revoked");
+    expect(state.audit).toHaveLength(1);
+    expect(state.audit[0]).toMatchObject({ result: "success", reason: "status未設定のgroup" });
+  });
 });

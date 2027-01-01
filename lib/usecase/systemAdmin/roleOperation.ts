@@ -4,6 +4,7 @@
 import { ConvexError } from "convex/values";
 import { parseAppEnvironmentLabel } from "../../domain/systemAdmin/environment";
 import type { GroupRole } from "../../domain/groups/role";
+import { isGroupOperable } from "../../domain/groups/lifecycle";
 import { assertAccountDeletionNotInProgress } from "../accountDeletion/classification";
 import type { SystemAdminGroupOperationDeps, SystemAdminNotificationRecipientDeps } from "./deps";
 import { collectSystemAdminGroupNotificationRecipients } from "./groupNotificationRecipients";
@@ -64,7 +65,7 @@ async function loadRoleOperationContext(deps: Deps, args: RoleOperationArgs) {
   const actor = await requireSystemAdminActor(deps, args.tokenIdentifier);
   const reason = requireNormalizedReason(args.reason);
   const group = await deps.groups.get(args.groupId);
-  if (!group || group.status !== "active")
+  if (!group || !isGroupOperable(group))
     throw new ConvexError("active状態のグループだけを指定できます");
   const target = await deps.users.findByDocId(args.targetUserId);
   if (!target) throw new ConvexError("対象ユーザーが存在しません");

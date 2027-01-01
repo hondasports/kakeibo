@@ -429,4 +429,32 @@ describe("system admin role operations", () => {
 
     expect(await snapshotGroupState(t, f.group)).toEqual(before);
   });
+
+  it.each(["change_role", "transfer_owner"] as const)(
+    "%s は status を持たないgroupをactiveとして扱い実行する",
+    async (operation) => {
+      const t = convexTest(schema, convexTestModules);
+      const f = await seed(t, 2);
+      await t.run(async (ctx) => ctx.db.patch(f.group, { status: undefined }));
+      expect((await t.run(async (ctx) => ctx.db.get(f.group)))?.status).toBeUndefined();
+      const args =
+        operation === "change_role"
+          ? { operation, newRole: "owner" as const }
+          : { operation, sourceOwnerUserId: f.owner };
+
+      await t
+        .withIdentity(identity("admin"))
+        .mutation(internal.systemAdminRoleOperations.systemAdminRoleOperation, {
+          ...args,
+          groupId: f.group,
+          targetUserId: f.target,
+          reason: "status未設定のgroup",
+        });
+
+      const after = await snapshotGroupState(t, f.group);
+      expect(after.members.find((m) => m.userId === "target")?.role).toBe("owner");
+      expect(after.audits).toHaveLength(1);
+      expect(after.audits[0]).toMatchObject({ result: "success", reason: "status未設定のgroup" });
+    },
+  );
 });
