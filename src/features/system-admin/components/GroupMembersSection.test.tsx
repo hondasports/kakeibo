@@ -75,4 +75,31 @@ describe("GroupMembersSection", () => {
     expect(emptyState).not.toBeNull();
     expect(collectEmotionDeclarations(emptyState as Element)).toMatch(/border:\s*1px\s+dashed/);
   });
+
+  it("表示名とメールアドレスがあれば、見出しに表示名、別の行にメールアドレスとロールを表示する", () => {
+    renderSection(baseDetail);
+
+    expect(screen.getByText("u1@example.com / オーナー")).toBeInTheDocument();
+  });
+
+  it("表示名が無ければメールアドレスを見出しにし、同じメールアドレスを別の行に重ねない", () => {
+    renderSection({
+      ...baseDetail,
+      members: [{ ...baseDetail.members[0], displayName: null }],
+    });
+
+    expect(screen.getByRole("heading", { level: 4, name: "u1@example.com" })).toBeInTheDocument();
+    expect(screen.getByText("オーナー")).toBeInTheDocument();
+    expect(screen.queryByText(/u1@example\.com \//)).not.toBeInTheDocument();
+  });
+
+  it("表示名もメールアドレスも無ければ既定のラベルとメール未登録を表示する", () => {
+    renderSection({
+      ...baseDetail,
+      members: [{ ...baseDetail.members[0], displayName: null, email: null }],
+    });
+
+    expect(screen.getByRole("heading", { level: 4, name: "ユーザー" })).toBeInTheDocument();
+    expect(screen.getByText("email未登録 / オーナー")).toBeInTheDocument();
+  });
 });

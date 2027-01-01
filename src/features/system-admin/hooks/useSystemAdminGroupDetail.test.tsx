@@ -19,11 +19,15 @@ vi.mock("@clerk/react", async (importOriginal) => ({
 
 import { useSystemAdminGroupDetail } from "./useSystemAdminGroupDetail";
 
-const member = (userDocumentId: string, displayName: string) => ({
+const member = (
+  userDocumentId: string,
+  displayName: string | null,
+  email: string | null = null,
+) => ({
   userDocumentId,
   userId: userDocumentId,
   displayName,
-  email: null,
+  email,
   role: "owner" as const,
 });
 
@@ -85,6 +89,39 @@ describe("useSystemAdminGroupDetail", () => {
 
     expect(result.current.success).toBe(
       "「メンバー」のroleをオーナーに変更しました（監査ログに記録済み）",
+    );
+  });
+
+  it("完了メッセージは、表示名が無ければメールアドレスで、どちらも無ければ既定のラベルで対象を示す", async () => {
+    const { result } = renderHook(() => useSystemAdminGroupDetail("g1"));
+    await waitFor(() => expect(result.current.detail).not.toBeUndefined());
+
+    act(() => {
+      result.current.requestRoleChange(
+        member("new-owner-doc", null, "new@example.test"),
+        "owner_transfer",
+      );
+      result.current.selectRoleSource(member("old-owner-doc", null));
+    });
+    await act(async () => {
+      await result.current.executeRoleOperation("委任");
+    });
+    expect(result.current.success).toBe(
+      "「ユーザー」から「new@example.test」へownerを付け替えました（監査ログに記録済み）",
+    );
+
+    act(() => {
+      result.current.requestRoleChange(
+        member("member-doc", "  ", "member@example.test"),
+        "role_change",
+        "member",
+      );
+    });
+    await act(async () => {
+      await result.current.executeRoleOperation("権限調整");
+    });
+    expect(result.current.success).toBe(
+      "「member@example.test」のroleをメンバーに変更しました（監査ログに記録済み）",
     );
   });
 });
