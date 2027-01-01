@@ -5,6 +5,14 @@ import type { EmailJobActionRunner } from "../../domain/email/runner";
 import { createEmailSender } from "./emailSender";
 import { getEmailProvider } from "./emailProvider";
 
+const resendSend = vi.hoisted(() => vi.fn());
+
+vi.mock("resend", () => ({
+  Resend: class {
+    emails = { send: resendSend };
+  },
+}));
+
 const sendInput = {
   to: "test@example.com",
   from: "Suzumemo <noreply@example.com>",
@@ -18,6 +26,7 @@ const SECRET_KEY = "re_real_secret_value";
 const SECRET_FROM = "Suzumemo <noreply@suzumemo.test>";
 
 afterEach(() => {
+  resendSend.mockReset();
   vi.unstubAllEnvs();
 });
 
@@ -86,15 +95,25 @@ describe("getEmailProvider", () => {
     },
   );
 
-  it("production で Resend が設定済みなら mock ではない provider を返す", () => {
+  it("production で Resend が設定済みなら、設定した from と宛先で Resend に送る", async () => {
+    resendSend.mockResolvedValue({ data: { id: "resend-msg-1" }, error: null });
     stubEnv({
       APP_ENV: "production",
       RESEND_API_KEY: SECRET_KEY,
       RESEND_FROM_ADDRESS: SECRET_FROM,
     });
-    const provider = getEmailProvider();
-    expect(provider).toBeDefined();
-    expect(provider.send).toBeTypeOf("function");
+
+    const result = await getEmailProvider().send(sendInput);
+
+    expect(result).toEqual({ ok: true, providerMessageId: "resend-msg-1" });
+    expect(resendSend).toHaveBeenCalledWith(
+      expect.objectContaining({
+        from: SECRET_FROM,
+        to: sendInput.to,
+        subject: sendInput.subject,
+      }),
+      { idempotencyKey: sendInput.idempotencyKey },
+    );
   });
 });
 
