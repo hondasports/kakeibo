@@ -19,14 +19,9 @@ export {
   getInvitationEmailKey,
   invitationEmailsMatch,
   invitationEmailsMatchAny,
-  sortPendingGroupInvitationsForDisplay,
 } from "./lib/groupEmailMatching";
 
-export {
-  revokePendingGroupInvitationsForEmailInGroup,
-  cancelPendingGroupInvitationHandler,
-} from "../../lib/convex/groups/invitationHandlers/revoke";
-export { revokeGroupInvitationsForEmailInGroup } from "../../lib/convex/groups/invitationHandlers/staleCleanup";
+export { cancelPendingGroupInvitationHandler } from "../../lib/convex/groups/invitationHandlers/revoke";
 export {
   previewGroupInvitationForVerifiedEmailsHandler,
   acceptGroupInvitationForVerifiedEmailsHandler,

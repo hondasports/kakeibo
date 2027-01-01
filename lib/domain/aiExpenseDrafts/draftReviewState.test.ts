@@ -3,8 +3,6 @@ import type { AiExpenseDraftFields } from "./aiExpenseDraft";
 import type { AiExpenseDraftItemFields } from "./aiExpenseDraftItem";
 import { buildDraftReviewState } from "./draftReviewState";
 import { judgeDraftAmountAndTax } from "./draftAmountTaxJudgment";
-import { deriveTaxReviewReasons, mapDraftItemToTaxFields } from "../receipt/tax/draftTaxMapping";
-import { reinterpretDraftTax } from "../receipt/tax/reinterpretDraftTax";
 
 const draft: AiExpenseDraftFields = {
   id: "d",
@@ -106,12 +104,6 @@ describe("100件を超える下書きの税理由", () => {
       status: "unresolved",
       reasons: expect.arrayContaining(["user_confirmation_required"]),
     });
-    const oldPathInterpretation = reinterpretDraftTax({
-      amountYen: 100,
-      taxSummaries: draft.taxSummaries!,
-      items: items.map(mapDraftItemToTaxFields),
-    }).interpretation;
-    expect(deriveTaxReviewReasons(oldPathInterpretation)).toContain("user_confirmation_required");
     const state = buildDraftReviewState(draft, items, { reasons: draft.reviewReasons });
     expect(state.status).toBe("needs_review");
     expect(state.reviewReasons).toContain("user_confirmation_required");
@@ -123,11 +115,5 @@ describe("100件を超える下書きの税理由", () => {
       reasons: [],
     });
     expect(totalOnly.status).toBe("ready");
-    const migration = buildDraftReviewState(draft, items, {
-      reasons: draft.reviewReasons,
-      mode: "migration",
-    });
-    expect(migration.status).toBe("needs_review");
-    expect(migration.reviewReasons).toEqual(draft.reviewReasons);
   });
 });

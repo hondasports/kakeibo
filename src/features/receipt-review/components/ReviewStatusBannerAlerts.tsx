@@ -3,6 +3,7 @@ import { formatYen } from "../../../../lib/domain/common/currency";
 import type { ReviewGuidanceItem } from "../../../../lib/domain/aiExpenseDrafts/reviewGuidance";
 import type { ReviewAmountCheck } from "../../../../lib/domain/aiExpenseDrafts/reviewAmountChecks";
 import type { ReviewTaxRateCheck } from "../../../../lib/domain/aiExpenseDrafts/reviewTaxChecks";
+import { REVIEW_BLOCKER_REASONS } from "../../../../lib/domain/aiExpenseDrafts/reviewCheckUtils";
 import { AmountCheckLine } from "./ReviewCheckCards";
 
 type BusyJumpProps = {
@@ -87,7 +88,7 @@ export function CombinedTaxWarningAlert({
         {sharedBlockerCode === "unverified-tax-summary"
           ? "商品の金額を確認してください"
           : sharedBlockerCode === "basis-conflict"
-            ? "商品の税込／税抜設定が、レシートの税内訳と一致していません"
+            ? REVIEW_BLOCKER_REASONS.basisConflict
             : "税設定の確認が必要な商品があります"}
       </Typography>
       <Typography variant="body2">

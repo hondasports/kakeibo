@@ -5,6 +5,8 @@
  * inbound postback はセル id / 送信テキストへ正規化して同じ dispatcher へ乗せる。
  */
 
+import { LINE_SUMMARY_COMMANDS } from "./commandDefinitions";
+
 export const LINE_RICH_MENU_SIZE = { width: 2500, height: 1686 } as const;
 export const LINE_RICH_MENU_NAME = "suzumemo-readonly-summary-v1";
 export const LINE_RICH_MENU_CHAT_BAR_TEXT = "家計簿";
@@ -35,18 +37,18 @@ function cellBounds(column: 0 | 1 | 2, row: 0 | 1): LineRichMenuBounds {
   };
 }
 
+function cell(id: LineRichMenuCell["id"], column: 0 | 1 | 2, row: 0 | 1): LineRichMenuCell {
+  const { label, text } = LINE_SUMMARY_COMMANDS[id];
+  return { id, label, messageText: text, bounds: cellBounds(column, row) };
+}
+
 export const lineRichMenuCells: readonly LineRichMenuCell[] = [
-  { id: "week_summary", label: "今週の家計", messageText: "今週", bounds: cellBounds(0, 0) },
-  { id: "week_expense", label: "支出", messageText: "今週の支出", bounds: cellBounds(1, 0) },
-  { id: "week_income", label: "収入", messageText: "今週の収入", bounds: cellBounds(2, 0) },
-  {
-    id: "week_categories",
-    label: "カテゴリ別",
-    messageText: "カテゴリ別",
-    bounds: cellBounds(0, 1),
-  },
-  { id: "week_trend", label: "週別推移", messageText: "週別推移", bounds: cellBounds(1, 1) },
-  { id: "help", label: "使い方", messageText: "使い方", bounds: cellBounds(2, 1) },
+  cell("week_summary", 0, 0),
+  cell("week_expense", 1, 0),
+  cell("week_income", 2, 0),
+  cell("week_categories", 0, 1),
+  cell("week_trend", 1, 1),
+  cell("help", 2, 1),
 ];
 
 export type LineRichMenuObject = {

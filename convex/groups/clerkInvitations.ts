@@ -21,8 +21,6 @@ import {
 export {
   buildClerkInvitationParams,
   buildInvitationRedirectUrl,
-  getConfiguredRedirectOrigins,
-  isAllowedRedirectOrigin,
 } from "../../lib/convex/groups/clerkInvitationLib/redirectUrls";
 export {
   getClerkUserDisplayName,

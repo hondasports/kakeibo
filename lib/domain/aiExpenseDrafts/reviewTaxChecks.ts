@@ -12,7 +12,12 @@ import type {
   ReviewMatchKind,
   TaxSummary,
 } from "./reviewCheckUtils";
-import { effectiveTaxRateOf, itemPrintedYen, summaryAmountBasis } from "./reviewCheckUtils";
+import {
+  REVIEW_BLOCKER_REASONS,
+  effectiveTaxRateOf,
+  itemPrintedYen,
+  summaryAmountBasis,
+} from "./reviewCheckUtils";
 
 type ReviewTaxRateRow = {
   taxRatePercent: TaxRatePercent;
@@ -98,7 +103,7 @@ function analyzeGlobalTaxCheckState(
     : unresolved.length > 0
       ? `「${unresolved[0].itemName || "名称未設定"}」など税設定の確認が必要な明細があります`
       : items.length === 0
-        ? "比較対象の明細がありません"
+        ? REVIEW_BLOCKER_REASONS.missingItems
         : undefined;
   const blockerCode: ReviewBlockerCode | undefined =
     untargetedDiscount || unresolved.length > 0
@@ -214,7 +219,7 @@ function basisConflictRow(
   return {
     ...base,
     status: "uncomparable",
-    reason: "商品の税込／税抜設定が、レシートの税内訳と一致していません",
+    reason: REVIEW_BLOCKER_REASONS.basisConflict,
     blockerCode: "basis-conflict",
     affectedItemIds: conflictingItems.map((item) => item.id),
   };
@@ -227,7 +232,7 @@ function missingAmountRow(
   return {
     ...base,
     status: "uncomparable",
-    reason: "明細金額が未確定です",
+    reason: REVIEW_BLOCKER_REASONS.missingAmount,
     blockerCode: "missing-amount",
     affectedItemIds: bucket
       .filter((item) => itemPrintedYen(item) === undefined)

@@ -1,7 +1,5 @@
 import { NOTIFICATION_CHANNELS } from "../../lib/domain/notifications/model";
 import { LINE_NOTIFICATION_JOB_STATUSES } from "../../lib/domain/notifications/records";
-export { NOTIFICATION_CHANNELS } from "../../lib/domain/notifications/model";
-export { LINE_NOTIFICATION_JOB_STATUSES } from "../../lib/domain/notifications/records";
 import { v } from "convex/values";
 import { transactionalEmailTypeValidator } from "../email/model";
 

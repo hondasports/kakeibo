@@ -1,14 +1,11 @@
 import type { ReceiptItemTaxConfirmedField } from "./types";
 import { hasPrintedTaxSummaryEvidence } from "./summaryEvidence";
-import { isTaxInterpretationWarning } from "./warnings";
 import type { ReceiptLineClassification, ReceiptRawObservationLine } from "../observations";
 import type { ReceiptItemLineType } from "../discountItems";
-import type { AiExpenseDraftReviewReason } from "../../aiExpenseDrafts/constants";
 import type {
   AmountBasis,
   ExtractedReceiptItem,
   InterpretedReceiptItem,
-  ReceiptTaxInterpretation,
   TaxContextResolution,
   TaxAllocationStatus,
   TaxRatePercent,
@@ -120,31 +117,6 @@ export function interpretedItemToDraftFields(item: InterpretedReceiptItem) {
     taxResolutionSource: taxFields.taxResolutionSource,
     taxReviewReasons: taxFields.taxReviewReasons,
   };
-}
-
-export function deriveTaxReviewReasons(
-  interpretation: ReceiptTaxInterpretation | undefined,
-): AiExpenseDraftReviewReason[] {
-  const taxWarnings = (interpretation?.warnings ?? []).filter(isTaxInterpretationWarning);
-  const hasUnresolvedTax =
-    interpretation?.taxSummaries.some(
-      (summary) => summary.status !== "verified" && summary.status !== "coherent",
-    ) ||
-    interpretation?.items.some((item) => item.taxAllocationStatus === "unallocated") ||
-    taxWarnings.some(
-      (warning) => warning.startsWith("unresolved_") || warning.startsWith("missing_tax_items:"),
-    );
-  const hasTaxMismatch = taxWarnings.some(
-    (warning) =>
-      warning === "normalized_amount_mismatch" ||
-      warning.startsWith("taxable_amount_mismatch:") ||
-      warning.startsWith("duplicate_tax_summary:") ||
-      warning.startsWith("conflicting_tax_summary:"),
-  );
-  return [
-    ...(hasUnresolvedTax ? (["user_confirmation_required"] as const) : []),
-    ...(hasTaxMismatch ? (["amount_mismatch"] as const) : []),
-  ];
 }
 
 export function draftItemToExtractedReceiptItem(item: DraftItemTaxFields): ExtractedReceiptItem {

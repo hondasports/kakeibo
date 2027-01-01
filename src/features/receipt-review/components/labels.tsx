@@ -4,7 +4,7 @@ import HelpIcon from "@mui/icons-material/Help";
 import HourglassEmptyIcon from "@mui/icons-material/HourglassEmpty";
 import type { AiExpenseQueueDocumentType } from "../../../../lib/domain/aiExpenseDrafts/reviewTypes";
 import type { AiExpenseQueueStatus, QueueSectionKey } from "../../../types/aiExpenseQueue";
-export { getReviewReasonLabel } from "../../../../lib/domain/aiExpenseDrafts/reviewFeedback";
+export { getReviewReasonBriefLabel } from "../../../../lib/domain/aiExpenseDrafts/reviewReasonLabels";
 
 export const statusLabels: Record<AiExpenseQueueStatus, string> = {
   adding: "追加中",
