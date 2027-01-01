@@ -557,4 +557,69 @@ describe("SummaryPage", () => {
       screen.queryByText("削除に失敗しました。時間をおいて再度お試しください。"),
     ).not.toBeInTheDocument();
   });
+
+  it("1件の削除は、expenseEntryはexpenseEntryId・receiptはreceiptIdで呼ぶ", async () => {
+    renderSummaryPage();
+
+    fireEvent.click(screen.getByRole("button", { name: /スーパー北浜.*のその他の操作/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /スーパー北浜.*削除/ }));
+    fireEvent.click(screen.getByRole("button", { name: "削除する" }));
+    await waitFor(() => expect(mutationMock).toHaveBeenCalledTimes(1));
+    expect(mutationMock).toHaveBeenLastCalledWith({ expenseEntryId: "expense-1" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: /コンビニ南.*のその他の操作/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /コンビニ南.*削除/ }));
+    fireEvent.click(screen.getByRole("button", { name: "削除する" }));
+    await waitFor(() => expect(mutationMock).toHaveBeenCalledTimes(2));
+    expect(mutationMock).toHaveBeenLastCalledWith({ receiptId: "receipt-1" });
+    expect(await screen.findByText("記録を削除しました。")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("1件の削除の実行中は操作ボタンを無効にし、完了で戻す", async () => {
+    let resolveDelete: () => void = () => {};
+    mutationMock.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        resolveDelete = resolve;
+      }),
+    );
+    renderSummaryPage();
+
+    fireEvent.click(screen.getByRole("button", { name: /コンビニ南.*のその他の操作/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /コンビニ南.*削除/ }));
+    fireEvent.click(screen.getByRole("button", { name: "削除する" }));
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "削除する" })).toBeDisabled());
+    expect(screen.getByRole("button", { name: "キャンセル" })).toBeDisabled();
+
+    resolveDelete();
+    expect(await screen.findByText("記録を削除しました。")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("1件の削除に失敗してもdialogは開いたまま操作を戻し、再実行で成功できる", async () => {
+    mutationMock.mockRejectedValueOnce(new Error("delete failed"));
+    renderSummaryPage();
+
+    fireEvent.click(screen.getByRole("button", { name: /コンビニ南.*のその他の操作/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /コンビニ南.*削除/ }));
+    fireEvent.click(screen.getByRole("button", { name: "削除する" }));
+
+    expect(
+      await screen.findByText("削除に失敗しました。時間をおいて再度お試しください。"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "削除する" })).toBeEnabled();
+    expect(screen.queryByText("記録を削除しました。")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "削除する" }));
+
+    expect(await screen.findByText("記録を削除しました。")).toBeInTheDocument();
+    expect(mutationMock).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(
+      screen.queryByText("削除に失敗しました。時間をおいて再度お試しください。"),
+    ).not.toBeInTheDocument();
+  });
 });

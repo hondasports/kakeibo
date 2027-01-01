@@ -9,41 +9,35 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import {
-  getNormalizeReasonErrorMessage,
-  MAX_REASON_LENGTH,
-  normalizeSystemAdminReason,
-} from "../../../../lib/domain/systemAdmin/reason";
+import { MAX_REASON_LENGTH } from "../../../../lib/domain/systemAdmin/reason";
 import { SystemAdminEnvironmentNotice } from "./SystemAdminEnvironmentNotice";
+import { useSystemAdminActionReason } from "./useSystemAdminActionReason";
 
 type GroupDeletionResumeDialogProps = {
   open: boolean;
   targetGroupNameSnapshot: string | undefined;
   environment: string;
-  reason: string;
   saving: boolean;
   error: string;
-  onReasonChange: (reason: string) => void;
   onClose: () => void;
-  onConfirm: () => void;
+  onConfirm: (reason: string) => void;
 };
 
 export function GroupDeletionResumeDialog({
   open,
   targetGroupNameSnapshot,
   environment,
-  reason,
   saving,
   error,
-  onReasonChange,
   onClose,
   onConfirm,
 }: GroupDeletionResumeDialogProps) {
-  const reasonResult = normalizeSystemAdminReason(reason);
-  const reasonError =
-    reasonResult.success || reason.length === 0
-      ? ""
-      : getNormalizeReasonErrorMessage(reasonResult.error);
+  const { normalizedReason, reason, reasonError, reasonResult, setReason } =
+    useSystemAdminActionReason({
+      open,
+      suppressEmptyError: true,
+      targetKey: targetGroupNameSnapshot ?? null,
+    });
   return (
     <Dialog fullWidth maxWidth="sm" onClose={onClose} open={open}>
       <DialogTitle>削除処理を再開</DialogTitle>
@@ -57,13 +51,15 @@ export function GroupDeletionResumeDialog({
           <TextField
             autoFocus
             error={Boolean(reasonError)}
-            helperText={reasonError || `${reason.trim().length}/${MAX_REASON_LENGTH}文字（必須）`}
+            helperText={
+              reasonError || `${normalizedReason.length}/${MAX_REASON_LENGTH}文字（必須）`
+            }
             label="再開理由"
             minRows={3}
             multiline
             name="group-deletion-resume-reason"
             value={reason}
-            onChange={(event) => onReasonChange(event.target.value)}
+            onChange={(event) => setReason(event.target.value)}
           />
           {error ? (
             <Alert aria-live="polite" severity="error">
@@ -78,7 +74,7 @@ export function GroupDeletionResumeDialog({
         </Button>
         <Button
           disabled={saving || !reasonResult.success}
-          onClick={() => void onConfirm()}
+          onClick={() => void onConfirm(normalizedReason)}
           variant="contained"
         >
           再開する

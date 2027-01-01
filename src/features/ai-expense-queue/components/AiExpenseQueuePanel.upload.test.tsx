@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CssBaseline, ThemeProvider } from "@mui/material";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import "./AiExpenseQueuePanelTestMocks";
 import { renderWithProviders } from "../../../test/render";
 import { stubViewportWidth } from "../../../test/viewport";
@@ -561,5 +561,131 @@ describe("AiExpenseQueuePanel（アップロード）", () => {
       await screen.findByText("画像の追加に失敗しました。もう一度お試しください。"),
     ).toBeInTheDocument();
     expect(analyzeImageJobMock).not.toHaveBeenCalled();
+  });
+
+  it("上限を超える枚数を選ぶと1枚もデコードせず理由を表示し、選び直せる", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<AiExpenseQueuePanel />);
+    const input = screen.getByLabelText("読み取り用画像を追加") as HTMLInputElement;
+    const decodeSpy = vi.mocked(globalThis.createImageBitmap);
+    decodeSpy.mockClear();
+
+    const elevenNames = Array.from({ length: 11 }, (_, i) => `limit-${i + 1}.png`);
+    await user.upload(
+      input,
+      elevenNames.map((name) => new File(["receipt"], name, { type: "image/png" })),
+    );
+
+    expect(await screen.findByText("一度に解析できるのは10枚までです")).toBeInTheDocument();
+    expect(decodeSpy).not.toHaveBeenCalled();
+    expect(createBatchMock).not.toHaveBeenCalled();
+    expect(analyzeImageJobMock).not.toHaveBeenCalled();
+    expect(input.files).toHaveLength(0);
+
+    const tenNames = elevenNames.slice(0, 10);
+    createBatchMock.mockResolvedValueOnce({
+      batch: { _id: "batch-limit-ok" },
+      jobs: tenNames.map((_, i) => ({ _id: `job-limit-${i + 1}` })),
+    });
+    await user.upload(
+      input,
+      tenNames.map((name) => new File(["receipt"], name, { type: "image/png" })),
+    );
+
+    await waitFor(() => {
+      expect(createBatchMock).toHaveBeenCalledWith({ fileNames: tenNames });
+    });
+    expect(analyzeImageJobMock).toHaveBeenCalledTimes(10);
+  });
+
+  it("上限以内の画像は1枚ずつ順に読み取り、送信順は選択順のままにする", async () => {
+    const user = userEvent.setup();
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const decodeSpy = vi.mocked(globalThis.createImageBitmap).mockImplementation(async () => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      inFlight -= 1;
+      return { width: 100, height: 100, close: vi.fn() } as unknown as ImageBitmap;
+    });
+    const names = Array.from({ length: 10 }, (_, i) => `order-${i + 1}.png`);
+    createBatchMock.mockResolvedValueOnce({
+      batch: { _id: "batch-order" },
+      jobs: names.map((_, i) => ({ _id: `job-order-${i + 1}` })),
+    });
+    renderWithProviders(<AiExpenseQueuePanel />);
+
+    await user.upload(
+      screen.getByLabelText("読み取り用画像を追加"),
+      names.map((name) => new File(["receipt"], name, { type: "image/png" })),
+    );
+
+    await waitFor(() => {
+      expect(analyzeImageJobMock).toHaveBeenCalledTimes(10);
+    });
+    expect(maxInFlight).toBe(1);
+    expect(decodeSpy.mock.calls.map(([file]) => (file as File).name)).toEqual(names);
+    expect(createBatchMock).toHaveBeenCalledWith({ fileNames: names });
+    expect(analyzeImageJobMock.mock.calls.map(([args]) => args.jobId)).toEqual(
+      names.map((_, i) => `job-order-${i + 1}`),
+    );
+  });
+
+  it("上限超過のエラーは、次に1枚を選ぶと消えて同意済みの登録が進む", async () => {
+    const user = userEvent.setup();
+    useQueryMock.mockImplementation((reference: string, _args: unknown) => {
+      if (reference === "receiptAnalysisJobs.queries.listActiveJobs") return [];
+      if (reference === "users.queries.getReceiptImageConsent") {
+        return { hasAcceptedExternalApiConsent: true, acceptedAt: 1234567890 };
+      }
+      return [];
+    });
+    renderWithProviders(<AiExpenseQueuePanel />);
+    const input = screen.getByLabelText("読み取り用画像を追加") as HTMLInputElement;
+    const elevenNames = Array.from({ length: 11 }, (_, i) => `over-${i + 1}.png`);
+
+    await user.upload(
+      input,
+      elevenNames.map((name) => new File(["receipt"], name, { type: "image/png" })),
+    );
+    expect(await screen.findByText("一度に解析できるのは10枚までです")).toBeInTheDocument();
+
+    createBatchMock.mockResolvedValueOnce({
+      batch: { _id: "batch-recover" },
+      jobs: [{ _id: "job-recover" }],
+    });
+    await user.upload(input, new File(["receipt"], "one.png", { type: "image/png" }));
+
+    await waitFor(() => {
+      expect(createBatchMock).toHaveBeenCalledWith({ fileNames: ["one.png"] });
+    });
+    expect(analyzeImageJobMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("一度に解析できるのは10枚までです")).not.toBeInTheDocument();
+  });
+
+  it("上限超過のエラーは、未同意で次に1枚を選んでも消えて同意ダイアログを出す", async () => {
+    const user = userEvent.setup();
+    useQueryMock.mockImplementation((reference: string, _args: unknown) => {
+      if (reference === "receiptAnalysisJobs.queries.listActiveJobs") return [];
+      if (reference === "users.queries.getReceiptImageConsent") {
+        return { hasAcceptedExternalApiConsent: false, acceptedAt: null };
+      }
+      return [];
+    });
+    renderWithProviders(<AiExpenseQueuePanel />);
+    const input = screen.getByLabelText("読み取り用画像を追加") as HTMLInputElement;
+    const elevenNames = Array.from({ length: 11 }, (_, i) => `over-${i + 1}.png`);
+
+    await user.upload(
+      input,
+      elevenNames.map((name) => new File(["receipt"], name, { type: "image/png" })),
+    );
+    expect(await screen.findByText("一度に解析できるのは10枚までです")).toBeInTheDocument();
+
+    await user.upload(input, new File(["receipt"], "one.png", { type: "image/png" }));
+
+    expect(await screen.findByRole("dialog", { name: "画像を読み取る" })).toBeInTheDocument();
+    expect(screen.queryByText("一度に解析できるのは10枚までです")).not.toBeInTheDocument();
   });
 });

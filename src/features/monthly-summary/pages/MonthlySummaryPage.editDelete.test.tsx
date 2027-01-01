@@ -9,6 +9,50 @@ import { renderWithProviders } from "../../../test/render";
 import { MonthlySummaryPage } from "./MonthlySummaryPage";
 import { useQueryMock, useMutationMock } from "./MonthlySummaryPageTestMocks";
 
+function mockLegacyReceiptMonth() {
+  useQueryMock.mockImplementation((_query: unknown, args: unknown) => {
+    if (args && typeof args === "object" && "month" in args) {
+      return {
+        byCategory: [],
+        count: 1,
+        incomeCount: 0,
+        incomes: [],
+        netAmountYen: -800,
+        receipts: [
+          {
+            _id: "legacy-receipt-1",
+            amountYen: 800,
+            categoryColor: "#8B5E3C",
+            categoryId: "category-food",
+            categoryName: "食費",
+            date: "2026-07-10",
+            memo: "購入メモ",
+            recordType: "receipt",
+            shopName: "旧レシート",
+            type: "expense",
+          },
+        ],
+        totalAmountYen: 800,
+        totalIncomeYen: 0,
+      };
+    }
+    return [
+      { _id: "category-food", name: "食費" },
+      { _id: "category-daily", name: "日用品" },
+    ];
+  });
+}
+
+function renderMonthlySummaryPage() {
+  renderWithProviders(
+    <MemoryRouter>
+      <LocalizationProvider dateAdapter={AdapterDayjs}>
+        <MonthlySummaryPage />
+      </LocalizationProvider>
+    </MemoryRouter>,
+  );
+}
+
 describe("MonthlySummaryPage（編集・削除）", () => {
   it("支出・収入の編集と削除をキャンセルできる", async () => {
     const user = userEvent.setup();
@@ -160,37 +204,7 @@ describe("MonthlySummaryPage（編集・削除）", () => {
     const user = userEvent.setup();
     const updateMock = vi.fn().mockResolvedValue(undefined);
     useMutationMock.mockImplementation(() => updateMock);
-    useQueryMock.mockImplementation((_query: unknown, args: unknown) => {
-      if (args && typeof args === "object" && "month" in args) {
-        return {
-          byCategory: [],
-          count: 1,
-          incomeCount: 0,
-          incomes: [],
-          netAmountYen: -800,
-          receipts: [
-            {
-              _id: "legacy-receipt-1",
-              amountYen: 800,
-              categoryColor: "#8B5E3C",
-              categoryId: "category-food",
-              categoryName: "食費",
-              date: "2026-07-10",
-              memo: "購入メモ",
-              recordType: "receipt",
-              shopName: "旧レシート",
-              type: "expense",
-            },
-          ],
-          totalAmountYen: 800,
-          totalIncomeYen: 0,
-        };
-      }
-      return [
-        { _id: "category-food", name: "食費" },
-        { _id: "category-daily", name: "日用品" },
-      ];
-    });
+    mockLegacyReceiptMonth();
 
     renderWithProviders(
       <MemoryRouter>
@@ -326,5 +340,83 @@ describe("MonthlySummaryPage（編集・削除）", () => {
         screen.queryByText("削除に失敗しました。時間をおいて再度お試しください."),
       ).not.toBeInTheDocument(),
     );
+  });
+
+  it("旧レシートの削除成功は receiptId で削除し、dialogを閉じて完了を表示する", async () => {
+    const user = userEvent.setup();
+    const deleteMock = vi.fn().mockResolvedValue(undefined);
+    useMutationMock.mockImplementation(() => deleteMock);
+    mockLegacyReceiptMonth();
+    renderMonthlySummaryPage();
+
+    await user.click(screen.getByRole("button", { name: /旧レシート.*のその他の操作$/ }));
+    await user.click(screen.getByRole("menuitem", { name: /旧レシート.*を削除$/ }));
+    await user.click(screen.getByRole("button", { name: "削除する" }));
+
+    expect(await screen.findByText("記録を削除しました。")).toBeInTheDocument();
+    expect(deleteMock).toHaveBeenCalledTimes(1);
+    expect(deleteMock).toHaveBeenCalledWith({ receiptId: "legacy-receipt-1" });
+    await waitFor(() => {
+      expect(screen.queryByText("この記録を削除しますか？")).not.toBeInTheDocument();
+    });
+  });
+
+  it("expenseEntryの削除成功はdialogを閉じ、実行中は操作ボタンを無効にする", async () => {
+    const user = userEvent.setup();
+    let resolveDelete: () => void = () => {};
+    const deleteMock = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveDelete = resolve;
+        }),
+    );
+    useMutationMock.mockImplementation(() => deleteMock);
+    renderMonthlySummaryPage();
+
+    await user.click(screen.getAllByRole("button", { name: /のその他の操作$/ })[0]);
+    await user.click(screen.getByRole("menuitem", { name: /を削除$/ }));
+    await user.click(screen.getByRole("button", { name: "削除する" }));
+
+    expect(deleteMock).toHaveBeenCalledWith({ expenseEntryId: "expense-1" });
+    expect(screen.getByRole("button", { name: "削除する" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "キャンセル" })).toBeDisabled();
+
+    resolveDelete();
+    await waitFor(() => {
+      expect(screen.queryByText("この記録を削除しますか？")).not.toBeInTheDocument();
+    });
+    expect(screen.getByText("記録を削除しました。")).toBeInTheDocument();
+  });
+
+  it("削除に失敗してもdialogは開いたまま操作を戻し、再実行で成功できる", async () => {
+    const user = userEvent.setup();
+    const deleteMock = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("delete failed"))
+      .mockResolvedValueOnce(undefined);
+    useMutationMock.mockImplementation(() => deleteMock);
+    renderMonthlySummaryPage();
+
+    await user.click(screen.getAllByRole("button", { name: /のその他の操作$/ })[0]);
+    await user.click(screen.getByRole("menuitem", { name: /を削除$/ }));
+    await user.click(screen.getByRole("button", { name: "削除する" }));
+
+    expect(
+      await screen.findByText("削除に失敗しました。時間をおいて再度お試しください。"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("この記録を削除しますか？")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "削除する" })).toBeEnabled();
+    expect(screen.queryByText("記録を削除しました。")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "削除する" }));
+
+    expect(await screen.findByText("記録を削除しました。")).toBeInTheDocument();
+    expect(deleteMock).toHaveBeenCalledTimes(2);
+    await waitFor(() => {
+      expect(screen.queryByText("この記録を削除しますか？")).not.toBeInTheDocument();
+    });
+    expect(
+      screen.queryByText("削除に失敗しました。時間をおいて再度お試しください。"),
+    ).not.toBeInTheDocument();
   });
 });

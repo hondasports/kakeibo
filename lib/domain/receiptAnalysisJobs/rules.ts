@@ -22,6 +22,7 @@ export const MAX_RECEIPT_ANALYSIS_DRAFT_IDS =
 
 // 1回の画像解析バッチで受け付ける最大枚数。有料の解析呼び出し件数をサーバー側で制限する
 export const MAX_RECEIPT_ANALYSIS_BATCH_FILES = 10;
+export const RECEIPT_ANALYSIS_BATCH_FILE_LIMIT_ERROR = `一度に解析できるのは${MAX_RECEIPT_ANALYSIS_BATCH_FILES}枚までです`;
 export const MAX_RECEIPT_ANALYSIS_ACTIVE_JOBS = 100;
 export const MAX_RECEIPT_ANALYSIS_FILE_NAME_BYTES = 255;
 

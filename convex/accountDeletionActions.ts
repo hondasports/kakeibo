@@ -7,6 +7,7 @@ import type { Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { ConvexError, v } from "convex/values";
 import { classifyClerkDeletionError } from "../lib/domain/accountDeletion/clerkError";
+import { APP_ENV_INVALID_MESSAGE, parseKnownAppEnv } from "../lib/domain/common/appEnv";
 import { ACCOUNT_DELETION_REAUTHENTICATION_FAILED_CODE } from "../lib/domain/accountDeletion/reverification";
 import { verifySessionTokenReverification } from "../lib/domain/auth/sessionTokenReverification";
 import { createClerkSessionTokenVerifier } from "../lib/convex/auth/clerkSessionTokenVerifier";
@@ -101,7 +102,9 @@ export const processAccountDeletion = internalAction({
     const marked = await ctx.runMutation(internal.accountDeletion.markDeletingIdentity, args);
     if (!marked) return;
     try {
-      if (process.env.APP_ENV === "production") {
+      const appEnv = parseKnownAppEnv(process.env.APP_ENV);
+      if (!appEnv) throw new Error(APP_ENV_INVALID_MESSAGE);
+      if (appEnv === "production") {
         const secretKey = process.env.CLERK_SECRET_KEY;
         if (!secretKey) throw new Error("Clerk configuration unavailable");
         await createClerkClient({ secretKey }).users.deleteUser(request.clerkUserId);

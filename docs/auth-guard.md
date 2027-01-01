@@ -178,7 +178,8 @@ ClerkProvider
 2. `useAuth().isSignedIn` が `false` → サインイン画面（`SignedOutScreen`）
 3. `useConvexAuth().isLoading` が `true` → ローディング表示
 4. `useConvexAuth().isAuthenticated` が `false` → 接続エラー表示
-5. すべて通過 → `RouterProvider`（家計簿本体）
+5. `useInitializeUser` の `initializationError` が `true` → アカウント初期化失敗画面（`AccountInitializationFailureScreen`）。この状態の間は家計簿本体を描画しない。初回の upsert 実行中は `initializationError` が `false` のため家計簿本体が描画される
+6. すべて通過 → `RouterProvider`（家計簿本体）
 
 公開パスの定義は `src/features/app-shell/lib/publicPaths.ts` を参照する。
 
@@ -197,11 +198,20 @@ Clerkの招待ticketで登録したあと `/group/setup` へ進む。招待ペ�
 
 ### useInitializeUser フック（`src/features/auth/hooks/useInitializeUser.ts`）
 
-`AuthenticatedApp` 内で呼び出す。Convex 認証確立後に 1 回だけ `upsertUser` を呼び出し、
-users テーブルにレコードを作成・更新します。
+`AuthenticatedApp` 内で呼び出す。次の2つの処理を持ち、失敗時の扱いが異なる。
 
-- Convex 認証が確立された直後に 1 度だけ実行される（`useRef` で重複実行防止）
-- エラーは `console.error` に記録し、UI をブロックしない
+**ユーザー upsert（アカウント初期化）**
+
+- Convex 認証が確立された直後（`isAuthenticated` が `true`）に `upsertUser` を呼び、users テーブルにレコードを作成・更新する。`useRef`（`hasInitialized`）により、実行中と成功後は再実行しない。失敗したときは `hasInitialized` を解除し、再実行を許す。
+- 失敗すると `initializationError` が立ち、`App.tsx` はアカウント初期化失敗画面を表示する。この失敗状態の間だけ家計簿本体（`RouterProvider`）を描画しない。失敗は `console.error` にも記録する。
+- 「もう一度試す」は `retryInitialization` を呼ぶ。`initializationError` を先に `false` に戻すため、失敗画面は閉じて家計簿本体が表示され、upsert は裏で再実行される。再実行も失敗すると `initializationError` が再び立ち、失敗画面へ戻る。実行中か成功済みのときは何もしない。
+- タイマー等による自動の再試行はない。effect の依存配列は `[isAuthenticated, upsertUser, retryTick]` で、失敗後に再実行される契機は「もう一度試す」と、`isAuthenticated` が `false` から `true` に変わったとき（再サインインや Convex 認証の再確立）の2つ。いずれも失敗して `hasInitialized` が `false` のときにだけ実行される。
+
+**カテゴリ seed（デフォルトカテゴリ）**
+
+- 所属グループ（`getMyGroup`）が解決した後に、グループごとに1回 `seedDefaultCategories` を呼ぶ（`seededGroupIds` で `group._id` ごとに重複を防ぐ）。upsert の成否とは独立しており、upsert が失敗していても group が解決していれば実行される。
+- seed の失敗は `console.error` に記録し、そのグループを未 seed に戻す。初期化失敗画面は出さず、アプリの利用も止めない。
+- 再試行は、依存配列 `[group, isAuthenticated, seedDefaultCategories]` の値が変わって effect が再評価されたときに行う（`group` の参照が更新されたときや `isAuthenticated` が変わったとき）。タイマーによる定期再試行や、ボタンによる再試行はない。
 
 ## 環境変数
 
