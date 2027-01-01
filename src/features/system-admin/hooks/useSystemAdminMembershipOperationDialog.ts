@@ -10,6 +10,7 @@ import type { Id } from "../../../../convex/_generated/dataModel";
 import type { MembershipOperation } from "../../../../lib/domain/systemAdmin/membershipOperation";
 import type { MembershipDialogGroup } from "../components/SystemAdminMembershipChangeDialog";
 import type { UserDetail } from "./useSystemAdminUserDetailData";
+import { resolveUserDisplayLabel } from "../../../../lib/domain/users/displayName";
 
 type DialogState = {
   operation: MembershipOperation;
@@ -23,7 +24,7 @@ function buildMembershipOperationSuccessMessage(
   detail: UserDetail,
   dialog: NonNullable<DialogState>,
 ) {
-  const userName = detail.displayName || detail.userId;
+  const userName = resolveUserDisplayLabel(detail, detail.userId);
   const groupName = dialog.targetGroup?.name ?? dialog.sourceGroup?.name ?? "グループ";
   const sourceName = dialog.sourceGroup?.name ?? "グループ";
   const targetName = dialog.targetGroup?.name ?? "グループ";

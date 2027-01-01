@@ -6,6 +6,7 @@ import {
   MembershipChangeActions,
   MembershipChangeDialogContent,
 } from "./SystemAdminMembershipChangeDialogSections";
+import { describeMember } from "../lib/memberLabel";
 
 export type SystemAdminRoleOperation = MembershipOperation | "role_change" | "owner_transfer";
 
@@ -70,9 +71,7 @@ export function SystemAdminMembershipChangeDialog({
   const descriptionId = "system-admin-membership-dialog-description";
   const helperId = "system-admin-membership-reason-helper";
   const actionLabel = getMembershipActionLabel(operation, newRole);
-  const subject = target
-    ? `${target.displayName}（${target.email ?? "email未登録"}）`
-    : "対象ユーザー";
+  const subject = target ? describeMember(target) : "対象ユーザー";
 
   return (
     <Dialog

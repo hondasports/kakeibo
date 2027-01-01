@@ -75,4 +75,23 @@ describe("SystemAdminMembershipChangeDialog", () => {
     expect(screen.getByRole("heading", { name: "owner付替えを確認" })).toBeInTheDocument();
     expect(screen.getByText(/付替え元: 元owner/)).toBeInTheDocument();
   });
+
+  it("表示名がメールアドレスと同じ対象は、メールアドレスを括弧で重ねない", () => {
+    render(
+      <SystemAdminMembershipChangeDialog
+        confirming={false}
+        environment="preview"
+        onCancel={vi.fn()}
+        onConfirm={vi.fn()}
+        open
+        operation="remove"
+        sourceGroup={{ id: "group-a", name: "A" }}
+        target={{ ...target, displayName: target.email }}
+      />,
+    );
+
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "target@example.test（user document: user-1）",
+    );
+  });
 });

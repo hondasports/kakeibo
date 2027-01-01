@@ -11,6 +11,7 @@ import type { GroupRole } from "../../../../lib/domain/groups/role";
 import { displayLabel, groupRoleLabels } from "../lib/displayLabels";
 import type { GroupDetailMember } from "./useSystemAdminGroupDetail";
 import type { SystemAdminRoleOperationKind } from "../lib/roleOperationKind";
+import { resolveMemberLabel } from "../lib/memberLabel";
 
 type RoleOperation = SystemAdminRoleOperationKind;
 
@@ -58,8 +59,8 @@ function buildRoleOperationSuccessMessage({
   roleNewRole: GroupRole | undefined;
 }) {
   return roleOperation === "owner_transfer"
-    ? `「${roleSource?.displayName ?? "ユーザー"}」から「${roleTarget.displayName ?? "ユーザー"}」へownerを付け替えました（監査ログに記録済み）`
-    : `「${roleTarget.displayName ?? "ユーザー"}」のroleを${displayLabel(groupRoleLabels, roleNewRole ?? "member")}に変更しました（監査ログに記録済み）`;
+    ? `「${resolveMemberLabel(roleSource ?? {})}」から「${resolveMemberLabel(roleTarget)}」へownerを付け替えました（監査ログに記録済み）`
+    : `「${resolveMemberLabel(roleTarget)}」のroleを${displayLabel(groupRoleLabels, roleNewRole ?? "member")}に変更しました（監査ログに記録済み）`;
 }
 
 /** システム管理操作によるrole変更とowner譲渡を管理する。 */

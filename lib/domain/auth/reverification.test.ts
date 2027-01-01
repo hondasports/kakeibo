@@ -41,10 +41,15 @@ describe("evaluateReverification", () => {
     [[9]],
     [["9", -1]],
     [[Number.NaN, -1]],
+    [[Number.POSITIVE_INFINITY, -1]],
     [[-2, -1]],
     [[-1, -2]],
   ])("fva=%s は形式不正として拒否する", (fva) => {
     expect(evaluate(fva)).toBe("invalid");
+  });
+
+  it("現在時刻が有限数でなければ形式不正として拒否する", () => {
+    expect(evaluate([0, -1], NOW_IN_SECONDS, Number.NaN)).toBe("invalid");
   });
 
   it.each([[undefined], [null], ["1800000000"], [Number.NaN], [Number.POSITIVE_INFINITY]])(

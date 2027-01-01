@@ -5,6 +5,7 @@ import { displayLabel, groupRoleLabels } from "../lib/displayLabels";
 import { SystemAdminLedgerRow, SystemAdminLedgerRowHeading } from "../pages/SystemAdminPageFrame";
 import type { GroupDetail, GroupDetailMember } from "../hooks/useSystemAdminGroupDetail";
 import type { GroupMembersSectionProps } from "./GroupMembersSection";
+import { resolveMemberEmailDetail, resolveMemberLabel } from "../lib/memberLabel";
 
 type Props = GroupMembersSectionProps;
 
@@ -208,11 +209,13 @@ export function SystemAdminGroupMemberListItem({ member, ...props }: GroupMember
     <SystemAdminLedgerRow>
       <SystemAdminLedgerRowHeading>
         <Box component="span" sx={{ overflowWrap: "anywhere" }}>
-          {member.displayName ?? "ユーザー"}
+          {resolveMemberLabel(member)}
         </Box>
       </SystemAdminLedgerRowHeading>
       <Typography sx={{ color: "text.secondary", overflowWrap: "anywhere" }} variant="body2">
-        {member.email ?? "email未登録"} / {displayLabel(groupRoleLabels, member.role)}
+        {[resolveMemberEmailDetail(member), displayLabel(groupRoleLabels, member.role)]
+          .filter((part) => part !== null)
+          .join(" / ")}
       </Typography>
       <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1, mt: 0.5 }}>
         <GroupMemberActionButtons member={member} {...props} />
@@ -257,7 +260,7 @@ export function OwnerTransferSourceSelectionAlert({
         </Button>
       }
     >
-      owner付替え先に「{roleTarget.displayName ?? "ユーザー"}
+      owner付替え先に「{resolveMemberLabel(roleTarget)}
       」を選択しました。付替え元にするownerを選択してください。
     </Alert>
   );

@@ -16,6 +16,7 @@ import {
 } from "../../../../lib/domain/systemAdmin/reason";
 import type { GroupDetailMember } from "../hooks/useSystemAdminGroupDetail";
 import { SystemAdminEnvironmentNotice } from "./SystemAdminEnvironmentNotice";
+import { describeMember } from "../lib/memberLabel";
 
 type GroupOwnerlessRecoveryDialogProps = {
   open: boolean;
@@ -58,9 +59,7 @@ export function GroupOwnerlessRecoveryDialog({
           <Typography>
             グループ: {group.name}（{group.id}）
           </Typography>
-          <Typography>
-            対象: {target?.displayName ?? "ユーザー"}（{target?.email ?? "email未登録"}）
-          </Typography>
+          <Typography>{`対象: ${describeMember(target ?? {})}`}</Typography>
           <Typography color="error">owner 0人を確認し、このmemberをownerへ昇格します。</Typography>
           <TextField
             error={Boolean(reasonError)}
