@@ -28,7 +28,7 @@ PROD 反映は `.github/workflows/production-release.yml` を正規ルートと�
 | `LINE_MESSAGING_CHANNEL_SECRET` | Messaging API Webhook署名検証用secret | 未設定または環境専用値 | 環境専用値 | ✅ | Convex環境変数 |
 | `LINE_MESSAGING_CHANNEL_ACCESS_TOKEN` | LINE返信API用access token | 未設定または環境専用値 | 環境専用値 | ✅ | Convex環境変数 |
 
-LINE Login channelとMessaging API channelは同一環境内で同一Providerに所属させる。環境間ではProvider、channel、callback URL、Webhook URL、secretを共有しない。今回のIssue #591ではchannel作成、secret設定、rotation、Production変更を行わず、変数名・責務・設定場所だけを定義する。
+LINE Login channelとMessaging API channelは同一環境内で同一Providerに所属させる。環境間ではProvider、channel、callback URL、Webhook URL、secretを共有しない。
 
 Local / DEV / Preview / CI では未設定時の既定を `LINE_INTEGRATION_MODE=mock` にする。preview-deploy と e2e の CI は既存の `mock` / `real` を上書きしない。人間が DEV / Preview で実LINE確認するために `real` を入れた値は、次の deploy / E2E でも維持する。secret値、channel IDの実値、callbackの実URLはGitへ保存しない。
 
@@ -108,7 +108,7 @@ Clerk Dashboard の JWT template `convex` には `email`（`{{user.primary_email
 > 未設定・不正値は production とも development とも見なさず fail-closed にする（黙って mock や開発専用の挙動に落ちない）。許可の条件は対象ごとに異なる:
 >
 > - **LINE 連携の mock mode と、リッチメニューの実 apply**: `APP_ENV=development` と明示された場合だけ許可する（allow-list）。`production` は拒否する。
-> - **レシート画像抽出**: `APP_ENV` が `development` / `production` のどちらかに確定していることが前提で、その上で `RECEIPT_IMAGE_EXTRACTOR_MODE` に従う。`real` は `production` のみ。`mock` は、`RECEIPT_IMAGE_EXTRACTOR_MODE=mock` と**明示**されていれば `production` でも動く（既存の挙動）。この PR が除いたのは、`APP_ENV` や mode が未設定のときの「黙った mock フォールバック」であり、明示的な mock 指定の禁止ではない。
+> - **レシート画像抽出**: `APP_ENV` が `development` / `production` のどちらかに確定していることが前提で、その上で `RECEIPT_IMAGE_EXTRACTOR_MODE` に従う。`real` は `production` のみ。`mock` は、`RECEIPT_IMAGE_EXTRACTOR_MODE=mock` と**明示**されていれば `production` でも動く。
 >
 > | 対象 | `APP_ENV` 未設定・不正値のとき |
 > | --- | --- |
@@ -154,21 +154,7 @@ GitHub Actionsでは、`preview-deploy.yml`、`e2e.yml`、`production-release.ym
 publishable keyから得たissuerとユーザーIDを組み合わせて`E2E_CLERK_USER_ID`をジョブ内で生成する。
 そのため、CIの固定IDを別のGitHub Secretとして手動同期しない。
 
-| エンドポイント | 用途 | 固定ユーザー（`E2E_CLERK_USER_ID`）の検証 |
-| --- | --- | --- |
-| `POST /e2e/cleanup-auth-check` | E2E 認証経路の疎通確認。secret と `E2E_CLERK_USER_ID` の設定有無だけを確認し、データは変更しない | 設定の有無のみ（対象ユーザーは照合しない） |
-| `POST /e2e/cleanup` | 固定テストユーザーのE2Eテストデータのクリーンアップ。`seededUserId` 指定時は `e2e-seed\|` ユーザーのメンバーシップ掃除だけを許可する | あり |
-| `POST /e2e/purge-orphans` | deployment全体の孤児・終端運用データの物理削除 | なし |
-| `POST /e2e/seed-system-admin-membership` | system admin のメンバーシップ E2E 用 fixture の作成（`e2e-system-admin-291-` 接頭辞のみ） | あり |
-| `POST /e2e/cleanup-system-admin-membership` | 上記 fixture の削除（接頭辞単位） | あり |
-| `POST /e2e/seed-system-admin-search` | system admin の検索 E2E 用 fixture の作成（`e2e-system-admin-504-` 接頭辞のみ） | あり |
-| `POST /e2e/cleanup-system-admin-search` | 上記 fixture の削除（接頭辞単位） | あり |
-| `POST /e2e/seed-ai-expense-draft` | `ready` 状態の AI 下書きと E2E カテゴリ2件の作成 | あり |
-| `POST /e2e/seed-tax-review-draft` | 税レビュー用の `needs_review` 下書きの作成（`receiptCase` で税判定のケースを選ぶ） | あり |
-| `POST /e2e/seed-mixed-tax-review-draft` | 税率8%と10%が混在する `needs_review` 下書きの作成 | あり |
-| `POST /e2e/seed-tax-summary-conflict-draft` | 税サマリに不整合を含む `needs_review` 下書きの作成 | あり |
-| `POST /e2e/seed-unallocated-tax-draft` | 税額を明細へ配分できていない `needs_review` 下書きの作成 | あり |
-| `POST /e2e/seed-pending-group-invitation` | pending 招待のシード（`group-access` E2E 用） | あり |
+エンドポイントの一覧は `convex/http.ts`、処理は `convex/e2eHttp/` を正本とする。固定ユーザーの照合をしないのは、設定の有無だけを確かめる `POST /e2e/cleanup-auth-check` と、上の `POST /e2e/purge-orphans` だけである。
 
 ### アプリ動作フラグ関連
 
@@ -266,7 +252,7 @@ GitHub Environment `Preview` には次を設定する。
 | Secret   | `CONVEX_DEPLOY_KEY` | 固定 Convex staging deployment を更新する |
 | Variable | `VERCEL_ORG_ID`     | Vercel project の所属ID               |
 | Variable | `VERCEL_PROJECT_ID` | Vercel project ID                     |
-| Secret   | `E2E_CLEANUP_SECRET` | staging E2E API の認証シークレット      |
+| Variable | `VITE_CONVEX_SITE_URL` | 固定 staging deployment の HTTP URL   |
 
 `CONVEX_DEPLOY_KEY` には、固定 staging deployment 用の deploy key を保存する。
 `preview-deploy.yml` はこの key で staging functions / schema を反映する。
@@ -317,38 +303,9 @@ Vercel DashboardのEnvironment Variablesに設定する。
 > Production環境には必ずProduction instanceのキーを使うこと。
 > Development instanceのキー (`pk_test_*`) を本番環境に設定しない。
 
-## Vercel ビルドとConvexデプロイの仕組み
-
-**現在のビルド・デプロイ経路**
-
-Vercelのビルドコマンドは **`pnpm run build`（`tsc -b && vite build`）** で、Vercel側のビルドからConvexへの関数デプロイは行わない。Convexへの反映は、ローカル開発のwatcher、CI専用local backend、またはGitHub ActionsのPreview / Production deployが担当する。
-
-通常のローカル開発では `pnpm run dev` がlocal deploymentを選択し、Convex watcherとViteを起動する。Convexだけを起動する場合は `pnpm run convex:dev` を使う。
-公開Webhook等の確認でcloud dev deploymentへ反映する場合だけ、ローカル開発者が
-`pnpm run convex:dev:cloud --once` を明示的に実行する。PR CI E2Eのための事前反映は不要である。
-
-**Vercel Preview / PREVIEW 環境の Convex 接続先**
-
-通常の PR E2E は GitHub Actions の `pull_request` イベントで直接起動し、CI 内の Vite dev server からジョブ専用の匿名local backendを向く。`scripts/start-ci-convex.mjs` が関数反映・環境同期・終了処理を行い、共有cloud devには接続しない。
-Vercel Preview Deployment の生成有無は、PR E2E の起動条件にしない。
-`preview` branch の統合確認は、固定 Convex staging deployment を向く。
-`preview-deploy.yml` は `convex deploy --cmd-url-env-var-name VITE_CONVEX_URL` で staging URL を Vercel build に渡す。
-
-この構成の含意:
-
-- Convex関数を追加・変更したPRでも、CIの使い捨てbackendへ当該コードが反映される。共有cloud devへの手動反映は不要である。
-- PREVIEW は dev deployment ではなく固定 Convex staging deployment を使うため、DEVデータは共有しない。
-- `VITE_CONVEX_SITE_URL`（Convex HTTP エンドポイント）は Local / DEV E2E で使う。
-  PREVIEW では必要な smoke 内容に応じて、Convex staging deployment の site URL を使うか、
-  cleanup不要の非破壊確認に絞る。
-
-PREVIEW には `pnpm exec convex deploy --cmd-url-env-var-name VITE_CONVEX_URL` を使う。
-
-Production には `production-release.yml` から `pnpm exec convex deploy --cmd-url-env-var-name VITE_CONVEX_URL --cmd 'pnpm exec vercel build --yes --prod --token "$VERCEL_TOKEN"'` を使う。これにより、Convex Production functions を先に反映し、その Production URL を Vercel Production build に渡す。
-
 ## GitHub Actionsでの扱い
 
-PR単位のE2EではGitHub Actions内に使い捨てlocal backendを起動し、テスト対象コードをそこへ反映する。共有cloud devへの直接デプロイやローカル開発者による事前反映は行わない。固定PREVIEW・リリース候補・PRODのcloud deployment反映はそれぞれのworkflowが担当する。
+Vercel側のビルドからConvexへの関数デプロイは行わない。Convexへの反映は、ローカル開発のwatcher、CI専用local backend、GitHub ActionsのPreview / Production deployが担当する。どのE2Eがどのbackendを使うかは `docs/development-process.md` の「Functional E2E」、リリースの流れは `docs/production-release.md` を正本とする。
 
 ### Production リリース時の生成変数
 
@@ -365,10 +322,6 @@ PR単位のE2EではGitHub Actions内に使い捨てlocal backendを起動し、
 
 これらは GitHub Actions 上で生成される。Vercel Dashboard には `VITE_APP_VERSION` を固定値として設定しない。
 
-`preview` branch への push では、`preview-deploy.yml` が固定 Convex staging deployment を更新し、Vercel Preview へデプロイする。E2EはそのURLではなくCI内Viteを対象にし、staging Convexへ流すのは `@staging` だけにする。`@public` / `@smoke` の全件は同じworkflowの `local-e2e` job が匿名使い捨てbackendで実行する（詳細は `docs/development-process.md` の Functional E2E）。`local-e2e` は staging を使わないため、待機しない。staging を共有する `production-release.yml` のリリース候補E2Eが実行・待機している間は、`preview-deploy.yml` の `Wait for staging window` ジョブが待機してからデプロイする（直列化の詳細は `docs/production-release.md` の「固定 staging の同時使用制御」）。
-
-PROD 反映では、`main` への push で `production-release.yml` が自動起動する。preflight の後にGitHub Environment `Preview` の固定stagingとVercel release candidateでsmoke E2Eを実行し、成功後に承認待ちなしで Convex Production、Vercel Production、PROD smoke checklist の順で実行する。手動リリースや forward-fix では、同じ workflow を `workflow_dispatch` で実行してよい。
-
 ### GitHub Actions Secretsに保存する項目
 
 - `VERCEL_AUTOMATION_BYPASS_SECRET` — main／手動Production release candidate E2E用のVercel Protection Bypass for Automation
@@ -378,13 +331,7 @@ PROD 反映では、`main` への push で `production-release.yml` が自動起
 - `E2E_CLEANUP_SECRET` — 固定 staging deployment の E2E クリーンアップ API 認証シークレット（`preview-deploy.yml` / `production-release.yml` 用。引き続き必要）
 - `E2E_CLERK_USER_ID` — CIでは設定不要。各workflowが`E2E_CLERK_USER_EMAIL`からジョブ内で生成する
 
-### GitHub Environment `Preview` に保存する項目
-
-- `VERCEL_TOKEN` — Vercel CLI 実行用 token
-- `CONVEX_DEPLOY_KEY` — Convex Preview Deploy Key
-- `VERCEL_ORG_ID` — GitHub Actions Variable として保存
-- `VERCEL_PROJECT_ID` — GitHub Actions Variable として保存
-- `VITE_CONVEX_SITE_URL` — 固定 staging deployment の HTTP URL を GitHub Actions Variable として保存
+GitHub Environment `Preview` に保存する項目は、上の「Vercel Preview / PREVIEW環境」を参照する。
 
 ### GitHub Environment `production` に保存する項目
 
@@ -396,29 +343,9 @@ PROD 反映では、`main` への push で `production-release.yml` が自動起
 
 Production 用の secret / variable は `production` environment にだけ置く。`Preview` environment、Repository secret、ローカル `.env.local` へコピーしない。
 
-### 重要ルール
-
-1. **Secrets限定**: 秘匿情報はGitHub Actions Secretsにのみ保存
-2. **ログ出力禁止**: Secretsをログ、PRコメント、チャットに出力しない
-3. **E2E用認証情報**: CIでは `CLERK_SECRET_KEY` / `E2E_CLERK_USER_EMAIL` をGitHub Actions Secretsから渡し、ログ・PRコメント・チャットへ出力しない（現行helperはTesting Token方式）
-4. **公開情報**: `VITE_*` はVercel DashboardのEnvironment Variablesに設定
-
 ## Convex Dashboard設定
 
-Convex Dashboard (Deployment Settings > Environment Variables) に以下を設定：
-
-- `CLERK_JWT_ISSUER_DOMAIN` — Clerk Frontend API URL (`https://xxxx.clerk.accounts.dev`)
-- `CLERK_SECRET_KEY` — Clerk Backend API 用の秘密鍵。グループ招待の invitation 作成で必要（招待メール本文はResendから送信）
-- `E2E_CLEANUP_SECRET` — DEV / PREVIEW 専用のE2Eクリーンアップ API 認証シークレット。本番には設定しない
-- `E2E_CLERK_USER_ID` — DEV / PREVIEW でE2E操作を許可する固定テストユーザー。本番には設定しない
-- `RECEIPT_IMAGE_EXTRACTOR_MODE` — `mock`（Local / DEV / PREVIEW）/ `real`（PRODのみ）
-- `APP_ENV` — **必須**。`development`（Local / DEV / PREVIEW）/ `production`（PROD）。未設定・不正値は mock / 開発専用機能が fail-closed で拒否される
-- `APP_DISPLAY_ENV` — **DEV / PREVIEW RC / PROD で必須**。`development`（Local / DEV）/ `preview`（PREVIEW RC）/ `production`（PROD）。system admin の画面表示・`expectedEnvironment` 照合・管理通知payloadに使う
-- `INVITATION_REDIRECT_ORIGINS` — 招待メールのリンク先として許可する origin（カンマ区切り・完全一致）。PROD は本番の公開 origin、staging は `https://preview.suzumemo.jp`。localhost / 127.0.0.1 を指定しても `APP_ENV=development` 以外では無視される（拒否される）
-- `OPENAI_API_KEY` — OpenAI API 認証キー（production deployment のみ設定。dev deployment には設定しない）
-
-Convex staging deployment では、`APP_ENV=development`、`APP_DISPLAY_ENV=preview`、
-`RECEIPT_IMAGE_EXTRACTOR_MODE=mock` を使う。PREVIEW には `OPENAI_API_KEY` を設定しない。
+設定する変数と環境ごとの値は「環境変数一覧」を参照する。`OPENAI_API_KEY` は production deployment だけに設定する。
 
 CLI での設定例（実行前に `pnpm exec convex env list --deployment <exact-deployment-name>` 等で対象 deployment を確認し、本番では `--deployment <exact-production-deployment-name>` を明示して選択中の local / dev deployment へ誤って `production` を書き込まないようにする）:
 
@@ -443,45 +370,13 @@ pnpm exec convex env set --deployment <exact-production-deployment-name> OPENAI_
 > `CLERK_JWT_ISSUER_DOMAIN` はJWT issuerのドメインであり、公開情報に近い値のため
 > Secretsではなく通常のEnvironment Variableとして扱う。真のSecretは `CLERK_SECRET_KEY` のみ。
 
-## QA Agentとの連携方針
+## Secretの扱い
 
-> ここでの「渡さない」とは、QA Agentのチャット・コンテキストへの共有を禁止する意味です。
-> GitHub Actions Secretsへの保存はこの制限に含まれません。
-
-### 渡さないSecret情報
-
-- `CLERK_SECRET_KEY`
-- `VERCEL_AUTOMATION_BYPASS_SECRET`（E2E導入後も渡さない）
-- `CONVEX_DEPLOY_KEY`
-- `OPENAI_API_KEY`
-
-### 渡しても良い公開情報
-
-- `VITE_CLERK_PUBLISHABLE_KEY`
-- `VITE_CONVEX_URL`
-
-### E2E実行方針
-
-- PR／`preview` のE2Eは `E2E_BASE_URL` を設定せず、GitHub Actions内のVite dev serverを使う
-- Vercel Protection Bypassはmain／手動Production release candidate E2Eだけで使用する
-  (`VERCEL_AUTOMATION_BYPASS_SECRET` はGitHub Actionsのみ)
-- E2E実行フェーズでは、QA Agentはworkflow起動と結果確認のみ担当
-- trace、HAR、スクリーンショットの保存期間は1〜3日に限定
-- forkなど信頼できないPRではSecretを渡すE2Eを実行しない
-
-## セキュリティ考慮事項
-
-### 禁止事項
-
-1. **Secretをコードに含めない**: `.env.local` はgitignore済み
-2. **ログ出力禁止**: Secret情報をログ、コンソールに出力しない
-3. **PRコメント禁止**: Secret情報をPRコメントやレビューに記載しない
-4. **Artifact制限**: Secretを含む可能性のあるArtifactの保存期間を短くする
-
-### 推奨事項
-
-1. **定期ローテーション**: Secretは定期的に更新する
-2. **最小権限**: 必要最小限の権限のみ付与する
+- Secretをコード・ログ・PRコメント・チャット・Agentのコンテキストへ出さない。GitHub Actionsで使うSecretは、GitHub Actions Secretsにだけ保存する。
+- trace、HAR、スクリーンショットなど、Secretを含む可能性のあるArtifactの保存期間は1〜3日に限る。
+- forkなど信頼できないPRでは、Secretを渡すE2Eを実行しない。
+- `VERCEL_AUTOMATION_BYPASS_SECRET` は、main／手動のProduction release candidate E2Eだけで使う。
+- Secretは定期的に更新し、権限は必要最小限にする。
 
 ## 運用設定
 

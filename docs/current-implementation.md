@@ -28,31 +28,7 @@
 
 ## 2. フロントエンド構成
 
-`src/features/` はFeature-based構成で、現行コードには次のfeatureが存在する。
-
-- `account-deletion`
-- `ai-expense-queue`
-- `app-shell`
-- `auth`
-- `dashboard`
-- `expense-entry`
-- `expense-search`
-- `export`
-- `first-run`
-- `group-admin`
-- `monthly-summary`
-- `receipt-review`
-- `settings`
-- `summary-shared`
-- `system-admin`
-- `ui`
-- `week`
-- `weekly-summary`
-- `yearly-summary`
-
-うち `receipt-review` と `summary-shared` は barrel（`index.ts`）を持たない共有 feature で、中身のファイルを直接 import する。
-
-特に、従来の週次中心の構成に加えて、**月次サマリー・年次サマリー・履歴検索**が実装済みである。
+`src/features/` はFeature-based構成で、feature の一覧はディレクトリを正本とする。置き場所と import の決まりは `docs/technical-design.md` 5節を参照する。
 
 ## 3. 現行ルーティング
 
@@ -186,30 +162,11 @@
 
 ### 5.1 `expenseEntries`
 
-**手入力・AI登録・集計の主導線における正本。**
-
-主なフィールド:
-
-- `groupId`
-- `createdByUserId`（optional）
-- `sourceDocumentId`（optional）
-- `aiExpenseDraftId`（optional）
-- `date`
-- `amount`
-- `categoryId`（支出で使用。収入では未設定）
-- `title`
-- `memo`（optional）
-- `entryType`: `expense` / `income`
-- `source`: `manual` / `ai_suggested` / `imported`
+手入力・AI登録・集計の主導線における正本。
 
 ### 5.2 `sourceDocuments`
 
-入力元を表すschema上の正本。
-
-- `sourceType`: `manual` / `receipt` / `convenience_payment` / `invoice` / `unknown`
-- `status`: `draft` / `ready` / `finalized`
-
-現行コードではschemaは存在するが、一般利用向けの公開CRUDを中心導線にはしていない。
+入力元を表すschema上の正本。schemaは存在するが、一般利用向けの公開CRUDを中心導線にはしていない。
 
 ### 5.3 `receipts`
 
@@ -221,15 +178,11 @@
 
 家賃・光熱費など毎週・毎月くり返す支出・収入の定期定義。グループ単位で共有され、設定画面で登録・編集・停止（`active=false`）できる。
 
-主なフィールド: `kind`（expense/income）、`title`、`amountYen`、`categoryId`（支出必須）、`shopName`、`memo`、`frequency`（weekly/monthly）、`dayOfWeek`/`dayOfMonth`、`active`、`registeredForDates`（登録済みの発生日の履歴。最新90件まで保持）。
-
 入力画面には期日が到来した定義が一覧され、「登録」1タップで直近の発生日（JST基準・当日含む）の支出・収入として記録される。登録できるのは直近の1回分だけで、それより前の発生日は自動では登録しない（しばらくアプリを開かなかった場合に飛ばされた分は手動で記録する）。二重登録は `registeredForDates` の期間キー（monthlyは `YYYY-MM`、weeklyは発生日を含む週の開始日）で判定するため、繰り返し条件を変更しても同じ期間には1回しか登録できない。期日を使わないテンプレ呼び出しはお気に入り（#1522）が担当し、期日にサーバー側で自動生成する方式は現行に無い。
 
 ### 5.5 `entryFavorites`
 
 入力画面で支出の単一明細を再利用するためのお気に入り。利用者ごと・所属グループごとの個人データで、グループ内の他メンバーには共有されない。
-
-主なフィールド: `userId`、`groupId`、`title`、`categoryId`、`amountYen`、`memo`（optional）、`createdAt`、`updatedAt`。
 
 保存・一覧・削除は認証済みユーザーのactive groupをサーバー側で解決する。一覧は `userId` + `groupId` で絞り、保存時はカテゴリが同じグループの有効なものか検証し、削除時も本人・現在グループのレコードだけを対象にする。一覧は作成日時の新しい順で返し、件数上限やページネーションは現行では持たない。
 
@@ -238,14 +191,6 @@
 グループ削除では `entryFavorites` がpurgeステージに含まれ、`by_group_id` で物理削除される。退会処理でもuserId紐付きデータとしてpurge対象に含まれる。
 
 ## 6. AIレシート入力
-
-現行コードでは次の構成を持つ。
-
-- `aiExpenseDrafts`
-- `aiExpenseDraftItems`
-- `receiptAnalysisBatches`
-- `receiptAnalysisImageJobs`
-- `receiptImageExtraction`
 
 AI解析結果は直接確定登録せず、下書き・明細・解析ジョブとして管理し、ユーザー確認後に `expenseEntries` へ登録する。
 
@@ -293,12 +238,6 @@ LINEはClerk認証を置き換えるログイン方式ではなく、認証済�
 - LINE ID tokenのaudience / issuer / expiry検証
 - 連携解除
 
-関連テーブル:
-
-- `lineLinkRequests`
-- `lineAccountLinks`
-- `lineLinkAuditLogs`
-
 ### 8.2 Messaging API Webhook
 
 `POST /webhooks/line` をConvex HTTP Actionとして実装している。
@@ -313,25 +252,11 @@ LINEはClerk認証を置き換えるログイン方式ではなく、認証済�
 - 連携済みimageメッセージの一時取得とAI支出下書き作成（Webと日次100回のグループ利用枠を共有し、上限到達時は `daily_limit` でスキップ。自動再試行は初回消費グループへ固定し、Web確認必須でLINE側での登録・編集・削除はしない）
 - Messaging API channel 向け default Rich Menu のセル定義（`lib/domain/lineSummary/richMenu.ts`）、設置用画像、および mock-safe な apply client（`lib/convex/lineWebhook/lineRichMenuClient.ts`）。実行時の自動適用はしない。人間が `pnpm run line:rich-menu -- --apply` で非Production channelへ設置する。セルは読み取り専用サマリーの message action のみで、レシート送信と Web 起動はクイックリプライ側に置く
 
-関連テーブル:
-
-- `lineWebhookEvents`
-- `lineImageJobs`
-
 LINEからの家計データ登録・更新・削除は「実装済み」とは扱わない。画像intakeの登録面は既存のWeb AI支出下書きキューである。
 
 ### 8.3 LINE環境変数
 
-詳細は `docs/environment-variables.md` を正とする。主要変数は次のとおり。
-
-- `LINE_INTEGRATION_MODE`
-- `LINE_LOGIN_CHANNEL_ID`
-- `LINE_LOGIN_CHANNEL_SECRET`
-- `LINE_LOGIN_REDIRECT_URI`
-- `LINE_MESSAGING_CHANNEL_SECRET`
-- `LINE_MESSAGING_CHANNEL_ACCESS_TOKEN`
-
-`mock` modeはProductionでは使用できない。
+変数の一覧は `docs/environment-variables.md` を正とする。`mock` modeはProductionでは使用できない。
 
 ## 9. HTTPエンドポイント
 
@@ -359,29 +284,11 @@ E2E専用HTTPエンドポイントはデプロイ時の環境変数に依存せ�
 - LINEからの支出・収入登録、更新、削除
 - オフラインファースト/PWAの完成フロー
 
-## 11. 開発・検証コマンド
-
-`package.json` のscriptsを正とする。代表的な検証は次のとおり。
-
-```bash
-pnpm test --run
-pnpm run lint
-pnpm run format:check
-pnpm run build
-pnpm run e2e:smoke --project=chromium
-pnpm run e2e --project=chromium
-pnpm run e2e:public --project=chromium
-pnpm run test:email-integration
-```
-
-E2Eは `scripts/sync-e2e-env.mjs` を経由して `.env.local` を同期する。worktreeを使う場合もE2Eを省略理由で通過させず、必要な環境同期を行ってから実行する。詳細は `docs/development-process.md` を参照する。
-
 ## 12. ドキュメント同期ルール
 
 次の変更を行うPRでは、本書の更新要否を確認する。
 
 - `src/router.tsx` のルート追加・削除・責務変更
-- `src/features/` のfeature追加・削除
 - `convex/schema.ts` の主要データモデル変更
 - 家計データの正本変更
 - 認証・グループ認可境界の変更
