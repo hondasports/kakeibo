@@ -22,21 +22,32 @@ scriptは「task identity == branch」や「差分が他task由来ではない�
 
 ## FAILしたとき
 
-FAILしたまま編集しない。既存差分をreset / stash / deleteして場所を空けず、別worktreeへ分離する。
+編集には以下の該当する判定のPASSが必要。既存差分をreset / stash / deleteしない。clone元や別taskのworktreeに無関係な差分がある場合は、場所を空けず、今回の作業を別worktreeへ分離する。
 
-作成前に、同じIssueのopen PR（本文とhead branch）、ローカル・リモートのbranch、登録済みworktree（`git worktree list --porcelain`）を照合する。対応が一意なら既存のPR・branch・worktreeを再利用し、不足分だけ作る。担当が稼働中なら終了を待つ。候補が複数ある場合や持ち主が不明な場合は差分を保全し、担当と対象を確認できるまで作成・編集しない。再利用時も編集前のPASSが必要。
+作成前に、同じIssueのopen PR（本文とhead branch）、ローカル・リモートのbranch、登録済みworktree（`git worktree list --porcelain`）を照合する。対応が一意なら既存のPR・branch・worktreeを再利用し、不足分だけ作る。担当が稼働中なら終了を待つ。候補が複数ある場合や持ち主が不明な場合は差分を保全し、担当と対象を確認できるまで作成・編集しない。
 
-1. 最新の `origin/preview` からtask branchとworktreeを作る（branch prefixはruntime固有の約束で固定しない）。置き場所は `docs/development-process.md` の「Worktree」の配置（`../kakeibo-worktrees/<name>`）にする。`/private/tmp` 等の一時領域に作らない。OSの掃除で消えると未pushのcommitやignoredファイルを失い、`git worktree list` に壊れた登録（prunable）が残るため。
+再利用時もまず `--require-clean` で確認する。未コミット変更だけでFAILした場合は、担当が停止済みで、全差分を再開情報・報告・依頼のいずれかと照合して同じIssueの作業と確認できた場合に限り、`node scripts/check-task-worktree.mjs`（clean判定なし）のPASS後に差分をそのまま引き継ぐ。`git status` の結果を再開情報か報告に残す。照合できない変更があれば編集せずユーザーに確認する。
+
+1. worktreeがない場合のみ、branchの有無に応じて作る（branch prefixはruntime固有の約束で固定しない）。置き場所は `docs/development-process.md` の「Worktree」の配置（`../kakeibo-worktrees/<name>`）にする。`/private/tmp` 等の一時領域に作らない。OSの掃除で消えると未pushのcommitやignoredファイルを失い、`git worktree list` に壊れた登録（prunable）が残るため。
 
    相対pathはclone元（`git worktree list` の先頭）のrootを基準にする。別のtask worktreeから実行すると `kakeibo-worktrees/kakeibo-worktrees/<name>` のように意図しない場所に作られる。
 
    ```bash
    cd "$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+   # 以下のうち該当する1通りだけ実行する
+   # ローカルに既存branchがある
+   git worktree add ../kakeibo-worktrees/<name> <task-branch>
+
+   # originにだけ既存branchがある
+   git fetch origin
+   git worktree add --track -b <task-branch> ../kakeibo-worktrees/<name> origin/<task-branch>
+
+   # 新規branch
    git fetch origin preview
    git worktree add ../kakeibo-worktrees/<name> -b <task-branch> origin/preview
    ```
 
-2. worktree rootで `pnpm run setup:worktree`（中身は `docs/development-process.md` の「Worktree作成時セットアップ」）を実行する。最後にpreflightが走るので、`SETUP_WORKTREE status: PASS` を確認してから編集する。
+2. 新しく作ったworktreeのrootで `pnpm run setup:worktree`（中身は `docs/development-process.md` の「Worktree作成時セットアップ」）を実行する。最後にpreflightが走るので、`SETUP_WORKTREE status: PASS` を確認してから編集する。
 
 ## 例外
 
