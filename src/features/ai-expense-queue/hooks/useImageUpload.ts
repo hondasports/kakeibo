@@ -10,6 +10,8 @@ import { getImageFileErrorMessage, resizeImageFileToDataUrl } from "../../../uti
 import { getConvexErrorMessage } from "../../auth";
 import type { AiExpenseUploadBatch } from "../types/types";
 
+const UPLOAD_FAILED_MESSAGE = "画像の追加に失敗しました。もう一度お試しください。";
+
 type CreatedUploadJob = { _id: Id<"receiptAnalysisImageJobs"> };
 type ConsentSaveStatus = "idle" | "saving";
 type CreateBatchResult = {
@@ -95,7 +97,7 @@ async function processImageFiles({
 
   const result = await createBatch({ fileNames: files.map((f) => f.name) });
   if (!result) {
-    setUploadError("画像の追加に失敗しました。もう一度お試しください。");
+    setUploadError(UPLOAD_FAILED_MESSAGE);
     return false;
   }
 
@@ -141,9 +143,7 @@ async function handleSelectedFiles({
 
     await processFiles(files);
   } catch (err) {
-    setUploadError(
-      getConvexErrorMessage(err, "画像の追加に失敗しました。もう一度お試しください。"),
-    );
+    setUploadError(getConvexErrorMessage(err, UPLOAD_FAILED_MESSAGE));
   } finally {
     input.value = "";
   }
@@ -174,14 +174,19 @@ async function acceptConsentAndProcessFiles({
   setConsentStatus("saving");
   setUploadError("");
   try {
-    await acceptConsent();
+    try {
+      await acceptConsent();
+    } catch (err) {
+      setUploadError(
+        getConvexErrorMessage(err, "同意状態を保存できませんでした。手入力をお試しください。"),
+      );
+      return;
+    }
     const files = pendingConsentFiles;
     setPendingConsentFiles(null);
     await processFiles(files);
   } catch (err) {
-    setUploadError(
-      getConvexErrorMessage(err, "同意状態を保存できませんでした。手入力をお試しください。"),
-    );
+    setUploadError(getConvexErrorMessage(err, UPLOAD_FAILED_MESSAGE));
   } finally {
     setConsentStatus("idle");
   }

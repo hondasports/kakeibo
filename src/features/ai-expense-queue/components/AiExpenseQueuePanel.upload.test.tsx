@@ -419,6 +419,31 @@ describe("AiExpenseQueuePanel（アップロード）", () => {
     expect(analyzeImageJobMock).not.toHaveBeenCalled();
   });
 
+  it("同意の保存後に画像の追加が失敗したら、同意ではなく画像の追加の失敗として表示する", async () => {
+    const user = userEvent.setup();
+    useQueryMock.mockImplementation((reference: string, _args: unknown) => {
+      if (reference === "receiptAnalysisJobs.queries.listActiveJobs") return [];
+      if (reference === "users.queries.getReceiptImageConsent") {
+        return { hasAcceptedExternalApiConsent: false, acceptedAt: null };
+      }
+      return [];
+    });
+    createBatchMock.mockRejectedValueOnce(new Error("network failed"));
+    renderWithProviders(<AiExpenseQueuePanel />);
+
+    await user.upload(
+      screen.getByLabelText("読み取り用画像を追加"),
+      new File(["receipt"], "receipt.png", { type: "image/png" }),
+    );
+    await user.click(screen.getByRole("button", { name: "画像を読み取る" }));
+
+    expect(
+      await screen.findByText("画像の追加に失敗しました。もう一度お試しください。"),
+    ).toBeInTheDocument();
+    expect(acceptReceiptImageExternalApiConsentMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/同意状態を保存できませんでした/)).not.toBeInTheDocument();
+  });
+
   it.each([
     { inputLabel: "読み取り用画像を追加", fileName: "added-receipt.png", source: "画像選択" },
     {
