@@ -1,26 +1,29 @@
-/** 文字列の全体が1つのメールアドレス。@ より前が日本語などのアドレスを拾うために使う。 */
+/** 文字列の全体が1つのメールアドレス。招待で受け付ける形（groups/email.ts）と同じく、@ より前の文字を限らない。 */
 const WHOLE_ADDRESS = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
+const MASKED_ADDRESS = /^[^\s@]\*{3}@/;
 /**
- * 文中のメールアドレス。文字の範囲を ASCII に限る。
- * 日本語の文では前後に空白が無く、広く取ると「誤ってtaro@example.comへ」の前後まで伏せてしまうため。
+ * 文中のアドレスの、@ より前の部分。ASCII の文字だけを拾う。
+ * 日本語の文は前後に空白が無く、広く取ると「会社の@example.comの方を招待」のような文まで伏せてしまうため。
  */
-const ADDRESS_IN_TEXT = /[\w.!#$%&'*+/=?^`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/gi;
+const LOCAL_PART_IN_TEXT = /[\w.%+'-]+(?=[@＠][^\s@＠.*]+\.[^\s@＠.*])/g;
 
-const ALREADY_MASKED = /^[^*]?\*{3}@/;
+const keepFirst = (localPart: string) => `${localPart.slice(0, 1)}***`;
 
-/** `taro@example.com` → `t***@example.com`。 */
-function maskAddress(address: string): string {
-  if (ALREADY_MASKED.test(address)) return address;
-  const [first = ""] = address;
-  return `${first}***${address.slice(address.lastIndexOf("@"))}`;
+/**
+ * 文に含まれるメールアドレスを `t***@example.com` の形に伏せる。既に伏せたものは変わらない。
+ * @ より前が日本語などのアドレスは、文との境目が決められないため伏せない。
+ */
+export function maskEmailsInText(text: string): string {
+  return text.replace(LOCAL_PART_IN_TEXT, keepFirst);
 }
 
 /**
- * 文字列に含まれるメールアドレスを、@ より前の先頭1文字だけ残して伏せる。
- * 伏せた文字列をもう一度渡しても変わらない。
+ * 表示名がメールアドレスのときは、@ より前を先頭の1文字だけ残して伏せる。
+ * 名前が取れない人は、メールアドレスがそのまま表示名になる（users/displayName.ts）。
  */
-export function maskEmailAddresses(text: string): string {
-  // 文中のアドレスを先に探す。全体を先に見ると「誤ってtaro@example.com」を文ごと伏せてしまう。
-  if (text.search(ADDRESS_IN_TEXT) >= 0) return text.replace(ADDRESS_IN_TEXT, maskAddress);
-  return WHOLE_ADDRESS.test(text) ? maskAddress(text) : text;
+export function maskNameOrEmail(name: string): string {
+  if (!WHOLE_ADDRESS.test(name)) return maskEmailsInText(name);
+  if (MASKED_ADDRESS.test(name)) return name;
+  const [first = ""] = name;
+  return `${first}***${name.slice(name.lastIndexOf("@"))}`;
 }

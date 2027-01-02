@@ -35,4 +35,26 @@ describe("AuditLogDetailDialog", () => {
     expect(screen.getByText("対象: inv_1")).toBeInTheDocument();
     expect(screen.queryByText(/対象のID/)).not.toBeInTheDocument();
   });
+
+  it("人が対象の操作では、本人のIDを示し、グループなど別の対象のIDと取り違えさせない", () => {
+    renderDialog({
+      action: "system_admin_group_role_changed",
+      targetDisplayName: "t***@example.com",
+      targetUserId: "user-1",
+      targetId: "group-1",
+    });
+    expect(screen.getByText("対象ユーザーのID: user-1")).toBeInTheDocument();
+    expect(screen.queryByText(/対象のID/)).not.toBeInTheDocument();
+  });
+
+  it("移動元ユーザーも、伏せた表示名とあわせてIDを示す", () => {
+    renderDialog({
+      targetUserId: "user-1",
+      sourceUserId: "user-2",
+      sourceUserDisplayName: "h***@example.com",
+    });
+    expect(screen.getByText("移動元ユーザー: h***@example.com")).toBeInTheDocument();
+    expect(screen.getByText("移動元ユーザーのID: user-2")).toBeInTheDocument();
+    expect(screen.queryByText(/対象ユーザーのID/)).not.toBeInTheDocument();
+  });
 });

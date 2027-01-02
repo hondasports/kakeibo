@@ -98,7 +98,10 @@ describe("システム管理の監査ログのメールアドレス", () => {
     const t = convexTest(schema, convexTestModules);
     for (let i = 0; i < 101; i += 1) await seedLog(t, { targetDisplayNameSnapshot: ADDRESS });
     await seedLog(t, { reason: `${ADDRESS}からの依頼`, sourceUserDisplayNameSnapshot: ADDRESS });
-    await seedLog(t, { targetDisplayNameSnapshot: "佐藤 太郎", reason: "依頼" });
+    await seedLog(t, {
+      targetDisplayNameSnapshot: "佐藤 太郎",
+      reason: "会社の@example.comの方を招待",
+    });
     const before = await readLogs(t);
     expect(await countAll(t)).toBe(102);
 
