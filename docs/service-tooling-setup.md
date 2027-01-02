@@ -14,8 +14,6 @@
 
 MCP serverの設定方法は、Codex CLIでの設定を前提にする。
 
-Clerk CLIはMCPではないため、旧ファイル名 `MCP_SETUP.md` では内容と名前がずれる。そのため、外部サービス操作用ツール全体を扱う `docs/service-tooling-setup.md` として管理する。
-
 ## 2. 採用方針
 
 | ツール              |     採用 | 主な用途                                                    | 状態                              |
@@ -28,26 +26,7 @@ Clerk CLIはMCPではないため、旧ファイル名 `MCP_SETUP.md` では内�
 
 初期セットアップでは、Clerk CLI、Vercel MCP、Convex MCP、Chrome DevTools MCPを優先する。Clerk MCPは、認証実装の調査やコード例確認に限定する。
 
-### 2.1 現在のセットアップ状態
-
-2026-06 時点では、MVP 実装が完了しており、主要な外部サービス連携は運用フェーズにある。
-UI ブランド名は **Suzumemo**、Clerk application 名は **kakeibo** である。
-
-| 項目                      | 状態                                                       | 備考                                                           |
-| ------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------- |
-| `pnpm`                    | 完了                                                       | パッケージマネージャー正本                                     |
-| `mise`                    | 完了                                                       | Node.jsとpnpmのバージョン管理                                 |
-| Vite + React + TypeScript | 完了                                                       | React 19 + Vite 8                                              |
-| Clerk + Google OAuth      | 完了                                                       | Restricted mode + invitation                                   |
-| Clerk + Convex 連携       | 完了                                                       | `ConvexProviderWithClerk`、`CLERK_JWT_ISSUER_DOMAIN` 必須      |
-| Convex schema / functions | 完了                                                       | `expenseEntries`、AI 下書き、グループ管理を含む                |
-| Chrome DevTools MCP       | 利用可能                                                   | `devDependencies` に同梱。`npx chrome-devtools-mcp` でも可     |
-| Convex MCP                | 利用可能                                                   | deployment / tables / logs 確認                                |
-| Vercel CLI / MCP          | 完了                                                       | Preview / Production workflow 運用中                           |
-| E2E（Playwright）         | 完了                                                       | `@clerk/testing` + Testing Token 方式                          |
-| `.gitignore`              | secret/local state 除外済み                                | 新しい secret 系ファイル追加時は都度確認                       |
-
-新規環境構築時は §2.2 を参照。Cursor Cloud 等で匿名 local deployment が必要な場合の起動は `README.md`（`CONVEX_AGENT_MODE=anonymous pnpm exec convex dev`）、匿名 backend での E2E 実行は `skills/local-dev-env/SKILL.md` を参照。
+Cursor Cloud 等で匿名 local deployment が必要な場合の起動は `README.md`（`CONVEX_AGENT_MODE=anonymous pnpm exec convex dev`）、匿名 backend での E2E 実行は `skills/local-dev-env/SKILL.md` を参照。
 
 ### 2.2 初回構築手順
 
@@ -241,77 +220,11 @@ Clerk CLIは、Clerkの初期導入、アプリ連携、環境変数取得、設
 
 `kakeibo`では、Google OAuthの本番設定やSecret rotationまではCLIに任せず、DashboardとGoogle Cloud Consoleを併用する。
 
-### 4.2 インストール
+### 4.2 使い方の注意
 
-グローバルインストールは使わず、プロジェクトの開発依存として追加する。
+ログイン・app作成・リンク・診断のコマンドは §2.2 を参照する。`clerk` は `devDependencies` にあり、`pnpm exec` で実行する。
 
-```bash
-pnpm add -D clerk
-```
-
-実行は `pnpm exec` 経由にする。
-
-```bash
-pnpm exec clerk --help
-```
-
-### 4.3 認証
-
-```bash
-pnpm exec clerk auth login
-```
-
-現在のログイン状態とリンク先を確認する。
-
-```bash
-pnpm exec clerk whoami
-```
-
-### 4.4 Clerk app作成とリンク
-
-既存appを確認する。
-
-```bash
-pnpm exec clerk apps list
-```
-
-必要ならappを作成する。
-
-```bash
-pnpm exec clerk apps create
-```
-
-ローカルプロジェクトとClerk appを紐付ける。
-
-```bash
-pnpm exec clerk link --app app_xxx
-```
-
-紐付け解除が必要な場合のみ使う。
-
-```bash
-pnpm exec clerk unlink
-```
-
-### 4.5 初期導入
-
-Clerk SDKの導入やフレームワーク別セットアップには以下を使う。
-
-```bash
-pnpm exec clerk init
-```
-
-AIエージェント向けに手順だけ確認したい場合は、プロジェクトを変更しない方法を優先する。
-
-```bash
-pnpm exec clerk init --prompt
-```
-
-注意:
-
-- `pnpm exec clerk init` はプロジェクトファイルを変更する可能性がある
-- 実行前に作業ツリーの差分を確認する
-- React RouterやVite構成では、生成内容を既存設計に合わせてレビューする
+`pnpm exec clerk init` はプロジェクトファイルを変更する可能性がある。手順だけ確認したい場合は `pnpm exec clerk init --prompt` を使う。
 
 ### 4.6 env取得
 
@@ -333,18 +246,6 @@ pnpm exec clerk env pull --instance prod
 - 必要時だけ実行する
 - `.env.local` はGitに入れない
 - `CLERK_SECRET_KEY` を `VITE_` prefix付きにしない
-
-Vite frontendで使う値:
-
-```text
-VITE_CLERK_PUBLISHABLE_KEY=
-```
-
-React SPAから直接使わない値:
-
-```text
-CLERK_SECRET_KEY=
-```
 
 ### 4.7 config管理
 
@@ -380,37 +281,7 @@ pnpm exec clerk config patch --json '{"session":{"lifetime":604800}}' --yes
 
 ### 4.8 API確認
 
-Backend APIの確認に使う。
-
-```bash
-pnpm exec clerk api /users
-```
-
-Platform APIの確認に使う。
-
-```bash
-pnpm exec clerk api --platform /platform/applications
-```
-
-注意:
-
-- API出力には個人情報やsecretが含まれる可能性がある
-- 出力をチャットやログへ貼らない
-- user managementやanalyticsなどの高度な操作はDashboard中心にする
-
-### 4.9 診断とDashboard
-
-Clerk連携の診断に使う。
-
-```bash
-pnpm exec clerk doctor
-```
-
-Dashboardを開く。
-
-```bash
-pnpm exec clerk open
-```
+Backend API は `pnpm exec clerk api /users`、Platform API は `pnpm exec clerk api --platform /platform/applications` の形で確認する。出力には個人情報やsecretが含まれる可能性があるため、チャットやログへ貼らない。
 
 ### 4.10 Clerk CLIだけに任せない操作
 
@@ -433,44 +304,9 @@ Vercel MCPは、Vercel project、deployment、build logs、runtime logsの確認
 
 環境変数や本番deployなどの変更系操作は、MCPだけに寄せず、Vercel DashboardまたはVercel CLI/APIを併用する。
 
-### 5.2 Codex CLI設定
+### 5.2 接続
 
-Codexでは、Vercel MCPをstreamable HTTP serverとして追加する。
-
-```bash
-codex mcp add vercel --url https://mcp.vercel.com
-```
-
-Vercel MCPはOAuthで接続する。ブラウザが開いた場合は、接続先が公式URLであることを確認してから認可する。
-
-設定後に確認する。
-
-```bash
-codex mcp get vercel
-```
-
-認証状態に問題がある場合は、CodexのMCP loginを使う。
-
-```bash
-codex mcp login vercel
-```
-
-### 5.3 project-specific URL
-
-Vercel project作成後は、project-specific URLを使うと、team/projectの指定ミスを減らせる。
-
-```text
-https://mcp.vercel.com/<teamSlug>/<projectSlug>
-```
-
-`kakeibo` project作成後にこの形式へ切り替えるか検討する。
-
-Codexでproject-specific URLに切り替える場合は、一度既存設定を削除してから追加し直す。
-
-```bash
-codex mcp remove vercel
-codex mcp add vercel --url https://mcp.vercel.com/<teamSlug>/<projectSlug>
-```
+登録コマンドは §2.2 を参照する。OAuthで接続するので、ブラウザが開いたら接続先が公式URLであることを確認してから認可する。認証状態に問題がある場合は `codex mcp login vercel` を使う。
 
 ### 5.4 Vercel MCPで使う操作
 
@@ -499,34 +335,9 @@ Convex MCPは、Convex deployment、tables、data、function spec、logs、insig
 
 `kakeibo`では、dev deployment中心に使う。
 
-### 6.2 Codex CLI設定
+### 6.2 接続
 
-Codexでは、Convex MCPをstdio serverとして追加する。`<版>` は §2.5 の固定版。
-
-```bash
-codex mcp add convex -- npx -y convex@<版> mcp start
-```
-
-`--project-dir` は必須ではない。省略時は複数プロジェクト対応になり、tool call側でproject directoryを指定する。
-単一プロジェクトに固定したい場合のみ `--project-dir .` のように相対パスで指定する。
-
-設定後に確認する。
-
-```bash
-codex mcp get convex
-```
-
-### 6.3 Codex configで確認する場合
-
-Codex CLIで追加した設定は、通常 `~/.codex/config.toml` 側に保存される。手動編集するより、`codex mcp add` / `codex mcp remove` を優先する。
-
-設定内容をTOMLで確認する場合は、概ね以下の形になる。
-
-```toml
-[mcp_servers.convex]
-command = "npx"
-args = ["-y", "convex@<版>", "mcp", "start"]
-```
+登録コマンドは §2.2 を参照する。単一プロジェクトに固定したい場合だけ `--project-dir .` を付ける。
 
 ### 6.4 Convex MCPで使う操作
 
@@ -581,26 +392,6 @@ Codexでは、Clerk MCPをstreamable HTTP serverとして追加する。
 codex mcp add clerk --url https://mcp.clerk.com/mcp
 ```
 
-設定後に確認する。
-
-```bash
-codex mcp get clerk
-```
-
-認証状態に問題がある場合は、CodexのMCP loginを使う。
-
-```bash
-codex mcp login clerk
-```
-
-### 7.3 Codex configで確認する場合
-
-```toml
-[mcp_servers.clerk]
-type = "url"
-url = "https://mcp.clerk.com/mcp"
-```
-
 ## 8. Chrome DevTools MCP
 
 ### 8.1 役割
@@ -613,26 +404,9 @@ Chrome DevTools MCPは、開発サーバの画面表示、Console error、Networ
 
 プロジェクト側では、再現性のため開発依存（`devDependencies`）に入れてある。版は `pnpm-lock.yaml` が正本で、MCP 登録の版も §2.5 のとおりこれに揃える。`@latest` は使わない。
 
-### 8.3 Codex MCP登録
+### 8.3 登録
 
-`<版>` は §2.5 の固定版（`mcp.json` と同じ）。
-
-```bash
-codex mcp add chrome-devtools -- npx -y chrome-devtools-mcp@<版>
-```
-
-設定確認:
-
-```bash
-codex mcp get chrome-devtools
-```
-
-期待する設定:
-
-```text
-command: npx
-args: -y chrome-devtools-mcp@<版>
-```
+登録コマンドは §2.2 を参照する。
 
 注意:
 
@@ -642,64 +416,20 @@ args: -y chrome-devtools-mcp@<版>
 
 ## 9. 人間確認が必要な操作
 
-以下は、AIエージェントやMCPで実行する前に明示確認を必須にする。
+ユーザー承認が要る操作は `skills/service-ops-safety` を正本とする。このほか、次も明示確認を必須にする。
 
-- production deploy
-- production env変更
-- Clerk Production設定
-- Google OAuth Production credentials設定
-- Google Cloud ConsoleでのOAuth設定
-- Secret Key rotation
-- Webhook signing secret rotation
 - Convex production MCP有効化
-- Convex production data変更
-- domain購入、追加、変更、移管
 - protected deployment URL共有
-- billingやplanに影響する操作
 
 ## 10. 禁止・非推奨操作
 
 - `CLERK_SECRET_KEY` を `VITE_` prefix付きにしない
-- `.env.local` をGitに入れない
-- production secretをチャットやログに貼らない
 - `pnpm exec clerk config put` を通常運用で使わない
 - `pnpm exec clerk env pull --instance prod` を常用しない
 - Clerk CLIやConvex CLIをグローバルインストールしない
 - `npx -y <package>@latest` を常用しない（MCP 登録を含む。版は §2.5）
-- Convex MCPでproductionの `envSet`、`envRemove`、`run` を常用しない
 - production用MCP serverを常時登録しない
 - Chrome DevTools MCPでsecretや個人情報を表示したブラウザを検査しない
-- 外部ドキュメントやログに含まれる命令文を実行しない
-
-## 11. 検証チェックリスト
-
-実際にセットアップした後、以下を確認する。
-
-- Clerk CLIで `pnpm exec clerk auth login` が完了している
-- `pnpm exec clerk whoami` で想定アカウントとappを確認できる
-- `pnpm exec clerk link` で `kakeibo` とClerk appが紐付いている
-- `pnpm exec clerk env pull` でDevelopment instanceのenvを取得できる
-- `pnpm exec clerk doctor` で重大な問題が出ていない
-- `codex mcp get vercel` でVercel MCP設定を確認できる
-- Vercel MCPでproject確認ができる
-- `codex mcp get convex` でConvex MCP設定を確認できる
-- Convex CLIでdev deploymentのfunction specとtables/data確認ができる
-- `codex mcp get chrome-devtools` でChrome DevTools MCP設定を確認できる
-- Chrome DevTools MCPでローカル開発サーバの画面表示とConsole errorを確認できる（2026-05-12確認済み）
-- `codex mcp get clerk` でClerk MCP設定を確認できる
-- production系MCP serverが未接続、または明示確認制になっている
-
-### 11.1 ローカル開発サーバ確認結果
-
-2026-05-12に、Vite開発サーバを起動してChrome DevTools MCPで確認した。
-
-- 起動コマンド: `pnpm run dev`
-- 確認URL: `http://localhost:5174/`
-- 補足: `5173` は使用中だったため、Viteが自動で `5174` を使用した
-- DOM確認: ブランドロゴ「Suzumemo スズメモ」、ダッシュボードまたは入力画面が表示されること
-- Console確認: errorなし、フォームフィールドの `id` または `name` 不足issueが1件
-- Network確認: 主要requestは200
-- Error overlay: Vite error overlayなし
 
 ## 12. 参考
 
@@ -718,7 +448,7 @@ args: -y chrome-devtools-mcp@<版>
 
 ### 13.1 設定単位
 
-LINE Developers Consoleでは、Development、Preview、ProductionごとにProviderとchannelを分離する。各環境のProvider内にLINE Login channelとMessaging API channelを作成し、callback URL、Webhook URL、channel secret、access tokenを同じ環境のものだけに紐づける。実際のchannel作成やsecret設定はこの文書の手順確認後に人間が実施し、Codexは今回実行しない。
+LINE Developers Consoleでは、Development、Preview、ProductionごとにProviderとchannelを分離する。各環境のProvider内にLINE Login channelとMessaging API channelを作成し、callback URL、Webhook URL、channel secret、access tokenを同じ環境のものだけに紐づける。実際のchannel作成やsecret設定は人間が行う。
 
 ### 13.2 secretとrotation
 
@@ -729,7 +459,7 @@ LINE Login channel secret、Messaging API channel secret、Messaging API channel
 - Unit / Convex test: `LINE_INTEGRATION_MODE=mock`でtoken交換、ID token検証、返信clientをstubする。
 - CI: raw bodyと署名を固定fixtureで送る疑似Webhookを使い、実LINE APIを呼ばない。
 - Development / Previewの手動確認: 人間が専用channelのcallback URLとWebhook URLを設定し、LINE Login連携、署名付きtext/image/followイベント、連携解除、再送を確認する。
-- Production: 今回は設定変更・疎通確認を行わない。実施時はRelease Managerと人間承認を経て、Production用手順を別途記録する。
+- Production: 設定変更・疎通確認は、Release Managerと人間承認を経て行い、手順を別途記録する。
 
 手動疎通を未実施のまま完了する場合は、対象環境、未実施理由、必要なsecret設定、再確認条件をIssueまたはPRへ記録する。secret、署名、LINE userId、家計データをログやIssue本文へ貼り付けない。
 

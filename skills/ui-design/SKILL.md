@@ -11,7 +11,7 @@ Suzumemoの画面やコンポーネントを追加・変更・レビューする
 ## 正本
 
 - 製品のUI/UX方針と画面仕様: `docs/ui-ux-design.md`
-- ブランド解釈とページ別適用方針: `docs/suzumemo-theme.md`
+- ブランド解釈と色の使い分け: `docs/suzumemo-theme.md`（画面ごとの仕様は `docs/ui-ux-design.md`）
 - 色・余白・角丸・タイポグラフィ: 値は `src/designTokens.ts`、意味と使い分けは `docs/design-tokens.md`
 - MUIテーマへの反映: `src/theme.ts`
 

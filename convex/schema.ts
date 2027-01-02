@@ -249,6 +249,9 @@ export default defineSchema({
     .index("by_token", ["token"])
     .index("by_group_id", ["groupId"])
     .index("by_email", ["email"])
+    // 退会時に、本人が送った招待・受諾した招待を引くために使う。
+    .index("by_invited_by_user_id", ["invitedByUserId"])
+    .index("by_accepted_by_user_id", ["acceptedByUserId"])
     .index("by_group_id_and_email", ["groupId", "email"])
     .index("by_group_id_and_status", ["groupId", "status"]),
 
@@ -479,6 +482,8 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
   })
+    // 退会時に、脱退済みのグループも含めて本人の作成者を消すために使う。
+    .index("by_created_by_user_id", ["createdByUserId"])
     .index("by_group_id_and_date", ["groupId", "date"])
     .index("by_group_id_and_created_by_user_id", ["groupId", "createdByUserId"])
     .index("by_group_id_and_category_id_and_date", ["groupId", "categoryId", "date"])
@@ -503,7 +508,10 @@ export default defineSchema({
     registeredForDates: v.optional(v.array(v.string())),
     createdAt: v.number(),
     updatedAt: v.number(),
-  }).index("by_group_id", ["groupId"]),
+  })
+    // 退会時に、脱退済みのグループも含めて本人の作成者を消すために使う。
+    .index("by_created_by_user_id", ["createdByUserId"])
+    .index("by_group_id", ["groupId"]),
 
   // 入力画面で再利用する「お気に入りの支出項目」。個人単位×所属グループで保持する。
   entryFavorites: defineTable({
@@ -551,10 +559,11 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
   })
+    // 退会時に、脱退済みのグループも含めて本人の作成者を消すために使う。
+    .index("by_created_by_user_id", ["createdByUserId"])
     .index("by_group_id_and_week_start_date", ["groupId", "weekStartDate"])
     .index("by_group_id_and_created_by_user_id", ["groupId", "createdByUserId"])
-    .index("by_group_id_and_date", ["groupId", "date"])
-    .index("by_group_id_and_shop_name", ["groupId", "shopName"]),
+    .index("by_group_id_and_date", ["groupId", "date"]),
 
   weekSessions: defineTable({
     groupId: v.id("groups"),
@@ -637,6 +646,8 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
   })
+    // 退会時に、脱退済みのグループも含めて本人の作成者を消すために使う。
+    .index("by_created_by_user_id", ["createdByUserId"])
     .index("by_group_id_and_status_and_created_at", ["groupId", "status", "createdAt"])
     .index("by_group_id_and_created_by_user_id", ["groupId", "createdByUserId"])
     .index("by_group_id_and_created_at", ["groupId", "createdAt"])
@@ -666,6 +677,8 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
   })
+    // 退会時に、脱退済みのグループも含めて本人の作成者を消すために使う。
+    .index("by_created_by_user_id", ["createdByUserId"])
     .index("by_group_id_and_status", ["groupId", "status"])
     .index("by_group_id_and_created_by_user_id", ["groupId", "createdByUserId"])
     .index("by_group_id_and_created_at", ["groupId", "createdAt"]),

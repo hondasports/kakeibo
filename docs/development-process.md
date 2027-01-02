@@ -20,6 +20,27 @@
 
 ---
 
+## ドキュメントに書くこと
+
+`docs/` に書く前と見直すときに、次の2つを確かめる。
+
+1. **正本はどこか。** 下の表で別の場所が正本なら、書かずに参照する。1行の要約とリンクはよいが、詳細を写さない。
+2. **消したら誰の判断が変わるか。** 答えられない記述は、重複していなくても書かない・残さない。
+
+| 知りたいこと | 正本 |
+| --- | --- |
+| 今どう動くか、構成・型・一覧 | コード（スクリプトの使い方は冒頭コメント）。環境変数の用途と設定先は `docs/environment-variables.md` |
+| なぜそうしたか、なぜやらないか | `docs/` の設計文書 |
+| 何を満たすべきか | 目的と要件は `docs/requirements.md`、画面仕様は `docs/ui-ux-design.md` |
+| 作業の手順 | 上の一覧にある正本（専門手順は `skills/`） |
+| 経緯、完了した作業の記録 | Issue・PR・git履歴 |
+
+- コードから読み取れない判断理由・禁止事項・実測で分かった注意は、長くても残す。
+- 似ていても別の事実なら統合しない（例: 要件の「何を満たすか」と、画面仕様の「どう見せるか」）。
+- 文字数の上限は設けない。必要な注意まで削るか、別のファイルへ逃がすだけになりやすいため。
+
+---
+
 ## 1. ブランチとDelivery経路
 
 基本経路:
@@ -112,7 +133,7 @@ repository fileを変更するtaskは、**最初の編集前**にtask worktree r
 
 `preview` worktreeの `.env.local` をローカルE2E用の正本とする。`KAKEIBO_E2E_ENV_CANONICAL` が設定されていればそのpathを正本とし、`.env.local` が local Convex 未選択で正本を参照するときに指定先が無ければ同期は失敗する（既に local Convex を選択済みの場合は正本を参照せず既存の `.env.local` を維持し、`--copy-only` でも成功する。`scripts/sync-e2e-env.mjs`）。
 
-初回bootstrap時、preview側に無ければclone元の `.env.local` からコピーできる。どちらにも無い場合は、devサーバー・ローカルE2Eが要る作業を、環境を復旧するまで進めない（追加・修正したspecを実行できないときの扱いは[Verification](#6-verification)）。
+初回bootstrap時、preview側に無ければclone元の `.env.local` からコピーできる。どちらにも無い場合は、devサーバー・ローカルE2Eが要る作業を、環境を復旧するまで進めない。ただし `pnpm run e2e:isolated` は、必要な値が環境変数に揃っていれば実行できる（[Functional E2E](#functional-e2e)）。追加・修正したspecを実行できないときの扱いは[Verification](#6-verification)。
 
 ```bash
 if [ ! -f ../kakeibo-worktrees/preview/.env.local ]; then
@@ -227,42 +248,13 @@ E2Eをどのbackendで実行するかは次の通り。cloudのConvexはDatabase
 
 `@staging` は `@smoke` のうち、ローカルbackendでは検知できないstaging固有の確認だけに付ける。付ける数を増やす前に、ローカルbackendで足りないか確認する。
 
-#### `@smoke` の構成と実行時間の計測（2026-12-16 時点、`4822c20c`）
+#### `@smoke` の構成
 
-PR CI（`e2e.yml`）の authenticated は Playwright 標準の `--shard=1/2`・`--shard=2/2` で job 単位に 2 分割して並列実行する（job timeout は各 shard 20分）。各 job は使い捨て Convex backend を個別に持つ一方で、Clerk テストユーザーは単一アカウントを共有する。`preview-deploy.yml` の `local-e2e` authenticated は分割せず 1 job で全件を流す（job timeout 30分）。各 job 内は同一 backend での認証・cleanup 競合を避けるため `workers=1` の直列実行のまま維持し、job 内並列化や Clerk ユーザー分離が必要になった場合は複数テストユーザーによるデータ分離の基盤を導入する。
+PR CI（`e2e.yml`）の authenticated は、Playwright 標準の `--shard` で2つの job に分けて並列実行する。各 job は使い捨て Convex backend を個別に持つ一方で、Clerk テストユーザーは単一アカウントを共有する。`preview-deploy.yml` の `local-e2e` は分割せず 1 job で全件を流す。同一 backend での認証・cleanup 競合を避けるため、job 内は `workers=1` の直列実行とする。job 内の並列化には、複数テストユーザーによるデータ分離の基盤が要る。
 
-件数（`pnpm exec playwright test --list --project=chromium` に各区分の `--grep` を付けて計測。`setup` project の `global-setup.ts` は数えない）:
+現行の配分を維持し、下位レイヤへの移動は行わない（2026-12-22 に確認）。実行時間は直列の実ブラウザ検証に固有のコストで、誤配分は限定的だったため。`responsive.spec.ts` の入力ワークベンチ系も、viewportごとに独立したregressionを見ており、統合すると失敗時の切り分けが悪くなるため統合しない。
 
-| 区分 | 件数 | 実行する job |
-| --- | --- | --- |
-| `@smoke` 全体（`--grep @smoke`） | 98件 | — |
-| authenticated（`--grep @smoke --grep-invert @public`） | 94件・22 spec | PR の authenticated-1/2、`preview` の `local-e2e` authenticated |
-| `@public`（`--grep @public`） | 16件・3 spec | PR・`preview` の public（`workers=3`） |
-
-直近の実行時間（Playwright の実行時間。job 全体は backend 起動等で1〜2分長い）:
-
-| run | 契機 | authenticated | public（job） |
-| --- | --- | --- | --- |
-| 49805926150（PR #1850 の head `24f4b294`。`4822c20c` と同じツリー） | PR（`e2e.yml`） | shard 1/2: 10.0分（51件）・shard 2/2: 7.5分（43件）。合計 17.5分 | 2.1分 |
-| 49811243018（`4822c20c`） | `preview` push（`local-e2e`） | 16.8分（94件。flaky 1件の再試行を含む） | 1.7分 |
-
-run 49811243018 の spec 別計測は次の通り（上位7specで約7割）。
-
-| spec | 件数 | 時間 | 仕分け |
-| --- | --- | --- | --- |
-| `receipt-form.spec.ts` | 19 | 156.2s | E2Eで必要（保存→一覧→サマリーの中核受入パス）。#359のメモ折りたたみは `scrollHeight` の実レイアウト計測に依存するため component/jsdom では原理的に検証できない |
-| `group-access.spec.ts` | 9 | 113.6s | E2Eで必要（複数ユーザー・認証・権限の統合はserver結合の対象外） |
-| `responsive.spec.ts` | 11 | 97.4s | E2Eで必要（viewport別のレイアウト・横スクロールの有無は実ブラウザが必須）。この run では R-4 が flaky で再試行1回（7.3s）を含む。入力ワークベンチの R-4〜R-7 の6本は統合候補として要判断のまま残っている（#1849 項目4） |
-| `notifications.spec.ts` | 4 | 96.8s | E2Eで必要（設定のreload永続化・LINE連携の多段結合）。管理監査はserver結合でも担保するがUI配線の代表として残す |
-| `ai-expense-queue.tax-evidence.spec.ts` | 5 | 84.5s | E2Eで必要（税計算本体はserver結合で担保済みだが、#1015/#1548 はUI配線のregressionが発生源） |
-| `navigation.spec.ts` | 11 | 83.1s | E2Eで必要（viewportによるレイアウト切替は実ブラウザが必須。server依存は薄い） |
-| `ai-expense-queue.spec.ts` | 9 | 78.3s | E2Eで必要（登録フロー）。capture属性など一部はcomponentでも見えるが、削減効果は数十秒規模で移動の対費用が合わない |
-
-仕分けの結論（監査 tests#4、2026-12-10 のラウンドで確認。2026-12-16 の再計測では上位に `responsive.spec.ts` が加わったが、ほかの上位specは同じ）: 誤配分は限定的で、実行時間は直列の実ブラウザ検証に固有のコストである。現行の配分を維持し、下位レイヤへの移動は行わない。大幅な短縮が必要になった場合の選択肢は (a) `@smoke` を最小critical pathに絞り詳細regressionを別タグ・夜間/RCへ分ける（検出遅延のリスクあり）、(b) 複数テストユーザー基盤で並列化する（最大の投資）の2つで、導入するときはこの文書と `skills/e2e-spec-authoring/SKILL.md` を同時に更新する。
-
-2026-12-22 の再点検（`85d41632`）では、`setup` projectを除く件数は `@smoke` 全体105件・23 spec、authenticated 101件・22 spec、`@public` 17件・3 specだった。同じheadのPR CIでは authenticated shard 1/2が10.2分、shard 2/2が6.3分で合計16.5分、publicは23.8秒だった。`responsive.spec.ts` の入力ワークベンチ系は、viewportごとのレイアウト・描画順・空状態の独立したregressionを見ている。統合すると失敗時の切り分けが悪くなり、合計実行時間も20分の目安を下回っているため、2026-12-22時点では統合・削除・下位レイヤ移動をしない判断に確定する。
-
-再検討の目安は、authenticated の Playwright 実行時間の**合計**（PR の shard 2本の和。`preview` の未分割 `local-e2e` とほぼ同じ値）が恒常的に20分を超える場合とする。この目安は shard 分割（#1703、2026-12-12）より前の 2026-12-10 に単一 job を前提に決めたもので、shard 1本あたりの値ではない。shard 1本ごとの上限は別に、job timeout 20分・`globalTimeout` 16分（[PR CI E2Eの差分判定](#pr-ci-e2eの差分判定)）があり、こちらに近づいたら shard 数の見直しを検討する。2026-12-16 時点の合計は 17.5分（PR）・16.8分（`preview`）、2026-12-22 時点の合計は16.5分（PR）で、目安を下回っている。
+再検討の目安は、authenticated の Playwright 実行時間の**合計**（PR の shard 2本の和。2026-12-22 時点で16.5分）が恒常的に20分を超える場合とする。shard 1本ごとの上限（[PR CI E2Eの差分判定](#pr-ci-e2eの差分判定)）に近づいたら shard 数の見直しを検討する。大幅な短縮が必要になった場合の選択肢は、(a) `@smoke` を最小critical pathに絞り詳細regressionを別タグ・夜間/RCへ分ける（検出遅延のリスクあり）、(b) 複数テストユーザー基盤で並列化する（最大の投資）の2つ。
 
 CIで失敗したE2Eをローカルで再現するときは `pnpm run e2e:isolated -- <spec>` で対象を指定する（複数指定可）。`verify:prepush` の `--include` は unit test だけを受け付ける。
 
@@ -274,7 +266,7 @@ E2Eの実行には次の事前条件がある。
 
 - Convex local backendのバイナリが取得済み、またはダウンロードできるネットワークがあること（macOS/Linuxのバイナリキャッシュは `~/.cache/convex/binaries/` 配下。制限された環境では先に `node scripts/start-ci-convex.mjs --probe` で取得しておく）
 - 使用するVite・Convex API・HTTP actionsのポートが空いていること（既定は `5173` / `3210` / `3211`）。ローカル・CIとも起動時に1回だけ、`.env.local` の退避とbackend起動の前にIPv4・IPv6のループバックで空きを検査する。ポートは予約しない。競合時は使用中の番号と用途をすべて表示して終了する。別作業が使用中の場合は、そのサーバーを停止しない（並行の条件は下記）
-- `.env.local` に `VITE_CLERK_PUBLISHABLE_KEY` / `CLERK_SECRET_KEY` / `E2E_CLERK_USER_EMAIL` / `E2E_CLERK_USER_ID` があること（`docs/environment-variables.md` 参照）
+- 環境変数または `.env.local` に `VITE_CLERK_PUBLISHABLE_KEY` / `CLERK_SECRET_KEY` / `E2E_CLERK_USER_EMAIL` / `E2E_CLERK_USER_ID` があること（`docs/environment-variables.md` 参照）
 - PlaywrightのChromiumがインストール済みであること（`pnpm exec playwright install chromium`）
 
 同じworktreeのwatcher・E2Eとは並行させない（`.env.local` の退避・復元が重なる）。同じClerkテストユーザーを使うE2Eも並行させない。別のworktreeのサーバーを維持する場合は、Vite・Convex API・HTTP actionsに空いている別々のポートを指定できる。事前検査、匿名backend、Playwrightの起動先は同じ設定を使い、既存サーバーを再利用しない。

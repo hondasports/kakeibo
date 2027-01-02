@@ -164,6 +164,30 @@ describe("グループ招待メール送信ジョブ", () => {
     expect(result.jobs).toEqual([]);
   });
 
+  it("予約した招待が確定までに消えていれば、作り直さずに拒否する", async () => {
+    const t = convexTest(schema, convexTestModules);
+    const { groupId } = await seedOwnerGroup(t);
+
+    await expect(
+      t
+        .withIdentity(identity(owner))
+        .mutation(internal.groups.invitations.completeGroupInvitationWithEmail, {
+          groupId,
+          email: "invitee@example.test",
+          token: "deleted-reservation",
+          invitedByUserId: owner,
+          clerkInvitationId: "clerk-invite-1",
+          invitationUrl,
+        }),
+    ).rejects.toThrow("この招待は無効になりました");
+
+    const result = await t.run(async (ctx) => ({
+      invitations: await ctx.db.query("groupInvitations").collect(),
+      jobs: await ctx.db.query("transactionalEmailJobs").collect(),
+    }));
+    expect(result).toEqual({ invitations: [], jobs: [] });
+  });
+
   it("同一メールへの再招待で古いpendingをrevokeするときも未送信ジョブを終了する", async () => {
     const t = convexTest(schema, convexTestModules);
     const { groupId } = await seedOwnerGroup(t);

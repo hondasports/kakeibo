@@ -15,7 +15,7 @@ license: Apache-2.0
 ## 手順
 
 1. 新しいworktreeでは最初に `docs/development-process.md` の「Worktree作成時セットアップ」（`mise install`・依存・hook・`.env.local`・indexion digest）を実行する。Node.jsとpnpmは `mise.toml` / `package.json` が選択元
-2. task worktreeへのコピーは `pnpm run e2e:env-sync -- --copy-only`（`.env.local` のコピーのみ。local Convexを選択済みならそのまま維持し、deploymentの環境変数は書き換えない）。正本の場所と初回bootstrapは `docs/development-process.md` の「3. `.env.local` とローカル環境」
+2. task worktreeへのコピーは `pnpm run e2e:env-sync -- --copy-only`（`.env.local` のコピーのみ。local Convexを選択済みならそのまま維持し、deploymentの環境変数は書き換えない）。必要な値が環境変数に揃っていて `e2e:isolated` だけを使うなら、コピーは不要。正本の場所と初回bootstrapは `docs/development-process.md` の「3. `.env.local` とローカル環境」
 3. `pnpm run dev` はlocal Convex watcherとViteを同時起動する。local deploymentが無ければ作成される。起動直後に `CLERK_JWT_ISSUER_DOMAIN` 不足でFunction準備が待機してもwatcherは止めず、次の同期を実行する
 4. E2E実行前に別ターミナルで `pnpm run e2e:env-sync`。Clerk publishable keyからissuerを復元し、選択中のlocal deploymentへ `CLERK_JWT_ISSUER_DOMAIN`、`APP_ENV=development`、`APP_DISPLAY_ENV=development`、mock抽出、E2Eユーザー/cleanup設定を反映する。cloud dev deploymentへ同期する場合だけ `pnpm run e2e:env-sync:cloud` を明示する
 5. `pnpm exec playwright test e2e/<spec>.spec.ts --project=chromium`
@@ -29,5 +29,9 @@ CIと同じ匿名使い捨てbackendで走らせる場合（CIで失敗したspe
 
 - secretやissuerの実値をchat・Issue・PR・log・commitへ出さない
 - Devin等のセッション環境では、セッション側の `VITE_CONVEX_URL`（cloud dev向けの値）がprocess環境として残り、`.env.local` のlocal向け値を上書きしてViteがcloudを見る場合がある。local Convex（`node scripts/start-ci-convex.mjs --probe` のanonymous backend等）でViteを起動・UI検証するときは、起動コマンドに `VITE_CONVEX_URL=http://127.0.0.1:3210` を明示して環境変数の取り違えを防ぐ
+- `.env.local` が無いだけで「ローカルE2Eを実行できない」と判断しない。`pnpm run e2e:isolated` は `CLERK_SECRET_KEY`・`VITE_CLERK_PUBLISHABLE_KEY`・`E2E_CLERK_USER_EMAIL`・`E2E_CLERK_USER_ID` を環境変数から取り、無いものだけを `.env.local` から補う。backendの起動と疎通だけを先に確かめるなら `node scripts/start-ci-convex.mjs --probe`
+- クラウドセッションでは `*.ingest.sentry.io`・`api.convex.dev`・`img.clerk.com` への通信がnetwork設定で拒否されることがあるが、テスト結果には影響しなかった
+- 背景で起動したdevサーバー（vite等）は、外側のshellを止めてもnodeが残ってポートを握り続けることがある。自分が起動したものに限り、`lsof -iTCP:<port> -sTCP:LISTEN` でPIDを確かめて止める
+- Macがスリープすると（蓋を閉じる等。`caffeinate -i` でも防げない）、E2Eや待機が壊れる。スリープは `pmset -g log` の `Entering Sleep` で確かめられる
 - Windowsの既知パターン: Convex CLIが設定成功後の終了処理だけassertするケースでは、成功メッセージだけでPASSにせず最後のcleanup認証HTTPが200になるまで確認する
 - push前ゲートとE2Eのbackend構成は `docs/development-process.md#functional-e2e`、環境変数は `docs/environment-variables.md` を参照する。ローカルでの手順は本ファイルで完結する

@@ -39,6 +39,10 @@ export async function completeGroupInvitationWithEmail(
   deps: CompleteGroupInvitationWithEmailDeps,
   args: CompleteGroupInvitationWithEmailArgs,
 ): Promise<string> {
+  // 予約行が無ければ、招待した相手が Clerk の応答を待つ間に退会して削除されている。作り直さずに拒否する。
+  if ((await deps.invitations.findByToken(args.token)) === null) {
+    throw new ConvexError("この招待は無効になりました。もう一度お試しください");
+  }
   const invitationId = await createGroupInvitationRecord(deps, args);
   const recipientEmail = normalizeEmailOrThrow(args.email);
   const [group, inviter] = await Promise.all([

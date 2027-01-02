@@ -23,11 +23,6 @@ export function createAccountDeletionScheduler(
         { requestId: requestId as Id<"accountDeletionRequests"> },
       );
     },
-    async scheduleFinalize(requestId) {
-      await ctx.scheduler.runAfter(0, internal.accountDeletion.finalizeAccountDeletion, {
-        requestId: requestId as Id<"accountDeletionRequests">,
-      });
-    },
     async scheduleResetFailedPurges(requestId) {
       await ctx.scheduler.runAfter(0, internal.accountDeletion.resetFailedAccountDeletionPurges, {
         requestId: requestId as Id<"accountDeletionRequests">,

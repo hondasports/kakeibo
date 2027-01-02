@@ -91,55 +91,15 @@ Clerk API を呼ばない。
 
 ### 共通ヘルパー
 
-**認証（`convex/users/auth.ts`）**
+| 関数 | 用途 |
+| --- | --- |
+| `requireAuthenticatedUserId`（`convex/users/auth.ts`） | 未認証なら `ConvexError` をスローし、認証済みなら `tokenIdentifier` を返す |
+| `upsertUser`（`convex/users/mutations.ts`） | ログイン後に呼ぶ mutation。`users` を作成・更新する |
+| `requireGroupMembership`（`convex/groups/membership.ts`） | 認証済みユーザーの active group の所属を取得する。未所属ならスローする |
+| `requireGroupOwner`（`convex/groups/membership.ts`） | active group の owner 権限を要求する |
+| `assertGroupOwnerRole`（`convex/groups/adminGuards.ts`） | 既知の role が owner であることを要求する |
 
-```typescript
-// 未認証時は ConvexError をスロー、認証時は tokenIdentifier を返す
-export async function requireAuthenticatedUserId(ctx: AuthContext): Promise<string>
-```
-
-**ユーザー upsert（`convex/users/mutations.ts`）**
-
-```typescript
-// ログイン後に呼び出す mutation。users テーブルを upsert する
-export const upsertUser = mutation({ args: {}, handler: async (ctx) => { ... } })
-```
-
-**グループ認可（`convex/groups/membership.ts` / `convex/groups/adminGuards.ts`）**
-
-```typescript
-// 認証済みユーザーの active group メンバーシップを取得。未所属なら throw
-export async function requireGroupMembership(ctx): Promise<GroupMembership>
-
-// active group のオーナー権限を要求
-export async function requireGroupOwner(ctx): Promise<GroupMembership>
-
-// 既知のロールがオーナーであることを要求
-export function assertGroupOwnerRole(role): void
-```
-
-ID で受け取った対象が active group に属するかの確認など、操作対象ごとの検証は usecase で行う。手順は `docs/group-admin-guards.md` を正本とする。
-
-### query / mutation での使用例
-
-```typescript
-import { requireGroupMembership } from "./groups/membership";
-
-export const listExpenseEntries = query({
-  args: {},
-  handler: async (ctx) => {
-    const { groupId } = await requireGroupMembership(ctx);
-    return await ctx.db
-      .query("expenseEntries")
-      .withIndex("by_group_id_and_date", (q) => q.eq("groupId", groupId))
-      .order("desc")
-      .take(50);
-  },
-});
-```
-
-`receipts` テーブルも同様に `by_group_id_and_date` インデックスで `groupId` を絞り込む。
-詳細は `docs/group-admin-permissions.md` を参照する。
+ID で受け取った対象が active group に属するかの確認など、操作対象ごとの検証は usecase で行う。手順は `docs/group-admin-guards.md` を正本とする。家計データのグループ認可の規則は `docs/group-admin-permissions.md` を参照する。
 
 ### システム管理者の認可
 
@@ -147,24 +107,12 @@ export const listExpenseEntries = query({
 `requireSystemAdminActor` による active admin 確認を入口で実行する。`systemAdmins` の
 active record だけを許可し、クライアント引数、Clerk metadata、メールアドレスを権限根拠にしない。
 
-**現行コードでは `systemAdmins` テーブルと関連関数は実装済み**である。`/admin` UI と
-管理 API（ユーザー・グループ検索、権限付与・剥奪、監査ログ、グループ復旧・削除など）も
-実装済み。設計の正本は `docs/system-admin-authorization.md` を参照する。
+システム管理者の認可は `lib/usecase/systemAdmin/actor.ts`、管理 API は `convex/systemAdmin*.ts`、`/admin` UI と `SystemAdminRouteGuard` は
+`src/features/system-admin` にある。設計の正本は `docs/system-admin-authorization.md` を参照する。
 
 この認可は家計データのグループ認可を置き換えない。
 
 ## フロントエンド側の認証ガード
-
-### Provider 構成（`src/main.tsx`）
-
-```
-ClerkProvider
-  └── ConvexProviderWithClerk   ← Clerk JWT を Convex リクエストに付与
-        └── ThemeProvider
-              └── App
-```
-
-`ConvexProviderWithClerk` が Clerk の JWT を自動的に Convex リクエストに付与します。
 
 ### 認証状態のチェック順序（`App.tsx`）
 
@@ -198,40 +146,15 @@ Clerkの招待ticketで登録したあと `/group/setup` へ進む。招待ペ�
 
 ### useInitializeUser フック（`src/features/auth/hooks/useInitializeUser.ts`）
 
-`AuthenticatedApp` 内で呼び出す。次の2つの処理を持ち、失敗時の扱いが異なる。
+`AuthenticatedApp` 内で呼び出し、ログイン後に `upsertUser` で `users` を作成・更新する。
 
-**ユーザー upsert（アカウント初期化）**
-
-- Convex 認証が確立された直後（`isAuthenticated` が `true`）に `upsertUser` を呼び、users テーブルにレコードを作成・更新する。`useRef`（`hasInitialized`）により、実行中と成功後は再実行しない。失敗したときは `hasInitialized` を解除し、再実行を許す。
-- 失敗すると `initializationError` が立ち、`App.tsx` はアカウント初期化失敗画面を表示する。この失敗状態の間だけ家計簿本体（`RouterProvider`）を描画しない。失敗は `console.error` にも記録する。
-- 「もう一度試す」は `retryInitialization` を呼ぶ。`initializationError` を先に `false` に戻すため、失敗画面は閉じて家計簿本体が表示され、upsert は裏で再実行される。再実行も失敗すると `initializationError` が再び立ち、失敗画面へ戻る。実行中か成功済みのときは何もしない。
-- タイマー等による自動の再試行はない。effect の依存配列は `[isAuthenticated, upsertUser, retryTick]` で、失敗後に再実行される契機は「もう一度試す」と、`isAuthenticated` が `false` から `true` に変わったとき（再サインインや Convex 認証の再確立）の2つ。いずれも失敗して `hasInitialized` が `false` のときにだけ実行される。
-
-**カテゴリ seed（デフォルトカテゴリ）**
-
-- 所属グループ（`getMyGroup`）が解決した後に、グループごとに1回 `seedDefaultCategories` を呼ぶ（`seededGroupIds` で `group._id` ごとに重複を防ぐ）。upsert の成否とは独立しており、upsert が失敗していても group が解決していれば実行される。
-- seed の失敗は `console.error` に記録し、そのグループを未 seed に戻す。初期化失敗画面は出さず、アプリの利用も止めない。
-- 再試行は、依存配列 `[group, isAuthenticated, seedDefaultCategories]` の値が変わって effect が再評価されたときに行う（`group` の参照が更新されたときや `isAuthenticated` が変わったとき）。タイマーによる定期再試行や、ボタンによる再試行はない。
+- `upsertUser` に失敗すると、専用の画面（`AccountInitializationFailureScreen`）で家計簿本体を止める
+- 「もう一度試す」で再実行できる。再実行中は家計簿本体を表示し、再実行も失敗すると失敗画面へ戻る
+- タイマー等による自動の再試行は無い。失敗した後に、再サインイン等で Convex 認証が確立し直したときは再実行する
+- 所属グループ解決後のデフォルトカテゴリ seed（`seedDefaultCategories`）の失敗は、記録だけで家計簿の利用は止めない
 
 ## 環境変数
 
 `CLERK_JWT_ISSUER_DOMAIN` など Convex / Clerk 関連の環境変数の設定方法は
-`docs/environment-variables.md` を参照してください。
-
-## 関連ファイル
-
-| ファイル                                       | 役割                                                               |
-| ---------------------------------------------- | ------------------------------------------------------------------ |
-| `convex/auth.config.ts`                        | Convex の JWT issuer 設定（CLERK_JWT_ISSUER_DOMAIN を参照）        |
-| `convex/schema.ts`                             | users / groupMembers / groups テーブル定義                         |
-| `convex/users/auth.ts`                         | 認証ヘルパー（`requireAuthenticatedUserId` 等）                    |
-| `convex/users/mutations.ts`                    | ユーザー向け mutation（`upsertUser` 等）                           |
-| `convex/groups/membership.ts`                  | グループ所属確認（`requireGroupMembership` 等）                    |
-| `convex/groups/adminGuards.ts`               | オーナー権限・最後の owner 保護                                    |
-| `src/main.tsx`                                 | ClerkProvider + ConvexProviderWithClerk の Provider 構成           |
-| `src/App.tsx`                                  | 認証状態ガード（AuthenticatedApp）、公開パス分岐、`/sso-callback`（`OAUTH_CALLBACK_PATH`）の Clerk コールバック処理 |
-| `src/router.tsx`                               | ルーティングと `GroupRouteGuard`                                   |
-| `src/features/app-shell/lib/publicPaths.ts`    | 公開パス定義と `shouldUseRouterBeforeAuth`                         |
-| `src/features/auth/hooks/useInitializeUser.ts` | ログイン後の users upsert フック                                   |
-| `convex/systemAdmins.ts`                         | システム管理者の認可と管理 API                                     |
-| `src/features/system-admin`                      | `/admin` UI と `SystemAdminRouteGuard`                             |
+`docs/environment-variables.md` を参照してください。Convex の JWT issuer 設定は
+`convex/auth.config.ts`（`CLERK_JWT_ISSUER_DOMAIN` を参照）にある。
