@@ -15,6 +15,7 @@ import {
   formatRecurringOccurrenceDate,
   RECURRING_ENTRY_LABEL,
 } from "../../../../lib/domain/recurringRules/recurringCopy";
+import { getConvexErrorMessage } from "../../auth";
 import { focusVisibleOutlineSx } from "../../ui";
 import { WEEKDAY_LABELS } from "../../../utils/date";
 
@@ -56,7 +57,7 @@ export function RecurringDueSection() {
         setMessage("この分はすでに記録済みです");
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "記録に失敗しました");
+      setError(getConvexErrorMessage(cause, "記録に失敗しました"));
     } finally {
       setRegisteringId(null);
     }

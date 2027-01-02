@@ -3,6 +3,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../test/render";
+import { createConvexClientError } from "../../../test/convexClientError";
 import { GroupSetupPage } from "./GroupSetupPage";
 
 const { createGroupMock, signOutMock, useGroupMembershipMock, useMutationMock, useNavigateMock } =
@@ -97,6 +98,21 @@ describe("GroupSetupPage", () => {
 
     expect(createGroupMock).toHaveBeenCalledWith({ name: "佐藤家" });
     expect(navigate).toHaveBeenCalledWith("/welcome", { replace: true });
+  });
+
+  it("作成を断られたら、サーバーの理由だけを表示して画面に留まる", async () => {
+    const reason = "作成できるグループは10個までです";
+    createGroupMock.mockRejectedValueOnce(createConvexClientError(reason));
+    const user = userEvent.setup();
+    const navigate = vi.fn();
+    useNavigateMock.mockReturnValue(navigate);
+    renderPage();
+
+    await user.type(screen.getByRole("textbox", { name: "グループ名" }), "佐藤家");
+    await user.click(screen.getByRole("button", { name: "グループを作成" }));
+
+    expect(await screen.findByText(reason)).toBeInTheDocument();
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it("空のグループ名で送信すると項目直下にエラーを表示する", async () => {

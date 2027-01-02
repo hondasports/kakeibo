@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createConvexClientError } from "../../../test/convexClientError";
 
 const { actionMocks } = vi.hoisted(() => ({
   actionMocks: {
@@ -207,7 +208,9 @@ describe("SystemAdminGroupDetailPage の操作の結線", () => {
   it("復旧の理由は、空白だけなら送れず、前後の空白を除いて送り、失敗したら入力を残す", async () => {
     const user = userEvent.setup();
     givenDetail({ members: [member("メンバーA", "member")] });
-    actionMocks.recoverOwnerless.mockRejectedValueOnce(new Error("ownerが存在します"));
+    actionMocks.recoverOwnerless.mockRejectedValueOnce(
+      createConvexClientError("ownerが存在します"),
+    );
     await renderPage();
 
     await user.click(screen.getByRole("button", { name: "メンバーAをownerへ" }));

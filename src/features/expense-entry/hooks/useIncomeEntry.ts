@@ -6,6 +6,7 @@ import {
   parseExpenseAmountString,
   validateExpenseTitle,
 } from "../../../../lib/domain/expenseEntries/expenseEntryItem";
+import { getConvexErrorMessage } from "../../auth";
 
 export function useIncomeEntry(date: string) {
   const createIncomeEntry = useMutation(api.expenseEntries.mutations.createIncomeEntry);
@@ -52,7 +53,7 @@ export function useIncomeEntry(date: string) {
         setIncomeSaveCount((count) => count + 1);
       } catch (error) {
         setIncomeError(
-          error instanceof Error ? error.message : "保存に失敗しました。もう一度お試しください。",
+          getConvexErrorMessage(error, "保存に失敗しました。もう一度お試しください。"),
         );
       } finally {
         setIncomeSubmitting(false);

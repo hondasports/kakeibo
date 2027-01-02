@@ -15,12 +15,9 @@ import {
 } from "@mui/material";
 import GroupAddIcon from "@mui/icons-material/GroupAdd";
 import { MAX_GROUP_NAME_LENGTH } from "../../../../lib/domain/groups/groupName";
+import { getConvexErrorMessage } from "../../auth";
 import { FirstRunSteps } from "../../ui";
 import { useGroupMembership } from "../hooks/useGroupMembership";
-
-function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error ? error.message : fallback;
-}
 
 export function GroupSetupPage() {
   const navigate = useNavigate();
@@ -47,7 +44,7 @@ export function GroupSetupPage() {
       await createGroup({ name });
       navigate("/welcome", { replace: true });
     } catch (caughtError) {
-      setError(getErrorMessage(caughtError, "グループを作成できませんでした。"));
+      setError(getConvexErrorMessage(caughtError, "グループを作成できませんでした。"));
     } finally {
       setIsSaving(false);
     }

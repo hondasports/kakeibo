@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { apiMockWith } from "../../../test/apiMock";
 import { renderWithProviders } from "../../../test/render";
 import { ExportPage } from "./ExportPage";
+import { createConvexClientError } from "../../../test/convexClientError";
 
 const queryMock = vi.fn();
 vi.mock("convex/react", () => ({
@@ -258,8 +259,10 @@ describe("ExportPage", () => {
     expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
   });
 
-  it("Errorのmessageがある失敗ではそのmessageを表示する", async () => {
-    queryMock.mockRejectedValue(new Error("書き出し中に利用グループが変更されました"));
+  it("サーバーが理由を返した失敗では、その理由だけを表示する", async () => {
+    queryMock.mockRejectedValue(
+      createConvexClientError("書き出し中に利用グループが変更されました"),
+    );
     const user = userEvent.setup();
     renderPage();
     const initialStatus = screen.getByRole("status");
@@ -267,16 +270,18 @@ describe("ExportPage", () => {
 
     await user.click(screen.getByRole("button", { name: "CSVをダウンロード" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "書き出し中に利用グループが変更されました",
-    );
+    expect(
+      within(await screen.findByRole("alert")).getByText(
+        "書き出し中に利用グループが変更されました",
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByRole("status")).toBe(initialStatus);
     expect(within(initialStatus).queryByRole("alert")).not.toBeInTheDocument();
     expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
   });
 
-  it("messageが無い失敗では既定文言を表示する", async () => {
-    queryMock.mockRejectedValue(new Error(""));
+  it("サーバーの理由が無い失敗では既定文言を表示する", async () => {
+    queryMock.mockRejectedValue(new Error("network failed"));
     const user = userEvent.setup();
     renderPage();
     setRange("2026-01-05", "2026-01-20");
@@ -290,14 +295,14 @@ describe("ExportPage", () => {
   it("2回目の取得だけ失敗してもダウンロードしない", async () => {
     queryMock
       .mockResolvedValueOnce({ groupId: "g1", rows: [sampleRow], truncated: false })
-      .mockRejectedValueOnce(new Error("2回目だけ失敗"));
+      .mockRejectedValueOnce(createConvexClientError("2回目だけ失敗"));
     const user = userEvent.setup();
     renderPage();
     setRange("2026-01-15", "2026-03-10");
 
     await user.click(screen.getByRole("button", { name: "CSVをダウンロード" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("2回目だけ失敗");
+    expect(within(await screen.findByRole("alert")).getByText("2回目だけ失敗")).toBeInTheDocument();
     expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
   });
 

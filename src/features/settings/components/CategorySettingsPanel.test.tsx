@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { renderWithProviders } from "../../../test/render";
 import { CategorySettingsPanel } from "./CategorySettingsPanel";
+import { createConvexClientError } from "../../../test/convexClientError";
 
 type Category = {
   _id: Id<"categories">;
@@ -274,6 +275,35 @@ describe("CategorySettingsPanel", () => {
 
     expect(await screen.findByText("カテゴリ名を入れると保存できます")).toBeInTheDocument();
     expect(createCategoryMock).not.toHaveBeenCalled();
+  });
+
+  it("サーバーが名前の誤りを返したら、英語の文言を出さずに名前欄のエラーにする", async () => {
+    createCategoryMock.mockRejectedValueOnce(createConvexClientError("Category name is required"));
+    const user = userEvent.setup();
+    renderWithProviders(<CategorySettingsPanel />);
+
+    await user.click(screen.getByRole("button", { name: "カテゴリを追加" }));
+    const nameInput = screen.getByLabelText("新しいカテゴリ名");
+    await user.type(nameInput, "交通");
+    await user.click(screen.getByRole("button", { name: "追加する" }));
+
+    await waitFor(() =>
+      expect(nameInput).toHaveAccessibleDescription("カテゴリを追加できませんでした。"),
+    );
+    expect(screen.queryByText(/Category name/)).not.toBeInTheDocument();
+  });
+
+  it("カテゴリが上限に達して追加できないとき、英語の文言を出さずに登録できる件数を示す", async () => {
+    createCategoryMock.mockRejectedValueOnce(createConvexClientError("Category limit reached"));
+    const user = userEvent.setup();
+    renderWithProviders(<CategorySettingsPanel />);
+
+    await user.click(screen.getByRole("button", { name: "カテゴリを追加" }));
+    await user.type(screen.getByLabelText("新しいカテゴリ名"), "交通");
+    await user.click(screen.getByRole("button", { name: "追加する" }));
+
+    expect(await screen.findByText("カテゴリは100件まで登録できます。")).toBeInTheDocument();
+    expect(screen.queryByText(/Category limit/)).not.toBeInTheDocument();
   });
 
   it("操作エラーのAlertから再試行できる", async () => {

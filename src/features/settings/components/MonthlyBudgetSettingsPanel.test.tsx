@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiMockWith } from "../../../test/apiMock";
 import { renderWithProviders } from "../../../test/render";
 import { MonthlyBudgetSettingsPanel } from "./MonthlyBudgetSettingsPanel";
+import { createConvexClientError } from "../../../test/convexClientError";
 
 const useQueryMock = vi.fn();
 const setBudgetMock = vi.fn();
@@ -94,15 +95,15 @@ describe("MonthlyBudgetSettingsPanel", () => {
     expect(setBudgetMock).not.toHaveBeenCalled();
   });
 
-  it("保存に失敗したらエラーを通知する", async () => {
-    setBudgetMock.mockRejectedValue(new Error("fail"));
+  it("保存に失敗したらサーバーの理由だけを通知する", async () => {
+    setBudgetMock.mockRejectedValue(createConvexClientError("グループが見つかりません"));
     const user = userEvent.setup();
     renderPanel();
 
     await user.type(screen.getByLabelText("月予算"), "50000");
     await user.click(screen.getByRole("button", { name: "変更を保存" }));
 
-    expect(await screen.findByText("fail")).toBeInTheDocument();
+    expect(await screen.findByText("グループが見つかりません")).toBeInTheDocument();
   });
 
   it("オーナーには現在の予算を行の中に表示する（未設定）", () => {

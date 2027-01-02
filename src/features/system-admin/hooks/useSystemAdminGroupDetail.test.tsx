@@ -3,6 +3,7 @@ import { ConvexError } from "convex/values";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SYSTEM_ADMIN_REAUTHENTICATION_FAILED_CODE } from "../../../../lib/domain/systemAdmin/reverification";
+import { createConvexClientError } from "../../../test/convexClientError";
 
 const { useActionMock, useMutationMock } = vi.hoisted(() => ({
   useActionMock: vi.fn(),
@@ -248,7 +249,9 @@ describe("useSystemAdminGroupDetail の操作の束ね", () => {
       });
       expect(result.current.operationError).toBe(SYSTEM_ADMIN_REVERIFICATION_GUIDANCE);
 
-      membershipOperateMock.mockRejectedValueOnce(new Error("最後のownerは外せません"));
+      membershipOperateMock.mockRejectedValueOnce(
+        createConvexClientError("最後のownerは外せません"),
+      );
       await act(async () => {
         await result.current.executeRemove("退会の依頼");
       });
@@ -300,7 +303,7 @@ describe("useSystemAdminGroupDetail の操作の束ね", () => {
     });
 
     it("失敗時は原因の文言を出し、対象を残す", async () => {
-      invitationRevokeMock.mockRejectedValue(new Error("すでに承諾されています"));
+      invitationRevokeMock.mockRejectedValue(createConvexClientError("すでに承諾されています"));
       const { result } = await renderLoaded();
       act(() => result.current.requestRevokeInvitation(invitation));
 
@@ -355,7 +358,7 @@ describe("useSystemAdminGroupDetail の操作の束ね", () => {
     });
 
     it("失敗時は原因の文言を出し、対象を残す", async () => {
-      recoverOwnerlessMock.mockRejectedValue(new Error("ownerが存在します"));
+      recoverOwnerlessMock.mockRejectedValue(createConvexClientError("ownerが存在します"));
       const { result } = await renderLoaded();
       act(() => result.current.requestRecovery(target));
 

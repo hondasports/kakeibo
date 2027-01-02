@@ -23,7 +23,7 @@ export function applyCategoryServerError(
   setError: (value: string) => void,
 ) {
   const message = getErrorMessage(caughtError, fallback);
-  const field = serverErrorField(message);
+  const field = serverErrorField(caughtError);
   if (field !== null) {
     setFieldErrors({ [field]: message });
     return;

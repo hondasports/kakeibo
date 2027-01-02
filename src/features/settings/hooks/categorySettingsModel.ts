@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { designTokens } from "../../../designTokens";
 import {
@@ -8,6 +9,7 @@ import {
   validateCategoryName,
   type CategoryMoveDirection,
 } from "../../../../lib/domain/categories/category";
+import { MAX_CATEGORIES_PER_GROUP } from "../../../../lib/domain/categories/defaults";
 import { getConvexErrorMessage } from "../../auth";
 
 export type Category = {
@@ -61,9 +63,11 @@ const SERVER_FIELD_ERROR_PATTERNS: { field: keyof CategoryFieldErrors; pattern: 
   { field: "description", pattern: /category description/i },
 ];
 
-/** サーバーエラーメッセージから対応する入力フィールドを推定する。 */
-export function serverErrorField(message: string): keyof CategoryFieldErrors | null {
-  const matched = SERVER_FIELD_ERROR_PATTERNS.find(({ pattern }) => pattern.test(message));
+/** サーバーの検証エラーから対応する入力フィールドを推定する。 */
+export function serverErrorField(error: unknown): keyof CategoryFieldErrors | null {
+  if (!(error instanceof ConvexError) || typeof error.data !== "string") return null;
+  const serverMessage: string = error.data;
+  const matched = SERVER_FIELD_ERROR_PATTERNS.find(({ pattern }) => pattern.test(serverMessage));
   return matched?.field ?? null;
 }
 
@@ -80,5 +84,8 @@ export type FailedAction =
     };
 
 export function getErrorMessage(error: unknown, fallback: string) {
+  if (error instanceof ConvexError && error.data === "Category limit reached") {
+    return `カテゴリは${MAX_CATEGORIES_PER_GROUP}件まで登録できます。`;
+  }
   return getConvexErrorMessage(error, fallback);
 }

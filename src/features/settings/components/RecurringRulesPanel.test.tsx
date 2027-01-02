@@ -5,6 +5,7 @@ import type { Doc } from "../../../../convex/_generated/dataModel";
 import { apiMockWith } from "../../../test/apiMock";
 import { renderWithProviders } from "../../../test/render";
 import { RecurringRulesPanel } from "./RecurringRulesPanel";
+import { createConvexClientError } from "../../../test/convexClientError";
 
 const useQueryMock = vi.fn();
 const createMock = vi.fn();
@@ -265,8 +266,10 @@ describe("RecurringRulesPanel", () => {
     expect(createMock).not.toHaveBeenCalled();
   });
 
-  it("Errorのmessageがある失敗ではそのmessageをダイアログに表示する", async () => {
-    createMock.mockRejectedValue(new Error("いつもの支出・収入の保存が混雑しています"));
+  it("サーバーが理由を返した失敗では、その理由だけをダイアログに表示する", async () => {
+    createMock.mockRejectedValue(
+      createConvexClientError("金額は1円以上9,999,999円以下の整数で入力してください"),
+    );
     const user = userEvent.setup();
     renderPanel();
     const dialog = await openCreateDialog(user);
@@ -278,7 +281,7 @@ describe("RecurringRulesPanel", () => {
     await user.click(within(dialog).getByRole("button", { name: "保存" }));
 
     expect(
-      await within(dialog).findByText("いつもの支出・収入の保存が混雑しています"),
+      await within(dialog).findByText("金額は1円以上9,999,999円以下の整数で入力してください"),
     ).toBeInTheDocument();
   });
 

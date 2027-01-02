@@ -10,8 +10,12 @@ import {
 } from "../../../../lib/domain/export/exportCsv";
 import { getMonthEndDate } from "../../../../lib/domain/common/date";
 import { getCurrentMonth, getMonthStartDate } from "../../../../lib/domain/common/month";
+import { getConvexErrorMessage } from "../../auth";
 
 export type EntryTypeFilter = "all" | ExportEntryKind;
+/** 画面側で判定した、利用者がそのまま直せる失敗。 */
+class ExportInputError extends Error {}
+
 type ConvexClient = ReturnType<typeof useConvex>;
 
 function currentMonthRange(): { start: string; end: string } {
@@ -49,7 +53,7 @@ async function fetchExportChunk({
     expectedGroupId,
   });
   if (result.truncated) {
-    throw new Error(
+    throw new ExportInputError(
       `${chunk.startDate.slice(0, 7)} の明細が1か月あたりの上限を超えています。期間を短くして再度お試しください`,
     );
   }
@@ -70,7 +74,8 @@ async function fetchExportRows({
 }) {
   const rows: ExportCsvRow[] = [];
   const chunks = splitDateRangeIntoMonths(startDate, endDate);
-  if (chunks.length === 0) throw new Error("開始日と終了日は実在する日付を指定してください");
+  if (chunks.length === 0)
+    throw new ExportInputError("開始日と終了日は実在する日付を指定してください");
   // 1回目の結果の groupId を2回目以降に渡し、書き出し中の
   // グループ切替で別グループの行が混ざらないようにする。
   let expectedGroupId: Id<"groups"> | undefined;
@@ -111,9 +116,9 @@ export function useExportCsv() {
       setDoneMessage(`${rows.length}件を${fileName}として保存しました`);
     } catch (cause) {
       setError(
-        cause instanceof Error && cause.message !== ""
+        cause instanceof ExportInputError
           ? cause.message
-          : "データの書き出しに失敗しました",
+          : getConvexErrorMessage(cause, "データの書き出しに失敗しました"),
       );
     } finally {
       setIsExporting(false);

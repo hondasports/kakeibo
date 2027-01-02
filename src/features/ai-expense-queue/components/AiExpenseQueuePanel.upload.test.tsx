@@ -15,6 +15,7 @@ import {
   acceptReceiptImageExternalApiConsentMock,
   useQueryMock,
 } from "./AiExpenseQueuePanelTestMocks";
+import { createConvexClientError } from "../../../test/convexClientError";
 
 describe("AiExpenseQueuePanel（アップロード）", () => {
   it("複数画像を選ぶとキューへ解析待ちとして追加される", async () => {
@@ -401,9 +402,7 @@ describe("AiExpenseQueuePanel（アップロード）", () => {
       }
       return [];
     });
-    acceptReceiptImageExternalApiConsentMock.mockRejectedValueOnce(
-      new Error("同意状態の保存に失敗しました"),
-    );
+    acceptReceiptImageExternalApiConsentMock.mockRejectedValueOnce(new Error("network failed"));
     renderWithProviders(<AiExpenseQueuePanel />);
 
     await user.upload(
@@ -412,10 +411,37 @@ describe("AiExpenseQueuePanel（アップロード）", () => {
     );
     await user.click(screen.getByRole("button", { name: "画像を読み取る" }));
 
-    expect(await screen.findByText("同意状態の保存に失敗しました")).toBeInTheDocument();
+    expect(
+      await screen.findByText("同意状態を保存できませんでした。手入力をお試しください。"),
+    ).toBeInTheDocument();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(createBatchMock).not.toHaveBeenCalled();
     expect(analyzeImageJobMock).not.toHaveBeenCalled();
+  });
+
+  it("同意の保存後に画像の追加が失敗したら、同意ではなく画像の追加の失敗として表示する", async () => {
+    const user = userEvent.setup();
+    useQueryMock.mockImplementation((reference: string, _args: unknown) => {
+      if (reference === "receiptAnalysisJobs.queries.listActiveJobs") return [];
+      if (reference === "users.queries.getReceiptImageConsent") {
+        return { hasAcceptedExternalApiConsent: false, acceptedAt: null };
+      }
+      return [];
+    });
+    createBatchMock.mockRejectedValueOnce(new Error("network failed"));
+    renderWithProviders(<AiExpenseQueuePanel />);
+
+    await user.upload(
+      screen.getByLabelText("読み取り用画像を追加"),
+      new File(["receipt"], "receipt.png", { type: "image/png" }),
+    );
+    await user.click(screen.getByRole("button", { name: "画像を読み取る" }));
+
+    expect(
+      await screen.findByText("画像の追加に失敗しました。もう一度お試しください。"),
+    ).toBeInTheDocument();
+    expect(acceptReceiptImageExternalApiConsentMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/同意状態を保存できませんでした/)).not.toBeInTheDocument();
   });
 
   it.each([
@@ -536,13 +562,13 @@ describe("AiExpenseQueuePanel（アップロード）", () => {
 
   it("画像追加バッチの作成に失敗してもエラーを表示してinputをリセットする", async () => {
     const user = userEvent.setup();
-    createBatchMock.mockRejectedValueOnce(new Error("画像の追加に失敗しました"));
+    createBatchMock.mockRejectedValueOnce(createConvexClientError("グループを選択してください"));
     renderWithProviders(<AiExpenseQueuePanel />);
 
     const input = screen.getByLabelText("読み取り用画像を追加") as HTMLInputElement;
     await user.upload(input, new File(["receipt"], "receipt.png", { type: "image/png" }));
 
-    expect(await screen.findByText("画像の追加に失敗しました")).toBeInTheDocument();
+    expect(await screen.findByText("グループを選択してください")).toBeInTheDocument();
     expect(input.files).toHaveLength(0);
     expect(analyzeImageJobMock).not.toHaveBeenCalled();
   });

@@ -400,7 +400,7 @@ describe("ExpenseEntryForm（single）", () => {
     });
 
     it("保存失敗時はフォーム上部のAlertだけにエラーを出し、入力内容を保持する", async () => {
-      createExpenseEntriesMock.mockRejectedValueOnce(new Error("保存に失敗しました"));
+      createExpenseEntriesMock.mockRejectedValueOnce(new Error("network failed"));
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
@@ -417,7 +417,7 @@ describe("ExpenseEntryForm（single）", () => {
 
       // 同じメッセージがフォーム上部と保存ボタン行へ二重表示されない
       await waitFor(() => {
-        expect(screen.getAllByText("保存に失敗しました")).toHaveLength(1);
+        expect(screen.getAllByText("保存に失敗しました。もう一度お試しください。")).toHaveLength(1);
       });
       expect(screen.getByLabelText("店舗名 / 支払先")).toHaveValue("スーパー北浜");
       expect(screen.getByLabelText("合計金額")).toHaveValue("2,000");
@@ -829,7 +829,7 @@ describe("ExpenseEntryForm（single）", () => {
     });
 
     it("保存失敗時は「店舗名 / 支払先」へフォーカスを移さない", async () => {
-      createExpenseEntriesMock.mockRejectedValueOnce(new Error("保存に失敗しました"));
+      createExpenseEntriesMock.mockRejectedValueOnce(new Error("network failed"));
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
@@ -846,7 +846,9 @@ describe("ExpenseEntryForm（single）", () => {
       await user.type(amountInput, "2000{Enter}");
 
       await waitFor(() => {
-        expect(screen.getByText("保存に失敗しました")).toBeInTheDocument();
+        expect(
+          screen.getByText("保存に失敗しました。もう一度お試しください。"),
+        ).toBeInTheDocument();
       });
       expect(shopNameInput).toHaveValue("スーパー北浜");
       expect(shopNameInput).not.toHaveFocus();
