@@ -127,12 +127,7 @@ export function useSystemAdminInvitations() {
       setPage(0);
       reload();
     } catch (cause) {
-      setSendError(
-        getSystemAdminWriteErrorMessage(
-          cause,
-          getConvexErrorMessage(cause, "招待を送信できませんでした"),
-        ),
-      );
+      setSendError(getSystemAdminWriteErrorMessage(cause, "招待を送信できませんでした"));
     } finally {
       setSending(false);
     }
@@ -181,12 +176,7 @@ export function useSystemAdminInvitations() {
       setOperationError(
         getSystemAdminWriteErrorMessage(
           cause,
-          getConvexErrorMessage(
-            cause,
-            operation.kind === "revoke"
-              ? "招待を取り消せませんでした"
-              : "招待を再送できませんでした",
-          ),
+          operation.kind === "revoke" ? "招待を取り消せませんでした" : "招待を再送できませんでした",
         ),
       );
     } finally {

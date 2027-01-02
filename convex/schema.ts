@@ -361,7 +361,9 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_operation_id", ["operationId"])
-    .index("by_clerk_invitation_id_and_type", ["clerkInvitationId", "type"]),
+    .index("by_clerk_invitation_id_and_type", ["clerkInvitationId", "type"])
+    // completed を完了時刻順に消す cleanup 用
+    .index("by_status_and_updated_at", ["status", "updatedAt"]),
 
   systemAdminInvitationEmailJobCounters: defineTable({
     clerkInvitationId: v.string(),
@@ -372,8 +374,10 @@ export default defineSchema({
   systemAdminNotifications: defineTable({
     action: systemAdminNotificationActionValidator,
     recipientUserId: v.optional(v.id("users")),
+    // 新しくは書かない（#2052）。保存済みの行が保持期限の cleanup で消えた後に外す。
     recipientEmail: v.optional(v.string()),
     targetUserId: v.optional(v.id("users")),
+    // 新しくは書かない（#2052）。同上。
     targetEmailSnapshot: v.optional(v.string()),
     dedupeKey: v.string(),
     payloadJson: v.string(),

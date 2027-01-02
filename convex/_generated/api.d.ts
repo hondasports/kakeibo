@@ -108,6 +108,7 @@ import type * as savedExpenseSearches_internal from "../savedExpenseSearches/int
 import type * as savedExpenseSearches_mutations from "../savedExpenseSearches/mutations.js";
 import type * as savedExpenseSearches_queries from "../savedExpenseSearches/queries.js";
 import type * as systemAdminAuditLogEmailMaskMigration from "../systemAdminAuditLogEmailMaskMigration.js";
+import type * as systemAdminCleanup from "../systemAdminCleanup.js";
 import type * as systemAdminEntry from "../systemAdminEntry.js";
 import type * as systemAdminGroupDeletion from "../systemAdminGroupDeletion.js";
 import type * as systemAdminInvitation from "../systemAdminInvitation.js";
@@ -238,6 +239,7 @@ declare const fullApi: ApiFromModules<{
   "savedExpenseSearches/mutations": typeof savedExpenseSearches_mutations;
   "savedExpenseSearches/queries": typeof savedExpenseSearches_queries;
   systemAdminAuditLogEmailMaskMigration: typeof systemAdminAuditLogEmailMaskMigration;
+  systemAdminCleanup: typeof systemAdminCleanup;
   systemAdminEntry: typeof systemAdminEntry;
   systemAdminGroupDeletion: typeof systemAdminGroupDeletion;
   systemAdminInvitation: typeof systemAdminInvitation;

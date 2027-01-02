@@ -17,13 +17,14 @@ export const SYSTEM_ADMIN_NOTIFICATION_ACTIONS = [
 
 export type SystemAdminNotificationAction = (typeof SYSTEM_ADMIN_NOTIFICATION_ACTIONS)[number];
 
-/** systemAdminNotifications ドキュメントのフィールド（書き込み用）。 */
+/**
+ * systemAdminNotifications ドキュメントのフィールド（書き込み用）。
+ * メールアドレスは持たせない。退会後も残るうえ、読む処理が無いため（招待先は、監査ログに残る対象のIDからたどる）。
+ */
 type SystemAdminNotificationFields = {
   action: SystemAdminNotificationAction;
   recipientUserId?: string;
-  recipientEmail?: string;
   targetUserId?: string;
-  targetEmailSnapshot?: string;
   dedupeKey: string;
   payloadJson: string;
   createdAt: number;

@@ -59,7 +59,7 @@ async function seed(t: ReturnType<typeof convexTest>) {
 }
 
 describe("system admin pending invitation revoke", () => {
-  it("pending招待だけをrevokedへ更新し監査・owner/email通知を作る", async () => {
+  it("pending招待だけをrevokedへ更新し監査とowner宛ての通知を作り、通知には招待先のメールアドレスを残さない", async () => {
     const t = convexTest(schema, convexTestModules);
     const fixture = await seed(t);
     await t
@@ -87,12 +87,8 @@ describe("system admin pending invitation revoke", () => {
       reason: "誤招待の取消",
       result: "success",
     });
-    expect(result.notifications).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ recipientUserId: fixture.owner }),
-        expect.objectContaining({ recipientEmail: "invitee@example.test" }),
-      ]),
-    );
+    expect(result.notifications.map((row) => row.recipientUserId)).toContain(fixture.owner);
+    expect(JSON.stringify(result.notifications)).not.toContain("invitee@example.test");
     expect(JSON.stringify(result.audit)).not.toContain("do-not-leak-token");
     expect(JSON.stringify(result.notifications)).not.toContain("clerk-invite-1");
     expect(result.groups).toHaveLength(1);

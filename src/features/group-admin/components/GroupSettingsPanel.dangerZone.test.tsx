@@ -1,6 +1,5 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { ConvexError } from "convex/values";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import "./GroupSettingsPanelTestMocks";
@@ -16,6 +15,7 @@ import {
   transferGroupOwnershipMock,
   useQueryMock,
 } from "./GroupSettingsPanelTestMocks";
+import { createConvexClientError } from "../../../test/convexClientError";
 
 const GROUP_SWITCHED_MESSAGE =
   "確認中にグループが切り替わったため、削除を中止しました。削除する場合は、対象のグループを確認してからもう一度操作してください。";
@@ -355,7 +355,7 @@ describe("GroupSettingsPanel（危険操作）", () => {
   });
   it("画面が切り替わりを知る前に確定してサーバーに拒否されたら、切り替わりが届いた時点で中止の理由だけを出す", async () => {
     const serverMessage = "削除対象のグループが変わりました。内容を再確認してください。";
-    deleteGroupMock.mockRejectedValue(new ConvexError(serverMessage));
+    deleteGroupMock.mockRejectedValue(createConvexClientError(serverMessage));
     const user = userEvent.setup();
     const dangerZone = renderDangerZoneWithGroupSwitch();
 

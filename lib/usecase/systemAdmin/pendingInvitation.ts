@@ -75,31 +75,21 @@ async function enqueueNotifications(
   auditId: string,
   groupId: string,
   invitationId: string,
-  email: string,
 ) {
   const recipients = await collectSystemAdminGroupNotificationRecipients(deps, groupId);
 
-  const payloadJson = JSON.stringify({ action: ACTION, groupId, invitationId, email });
+  const payloadJson = JSON.stringify({ action: ACTION, groupId, invitationId });
   const now = Date.now();
   for (const recipientUserId of recipients) {
     const dedupeKey = `${auditId}:user:${recipientUserId}`;
     await deps.notifications.insert({
       action: ACTION,
       recipientUserId,
-      targetEmailSnapshot: email,
       dedupeKey,
       payloadJson,
       createdAt: now,
     });
   }
-  await deps.notifications.insert({
-    action: ACTION,
-    recipientEmail: email,
-    targetEmailSnapshot: email,
-    dedupeKey: `${auditId}:email:${email}`,
-    payloadJson,
-    createdAt: now,
-  });
 }
 
 async function insertAudit(
@@ -159,7 +149,7 @@ export async function completePendingInvitation(
     reason,
     result: "success",
   });
-  await enqueueNotifications(deps, auditId, group.id, invitation.id, invitation.email);
+  await enqueueNotifications(deps, auditId, group.id, invitation.id);
   return null;
 }
 

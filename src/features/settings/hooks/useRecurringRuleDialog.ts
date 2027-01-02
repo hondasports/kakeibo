@@ -7,6 +7,7 @@ import {
   validateRecurringRuleInput,
   type RecurringFrequency,
 } from "../../../../lib/domain/recurringRules/recurringRule";
+import { getConvexErrorMessage } from "../../auth";
 
 export type RuleForm = {
   kind: EntryKind;
@@ -160,7 +161,7 @@ function useRecurringRuleSave({
       }
       setDialogOpen(false);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "保存に失敗しました");
+      setError(getConvexErrorMessage(cause, "保存に失敗しました"));
     } finally {
       setSaving(false);
     }

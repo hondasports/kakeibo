@@ -61,6 +61,8 @@ MVP のシステム管理者ロールは `admin` だけとする。`support` な
 
 システム管理者向けの操作通知レコードを保存する（`systemAdminNotifications` へのレコード挿入のみで、このテーブルからのトランザクションメール enqueue は行わない）。テーブル定義とindexは `convex/schema.ts` が正本。
 
+メールアドレスは書かない。読む処理が無く、本人が退会しても残るため。招待先は、監査ログに残る対象のIDから元の招待をたどる。保存から30日を過ぎた行は日次で消す（`lib/usecase/systemAdmin/cleanupOldRecords.ts`）。同じ処理で、完了から30日を過ぎた `systemAdminInvitationOperations` も消す。途中で止まった取り消しの記録は、Clerk側が取り消し済みなら監査ログの確定を再試行できるため、期限を過ぎても残す。
+
 ## 4. 共通認可関数
 
 すべての管理 query / mutation は入口で `requireSystemAdminActor` による active admin 確認を行う。
