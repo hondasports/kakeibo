@@ -293,6 +293,19 @@ describe("CategorySettingsPanel", () => {
     expect(screen.queryByText(/Category name/)).not.toBeInTheDocument();
   });
 
+  it("カテゴリが上限に達して追加できないとき、英語の文言を出さずに登録できる件数を示す", async () => {
+    createCategoryMock.mockRejectedValueOnce(createConvexClientError("Category limit reached"));
+    const user = userEvent.setup();
+    renderWithProviders(<CategorySettingsPanel />);
+
+    await user.click(screen.getByRole("button", { name: "カテゴリを追加" }));
+    await user.type(screen.getByLabelText("新しいカテゴリ名"), "交通");
+    await user.click(screen.getByRole("button", { name: "追加する" }));
+
+    expect(await screen.findByText("カテゴリは100件まで登録できます。")).toBeInTheDocument();
+    expect(screen.queryByText(/Category limit/)).not.toBeInTheDocument();
+  });
+
   it("操作エラーのAlertから再試行できる", async () => {
     deactivateCategoryMock.mockRejectedValueOnce(new Error("network failed"));
     const user = userEvent.setup();

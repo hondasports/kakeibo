@@ -9,6 +9,7 @@ import {
   validateCategoryName,
   type CategoryMoveDirection,
 } from "../../../../lib/domain/categories/category";
+import { MAX_CATEGORIES_PER_GROUP } from "../../../../lib/domain/categories/defaults";
 import { getConvexErrorMessage } from "../../auth";
 
 export type Category = {
@@ -83,5 +84,8 @@ export type FailedAction =
     };
 
 export function getErrorMessage(error: unknown, fallback: string) {
+  if (error instanceof ConvexError && error.data === "Category limit reached") {
+    return `カテゴリは${MAX_CATEGORIES_PER_GROUP}件まで登録できます。`;
+  }
   return getConvexErrorMessage(error, fallback);
 }
