@@ -24,6 +24,13 @@ crons.interval(
   {},
 );
 
+crons.interval(
+  "cleanup old system admin records",
+  { hours: 24 },
+  internal.systemAdminCleanup.cleanupOldRecords,
+  {},
+);
+
 // Clerk 削除済みで failed の退会リクエストを再駆動（identityDeletedAt から 14 日まで・1 回 10 件）。
 // 完了処理の途中で止まった退会リクエストの続きも予約する。
 crons.interval(
