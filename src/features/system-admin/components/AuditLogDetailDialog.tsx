@@ -18,6 +18,27 @@ type AuditLogDetailDialogProps = {
   onClose: () => void;
 };
 
+/**
+ * 対象の表示名に添えるIDを表示する。メールアドレスを伏せた後も、元の記録をたどれるようにする。
+ * 人が対象の操作で targetId が本人と違うときは、操作したグループを指す。
+ */
+function AuditLogTargetIdRows({ selected }: { selected: SystemAdminAuditItem }) {
+  const { targetDisplayName, targetId, targetUserId } = selected;
+  const rows = targetUserId
+    ? [
+        { label: "対象ユーザーのID", id: targetDisplayName ? targetUserId : undefined },
+        { label: "対象グループのID", id: targetId === targetUserId ? undefined : targetId },
+      ]
+    : [{ label: "対象のID", id: targetDisplayName ? targetId : undefined }];
+  return rows.map(({ label, id }) =>
+    id ? (
+      <Typography key={label} sx={{ overflowWrap: "anywhere" }}>
+        {label}: {id}
+      </Typography>
+    ) : null,
+  );
+}
+
 export function AuditLogDetailDialog({
   selected,
   formatAction,
@@ -41,6 +62,7 @@ export function AuditLogDetailDialog({
               対象:{" "}
               {selected.targetDisplayName ?? selected.targetUserId ?? selected.targetId ?? "-"}
             </Typography>
+            <AuditLogTargetIdRows selected={selected} />
             <AuditLogConditionalDetailRows selected={selected} />
           </Stack>
         ) : null}

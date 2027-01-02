@@ -9,6 +9,7 @@ import type {
   SystemAdminAuditLogRecord,
   SystemAdminAuditLogStore,
 } from "../../domain/systemAdmin/auditLog";
+import { maskAuditLogEmails } from "../../domain/systemAdmin/auditLogMasking";
 
 function auditDocToRecord(doc: Doc<"systemAdminAuditLogs">): SystemAdminAuditLogRecord {
   const { _id, ...fields } = doc;
@@ -347,10 +348,10 @@ export function createSystemAdminAuditLogStore(
   return {
     ...createSystemAdminAuditLogReader(ctx),
     async insert(fields) {
-      return await ctx.db.insert(
-        "systemAdminAuditLogs",
-        fields as Omit<Doc<"systemAdminAuditLogs">, "_id" | "_creationTime">,
-      );
+      return await ctx.db.insert("systemAdminAuditLogs", {
+        ...fields,
+        ...maskAuditLogEmails(fields),
+      } as Omit<Doc<"systemAdminAuditLogs">, "_id" | "_creationTime">);
     },
   };
 }

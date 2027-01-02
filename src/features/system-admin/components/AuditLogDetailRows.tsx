@@ -10,9 +10,16 @@ import {
 function AuditLogSourceUserRow({ selected }: { selected: SystemAdminAuditItem }) {
   if (!selected.sourceUserId) return null;
   return (
-    <Typography sx={{ overflowWrap: "anywhere" }}>
-      移動元ユーザー: {selected.sourceUserDisplayName ?? selected.sourceUserId}
-    </Typography>
+    <>
+      <Typography sx={{ overflowWrap: "anywhere" }}>
+        移動元ユーザー: {selected.sourceUserDisplayName ?? selected.sourceUserId}
+      </Typography>
+      {selected.sourceUserDisplayName ? (
+        <Typography sx={{ overflowWrap: "anywhere" }}>
+          移動元ユーザーのID: {selected.sourceUserId}
+        </Typography>
+      ) : null}
+    </>
   );
 }
 

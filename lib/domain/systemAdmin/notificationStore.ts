@@ -19,7 +19,7 @@ export type SystemAdminNotificationAction = (typeof SYSTEM_ADMIN_NOTIFICATION_AC
 
 /**
  * systemAdminNotifications ドキュメントのフィールド（書き込み用）。
- * メールアドレスは持たせない。退会後も残るうえ、読む処理が無いため（招待先は監査ログに残る）。
+ * メールアドレスは持たせない。退会後も残るうえ、読む処理が無いため（招待先は、監査ログに残る対象のIDからたどる）。
  */
 type SystemAdminNotificationFields = {
   action: SystemAdminNotificationAction;

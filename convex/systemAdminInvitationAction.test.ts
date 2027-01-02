@@ -322,7 +322,7 @@ describe("system admin service invitation actions", () => {
     expect(stored.audits[0]).toMatchObject({
       action: "system_admin_service_invitation_created",
       targetId: "inv_new",
-      targetDisplayNameSnapshot: "invitee@example.test",
+      targetDisplayNameSnapshot: "i***@example.test",
     });
     expect(clerk.revokeInvitation).not.toHaveBeenCalled();
   });
@@ -464,7 +464,7 @@ describe("system admin service invitation actions", () => {
     expect(stored.audits).toHaveLength(1);
     expect(stored.audits[0]).toMatchObject({
       action: "system_admin_group_invitation_revoked",
-      targetDisplayNameSnapshot: "invitee@example.test",
+      targetDisplayNameSnapshot: "i***@example.test",
     });
   });
 
@@ -484,7 +484,7 @@ describe("system admin service invitation actions", () => {
     expect(audits[0]).toMatchObject({
       action: "system_admin_service_invitation_revoked",
       targetId: "inv_1",
-      targetDisplayNameSnapshot: "invitee@example.test",
+      targetDisplayNameSnapshot: "i***@example.test",
       reason: "誤送信",
     });
   });
