@@ -20,15 +20,22 @@ type AuditLogDetailDialogProps = {
 
 /**
  * 対象の表示名に添えるIDを表示する。メールアドレスを伏せた後も、元の記録をたどれるようにする。
- * 人が対象の操作では targetId にグループが入ることがあるため、本人のIDを優先する。
+ * 人が対象の操作で targetId が本人と違うときは、操作したグループを指す。
  */
-function AuditLogTargetIdRow({ selected }: { selected: SystemAdminAuditItem }) {
-  const id = selected.targetUserId ?? selected.targetId;
-  if (!selected.targetDisplayName || !id) return null;
-  return (
-    <Typography sx={{ overflowWrap: "anywhere" }}>
-      {selected.targetUserId ? "対象ユーザーのID" : "対象のID"}: {id}
-    </Typography>
+function AuditLogTargetIdRows({ selected }: { selected: SystemAdminAuditItem }) {
+  const { targetDisplayName, targetId, targetUserId } = selected;
+  const rows = targetUserId
+    ? [
+        { label: "対象ユーザーのID", id: targetDisplayName ? targetUserId : undefined },
+        { label: "対象グループのID", id: targetId === targetUserId ? undefined : targetId },
+      ]
+    : [{ label: "対象のID", id: targetDisplayName ? targetId : undefined }];
+  return rows.map(({ label, id }) =>
+    id ? (
+      <Typography key={label} sx={{ overflowWrap: "anywhere" }}>
+        {label}: {id}
+      </Typography>
+    ) : null,
   );
 }
 
@@ -55,7 +62,7 @@ export function AuditLogDetailDialog({
               対象:{" "}
               {selected.targetDisplayName ?? selected.targetUserId ?? selected.targetId ?? "-"}
             </Typography>
-            <AuditLogTargetIdRow selected={selected} />
+            <AuditLogTargetIdRows selected={selected} />
             <AuditLogConditionalDetailRows selected={selected} />
           </Stack>
         ) : null}

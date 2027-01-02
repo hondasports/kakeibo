@@ -44,7 +44,19 @@ describe("AuditLogDetailDialog", () => {
       targetId: "group-1",
     });
     expect(screen.getByText("対象ユーザーのID: user-1")).toBeInTheDocument();
+    expect(screen.getByText("対象グループのID: group-1")).toBeInTheDocument();
     expect(screen.queryByText(/対象のID/)).not.toBeInTheDocument();
+  });
+
+  it("対象のIDが本人のIDと同じ操作では、グループのIDとして重ねて出さない", () => {
+    renderDialog({
+      action: "system_admin_user_viewed",
+      targetDisplayName: "佐藤",
+      targetUserId: "user-1",
+      targetId: "user-1",
+    });
+    expect(screen.getByText("対象ユーザーのID: user-1")).toBeInTheDocument();
+    expect(screen.queryByText(/対象グループのID/)).not.toBeInTheDocument();
   });
 
   it("移動元ユーザーも、伏せた表示名とあわせてIDを示す", () => {

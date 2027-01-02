@@ -65,8 +65,8 @@ describe("システム管理の監査ログのメールアドレス", () => {
           actorType: "system_admin",
           targetKind: "user",
           targetId: "target-id",
-          targetDisplayNameSnapshot: ADDRESS,
-          sourceUserDisplayNameSnapshot: "hanako@example.com",
+          targetDisplayNameSnapshot: "太郎@example.com",
+          sourceUserDisplayNameSnapshot: "花子@example.com",
           sourceGroupNameSnapshot: "佐藤家",
           reason: `${ADDRESS}からの依頼`,
           createdAt: 5,
@@ -76,8 +76,8 @@ describe("システム管理の監査ログのメールアドレス", () => {
     const [log] = await readLogs(t);
     expect(log).toMatchObject({
       targetId: "target-id",
-      targetDisplayNameSnapshot: "t***@example.com",
-      sourceUserDisplayNameSnapshot: "h***@example.com",
+      targetDisplayNameSnapshot: "太***@example.com",
+      sourceUserDisplayNameSnapshot: "花***@example.com",
       sourceGroupNameSnapshot: "佐藤家",
       reason: "t***@example.comからの依頼",
       createdAt: 5,
