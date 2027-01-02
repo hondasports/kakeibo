@@ -135,7 +135,7 @@ describe("システム管理の記録の保持期限", () => {
     { name: "通知", notifications: 101, operations: 1 },
     { name: "招待取消の記録", notifications: 1, operations: 101 },
   ])(
-    "$nameだけが1回の上限を超えても、続きを予約して最後まで消す",
+    "1回の上限を超えるのが $name だけでも、続きを予約して最後まで消す",
     async ({ notifications, operations }) => {
       const t = convexTest(schema, convexTestModules);
       for (let i = 0; i < notifications; i += 1) {
