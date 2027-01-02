@@ -4,6 +4,7 @@ import { useAction } from "convex/react";
 import type { FunctionReference } from "convex/server";
 import { ConvexError } from "convex/values";
 import { SYSTEM_ADMIN_REAUTHENTICATION_FAILED_CODE } from "../../../../lib/domain/systemAdmin/reverification";
+import { getConvexErrorMessage } from "../../auth";
 
 export const SYSTEM_ADMIN_REVERIFICATION_GUIDANCE =
   "本人確認を完了できなかったため、操作は実行されていません。入力内容は保持されています。続けるには、もう一度操作して本人確認を完了してください。";
@@ -37,7 +38,7 @@ export function getSystemAdminWriteErrorMessage(
     return SYSTEM_ADMIN_REVERIFICATION_GUIDANCE;
   }
   if (options.useCauseMessage === false) return fallback;
-  return error instanceof Error ? error.message : fallback;
+  return getConvexErrorMessage(error, fallback);
 }
 
 /** system admin公開actionの呼び出し直前にsession tokenを取り直し、Clerk reverificationへ委譲する。 */

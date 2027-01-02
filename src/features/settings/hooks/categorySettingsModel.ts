@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { designTokens } from "../../../designTokens";
 import {
@@ -61,9 +62,11 @@ const SERVER_FIELD_ERROR_PATTERNS: { field: keyof CategoryFieldErrors; pattern: 
   { field: "description", pattern: /category description/i },
 ];
 
-/** サーバーエラーメッセージから対応する入力フィールドを推定する。 */
-export function serverErrorField(message: string): keyof CategoryFieldErrors | null {
-  const matched = SERVER_FIELD_ERROR_PATTERNS.find(({ pattern }) => pattern.test(message));
+/** サーバーの検証エラーから対応する入力フィールドを推定する。 */
+export function serverErrorField(error: unknown): keyof CategoryFieldErrors | null {
+  if (!(error instanceof ConvexError) || typeof error.data !== "string") return null;
+  const serverMessage: string = error.data;
+  const matched = SERVER_FIELD_ERROR_PATTERNS.find(({ pattern }) => pattern.test(serverMessage));
   return matched?.field ?? null;
 }
 

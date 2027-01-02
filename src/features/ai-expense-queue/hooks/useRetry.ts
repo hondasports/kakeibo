@@ -4,6 +4,7 @@ import { useRef, useState, type ChangeEvent } from "react";
 import { useAction, useMutation } from "convex/react";
 import type { Doc } from "../../../../convex/_generated/dataModel";
 import { getImageFileErrorMessage, resizeImageFileToDataUrl } from "../../../utils/imageDataUrl";
+import { getConvexErrorMessage } from "../../auth";
 
 type RetryJob = Doc<"receiptAnalysisImageJobs">;
 type RetryBatchIdsSetter = React.Dispatch<React.SetStateAction<string[]>>;
@@ -27,12 +28,19 @@ function storePendingRetryImage(
   });
 }
 
-/** 再試行失敗を表示用の短文へ変換する。 */
-function resolveRetryErrorMessage(err: unknown) {
-  return (
-    getDraftItemWindowErrorMessage(err) ??
-    (err instanceof Error ? err.message : "再試行に失敗しました")
-  );
+const RETRY_FAILED_MESSAGE = "再試行に失敗しました";
+
+/** 再試行の受付で失敗した理由を表示用の短文へ変換する。 */
+function resolveRetryRequestErrorMessage(err: unknown) {
+  return getDraftItemWindowErrorMessage(err) ?? getConvexErrorMessage(err, RETRY_FAILED_MESSAGE);
+}
+
+/**
+ * 画像解析の失敗を表示用の短文へ変換する。
+ * 解析のエラーは日本語でも外部APIや設定の内部情報を含むため、表示を許可した文言以外は出さない。
+ */
+function resolveRetryAnalysisErrorMessage(err: unknown) {
+  return getDraftItemWindowErrorMessage(err) ?? RETRY_FAILED_MESSAGE;
 }
 
 /** 再試行状態と選択中jobを保持する。 */
@@ -77,10 +85,15 @@ function useRetryExecution({
     setRetryingItemId(job.draftId ?? null);
     storePendingRetryImage(setPendingImageDataUrls, job._id, imageDataUrl);
     try {
-      await retryImageJob({ jobId: job._id });
+      try {
+        await retryImageJob({ jobId: job._id });
+      } catch (err) {
+        setRetryError(resolveRetryRequestErrorMessage(err));
+        return;
+      }
       await analyzeImageJob({ jobId: job._id, imageDataUrl });
     } catch (err) {
-      setRetryError(resolveRetryErrorMessage(err));
+      setRetryError(resolveRetryAnalysisErrorMessage(err));
     } finally {
       setRetryingItemId(null);
     }

@@ -10,6 +10,7 @@ import {
   type ExpenseItemEntryErrors,
   type ExpenseItemEntryInput,
 } from "../validation/expenseItems";
+import { getConvexErrorMessage } from "../../auth";
 import type { ExpenseItemState } from "./useExpenseEntryMode";
 
 type ItemValidationResult = ReturnType<typeof validateExpenseItems>;
@@ -331,9 +332,7 @@ function useExpenseEntrySave({
       input.onSaved?.({ date: input.date });
     } catch (err) {
       setStatus("error");
-      setApiError(
-        err instanceof Error ? err.message : "保存に失敗しました。もう一度お試しください。",
-      );
+      setApiError(getConvexErrorMessage(err, "保存に失敗しました。もう一度お試しください。"));
     }
   };
 }

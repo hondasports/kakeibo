@@ -135,7 +135,7 @@ describe("ExpenseEntryForm（typeSwitch）", () => {
     });
 
     it("収入保存が失敗しても入力値を保持する", async () => {
-      createIncomeEntryMock.mockRejectedValueOnce(new Error("保存に失敗しました"));
+      createIncomeEntryMock.mockRejectedValueOnce(new Error("network failed"));
       const user = userEvent.setup();
       renderWithProviders(
         <ExpenseEntryForm
@@ -150,7 +150,9 @@ describe("ExpenseEntryForm（typeSwitch）", () => {
       await user.type(screen.getByLabelText("収入の内容・メモ"), "立替精算");
       await user.click(screen.getByRole("button", { name: "保存する" }));
 
-      expect(await screen.findByText("保存に失敗しました")).toBeInTheDocument();
+      expect(
+        await screen.findByText("保存に失敗しました。もう一度お試しください。"),
+      ).toBeInTheDocument();
       expect(screen.getByLabelText("金額")).toHaveValue("50,000");
       expect(screen.getByLabelText("収入の内容・メモ")).toHaveValue("立替精算");
     });

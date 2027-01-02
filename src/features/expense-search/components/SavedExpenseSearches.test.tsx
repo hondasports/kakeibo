@@ -6,6 +6,7 @@ import { apiMockWith } from "../../../test/apiMock";
 import { expectFocusVisibleOutline } from "../../../test/cssText";
 import { EMPTY_EXPENSE_SEARCH_FORM } from "../lib/searchParams";
 import { SavedExpenseSearches } from "./SavedExpenseSearches";
+import { createConvexClientError } from "../../../test/convexClientError";
 
 const useQueryMock = vi.fn();
 const saveMock = vi.fn();
@@ -122,7 +123,7 @@ describe("SavedExpenseSearches", () => {
   it("保存に失敗したらサーバー文言を表示し、ダイアログと入力を残す", async () => {
     const user = userEvent.setup();
     saveMock.mockRejectedValue(
-      new Error("保存できる検索条件は20件までです。不要な条件を削除してください。"),
+      createConvexClientError("保存できる検索条件は20件までです。不要な条件を削除してください。"),
     );
     renderComponent({ ...EMPTY_EXPENSE_SEARCH_FORM, shopQuery: "北浜" });
     await user.click(screen.getByRole("button", { name: "この条件を保存" }));
@@ -130,7 +131,7 @@ describe("SavedExpenseSearches", () => {
     await user.type(within(dialog).getByLabelText("名前"), "北浜");
     await user.click(within(dialog).getByRole("button", { name: "保存する" }));
 
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+    expect((await within(dialog).findByRole("alert")).textContent).toBe(
       "保存できる検索条件は20件までです。不要な条件を削除してください。",
     );
     expect(within(dialog).getByLabelText("名前")).toHaveValue("北浜");
@@ -171,10 +172,10 @@ describe("SavedExpenseSearches", () => {
 
   it("削除に失敗したらエラーを表示する", async () => {
     const user = userEvent.setup();
-    deleteMock.mockRejectedValue(new Error("保存した検索が見つかりません"));
+    deleteMock.mockRejectedValue(createConvexClientError("保存した検索が見つかりません"));
     renderComponent();
     await user.click(screen.getByRole("button", { name: "先月の食費を保存した検索から削除" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("保存した検索が見つかりません");
+    expect((await screen.findByRole("alert")).textContent).toBe("保存した検索が見つかりません");
   });
 
   it("一覧にカテゴリ条件が無くても、適用中のカテゴリ名を保存ダイアログの要約に出す", async () => {

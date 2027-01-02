@@ -7,6 +7,7 @@ import { apiMockWith } from "../../../test/apiMock";
 import { expectFocusVisibleOutline } from "../../../test/cssText";
 import { renderWithProviders } from "../../../test/render";
 import { RecurringDueSection } from "./RecurringDueSection";
+import { createConvexClientError } from "../../../test/convexClientError";
 
 const useQueryMock = vi.fn();
 const registerMock = vi.fn();
@@ -140,14 +141,14 @@ describe("RecurringDueSection", () => {
     expect(await screen.findByText("この分はすでに記録済みです")).toBeInTheDocument();
   });
 
-  it("Errorのmessageがある失敗ではそのmessageを表示する", async () => {
-    registerMock.mockRejectedValue(new Error("登録 API がタイムアウトしました"));
+  it("サーバーが理由を返した失敗では、その理由だけを表示する", async () => {
+    registerMock.mockRejectedValue(createConvexClientError("支出にはカテゴリが必要です"));
     const user = userEvent.setup();
     renderSection();
 
     await user.click(screen.getByRole("button", { name: "6/1分を記録" }));
 
-    expect(await screen.findByText("登録 API がタイムアウトしました")).toBeInTheDocument();
+    expect(await screen.findByText("支出にはカテゴリが必要です")).toBeInTheDocument();
   });
 
   it("Error以外の失敗では既定文言を表示する", async () => {

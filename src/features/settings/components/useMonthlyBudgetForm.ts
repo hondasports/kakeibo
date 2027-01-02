@@ -3,6 +3,7 @@ import type { SaveFeedbackSeverity } from "../../ui";
 import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { validateMonthlyBudgetYen } from "../../../../lib/domain/groups/monthlyBudget";
+import { getConvexErrorMessage } from "../../auth";
 
 type BudgetFeedback = {
   message: string;
@@ -45,7 +46,7 @@ function useMonthlyBudgetSave() {
       });
     } catch (error) {
       setFeedback({
-        message: error instanceof Error ? error.message : "月予算の保存に失敗しました",
+        message: getConvexErrorMessage(error, "月予算の保存に失敗しました"),
         severity: "error",
       });
     } finally {

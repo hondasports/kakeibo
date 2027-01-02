@@ -7,6 +7,7 @@ import {
   RECEIPT_ANALYSIS_BATCH_FILE_LIMIT_ERROR,
 } from "../../../../lib/domain/receiptAnalysisJobs/rules";
 import { getImageFileErrorMessage, resizeImageFileToDataUrl } from "../../../utils/imageDataUrl";
+import { getConvexErrorMessage } from "../../auth";
 import type { AiExpenseUploadBatch } from "../types/types";
 
 type CreatedUploadJob = { _id: Id<"receiptAnalysisImageJobs"> };
@@ -141,7 +142,7 @@ async function handleSelectedFiles({
     await processFiles(files);
   } catch (err) {
     setUploadError(
-      err instanceof Error ? err.message : "画像の追加に失敗しました。もう一度お試しください。",
+      getConvexErrorMessage(err, "画像の追加に失敗しました。もう一度お試しください。"),
     );
   } finally {
     input.value = "";
@@ -179,9 +180,7 @@ async function acceptConsentAndProcessFiles({
     await processFiles(files);
   } catch (err) {
     setUploadError(
-      err instanceof Error
-        ? err.message
-        : "同意状態を保存できませんでした。手入力をお試しください。",
+      getConvexErrorMessage(err, "同意状態を保存できませんでした。手入力をお試しください。"),
     );
   } finally {
     setConsentStatus("idle");

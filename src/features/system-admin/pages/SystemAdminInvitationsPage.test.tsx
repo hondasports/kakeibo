@@ -2,6 +2,7 @@ import { getFunctionName } from "convex/server";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createConvexClientError } from "../../../test/convexClientError";
 
 const { useActionMock, useQueryMock } = vi.hoisted(() => ({
   useActionMock: vi.fn(),
@@ -183,7 +184,7 @@ describe("SystemAdminInvitationsPage", () => {
   it("取り消し・再送が失敗したら、Clerk側の状態が変わっていることがあるので一覧を取り直す", async () => {
     const user = userEvent.setup();
     resend.mockRejectedValueOnce(
-      new Error("招待は取り消されました。招待の送信からやり直してください"),
+      createConvexClientError("招待は取り消されました。招待の送信からやり直してください"),
     );
     render(<SystemAdminInvitationsPage />);
     await screen.findByText("invitee@example.test");
@@ -229,7 +230,7 @@ describe("SystemAdminInvitationsPage", () => {
 
   it("送信に失敗したら日本語のエラーを表示し、入力を残す（受入条件11）", async () => {
     const user = userEvent.setup();
-    send.mockRejectedValue(new Error("このメールアドレスはすでに登録されています"));
+    send.mockRejectedValue(createConvexClientError("このメールアドレスはすでに登録されています"));
     render(<SystemAdminInvitationsPage />);
     await screen.findByText("invitee@example.test");
 
@@ -269,7 +270,7 @@ describe("SystemAdminInvitationsPage", () => {
 
   it("再送は理由を入れて確定し、失敗したらダイアログ内にエラーを出して開いたままにする", async () => {
     const user = userEvent.setup();
-    resend.mockRejectedValueOnce(new Error("招待メールを再送できませんでした"));
+    resend.mockRejectedValueOnce(createConvexClientError("招待メールを再送できませんでした"));
     render(<SystemAdminInvitationsPage />);
     await screen.findByText("invitee@example.test");
 
@@ -331,7 +332,7 @@ describe("SystemAdminInvitationsPage", () => {
 
   it("一覧の取得に失敗したらエラーと再試行を出す", async () => {
     const user = userEvent.setup();
-    list.mockRejectedValueOnce(new Error("システム管理者権限が必要です"));
+    list.mockRejectedValueOnce(createConvexClientError("システム管理者権限が必要です"));
     render(<SystemAdminInvitationsPage />);
     expect(await screen.findByText("システム管理者権限が必要です")).toBeInTheDocument();
 

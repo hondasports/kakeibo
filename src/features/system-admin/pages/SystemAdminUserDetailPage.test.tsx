@@ -1,9 +1,9 @@
-import { ConvexError } from "convex/values";
 import { getFunctionName } from "convex/server";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { createConvexClientError } from "../../../test/convexClientError";
 
 const { getDetail, operate } = vi.hoisted(() => ({ getDetail: vi.fn(), operate: vi.fn() }));
 vi.mock("convex/react", () => ({
@@ -33,7 +33,7 @@ describe("SystemAdminUserDetailPage", () => {
       memberships: [{ groupId: "group-a", groupName: "A", role: "member" }],
       invitations: [],
     });
-    operate.mockRejectedValue(new ConvexError(message));
+    operate.mockRejectedValue(createConvexClientError(message));
     render(
       <MemoryRouter initialEntries={["/admin/users/admin-doc"]}>
         <Routes>
