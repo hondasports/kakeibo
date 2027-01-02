@@ -13,6 +13,10 @@ describe("maskNameOrEmail（表示名）", () => {
     ["taro@例え.jp", "t***@例え.jp"],
     ["佐藤 (taro@example.com)", "佐藤 (t***@example.com)"],
     ["太郎（仮）@example.com", "太***@example.com"],
+    ["佐藤(taro@example.com)", "佐藤(t***@example.com)"],
+    ["佐藤<taro@example.com>", "佐藤<t***@example.com>"],
+    ["佐藤[taro@example.com]", "佐藤[t***@example.com]"],
+    ["佐藤「taro@example.com」", "佐藤「t***@example.com」"],
     ["佐藤太郎（taro@example.com）", "佐藤太郎（t***@example.com）"],
   ])("%s を先頭の1文字だけ残して伏せ、もう一度伏せても変わらない", (name, masked) => {
     expect(maskNameOrEmail(name)).toBe(masked);
