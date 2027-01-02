@@ -131,21 +131,29 @@ describe("システム管理の記録の保持期限", () => {
     expect(await t.run(async (ctx) => await ctx.db.get(auditId))).not.toBeNull();
   });
 
-  it("1回の上限を超える件数も、続きを予約して最後まで消す", async () => {
-    const t = convexTest(schema, convexTestModules);
-    for (let i = 0; i < 101; i += 1) await seedNotification(t, EXPIRED_AT - DAY_MS, `bulk-${i}`);
-    const admin = await seedAdmin(t);
-    for (let i = 0; i < 101; i += 1) {
-      await seedOperation(t, admin, `bulk-${i}`, "completed", EXPIRED_AT);
-    }
+  it.each([
+    { name: "通知", notifications: 101, operations: 1 },
+    { name: "招待取消の記録", notifications: 1, operations: 101 },
+  ])(
+    "$nameだけが1回の上限を超えても、続きを予約して最後まで消す",
+    async ({ notifications, operations }) => {
+      const t = convexTest(schema, convexTestModules);
+      for (let i = 0; i < notifications; i += 1) {
+        await seedNotification(t, EXPIRED_AT - DAY_MS, `bulk-${i}`);
+      }
+      const admin = await seedAdmin(t);
+      for (let i = 0; i < operations; i += 1) {
+        await seedOperation(t, admin, `bulk-${i}`, "completed", EXPIRED_AT);
+      }
 
-    await runCleanup(t);
-    await t.finishAllScheduledFunctions(vi.runAllTimers);
+      await runCleanup(t);
+      await t.finishAllScheduledFunctions(vi.runAllTimers);
 
-    const remaining = await t.run(async (ctx) => ({
-      notifications: await ctx.db.query("systemAdminNotifications").take(1),
-      operations: await ctx.db.query("systemAdminInvitationOperations").take(1),
-    }));
-    expect(remaining).toEqual({ notifications: [], operations: [] });
-  });
+      const remaining = await t.run(async (ctx) => ({
+        notifications: await ctx.db.query("systemAdminNotifications").take(1),
+        operations: await ctx.db.query("systemAdminInvitationOperations").take(1),
+      }));
+      expect(remaining).toEqual({ notifications: [], operations: [] });
+    },
+  );
 });
