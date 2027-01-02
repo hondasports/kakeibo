@@ -82,7 +82,7 @@ describe("system admin pending invitation revoke", () => {
     expect(result.audit[0]).toMatchObject({
       action: "system_admin_group_invitation_revoked",
       targetId: fixture.invitation,
-      targetDisplayNameSnapshot: "invitee@example.test",
+      targetDisplayNameSnapshot: "i***@example.test",
       sourceGroupId: fixture.group,
       reason: "誤招待の取消",
       result: "success",

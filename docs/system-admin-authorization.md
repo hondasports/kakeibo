@@ -55,6 +55,8 @@ MVP のシステム管理者ロールは `admin` だけとする。`support` な
 検索は検索種別・検索語hash・結果件数を、ユーザー・グループの詳細の閲覧は対象IDと結果件数を、監査ログに記録する。
 監査ログにはJWT、秘密情報、検索語の平文、金額、店名、メモ、レシート画像、AI解析結果などを保存しない。
 
+メールアドレスは `t***@example.com` の形に伏せて保存する（`lib/domain/systemAdmin/auditLogMasking.ts`）。監査ログは退会後も消さないため。相手を調べるときは、対象のIDから元の招待やユーザーをたどる。
+
 ### 3.3 `systemAdminNotifications`
 
 システム管理者向けの操作通知レコードを保存する（`systemAdminNotifications` へのレコード挿入のみで、このテーブルからのトランザクションメール enqueue は行わない）。テーブル定義とindexは `convex/schema.ts` が正本。

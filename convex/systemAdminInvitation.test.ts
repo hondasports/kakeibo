@@ -216,7 +216,7 @@ describe("system admin service invitation (convex)", () => {
         actorUserId: admin,
         targetKind: "invitation",
         targetId: "inv_1",
-        targetDisplayNameSnapshot: "invitee@example.test",
+        targetDisplayNameSnapshot: "i***@example.test",
         reason: "家族を招待",
         result: "success",
       });
@@ -273,7 +273,7 @@ describe("system admin service invitation (convex)", () => {
       ]);
       expect(audits[1]).toMatchObject({
         targetId: "inv_1",
-        targetDisplayNameSnapshot: "invitee@example.test",
+        targetDisplayNameSnapshot: "i***@example.test",
         reason: "届かない",
       });
     });
@@ -296,7 +296,7 @@ describe("system admin service invitation (convex)", () => {
         action: "system_admin_service_invitation_revoked",
         targetKind: "invitation",
         targetId: "inv_1",
-        targetDisplayNameSnapshot: "invitee@example.test",
+        targetDisplayNameSnapshot: "i***@example.test",
         reason: "誤送信",
         result: "success",
       });

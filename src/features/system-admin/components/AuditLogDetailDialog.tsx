@@ -41,6 +41,11 @@ export function AuditLogDetailDialog({
               対象:{" "}
               {selected.targetDisplayName ?? selected.targetUserId ?? selected.targetId ?? "-"}
             </Typography>
+            {selected.targetDisplayName && selected.targetId ? (
+              <Typography sx={{ overflowWrap: "anywhere" }}>
+                対象のID: {selected.targetId}
+              </Typography>
+            ) : null}
             <AuditLogConditionalDetailRows selected={selected} />
           </Stack>
         ) : null}
